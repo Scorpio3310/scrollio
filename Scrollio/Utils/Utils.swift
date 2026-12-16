@@ -155,12 +155,33 @@ public class Utils {
     // 辅助功能权限相关
     // 来源: http://see.sl088.com/wiki/Mac%E5%BC%80%E5%8F%91_%E8%BE%85%E5%8A%A9%E5%8A%9F%E8%83%BD%E6%9D%83%E9%99%90
     // 查询是否有辅助功能权限
+    /// Scrollio may control every app: what it needs to run (`AccessibilityAccess`). On
+    /// macOS 27.3 and later an access for some apps only ("Choose Apps") does not count.
     class func isHadAccessibilityPermissions() -> Bool{
-        return AXIsProcessTrusted()
+        return accessibilityAccess().letsScrollioRun
+    }
+    /// How far macOS lets Scrollio control other apps, asked now (about 1 µs; macOS says not
+    /// to keep the answer).
+    class func accessibilityAccess() -> AccessibilityAccess {
+        let trusted = AXIsProcessTrusted()
+        guard trusted else { return .missing }
+        if #available(macOS 27.3, *) {
+            let options = [kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications] as CFDictionary
+            return AccessibilityAccess.classify(trusted: trusted, trustedForAllApps: AXIsProcessTrustedWithOptions(options))
+        }
+        return AccessibilityAccess.classify(trusted: trusted, trustedForAllApps: nil)
     }
     // 申请辅助功能权限
+    /// Asks macOS to show its request for the permission. On macOS 27.3 and later the request
+    /// is for all apps; macOS 27.3 showed none for an app without Apple's assistive
+    /// technology entitlement, so the Welcome Guide opens System Settings as well.
     class func requireAccessibilityPermissions() {
         let trusted = kAXTrustedCheckOptionPrompt.takeUnretainedValue()
+        if #available(macOS 27.3, *) {
+            let options = [trusted: true, kAXTrustedCheckOptionTargetBundleIdentifier: kAXTrustedCheckTargetAllApplications] as CFDictionary
+            AXIsProcessTrustedWithOptions(options)
+            return
+        }
         let privOptions = [trusted: true] as CFDictionary
         AXIsProcessTrustedWithOptions(privOptions)
     }

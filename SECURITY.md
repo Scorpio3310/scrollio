@@ -1,7 +1,8 @@
 # Security
 
-Scrollio holds the Accessibility permission: it receives the mouse's and the keyboard's
-events and can post events of its own. A weakness in such an app matters more than in most.
+Scrollio holds the Accessibility permission (on macOS 27.3 and later listed as System &
+App Protection Override): it receives the mouse's and the keyboard's events and can post
+events of its own. A weakness in such an app matters more than in most.
 
 ## Reporting a problem
 

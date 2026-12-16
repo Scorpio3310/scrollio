@@ -219,6 +219,9 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-no-display-frames-hint",
         "general-permissions-header", "general-accessibility", "general-accessibility-hint",
         "general-accessibility-hint-not-allowed",
+        // macOS 27.3: the permission's name, and an access for some apps only
+        "general-accessibility-override", "general-accessibility-hint-some-apps",
+        "general-cannot-post-events-hint-override",
         "general-accessibility-allowed", "general-accessibility-not-allowed", "general-accessibility-open-settings",
         "about-app-name", "about-tagline", "about-version", "about-credit", "about-welcome-guide",
         "about-welcome-guide-open", "about-welcome-guide-hint",
@@ -281,6 +284,10 @@ final class PreferencesLocalizationTests: XCTestCase {
         "status-menu-title-cannot-post-events", "status-item-cannot-post-events",
         "status-menu-title-no-display-frames", "status-item-no-display-frames",
         "status-menu-open-accessibility-settings",
+        // macOS 27.3: the permission is "System & App Protection Override"
+        "status-menu-allow-access-override", "status-item-needs-access-override",
+        "status-menu-title-needs-access-override", "status-menu-open-accessibility-settings-override",
+        "toast-accessibility-lost-override",
         "status-item-accessibility", "status-item-accessibility-battery", "status-item-accessibility-battery-low",
         "scroll-monitor-title", "logitech-diagnostics-title",
         "toast-accessibility-lost", "toast-battery-low", "toast-battery-low-plain",
@@ -323,6 +330,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "intro-feel-caption-smooth", "intro-feel-caption-glide", "intro-feel-caption-float",
         "intro-access-could-not-start", "intro-access-could-not-start-title", "intro-access-todo",
         "intro-access-todo-detail", "intro-status-running",
+        // macOS 27.3: System & App Protection Override, and an access for some apps only
+        "intro-access-title-override", "intro-access-text-override", "intro-access-todo-detail-override",
+        "intro-access-todo-some-apps", "intro-access-todo-detail-some-apps", "intro-access-waiting-override",
+        "intro-access-waiting-detail-override", "intro-access-picture-override", "intro-open-settings-button-override",
+        "intro-status-granted-override", "intro-help-text-override",
         "intro-access-cannot-post-events-title", "intro-feel-cannot-post-events",
         "intro-access-no-display-frames-title", "intro-feel-no-display-frames",
         "intro-finish-title", "intro-finish-text", "intro-finish-picture", "intro-finish-picture-hidden-icon",

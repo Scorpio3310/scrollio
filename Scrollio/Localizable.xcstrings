@@ -1946,6 +1946,18 @@
         }
       }
     },
+    "intro-status-granted-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: announced when the permission arrives",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System & App Protection Override is allowed"
+          }
+        }
+      }
+    },
     "intro-status-granted-detail": {
       "extractionState": "manual",
       "localizations": {
@@ -1975,6 +1987,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Open Accessibility Settings"
+          }
+        }
+      }
+    },
+    "intro-open-settings-button-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the access step's button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings"
           }
         }
       }
@@ -2019,6 +2043,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "This can happen after an update. In the Accessibility list, select Scrollio and remove it with the minus (−) button. Then add it again: drag Scrollio from Finder into the list and turn it on."
+          }
+        }
+      }
+    },
+    "intro-help-text-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: “Having trouble?” in the access step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can happen after an update. In System & App Protection Override, select Scrollio and remove it with the minus (−) button. Then add it again with +, choose Scrollio and click Override System Protections, not Choose Apps."
           }
         }
       }
@@ -4221,7 +4257,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Shows the first-launch steps again, including Accessibility access."
+            "value": "Shows the first-launch steps again, including the permission Scrollio needs."
           }
         }
       }
@@ -4371,6 +4407,18 @@
         }
       }
     },
+    "general-accessibility-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the permission's row in General, and the title of the drawn list in the Welcome Guide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System & App Protection Override"
+          }
+        }
+      }
+    },
     "general-accessibility-hint": {
       "extractionState": "manual",
       "localizations": {
@@ -4390,6 +4438,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Not allowed. Scrollio needs this to smooth scrolling and run your buttons."
+          }
+        }
+      }
+    },
+    "general-accessibility-hint-some-apps": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: General, the permission's row when Scrollio was added with “Choose Apps” (it may control only the apps chosen for it)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed for all apps. Scrollio needs full access: remove it with − and add it again with +, clicking Override System Protections, not Choose Apps."
           }
         }
       }
@@ -4460,6 +4520,18 @@
         }
       }
     },
+    "status-menu-allow-access-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: status menu item while the permission is missing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow System & App Protection Override…"
+          }
+        }
+      }
+    },
     "status-menu-test-toasts": {
       "extractionState": "manual",
       "localizations": {
@@ -4515,6 +4587,18 @@
         }
       }
     },
+    "status-item-needs-access-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: tooltip of the menu bar icon while the permission is missing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio needs System & App Protection Override."
+          }
+        }
+      }
+    },
     "scroll-monitor-title": {
       "extractionState": "manual",
       "localizations": {
@@ -4544,6 +4628,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrollio stopped: Accessibility access was turned off. It starts again as soon as you allow it."
+          }
+        }
+      }
+    },
+    "toast-accessibility-lost-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: toast when the permission for all apps was taken away while Scrollio ran (turned off, or changed to some apps)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio stopped: it may no longer control all apps. It starts again as soon as you allow it."
           }
         }
       }
@@ -5528,6 +5624,18 @@
         }
       }
     },
+    "intro-access-title-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the title of the Welcome Guide's access step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow System & App Protection Override"
+          }
+        }
+      }
+    },
     "intro-access-text": {
       "extractionState": "manual",
       "localizations": {
@@ -5535,6 +5643,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrollio needs this permission to smooth scrolling and run your buttons and gestures. Nothing you type or click leaves your Mac."
+          }
+        }
+      }
+    },
+    "intro-access-text-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the text of the Welcome Guide's access step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio needs this permission to smooth scrolling and run your buttons and gestures in all apps. macOS warns that it can't protect your data from an app allowed this way: that is how it describes the permission. Nothing you type or click leaves your Mac."
           }
         }
       }
@@ -5550,6 +5670,18 @@
         }
       }
     },
+    "intro-access-waiting-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the status of the access step after System Settings was opened",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for Scrollio to be allowed…"
+          }
+        }
+      }
+    },
     "intro-access-waiting-detail": {
       "extractionState": "manual",
       "localizations": {
@@ -5557,6 +5689,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Turn on Scrollio in the list. If macOS shows an alert first, click Open System Settings."
+          }
+        }
+      }
+    },
+    "intro-access-waiting-detail-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the line under the waiting status: the steps in System Settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click + below the list, choose Scrollio and click Override System Protections, not Choose Apps. Click OK on each warning, then Allow System & App Protection Override, and enter your password."
           }
         }
       }
@@ -5590,6 +5734,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "System Settings, Accessibility: the switch next to Scrollio is turned on."
+          }
+        }
+      }
+    },
+    "intro-access-picture-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: VoiceOver description of the drawn System Settings list",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "System Settings, System & App Protection Override: Scrollio is added with the + button below the list."
           }
         }
       }
@@ -6240,6 +6396,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Click Open Accessibility Settings, then turn on Scrollio in the list."
+          }
+        }
+      }
+    },
+    "intro-access-todo-detail-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the status line of the access step before System Settings was opened",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click Open System Settings. Click + below the list, choose Scrollio and click Override System Protections, not Choose Apps."
+          }
+        }
+      }
+    },
+    "intro-access-todo-some-apps": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the status of the access step when Scrollio was added with “Choose Apps” (it may control only the apps chosen for it)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not allowed for all apps"
+          }
+        }
+      }
+    },
+    "intro-access-todo-detail-some-apps": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: the line under “Not allowed for all apps” in the access step",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio needs full access, to all apps. Select Scrollio in the list and remove it with −. Then add it again with + and click Override System Protections, not Choose Apps."
           }
         }
       }
@@ -9942,6 +10134,18 @@
         }
       }
     },
+    "status-menu-title-needs-access-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: title at the top of the status menu, and of the key recorder, while the permission is missing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio needs System & App Protection Override"
+          }
+        }
+      }
+    },
     "status-menu-title-could-not-start": {
       "extractionState": "manual",
       "localizations": {
@@ -11440,6 +11644,18 @@
         }
       }
     },
+    "status-menu-open-accessibility-settings-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: status menu item while Scrollio can't send events to apps",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open System Settings…"
+          }
+        }
+      }
+    },
     "general-cannot-post-events-hint": {
       "comment": "General pane: under \"Scrollio can't send events to apps\" in the row under the card (three lines beside Pause); also the tooltip of the status bar menu's \"Open Accessibility Settings…\". Pause first: removing Scrollio from the list while its event taps run can stop the mouse and keyboard",
       "extractionState": "manual",
@@ -11448,6 +11664,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scrolling isn't smoothed, and buttons, gestures and the Shortcut Ring may not work. Pause Scrollio, then in Privacy & Security › Accessibility remove it with − and add it again. This usually brings it back."
+          }
+        }
+      }
+    },
+    "general-cannot-post-events-hint-override": {
+      "comment": "macOS 27.3 and later, where the Accessibility permission is listed as “System & App Protection Override”: under “Scrollio can't send events to apps” in General, and the tooltip of the menu's “Open System Settings…”",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolling isn't smoothed, and buttons, gestures and the Shortcut Ring may not work. Quit Scrollio and open it again. If that doesn't help, pause Scrollio, then in Privacy & Security › System & App Protection Override remove it with − and add it again with +, clicking Override System Protections, not Choose Apps."
           }
         }
       }

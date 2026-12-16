@@ -396,7 +396,7 @@ enum StatusMenu {
         if title == .paused, let pauseEnd {
             return String(format: NSLocalizedString("status-menu-title-paused-until", comment: ""), pauseEndText(pauseEnd))
         }
-        return NSLocalizedString(title.key, comment: "")
+        return AccessText.localized(title.key)
     }
 
     /// The end of a pause as the menu, the tooltip and General show it: the time alone, as
@@ -631,7 +631,7 @@ enum StatusMenu {
     /// - Parameter pauseEnd: when the pause ends by itself, for the title of a paused menu.
     static func makeItem(_ item: Item, actions: StatusMenuActions, pauseEnd: Date? = nil) -> NSMenuItem {
         func action(_ key: String, _ selector: Selector, shortcut: String = "") -> NSMenuItem {
-            let menuItem = NSMenuItem(title: NSLocalizedString(key, comment: ""), action: selector, keyEquivalent: shortcut)
+            let menuItem = NSMenuItem(title: AccessText.localized(key), action: selector, keyEquivalent: shortcut)
             menuItem.target = actions
             return menuItem
         }
@@ -686,7 +686,7 @@ enum StatusMenu {
         case .openAccessibilitySettings:
             // What to do in that list, and to pause first: the words of General's line.
             let open = action("status-menu-open-accessibility-settings", #selector(StatusMenuActions.openAccessibilitySettingsClicked(_:)))
-            open.toolTip = NSLocalizedString("general-cannot-post-events-hint", comment: "")
+            open.toolTip = AccessText.localized("general-cannot-post-events-hint")
             return open
         case .settings:
             return action("main-menu-settings", #selector(StatusMenuActions.settingsClicked(_:)), shortcut: ",")
@@ -791,7 +791,7 @@ enum StatusMenu {
             switch StatusMenu.title(hasAccess: hasAccess, isPaused: isPaused, startProblem: problem) {
             case .needsAccess?:
                 appearsDisabled = true
-                toolTip = NSLocalizedString("status-item-needs-access", comment: "")
+                toolTip = AccessText.localized("status-item-needs-access")
             case .paused?:
                 appearsDisabled = !coresActive
                 if let pauseEnd {

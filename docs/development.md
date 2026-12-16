@@ -75,8 +75,11 @@ and no login item is registered. Never add `CODE_SIGNING_ALLOWED=NO`: it re-sign
 debug app ad hoc, macOS then asks for the Accessibility permission again, and with a
 running instance that prompt can freeze mouse and keyboard input. With a team of your
 own, add `-xcconfig Local.xcconfig` to these commands too (see
-[Build from source](#build-from-source)). Tests that talk to a real Logitech mouse run
-only when asked for:
+[Build from source](#build-from-source)). The words for the permission follow the macOS
+in use ("System & App Protection Override" from macOS 27.3, `AccessText`); under XCTest
+they are the older ones on every macOS, so the suite reads the same anywhere, and a test
+of the new words sets `AccessText.overrideList` and puts it back. Tests that talk to a
+real Logitech mouse run only when asked for:
 
 ```bash
 xcodebuild -scheme Debug -testPlan DebugWithDevice -destination 'platform=macOS' test

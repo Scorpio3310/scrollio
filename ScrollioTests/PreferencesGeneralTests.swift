@@ -56,6 +56,8 @@ final class PreferencesGeneralTests: XCTestCase {
     /// What the pane is told about the outside world, and what it did to it.
     private final class World {
         var access = true
+        /// macOS 27.3: allowed for some apps only ("Choose Apps").
+        var someAppsOnly = false
         var menuBarIconHidden = false
         var accessibilitySettingsOpened = 0
         var paused = false
@@ -102,6 +104,7 @@ final class PreferencesGeneralTests: XCTestCase {
             storyboard.instantiateController(withIdentifier: PANEL_IDENTIFIER.general) as? PreferencesGeneralViewController
         )
         pane.isAccessGranted = { world.access }
+        pane.isAccessForSomeAppsOnly = { world.someAppsOnly }
         pane.openAccessibilitySettings = { world.accessibilitySettingsOpened += 1 }
         pane.isMenuBarIconHidden = { world.menuBarIconHidden }
         pane.setMenuBarIconHidden = { world.menuBarIconHidden = $0 }
@@ -256,7 +259,7 @@ final class PreferencesGeneralTests: XCTestCase {
         let world = World()
         let pane = try makePane(world)
         XCTAssertEqual(pane.welcomeGuideRow.title, "Welcome Guide")
-        XCTAssertEqual(pane.welcomeGuideRow.explanation, "Shows the first-launch steps again, including Accessibility access.")
+        XCTAssertEqual(pane.welcomeGuideRow.explanation, "Shows the first-launch steps again, including the permission Scrollio needs.")
         XCTAssertEqual(pane.welcomeGuideButton.title, "Open", "it only opens a window: no …")
         XCTAssertEqual(pane.welcomeGuideButton.bezelStyle, .push)
         XCTAssertTrue(pane.welcomeGuideRow.controls.contains { $0 === pane.welcomeGuideButton })
@@ -849,6 +852,42 @@ final class PreferencesGeneralTests: XCTestCase {
         XCTAssertEqual(pane.accessibilityStatusIcon.contentTintColor, .systemGreen)
         XCTAssertNotNil(pane.accessibilityStatusIcon.image)
         XCTAssertTrue(shownTexts(pane).contains("Permissions"))
+    }
+
+    /// macOS 27.3 lists the permission as "System & App Protection Override", where Scrollio
+    /// can also be allowed for some apps only ("Choose Apps"). Then its scroll tap sees the
+    /// chosen apps alone, its button tap nothing, and it may post no events: the row counts it
+    /// as not allowed and says what to change, in the words of that list.
+    func testOnMacOS27Point3TheRowNamesTheOverrideAndSomeAppsOnlyIsNotEnough() throws {
+        let saved = AccessText.overrideList
+        AccessText.overrideList = true
+        addTeardownBlock { AccessText.overrideList = saved }
+        install(.notRegistered)
+        let world = World()
+        world.access = false
+        world.someAppsOnly = true
+        let pane = try makePane(world)
+        XCTAssertEqual(pane.accessibilityRow.title, "System & App Protection Override")
+        XCTAssertFalse(pane.hasAccess)
+        XCTAssertEqual(pane.runStatus.action, .allowAccess)
+        XCTAssertEqual(pane.statusRow.title, "Scrollio needs System & App Protection Override")
+        XCTAssertEqual(
+            pane.accessibilityRow.explanation,
+            "Not allowed for all apps. Scrollio needs full access: remove it with − and add it again with +, "
+                + "clicking Override System Protections, not Choose Apps."
+        )
+        // Allowed for all apps: the row's usual words.
+        world.access = true
+        world.someAppsOnly = false
+        pane.refreshAccessState()
+        XCTAssertEqual(pane.accessibilityRow.explanation, "Lets Scrollio read the mouse and keyboard to smooth scrolling and run your buttons.")
+    }
+
+    func testTheLineUnderThePermissionsRow() {
+        typealias Pane = PreferencesGeneralViewController
+        XCTAssertEqual(Pane.accessHintKey(hasAccess: true, someAppsOnly: false), "general-accessibility-hint")
+        XCTAssertEqual(Pane.accessHintKey(hasAccess: false, someAppsOnly: false), "general-accessibility-hint-not-allowed")
+        XCTAssertEqual(Pane.accessHintKey(hasAccess: false, someAppsOnly: true), "general-accessibility-hint-some-apps")
     }
 
     /// Without access the row says "Not allowed." with its orange sign; the way to System

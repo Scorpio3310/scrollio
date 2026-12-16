@@ -69,6 +69,9 @@ final class AppRunController {
         var stopCores: () -> Void
         var showWelcomeGuide: () -> Void
         var showAccessLostToast: () -> Void
+        /// macOS 27.3 and later: the access is there for some apps only ("Choose Apps"),
+        /// which counts as missing (`AccessibilityAccess`). Only the log says it.
+        var accessIsForSomeAppsOnly: () -> Bool = { false }
         /// The time, for a pause that ends by itself. A test hands in its own clock.
         var now: () -> Date = { Date() }
 
@@ -142,8 +145,9 @@ final class AppRunController {
                 stopCores: cores.stop,
                 showWelcomeGuide: { IntroductionWindowController.showAutomatically() },
                 showAccessLostToast: {
-                    Toast.show(NSLocalizedString("toast-accessibility-lost", comment: ""), style: .warning, duration: 5.0)
-                }
+                    Toast.show(AccessText.localized("toast-accessibility-lost"), style: .warning, duration: 5.0)
+                },
+                accessIsForSomeAppsOnly: { Utils.accessibilityAccess() == .someApps }
             )
         }()
     }
@@ -259,7 +263,7 @@ final class AppRunController {
         } else {
             // Not in the Accessibility list (or switched off there): the Welcome Guide
             // explains it, and the timer starts the cores once the access is there.
-            AppSystemLog.note("Not starting (\(trigger.rawValue)): Accessibility access is missing; "
+            AppSystemLog.note("Not starting (\(trigger.rawValue)): \(missingAccessWords()); "
                 + "checking again every \(Int(Self.launchRecoveryInterval)) s")
             isRetryingStart = false
             if showingWelcomeGuide {
@@ -293,11 +297,20 @@ final class AppRunController {
         start(.userBack, showingWelcomeGuide: false)
     }
 
+    /// Why the cores do not start, for the log.
+    private func missingAccessWords() -> String {
+        guard environment.accessIsForSomeAppsOnly() else { return "Accessibility access is missing" }
+        return "Accessibility access is there for some apps only (\"Choose Apps\"), and Scrollio needs all apps"
+    }
+
     /// An event tap found the access gone. Several taps may report it at once: only the
     /// first one while the cores run does anything.
     func accessWasLost() {
         guard coresActive else { return }
-        AppSystemLog.problem("Accessibility access was turned off while Scrollio ran: stopped the event taps "
+        let how = environment.accessIsForSomeAppsOnly()
+            ? "Accessibility access became one for some apps only (\"Choose Apps\") while Scrollio ran"
+            : "Accessibility access was turned off while Scrollio ran"
+        AppSystemLog.problem("\(how): stopped the event taps "
             + "and the Logitech sessions; checking for the access every \(Int(Self.lostRecoveryInterval)) s")
         stopCores()
         environment.showAccessLostToast()

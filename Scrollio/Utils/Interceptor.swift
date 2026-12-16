@@ -24,7 +24,8 @@ struct EventTapSystem {
         },
         enable: { tap, enable in CGEvent.tapEnable(tap: tap, enable: enable) },
         isEnabled: { tap in CGEvent.tapIsEnabled(tap: tap) },
-        isTrusted: { AXIsProcessTrusted() }
+        // The access for all apps: on macOS 27.3 one for some apps only is lost access too.
+        isTrusted: { Utils.isHadAccessibilityPermissions() }
     )
 }
 

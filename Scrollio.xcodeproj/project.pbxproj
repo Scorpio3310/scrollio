@@ -16,6 +16,7 @@
 		7A5C0DE0000000000000A202 /* ScrollioTests/PreferencesApplicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C0DE0000000000000A201 /* ScrollioTests/PreferencesApplicationTests.swift */; };
 		7A5C0DE0000000000000A302 /* ScrollioTests/PreferencesGeneralTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C0DE0000000000000A301 /* ScrollioTests/PreferencesGeneralTests.swift */; };
 		7A5C0DE0000000000000A402 /* ScrollioTests/StatusMenuTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A5C0DE0000000000000A401 /* ScrollioTests/StatusMenuTests.swift */; };
+		AC0E55A0000000000000A002 /* ScrollioTests/AccessibilityAccessTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC0E55A0000000000000A001 /* ScrollioTests/AccessibilityAccessTests.swift */; };
 		5C0E5C2A0000000000000102 /* ScrollioTests/PreferencesScrollingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0E5C2A0000000000000101 /* ScrollioTests/PreferencesScrollingTests.swift */; };
 		5C0E5C2A0000000000000202 /* ScrollioTests/ScrollSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C0E5C2A0000000000000201 /* ScrollioTests/ScrollSettingsTests.swift */; };
 		5C9EF1E70000000000000102 /* ScrollioTests/ScrollPreviewMotionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C9EF1E70000000000000101 /* ScrollioTests/ScrollPreviewMotionTests.swift */; };
@@ -158,6 +159,7 @@
 		7A5C0DE0000000000000A201 /* ScrollioTests/PreferencesApplicationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/PreferencesApplicationTests.swift; sourceTree = SOURCE_ROOT; };
 		7A5C0DE0000000000000A301 /* ScrollioTests/PreferencesGeneralTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/PreferencesGeneralTests.swift; sourceTree = SOURCE_ROOT; };
 		7A5C0DE0000000000000A401 /* ScrollioTests/StatusMenuTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/StatusMenuTests.swift; sourceTree = SOURCE_ROOT; };
+		AC0E55A0000000000000A001 /* ScrollioTests/AccessibilityAccessTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/AccessibilityAccessTests.swift; sourceTree = SOURCE_ROOT; };
 		5C0E5C2A0000000000000101 /* ScrollioTests/PreferencesScrollingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/PreferencesScrollingTests.swift; sourceTree = SOURCE_ROOT; };
 		5C0E5C2A0000000000000201 /* ScrollioTests/ScrollSettingsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ScrollSettingsTests.swift; sourceTree = SOURCE_ROOT; };
 		5C9EF1E70000000000000101 /* ScrollioTests/ScrollPreviewMotionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ScrollPreviewMotionTests.swift; sourceTree = SOURCE_ROOT; };
@@ -335,6 +337,7 @@
 				7A5C0DE0000000000000A201 /* ScrollioTests/PreferencesApplicationTests.swift */,
 				7A5C0DE0000000000000A301 /* ScrollioTests/PreferencesGeneralTests.swift */,
 				7A5C0DE0000000000000A401 /* ScrollioTests/StatusMenuTests.swift */,
+				AC0E55A0000000000000A001 /* ScrollioTests/AccessibilityAccessTests.swift */,
 				5C0E5C2A0000000000000101 /* ScrollioTests/PreferencesScrollingTests.swift */,
 				5C0E5C2A0000000000000201 /* ScrollioTests/ScrollSettingsTests.swift */,
 				5C9EF1E70000000000000101 /* ScrollioTests/ScrollPreviewMotionTests.swift */,
@@ -610,6 +613,7 @@
 				7A5C0DE0000000000000A202 /* ScrollioTests/PreferencesApplicationTests.swift in Sources */,
 				7A5C0DE0000000000000A302 /* ScrollioTests/PreferencesGeneralTests.swift in Sources */,
 				7A5C0DE0000000000000A402 /* ScrollioTests/StatusMenuTests.swift in Sources */,
+				AC0E55A0000000000000A002 /* ScrollioTests/AccessibilityAccessTests.swift in Sources */,
 				5C0E5C2A0000000000000102 /* ScrollioTests/PreferencesScrollingTests.swift in Sources */,
 				5C0E5C2A0000000000000202 /* ScrollioTests/ScrollSettingsTests.swift in Sources */,
 				5C9EF1E70000000000000102 /* ScrollioTests/ScrollPreviewMotionTests.swift in Sources */,

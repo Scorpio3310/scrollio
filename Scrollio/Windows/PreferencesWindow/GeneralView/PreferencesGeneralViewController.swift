@@ -64,8 +64,11 @@ class PreferencesGeneralViewController: NSViewController {
 
     // MARK: - Seams (tests and renders replace them: no permission read, no window, no menu bar change)
 
-    /// Whether macOS lets Scrollio use the Accessibility API right now.
+    /// Whether macOS lets Scrollio use the Accessibility API right now, for all apps.
     var isAccessGranted: () -> Bool = { Utils.isHadAccessibilityPermissions() }
+    /// macOS 27.3 and later: allowed for some apps only ("Choose Apps"), which counts as not
+    /// allowed; the row's line says what to change.
+    var isAccessForSomeAppsOnly: () -> Bool = { Utils.accessibilityAccess() == .someApps }
     /// System Settings › Privacy & Security › Accessibility.
     var openAccessibilitySettings: () -> Void = IntroductionViewController.openAccessibilityPane
     /// The stored "hide the menu bar icon" (`hideStatusItem`); the switch shows its opposite.
@@ -240,7 +243,7 @@ class PreferencesGeneralViewController: NSViewController {
     // MARK: - Building
 
     private func text(_ key: String) -> String {
-        return NSLocalizedString(key, comment: "")
+        return AccessText.localized(key)
     }
 
     override func loadView() {
@@ -940,11 +943,17 @@ class PreferencesGeneralViewController: NSViewController {
         // Without access the words are in the row's line, and the sign stands alone.
         accessibilityStatusLabel.isHidden = !hasAccess
         syncAccessButton()
-        let explanation = text(hasAccess ? "general-accessibility-hint" : "general-accessibility-hint-not-allowed")
+        let explanation = text(Self.accessHintKey(hasAccess: hasAccess, someAppsOnly: !hasAccess && isAccessForSomeAppsOnly()))
         if accessibilityRow.explanation != explanation {
             accessibilityRow.explanation = explanation
         }
         PreferencesForm.fitToContent(self)
+    }
+
+    /// The line under the permission's row. Pure.
+    static func accessHintKey(hasAccess: Bool, someAppsOnly: Bool) -> String {
+        if hasAccess { return "general-accessibility-hint" }
+        return someAppsOnly ? "general-accessibility-hint-some-apps" : "general-accessibility-hint-not-allowed"
     }
 
     /// One "Open System Settings" on General: while the row under the card offers it (the

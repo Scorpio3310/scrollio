@@ -95,8 +95,10 @@ enum WelcomeGuideLayout {
 /// The type of the guide: one title size, one text size, the small print of the panes.
 enum WelcomeGuideText {
 
+    /// The string of `key`; one that names the permission in the words of the macOS in use
+    /// (`AccessText`).
     static func localized(_ key: String) -> String {
-        return NSLocalizedString(key, comment: "")
+        return AccessText.localized(key)
     }
 
     /// Semibold, as every heading of the Settings window.

@@ -8,6 +8,28 @@ smooth the scrolling, run the actions of buttons, keys and gestures, and send th
 presses those actions make. Without it, no scroll, button or key event is changed. The
 Welcome Guide leads you to the switch.
 
+### macOS 27.3 and later
+
+macOS 27.3 lists this permission as **System & App Protection Override** (System Settings
+› Privacy & Security › System & App Protection Override), and the Welcome Guide, the menu
+and General call it so there. The list has no switches: click + below it, choose Scrollio
+and click **Override System Protections**. macOS then shows what such an app can do and
+says "Your Mac will not be able to protect your data from Scrollio"; click OK on each
+line, then "Allow System & App Protection Override", and enter your password. That is
+how macOS 27.3 words this permission for every app that holds it; Scrollio uses it for
+what this page describes and nothing else.
+
+- **"Choose Apps" is not enough.** Allowed for some apps only, Scrollio would see the
+  wheel in those apps alone, no button press, and macOS would not let it send any event,
+  so nothing would be smoothed. Scrollio counts it as not allowed: the Welcome Guide and
+  General say "Not allowed for all apps", and Scrollio does not start. To change it,
+  select Scrollio in the list, remove it with −, and add it again with +, clicking
+  Override System Protections, not Choose Apps.
+- **The menu bar shows it.** While Scrollio runs, macOS shows an icon in the menu bar
+  whose list says "Scrollio — Accessing keyboard and mouse". No app can hide it. The ⓘ
+  next to Scrollio in the list has a "Live Activity" switch (it asks for your password):
+  off, macOS no longer highlights the icon with a count, but the icon and its list stay.
+
 With "Trackpad-style scrolling (Experimental)" on, the same permission is used for one more
 thing, and only for a wheel scroll in an app that gets the one-touch form: an app that is
 not known to be built on Chromium or on Firefox's engine, is not Safari or DuckDuckGo, and

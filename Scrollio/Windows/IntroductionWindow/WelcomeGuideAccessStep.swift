@@ -37,6 +37,9 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         var stepFollows = false
         /// "Open Accessibility Settings" was used in this run.
         var settingsOpened = false
+        /// macOS 27.3 and later: the access is there for some apps only ("Choose Apps"),
+        /// and Scrollio needs all apps.
+        var someAppsOnly = false
     }
 
     init(target: AnyObject, helpAction: Selector) {
@@ -94,6 +97,11 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
     static func statusTexts(for state: WelcomeGuideAccessState, context: Context) -> (title: String, detail: String) {
         let allowed = WelcomeGuideText.localized("general-accessibility-allowed")
         switch state {
+        case .missing where context.someAppsOnly:
+            return (
+                WelcomeGuideText.localized("intro-access-todo-some-apps"),
+                WelcomeGuideText.localized("intro-access-todo-detail-some-apps")
+            )
         case .missing where !context.settingsOpened:
             return (WelcomeGuideText.localized("intro-access-todo"), WelcomeGuideText.localized("intro-access-todo-detail"))
         case .missing:
@@ -255,8 +263,24 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
 
 /// The drawn Accessibility list of System Settings: schematic, in the guide's own colours,
 /// so it reads right on every macOS without copying one. Scrollio's row sits between two
-/// faint rows; a pointer glides to its switch and turns it on.
+/// faint rows; a pointer glides to its switch and turns it on. On macOS 27.3 and later the
+/// list (System & App Protection Override) has no switches: the pointer clicks + under it
+/// and Scrollio's row comes, with the red sign of an app that may control everything.
 final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
+
+    /// How the list looks.
+    enum Style: Equatable {
+        /// Up to macOS 27.2: Privacy & Security › Accessibility, a switch beside each app.
+        case switches
+        /// macOS 27.3 and later: System & App Protection Override, apps added with +.
+        case overrideList
+
+        static var current: Style {
+            return AccessText.overrideList ? .overrideList : .switches
+        }
+    }
+
+    let style: Style
 
     static let loopLength: TimeInterval = 4.2
     static let windowRect = NSRect(x: 66, y: 18, width: 420, height: 200)
@@ -285,12 +309,29 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
 
     /// Where the pointer's tip ends: on Scrollio's switch.
     static var pointerTarget: NSPoint {
-        let target = switchRect(inRow: 1)
-        return NSPoint(x: target.midX + 2, y: target.midY + 2)
+        return pointerTarget(.switches)
+    }
+
+    /// The + under the list (its middle).
+    static var plusCenter: NSPoint {
+        let list = listRect
+        return NSPoint(x: list.minX + 9, y: list.maxY + 12)
+    }
+
+    /// Where the pointer's tip ends: on Scrollio's switch, or on the + under the list.
+    static func pointerTarget(_ style: Style) -> NSPoint {
+        switch style {
+        case .switches:
+            let target = switchRect(inRow: 1)
+            return NSPoint(x: target.midX + 2, y: target.midY + 2)
+        case .overrideList:
+            return NSPoint(x: plusCenter.x + 1, y: plusCenter.y + 1)
+        }
     }
 
     struct Frame: Equatable {
-        /// 0 off ... 1 on (the knob's way).
+        /// 0 off ... 1 on (the knob's way). In the list of macOS 27.3: how far Scrollio's
+        /// row has come in.
         var switchOn: CGFloat = 0
         var switchAlpha: CGFloat = 1
         var pointer: NSPoint = WelcomeGuideAccessPicture.pointerStart
@@ -311,11 +352,17 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
 
     private(set) var shownFrame = Frame()
 
-    override init(frame frameRect: NSRect) {
+    init(frame frameRect: NSRect, style: Style) {
+        self.style = style
         super.init(frame: frameRect)
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
         setAccessibilityLabel(WelcomeGuideText.localized("intro-access-picture"))
+    }
+
+    /// The list of the macOS in use.
+    override convenience init(frame frameRect: NSRect) {
+        self.init(frame: frameRect, style: .current)
     }
 
     required init?(coder: NSCoder) {
@@ -327,8 +374,10 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
     }
 
     /// The moment `time` seconds into the loop: the pointer glides in from 0.5 s, clicks at
-    /// 1.3 s, the switch turns on at 1.4 s, everything fades at 3.4-3.95 s.
-    static func frame(at time: TimeInterval) -> Frame {
+    /// 1.3 s, the switch turns on (Scrollio's row comes) at 1.4 s, everything fades at
+    /// 3.4-3.95 s.
+    static func frame(at time: TimeInterval, style: Style = .switches) -> Frame {
+        let pointerTarget = Self.pointerTarget(style)
         var loop = time.isFinite ? time.truncatingRemainder(dividingBy: loopLength) : 0
         if loop < 0 { loop += loopLength }
         let glide = CGFloat(easeOut((loop - 0.5) / 0.8))
@@ -349,7 +398,7 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
     }
 
     override func show(time: TimeInterval) {
-        apply(isAllowed ? Frame(switchOn: 1) : Self.frame(at: time))
+        apply(isAllowed ? Frame(switchOn: 1) : Self.frame(at: time, style: style))
     }
 
     override func showStill() {
@@ -427,7 +476,10 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
         }
 
         drawPlaceholderRow(0, nameWidth: 74, on: true, tint: NSColor(srgbRed: 0.56, green: 0.6, blue: 0.68, alpha: 1))
-        drawScrollioRow(frame)
+        switch style {
+        case .switches: drawScrollioRow(frame)
+        case .overrideList: drawScrollioOverrideRow(frame)
+        }
         drawPlaceholderRow(2, nameWidth: 96, on: false, tint: NSColor(srgbRed: 0.5, green: 0.64, blue: 0.56, alpha: 1))
 
         // + and − under the list.
@@ -443,6 +495,14 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
         signs.lineCapStyle = .round
         WelcomeGuidePalette.faint.setStroke()
         signs.stroke()
+        if style == .overrideList, frame.ring {
+            let plus = Self.plusCenter
+            let ring = NSBezierPath(ovalIn: NSRect(x: plus.x - 11, y: plus.y - 11, width: 22, height: 22))
+            ring.lineWidth = 1.5
+            ring.setLineDash([4, 3], count: 2, phase: 0)
+            NSColor.controlAccentColor.setStroke()
+            ring.stroke()
+        }
 
         if frame.pointerAlpha > 0 {
             drawPointer(at: frame.pointer, scale: frame.pointerScale, alpha: frame.pointerAlpha)
@@ -467,8 +527,57 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
         tint.setFill()
         NSBezierPath(roundedRect: icon, xRadius: 5, yRadius: 5).fill()
         WelcomeGuidePalette.faint.setFill()
-        capsule(NSRect(x: icon.maxX + 10, y: row.midY - 3.5, width: nameWidth, height: 7)).fill()
-        drawSwitch(in: Self.switchRect(inRow: index), on: on ? 1 : 0)
+        switch style {
+        case .switches:
+            capsule(NSRect(x: icon.maxX + 10, y: row.midY - 3.5, width: nameWidth, height: 7)).fill()
+            drawSwitch(in: Self.switchRect(inRow: index), on: on ? 1 : 0)
+        case .overrideList:
+            // A name and the line under it; an ⓘ where the switch was.
+            capsule(NSRect(x: icon.maxX + 10, y: row.midY - 7, width: nameWidth, height: 6)).fill()
+            capsule(NSRect(x: icon.maxX + 10, y: row.midY + 2, width: nameWidth * 0.7, height: 4)).fill()
+            drawInfoSign(inRow: index)
+        }
+        NSGraphicsContext.restoreGraphicsState()
+    }
+
+    /// The ⓘ at the end of a row of the list of macOS 27.3.
+    private func drawInfoSign(inRow index: Int) {
+        let row = Self.rowRect(index)
+        let circle = NSRect(x: row.maxX - 12 - 14, y: (row.midY - 7).rounded(), width: 14, height: 14)
+        let ring = NSBezierPath(ovalIn: circle.insetBy(dx: 0.5, dy: 0.5))
+        ring.lineWidth = 1
+        WelcomeGuidePalette.faint.setStroke()
+        ring.stroke()
+        WelcomeGuidePalette.faint.setFill()
+        NSRect(x: circle.midX - 0.75, y: circle.midY - 1, width: 1.5, height: 4.5).fill()
+        NSBezierPath(ovalIn: NSRect(x: circle.midX - 1, y: circle.midY - 4, width: 2, height: 2)).fill()
+    }
+
+    /// Scrollio's row in the list of macOS 27.3: it comes when + was clicked, with the red
+    /// sign and a line under its name (in System Settings: "Control your entire Mac and
+    /// all apps").
+    private func drawScrollioOverrideRow(_ frame: Frame) {
+        let shown = frame.switchOn * frame.switchAlpha
+        guard shown > 0 else { return }
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current?.cgContext.setAlpha(shown)
+        let row = Self.rowRect(1)
+        let icon = iconRect(inRow: 1)
+        NSImage(named: NSImage.applicationIconName)?.draw(
+            in: icon, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
+        )
+        let name = NSAttributedString(string: WelcomeGuideText.localized("about-app-name"), attributes: [
+            .font: NSFont.systemFont(ofSize: 12),
+            .foregroundColor: NSColor.labelColor,
+        ])
+        let size = name.size()
+        name.draw(at: NSPoint(x: icon.maxX + 10, y: row.midY - size.height + 1))
+        let sign = NSRect(x: icon.maxX + 10, y: row.midY + 3, width: 7, height: 7)
+        NSColor.systemRed.setFill()
+        NSBezierPath(ovalIn: sign).fill()
+        WelcomeGuidePalette.faint.setFill()
+        capsule(NSRect(x: sign.maxX + 4, y: sign.midY - 2, width: 120, height: 4)).fill()
+        drawInfoSign(inRow: 1)
         NSGraphicsContext.restoreGraphicsState()
     }
 

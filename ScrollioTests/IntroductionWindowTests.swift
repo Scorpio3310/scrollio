@@ -58,6 +58,8 @@ private final class GuideWorld {
     var broughtToFront = 0
     var announcements: [String] = []
     var presentedHelp: [NSPopover] = []
+    /// macOS 27.3: allowed for some apps only ("Choose Apps").
+    var someAppsOnly = false
 
     /// The guide's stored value, in a store of this world's own (a temporary folder that
     /// goes with the world).
@@ -69,6 +71,7 @@ private final class GuideWorld {
         defaults.set(finished ? WelcomeGuideProgress.currentVersion : WelcomeGuideProgress.notFinished, forKey: WelcomeGuideProgress.key)
         let controller = IntroductionViewController()
         controller.isAccessGranted = { self.accessGranted }
+        controller.isAccessForSomeAppsOnly = { self.someAppsOnly }
         controller.runState = { self.run }
         controller.requestAccess = { self.requests += 1 }
         controller.openAccessibilitySettings = { self.settingsOpened += 1 }
@@ -402,6 +405,61 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertTrue(isShown(controller.helpButton))
         XCTAssertEqual(controller.helpButton.title, "Having trouble?")
         XCTAssertFalse(shownTexts(in: controller.view).contains("Skip"), "no way around the permission")
+    }
+
+    /// macOS 27.3 lists the permission as "System & App Protection Override", without
+    /// switches: an app is added with + and "Override System Protections". The step says so,
+    /// and its picture clicks + instead of a switch.
+    func testOnMacOS27Point3TheStepNamesTheOverrideAndItsSteps() {
+        let saved = AccessText.overrideList
+        AccessText.overrideList = true
+        addTeardownBlock { AccessText.overrideList = saved }
+        let controller = makeAccessController()
+        let step = controller.accessStep
+        XCTAssertEqual(step.titleLabel.stringValue, "Allow System & App Protection Override")
+        XCTAssertTrue(step.textLabel.stringValue.contains("can't protect your data"), step.textLabel.stringValue)
+        XCTAssertEqual(step.statusBox.titleLabel.stringValue, "Not allowed yet")
+        XCTAssertEqual(
+            step.statusBox.detailLabel.stringValue,
+            "Click Open System Settings. Click + below the list, choose Scrollio and click Override System Protections, "
+                + "not Choose Apps."
+        )
+        XCTAssertEqual(controller.primaryButton.title, "Open System Settings")
+        XCTAssertEqual(step.artwork.style, .overrideList)
+        XCTAssertEqual(
+            step.artwork.accessibilityLabel(),
+            "System Settings, System & App Protection Override: Scrollio is added with the + button below the list."
+        )
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Waiting for Scrollio to be allowed…")
+        XCTAssertTrue(controller.accessStep.statusBox.detailLabel.stringValue.contains("enter your password"))
+    }
+
+    /// macOS 27.3: Scrollio added with "Choose Apps" may control the apps chosen for it only.
+    /// `AXIsProcessTrusted` says yes, yet nothing would be smoothed: the guide did skip the
+    /// step and say "Scrollio is ready". It is not allowed; the line says what to change, and
+    /// no grant is reported until all apps are allowed.
+    func testAnAccessForSomeAppsOnlyIsNotEnoughAndTheLineSaysWhatToChange() {
+        world.runAfterGrant = .running
+        let controller = makeAccessController()
+        world.someAppsOnly = true
+        controller.accessibilityPermissionsChecker(nil)
+        XCTAssertEqual(controller.accessState, .missing)
+        XCTAssertEqual(world.grantsReported, 0)
+        let status = controller.accessStep.statusBox!
+        XCTAssertEqual(status.titleLabel.stringValue, "Not allowed for all apps")
+        XCTAssertEqual(
+            status.detailLabel.stringValue,
+            "Scrollio needs full access, to all apps. Select Scrollio in the list and remove it with −. "
+                + "Then add it again with + and click Override System Protections, not Choose Apps."
+        )
+        XCTAssertEqual(controller.currentStep, .access)
+
+        world.someAppsOnly = false
+        world.accessGranted = true
+        controller.accessibilityPermissionsChecker(nil)
+        XCTAssertEqual(world.grantsReported, 1)
+        XCTAssertEqual(controller.accessState, .running)
     }
 
     func testOpenAccessibilitySettingsAsksMacOSAndOpensThePane() {
@@ -2778,6 +2836,33 @@ final class WelcomeGuideRenderTests: XCTestCase {
             view.setFrameOrigin(.zero)
             view.layoutSubtreeIfNeeded()
             try write(outer, appearance: appearance, to: directory.appendingPathComponent("guide-2-access-help-\(suffix).png"))
+        }
+        // macOS 27.3: System & App Protection Override and its steps, Scrollio allowed for
+        // some apps only, and the longest line in the window of a short screen.
+        let savedList = AccessText.overrideList
+        AccessText.overrideList = true
+        defer { AccessText.overrideList = savedList }
+        try render("guide-2-access-override-todo") { controller, _ in
+            self.toStep(.access, in: controller)
+            controller.accessStep.artwork.show(time: 1.1)
+        }
+        try render("guide-2-access-override-waiting") { controller, _ in
+            self.toStep(.access, in: controller)
+            controller.primaryButtonClicked(nil)
+            controller.accessStep.artwork.show(time: 2.2)
+        }
+        try render("guide-2-access-override-some-apps") { controller, world in
+            self.toStep(.access, in: controller)
+            world.someAppsOnly = true
+            controller.accessibilityPermissionsChecker(nil)
+            controller.accessStep.artwork.show(time: 1.1)
+        }
+        WelcomeGuideLayout.metrics = .tight
+        defer { WelcomeGuideLayout.metrics = .roomy }
+        try render("guide-2-access-override-waiting-tight") { controller, _ in
+            self.toStep(.access, in: controller)
+            controller.primaryButtonClicked(nil)
+            controller.accessStep.artwork.show(time: 2.2)
         }
     }
 

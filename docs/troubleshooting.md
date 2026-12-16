@@ -5,8 +5,9 @@
 1. Quit Scrollio: "Quit Scrollio" in its menu bar menu, or ⌘Q while its Settings window is
    in front. Quitting gives a Logitech mouse its buttons back.
 2. Move Scrollio from the Applications folder to the Trash.
-3. In System Settings › Privacy & Security › Accessibility, select Scrollio and remove it
-   with the minus button. In System Settings › General › Login Items, remove Scrollio if
+3. In System Settings › Privacy & Security › Accessibility (on macOS 27.3 and later: ›
+   System & App Protection Override), select Scrollio and remove it with the minus
+   button. In System Settings › General › Login Items, remove Scrollio if
    it is listed.
 4. Delete its settings:
 

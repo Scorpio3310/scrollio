@@ -47,8 +47,11 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
 
     // MARK: - Seams (tests replace them: no prompt, no other app, no window on screen)
 
-    /// Whether macOS lets Scrollio use the Accessibility API right now.
+    /// Whether macOS lets Scrollio use the Accessibility API right now, for all apps.
     var isAccessGranted: () -> Bool = { Utils.isHadAccessibilityPermissions() }
+    /// macOS 27.3 and later: Scrollio is allowed for some apps only ("Choose Apps"), which
+    /// counts as not allowed; the status line says what to change.
+    var isAccessForSomeAppsOnly: () -> Bool = { Utils.accessibilityAccess() == .someApps }
     /// Asks macOS for the permission. It adds Scrollio to the Accessibility list and,
     /// when macOS decides to, shows the system prompt. Inert under XCTest.
     var requestAccess: () -> Void = {
@@ -131,6 +134,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     private(set) var steps: [WelcomeGuideStep] = []
     private(set) var index = 0
     private(set) var accessState: WelcomeGuideAccessState = .missing
+    /// The access is there for some apps only (macOS 27.3): what the status line last said.
+    private(set) var accessIsForSomeAppsOnly = false
     private(set) var isHelpShown = false
     /// "Open Accessibility Settings" was used; the help opens by itself once when the user
     /// comes back and the access is still missing.
@@ -193,7 +198,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         return WelcomeGuideAccessStep.Context(
             menuBarIconHidden: isMenuBarIconHidden(),
             stepFollows: index.map { $0 < steps.count - 1 } ?? false,
-            settingsOpened: didOpenSettings
+            settingsOpened: didOpenSettings,
+            someAppsOnly: accessIsForSomeAppsOnly
         )
     }
 
@@ -547,7 +553,11 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             accessWasGranted()
         }
         let found = WelcomeGuideAccessState(granted: granted, run: runState())
-        guard found != accessState else { return found }
+        // Allowed for some apps only, or no longer: the state stays "missing", the line changes.
+        let someAppsOnly = !granted && isAccessForSomeAppsOnly()
+        let someAppsChanged = someAppsOnly != accessIsForSomeAppsOnly
+        accessIsForSomeAppsOnly = someAppsOnly
+        guard found != accessState || someAppsChanged else { return found }
         accessState = found
         if found.isGranted {
             setHelpShown(false)

@@ -129,8 +129,11 @@ by anyone else, is not an official build.
    not from the disk image: opened from the image, Scrollio asks to be moved first.
 2. macOS asks once whether to open an app that was downloaded from the internet.
 3. The Welcome Guide opens. "Open Accessibility Settings" takes you to System Settings ›
-   Privacy & Security › Accessibility: turn on Scrollio in the list. Until you do,
-   Scrollio changes no scroll, button or key event.
+   Privacy & Security › Accessibility: turn on Scrollio in the list. On macOS 27.3 and
+   later the list is called System & App Protection Override: click + below it, choose
+   Scrollio and click "Override System Protections" (not "Choose Apps"), confirm macOS's
+   warnings and enter your password. Until you do, Scrollio changes no scroll, button or
+   key event.
 4. Choose how scrolling feels, and whether Scrollio opens at login. It then runs in the
    menu bar; click its icon for Settings, Pause and Quit.
 
@@ -183,8 +186,11 @@ of scrolling and the menu bar icon. The details are in `docs/`:
 
 ## 🔐 Permissions and privacy, in short
 
-- Scrollio needs **Accessibility** access: without it macOS lets no app read or change
-  what a mouse does. It asks for nothing else.
+- Scrollio needs **Accessibility** access (on macOS 27.3 and later: **System & App
+  Protection Override**, for all apps): without it macOS lets no app read or change what
+  a mouse does. It asks for nothing else. macOS 27.3 warns that it can't protect your data
+  from an app allowed this way, and shows in the menu bar that Scrollio is accessing the
+  keyboard and mouse: [what that means](docs/privacy.md#macos-273-and-later).
 - **No tracking**: no analytics, no crash reporter, no account. The only network request
   is the update check of a released copy, once a day if you allow it; it sends none of
   your settings or data.

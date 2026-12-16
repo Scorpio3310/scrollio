@@ -645,6 +645,16 @@ only when you move those controls.
   Scrollio and open it again); "Smooth scrolling is off: no display frames" with the
   pause items (three display links in a row sent no frame; the wheel goes through
   unsmoothed; quit and reopen Scrollio. The first frame ends it).
+- On macOS 27.3 and later the menu, General and the Welcome Guide name the permission as
+  macOS does there, System & App Protection Override ("Scrollio needs System & App
+  Protection Override" with "Allow System & App Protection Override…"; "Open System
+  Settings…" for "can't send events to apps", whose line then says to quit and reopen
+  Scrollio first), and give its steps: + below the list, Override System Protections,
+  the warnings, the password. Scrollio allowed with "Choose Apps", for some apps only,
+  counts as not allowed (it would see the wheel in those apps alone and could send no
+  event): the Welcome Guide and General say "Not allowed for all apps" and how to
+  allow all apps, and the `app` log says why Scrollio does not start. A change from all
+  apps to some stops Scrollio as a removal does.
 - The icon is dimmed in the same five cases; its tooltip says which.
 - General says the same under its card, always: "Scrollio is on" with "Pause" (until
   you resume), or the

@@ -337,7 +337,7 @@ class KeyRecorder: NSObject {
         } else {
             popover.showNotice(
                 at: sourceView,
-                title: NSLocalizedString("status-menu-title-needs-access", comment: ""),
+                title: AccessText.localized("status-menu-title-needs-access"),
                 detail: NSLocalizedString("key-recorder-needs-access-hint", comment: "")
             )
         }

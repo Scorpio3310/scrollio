@@ -8,6 +8,27 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Ready for macOS 27.3:** Scrollio names its permission the way macOS 27.3 does and no
+longer looks ready when it is allowed for some apps only.
+
+### New
+
+- **macOS 27.3's words and steps**: the Welcome Guide, the menu and General call the
+  permission "System & App Protection Override", as macOS 27.3 does, and lead through
+  it: + below the list, Override System Protections (not Choose Apps), the warnings,
+  your password.
+
+### Fixed
+
+- **"Choose Apps" no longer looks like a working Scrollio** on macOS 27.3. Allowed for
+  some apps only, Scrollio smoothed nothing and its buttons did nothing, while the
+  Welcome Guide said it was ready. It now says "Not allowed for all apps" and how to
+  give it full access, and starts as soon as you do.
+- **Smooth from the moment all apps are allowed**: after starting with some apps only,
+  Scrollio could stay unsmoothed until it was opened again.
+
 ## 1.1.3
 
 **The opposite move closes what is open:** with Mission Control, Show Desktop or Apps
