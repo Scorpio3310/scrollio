@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.1.4
 
 **Ready for macOS 27.3:** Scrollio names its permission the way macOS 27.3 does and no
 longer looks ready when it is allowed for some apps only.
