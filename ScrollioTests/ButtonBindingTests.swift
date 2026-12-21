@@ -626,7 +626,7 @@ final class ButtonBindingTests: XCTestCase {
         let scrollItems = menu.items[scrollIndex].submenu?.items.compactMap {
             ($0.representedObject as? SystemShortcut.Shortcut)?.identifier
         }
-        XCTAssertEqual(scrollItems, ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock"])
+        XCTAssertEqual(scrollItems, ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock", "scrollDrag", "scrollAuto"])
     }
 
     func testBuildShortcutMenu_includesOpenTargetEntryAboveCustom() {
@@ -776,7 +776,7 @@ final class ButtonBindingTests: XCTestCase {
             "missionControl", "appExpose", "showDesktop", "moveSpaceLeft", "moveSpaceRight",
         ])
         XCTAssertEqual(try identifiers(in: "System"), [
-            "spotlight", "dictation", "characterViewer", "doNotDisturb", "escapeKey",
+            "spotlight", "dictation", "characterViewer", "doNotDisturb", "notificationCenter", "controlCenter", "escapeKey",
             "forceQuit", "lockScreen", "logout",
         ], "\"Shut Down…\" is no longer offered: it sent Control-Z")
         XCTAssertFalse(SystemShortcut.shortcutsByCategory.flatMap(\.shortcuts).contains { $0.identifier == "mouseGestureNavigation" })
@@ -818,6 +818,8 @@ final class ButtonBindingTests: XCTestCase {
             ($0.representedObject as? SystemShortcut.Shortcut)?.identifier == gestureIdentifier
         })
         let openIndex = try XCTUnwrap(menu.items.firstIndex { ($0.representedObject as? String) == "__open__" })
+        let addressIndex = try XCTUnwrap(menu.items.firstIndex { ($0.representedObject as? String) == "__openAddress__" })
+        let runIndex = try XCTUnwrap(menu.items.firstIndex { ($0.representedObject as? String) == "__runShortcut__" })
         let customIndex = try XCTUnwrap(menu.items.firstIndex { ($0.representedObject as? String) == "__custom__" })
 
         let ringIndex = try XCTUnwrap(menu.items.firstIndex {
@@ -825,11 +827,13 @@ final class ButtonBindingTests: XCTestCase {
         })
 
         // One group after the last separator: Gesture Navigation, the Shortcut Ring, Open…,
-        // Custom….
+        // Open Web Address…, Run Shortcut, Custom….
         XCTAssertTrue(menu.items[gestureIndex - 1].isSeparatorItem)
         XCTAssertEqual(ringIndex, gestureIndex + 1)
         XCTAssertEqual(openIndex, gestureIndex + 2)
-        XCTAssertEqual(customIndex, gestureIndex + 3)
+        XCTAssertEqual(addressIndex, gestureIndex + 3)
+        XCTAssertEqual(runIndex, gestureIndex + 4)
+        XCTAssertEqual(customIndex, gestureIndex + 5)
         XCTAssertEqual(customIndex, menu.items.count - 1)
 
         let gestureItem = menu.items[gestureIndex]

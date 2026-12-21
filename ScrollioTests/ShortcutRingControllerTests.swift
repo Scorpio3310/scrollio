@@ -86,6 +86,10 @@ final class RingHarness {
     private(set) var placesLookedUp = 0
     /// The apps whose mark was made (`makeAppMark`), by path, in order: no disk is read.
     private(set) var marksMade: [String] = []
+    /// The apps and files that were looked at again after a ring closed (`findOutdated`),
+    /// one entry per look, and which of them count as changed.
+    private(set) var filesLookedAt: [[ShortcutRingFileStamp]] = []
+    var isOutdated: (ShortcutRingFileStamp) -> Bool = { _ in false }
     /// What was asked to run after a delay, with the time it is due.
     private var delayed: [(due: TimeInterval, block: () -> Void)] = []
 
@@ -114,6 +118,11 @@ final class RingHarness {
             makeAppMark: { [unowned self] path in
                 self.marksMade.append(path)
                 return RingHarness.mark(named: ShortcutRingAppMark.plainName(ofPath: path))
+            },
+            findOutdated: { [unowned self] stamps, then in
+                self.filesLookedAt.append(stamps)
+                let outdated = stamps.map { self.isOutdated($0) }
+                self.scheduled.append { then(outdated) }
             },
             run: { [unowned self] in self.log.append("run \(ShortcutRingController.logName(of: $0))") },
             allowsHaptics: { [unowned self] in self.hapticsAllowed },
@@ -573,6 +582,132 @@ final class ShortcutRingControllerTests: XCTestCase {
         XCTAssertFalse(ShortcutRingSettings.default.opensSomething)
         XCTAssertTrue(ring.opensSomething)
         XCTAssertEqual(ShortcutRingFace.plainName(of: OpenTargetPayload(path: "/Users/someone/bin/sync.sh", bundleID: nil, arguments: "", kind: .script)), "sync.sh")
+    }
+
+    // MARK: An app that was updated, moved or deleted
+
+    private static func opens(_ path: String) -> ShortcutRingPlace {
+        return ShortcutRingPlace(openTarget: OpenTargetPayload(path: path, bundleID: nil, arguments: "", kind: .application))
+    }
+
+    /// An app's icon and name were kept from when the ring's face was made until its places
+    /// changed or Scrollio was started again, whatever happened to the app. Its file is
+    /// looked at after a ring closed, never while one opens or is open, and only the place
+    /// whose app changed is made again.
+    func testAnAppThatChangedOnDiskIsLookedUpAgainAfterTheRingClosed() throws {
+        harness.ring[1] = Self.opens("/System/Applications/Calculator.app")
+        harness.ring[3] = Self.opens("/System/Applications/TextEdit.app")
+        let made = ShortcutRingFace(harness.ring)
+        ShortcutRingController.prepare(made, for: harness.ring)
+        let calculator = try XCTUnwrap(made.places[1].file)
+        let textEdit = try XCTUnwrap(made.places[3].file)
+        XCTAssertNil(made.places[0].file, "a listed action has no file")
+
+        harness.tap()
+        XCTAssertTrue(harness.filesLookedAt.isEmpty, "not while a ring opens or stands open")
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.filesLookedAt, [[calculator, textEdit]], "after it closed")
+        XCTAssertEqual(harness.placesLookedUp, 0, "nothing changed: nothing is made")
+
+        // TextEdit is updated. The ring that opens next still has what was made.
+        harness.isOutdated = { $0 == textEdit }
+        harness.tap()
+        XCTAssertTrue(harness.presenter.shown.last?.face.places[3].image === made.places[3].image)
+        XCTAssertEqual(harness.placesLookedUp, 0, "never in the opening path")
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.placesLookedUp, 1, "the one place whose app changed")
+
+        harness.isOutdated = { _ in false }
+        harness.tap()
+        let shown = try XCTUnwrap(harness.presenter.shown.last?.face)
+        XCTAssertNotNil(shown.places[3].image)
+        XCTAssertFalse(shown.places[3].image === made.places[3].image, "the next ring has the new icon")
+        XCTAssertTrue(shown.places[1].image === made.places[1].image, "the others are kept")
+        XCTAssertEqual(shown.places.map(\.title), made.places.map(\.title))
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.placesLookedUp, 1)
+    }
+
+    /// The answer about the files comes while the next ring is already open: nothing is
+    /// looked up until that one has closed.
+    func testNothingIsMadeAnewWhileTheNextRingIsOpen() {
+        harness.ring[1] = Self.opens("/System/Applications/Calculator.app")
+        ShortcutRingController.prepare(ShortcutRingFace(harness.ring), for: harness.ring)
+        harness.isOutdated = { _ in true }
+        harness.tap()
+        controller.cancel()
+        harness.tap()
+        XCTAssertEqual(harness.filesLookedAt.count, 1)
+        XCTAssertEqual(harness.placesLookedUp, 0)
+        XCTAssertNotNil(harness.presenter.shown.last?.face.places[1].image, "shown with the icon it has")
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.filesLookedAt.count, 2, "its own close asks again")
+        XCTAssertEqual(harness.placesLookedUp, 1)
+    }
+
+    /// The Settings pane made a face since the last ring (an app was updated): the ring
+    /// shows that one, not the one it showed last.
+    func testTheRingShowsTheNewestFaceMade() {
+        harness.ring[1] = Self.opens("/System/Applications/Calculator.app")
+        ShortcutRingController.prepare(ShortcutRingFace(harness.ring), for: harness.ring)
+        harness.tap()
+        controller.cancel()
+        harness.runScheduled()
+        let newer = ShortcutRingFace(harness.ring)
+        ShortcutRingController.prepare(newer, for: harness.ring)
+        harness.tap()
+        XCTAssertTrue(harness.presenter.shown.last?.face.places[1].image === newer.places[1].image)
+        controller.cancel()
+        harness.runScheduled()
+    }
+
+    /// What tells that an app's icon or name can be another one, on files of the test's own:
+    /// the bundle is replaced, updated in place, moved or deleted. A document counts only
+    /// for being there: what is written into it changes neither.
+    func testAStampTellsAnAppThatWasUpdatedMovedOrDeleted() throws {
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent("ScrollioTests-stamp-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? files.removeItem(at: folder) }
+        let app = folder.appendingPathComponent("Sample.app", isDirectory: true)
+        let info = app.appendingPathComponent("Contents/Info.plist")
+        func makeApp(_ content: String) throws {
+            try files.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(content.utf8).write(to: info, options: .atomic)
+        }
+        func stamp(identifier: String? = nil) -> ShortcutRingFileStamp {
+            return ShortcutRingFileStamp(OpenTargetPayload(path: app.path, bundleID: identifier, arguments: "", kind: .application))
+        }
+        try makeApp("1")
+        let first = stamp()
+        XCTAssertFalse(first.isOutdated)
+        XCTAssertEqual(first, ShortcutRingFileStamp(appAt: app.path))
+
+        try makeApp("2")
+        XCTAssertTrue(first.isOutdated, "updated in place")
+        let second = stamp()
+        XCTAssertFalse(second.isOutdated)
+
+        try files.moveItem(at: app, to: folder.appendingPathComponent("Moved.app"))
+        XCTAssertTrue(second.isOutdated, "moved or deleted")
+        let gone = stamp()
+        XCTAssertFalse(gone.isOutdated)
+        XCTAssertTrue(stamp(identifier: "com.nikklemenc.ScrollioTests.no-such-app").isOutdated,
+                      "macOS may know by now where an app that was found nowhere is: asked each time")
+        try makeApp("3")
+        XCTAssertTrue(gone.isOutdated, "there again")
+        XCTAssertTrue(second.isOutdated, "another bundle in its place")
+
+        let document = folder.appendingPathComponent("notes.txt")
+        try Data("a".utf8).write(to: document)
+        let written = ShortcutRingFileStamp(OpenTargetPayload(path: document.path, bundleID: nil, arguments: "", kind: .file))
+        try Data("ab".utf8).write(to: document, options: .atomic)
+        XCTAssertFalse(written.isOutdated)
+        try files.removeItem(at: document)
+        XCTAssertTrue(written.isOutdated)
     }
 
     // MARK: The keyboard layout changes
@@ -1278,6 +1413,34 @@ final class ShortcutRingAppMarkTests: XCTestCase {
         }
         XCTAssertEqual(harness.marksMade, [Self.notes])
         XCTAssertFalse(harness.logLines.contains { $0.contains("Notes") }, "the log never names the app")
+    }
+
+    /// The app whose own ring it was has been updated: its mark (the icon in the middle, the
+    /// name VoiceOver hears) is made again after the ring closed, for its next ring.
+    func testTheMarkOfAnAppThatChangedOnDiskIsMadeAgainAfterItsRingClosed() {
+        let old = RingHarness.mark(named: "Notes (old)").icon
+        ShortcutRingController.prepare(
+            ShortcutRingAppMark(icon: old, name: "Notes (old)", file: ShortcutRingFileStamp(appAt: Self.notes)), forAppAt: Self.notes
+        )
+        front = FrontApp(bundlePath: Self.notes, executablePath: nil)
+        harness.tap()
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.filesLookedAt, [[ShortcutRingFileStamp(appAt: Self.notes)]])
+        XCTAssertTrue(harness.marksMade.isEmpty, "the app is as it was")
+
+        harness.isOutdated = { _ in true }
+        harness.tap()
+        XCTAssertEqual(harness.presenter.owners.last, .app(name: "Notes (old)", icon: old), "never in the opening path")
+        XCTAssertTrue(harness.marksMade.isEmpty)
+        controller.cancel()
+        harness.runScheduled()
+        XCTAssertEqual(harness.marksMade, [Self.notes])
+        harness.tap()
+        XCTAssertEqual(harness.presenter.owners.last?.accessibilityLabel, "Shortcut Ring for Notes")
+        XCTAssertFalse(harness.presenter.owners.last?.hubIcon === old)
+        controller.cancel()
+        harness.runScheduled()
     }
 
     /// A ring that had to be shown without its places' icons makes its face first, one

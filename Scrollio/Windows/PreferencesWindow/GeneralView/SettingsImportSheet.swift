@@ -90,6 +90,15 @@ enum SettingsFileText {
         if contents.holdsLogitechValues {
             items.append(Item(symbolName: "computermouse", text: text("general-settings-import-logitech")))
         }
+        if contents.groups.contains(.pointer), let speed = contents.scrollNumbers[OptionItem.Pointer.PreciseSpeed] {
+            items.append(Item(
+                symbolName: SystemShortcut.precisePointer.symbolName,
+                text: String(
+                    format: text("general-settings-import-precise-pointer"),
+                    MouseText.percent(PrecisePointerSpeed.percent(of: speed))
+                )
+            ))
+        }
         if contents.groups.contains(.application) {
             // Every app of the file's list ("3 apps on the list"), with or without settings
             // of its own: the list is what an import replaces. The lines after it count
@@ -174,6 +183,18 @@ enum SettingsFileText {
             : String(format: text("general-settings-import-launch-other"), count)
     }
 
+    /// The box's title for `actions`: `launchTitle(count:)` while they only open apps and
+    /// files and run scripts; with an address to open or a shortcut to run among them, "2
+    /// actions open an app, a file or an address, or run a script or a shortcut".
+    static func launchTitle(of actions: [SettingsFile.LaunchAction]) -> String {
+        guard actions.contains(where: { !$0.target.kind.isFile }) else {
+            return launchTitle(count: actions.count)
+        }
+        return actions.count == 1
+            ? text("general-settings-import-launch-any-one")
+            : String(format: text("general-settings-import-launch-any-other"), actions.count)
+    }
+
     /// "⌥ Button 5: runs the script /Users/…/sync.sh (arguments: --all)": the button or
     /// key, what a press does, and the whole path as it is stored. An app is opened at
     /// its path, and when nothing is there, as the app macOS knows by the stored
@@ -192,6 +213,9 @@ enum SettingsFileText {
         case .application: key = "general-settings-import-launch-app"
         case .file: key = "general-settings-import-launch-file"
         case .script: key = "general-settings-import-launch-script"
+        // The address as it is stored, whole; the shortcut by the name it runs by.
+        case .url: key = "general-settings-import-launch-address"
+        case .shortcut: key = "general-settings-import-launch-shortcut"
         }
         // A place of the Shortcut Ring is named by where it is ("Shortcut Ring, Top right"),
         // one of an app's own ring with the app ("Shortcut Ring in Notes, Top right"); an
@@ -250,8 +274,15 @@ enum SettingsFileText {
     /// after them: the keys are what it does, the name is only what the file calls it.
     static func actionName(of binding: ButtonBinding) -> String {
         if let target = binding.openTarget {
-            let name = (target.path as NSString).lastPathComponent
-            return String(format: text("general-settings-import-action-open"), visible(name.isEmpty ? target.path : name))
+            switch target.kind {
+            case .url:
+                return String(format: text("general-settings-import-action-address"), visible(target.plainName))
+            case .shortcut:
+                return String(format: text("general-settings-import-action-shortcut"), visible(target.path))
+            case .application, .script, .file:
+                let name = (target.path as NSString).lastPathComponent
+                return String(format: text("general-settings-import-action-open"), visible(name.isEmpty ? target.path : name))
+            }
         }
         let shown = ActionDisplayResolver().resolve(state: CellActionState(binding: binding))
         if shown.kind == .unbound {
@@ -870,11 +901,12 @@ final class SettingsImportSheetViewController: NSViewController {
         return row
     }
 
-    /// The box about actions that open an app or a file, or run a script: how many, what
-    /// that means, and every one of them with its whole path.
+    /// The box about actions that open an app, a file or an address, or run a script or a
+    /// shortcut: how many, what that means, and every one of them with its whole path (the
+    /// whole address, the shortcut's name).
     private func makeLaunchBox(for actions: [SettingsFile.LaunchAction]) -> NSView {
         let inner = contentWidth - 2 * SettingsImportBox.inset
-        let title = makeBoxTitle(SettingsFileText.launchTitle(count: actions.count), width: inner - 28)
+        let title = makeBoxTitle(SettingsFileText.launchTitle(of: actions), width: inner - 28)
         launchTitleLabel = title
         let heading = NSStackView(views: [makeSymbol("exclamationmark.triangle.fill", color: .systemOrange), title])
         heading.orientation = .horizontal

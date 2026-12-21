@@ -30,10 +30,10 @@ what this page describes and nothing else.
   next to Scrollio in the list has a "Live Activity" switch (it asks for your password):
   off, macOS no longer highlights the icon with a count, but the icon and its list stay.
 
-With "Trackpad-style scrolling (Experimental)" on, the same permission is used for one more
-thing, and only for a wheel scroll in an app that gets the one-touch form: an app that is
-not known to be built on Chromium or on Firefox's engine, is not Safari or DuckDuckGo, and
-is not one of the apps left alone by name. (An Electron app is no browser and is not
+With "Trackpad-style scrolling (Experimental)" on, the same permission is used to read a
+little of another app, and only for a wheel scroll in an app that gets the one-touch form:
+an app that is not known to be built on Chromium or on Firefox's engine, is not Safari or
+DuckDuckGo, and is not one of the apps left alone by name. (An Electron app is no browser and is not
 read; a WebKit browser other than those two, Orion for one, is read like any other app.)
 While such a scroll runs, and for each wheel event it takes in at a page's end, Scrollio
 asks that app which kind of element is under the pointer, which kinds its containers are
@@ -45,8 +45,8 @@ and size, once per display frame while the scroll runs, to see whether it moves 
 the wheel. It reads no title, no text and no other value. It never asks macOS for the
 permission by itself for this: where the access is missing, nothing is read.
 
-The app itself (its application element) is asked one thing only: which element is under
-the pointer. Chrome and Electron apps switch on their accessibility support when the
+For this the app itself (its application element) is asked one thing only: which element is
+under the pointer. Chrome and Electron apps switch on their accessibility support when the
 application is asked what it is, so Scrollio never asks that, in any app. And an app is
 not looked at before Scrollio knows whether it is built on Chromium.
 
@@ -63,6 +63,15 @@ away. The scroll log keeps these as numbers.
 With "In Mac apps" off, an app that is no browser is asked nothing at all; with "In
 browsers" off, neither is a browser, Dia and Arc included.
 
+Left Half, Right Half, Top Half and Bottom Half of Move & Resize use the same permission
+too, when such an action runs and only in the app in front. Scrollio looks through that
+app's menus for the item of Window › Move & Resize and presses it. It knows the item by
+its key: of a menu item it reads the key, whether it is enabled and what is under it,
+never its title. In an app without such an item, or with the item switched off, it reads
+whether the app's window is minimized or in full screen, whether it can be moved and
+resized, where it is and how large, and sets its place and size. The `app` log says what
+was done, never in which app.
+
 "Open at login" registers Scrollio as a login item; macOS may ask you to approve it in
 System Settings under Login Items.
 
@@ -72,6 +81,7 @@ Key presses pass through Scrollio only:
   (then in every app, not only in that one), and until a key that started an action is up;
 - while a button you hold stands for a modifier;
 - while a Shortcut Ring is open (Esc closes it);
+- while Auto Scroll is on (Esc ends it);
 - while you record a key in Settings.
 
 Otherwise it only listens to them, for the keys under Scrolling › While you hold a key,
@@ -80,7 +90,8 @@ and cannot delay them.
 A script a button runs is started as a program of its own: it has none of Scrollio's
 permissions (not its Accessibility access), and macOS asks for the script's own when it
 needs one. On a macOS without the function for this, it runs as Scrollio's child with
-Scrollio's permissions, and the `app` log says so. More in [SECURITY.md](../SECURITY.md).
+Scrollio's permissions, and the `app` log says so. "Run Shortcut" starts the Shortcuts
+app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SECURITY.md).
 
 ## Privacy
 
@@ -103,11 +114,19 @@ Scrollio's permissions, and the `app` log says so. More in [SECURITY.md](../SECU
   from before an import only into Scrollio's folder in Application Support; neither is
   sent anywhere. Such a file holds the paths of the apps on your list and of the apps,
   files and scripts your buttons and the Shortcut Ring's places open (a path usually
-  contains your account name), and the names you gave key combinations: look at a file
-  before you pass it on.
+  contains your account name), the web addresses they open and the names of the
+  shortcuts they run, and the names you gave key combinations: look at a file before you
+  pass it on.
+- "Open Web Address…" fetches nothing itself: a press hands the address to the app macOS
+  has for it (your web browser for a web page), and that app does what it does with it.
+  A row and the ring show an address with a symbol, never the website's icon.
 - Scrollio keeps no record of what you type. When key presses pass through it at all is
   under [Permissions](#permissions); what it logs is under [Diagnostics](troubleshooting.md#diagnostics).
 - Besides its own settings, Scrollio reads:
+  - the names of your shortcuts of the Shortcuts app, each time the submenu of "Run
+    Shortcut" opens (from the Shortcuts app's tool, `shortcuts list`): to list them.
+    They are kept only while Scrollio runs, and only the shortcut you choose is stored,
+    by its name;
   - the macOS keyboard shortcuts for Spaces (to run them), the keyboard layout in use
     (to press the right key for shortcuts such as ⌘A, and to name keys) and the macOS
     setting for natural scrolling: for "Follow the hand"; for the wheel's first
@@ -161,6 +180,22 @@ Scrollio's permissions, and the `app` log says so. More in [SECURITY.md](../SECU
   - the bundle identifier in the `Info.plist` of an app whose page you open under Apps,
     wherever the app is, to find its suggested Shortcut Ring (in Settings only, never
     while you use the mouse);
+  - for the four halves of Move & Resize, the keys of the menu items of the app in front,
+    or the place and size of its window (see [Permissions](#permissions));
   - the running apps, with their names and icons, to offer them in the Apps pane;
+  - whether Logi Options+, Logitech Options or Logitech G HUB runs, while Scrollio runs
+    (not while it is paused): the bundle identifiers of the running apps,
+    and the names of your own processes (only the name and the owner of each), for their
+    background agents. Read when Scrollio starts or wakes and ten seconds later, when an
+    app starts or quits, when one of those agents ends, when Scrollio becomes the active
+    app or Mouse or Buttons opens, when a Logitech device connects or disconnects and
+    when a button is found taken over. Of what is read only those apps' processes are
+    kept; the `logi` log names the apps and their identifiers, nothing else;
   - the macOS pointer settings, which it shows, and changes only as described under
-    [Logitech MX mice](features.md#logitech-mx-mice).
+    [Logitech MX mice](features.md#logitech-mx-mice);
+  - while it runs, macOS's list of the connected input devices (without opening any),
+    for [Mouse › Mice](features.md#mice): of each mouse its maker's and model's numbers,
+    its serial number, its name and how it is connected, and from which source its
+    events come. Of the mice you leave to macOS it keeps the numbers, the serial number
+    and the name in its preferences on this Mac; its log names a mouse only by the two
+    numbers ("046D:B034").

@@ -327,6 +327,42 @@ final class ReleaseReadinessTests: XCTestCase {
         }
     }
 
+    /// `scripts/install.sh` refuses to replace an app whose signature is another one, and says
+    /// so. With an installed app that has no signature it ended without a word: codesign
+    /// fails there, and under `set -e` with pipefail that was the end of the script. The
+    /// script's own lines run here on an empty folder, with a codesign that fails as the
+    /// real one does.
+    func testTheInstallScriptSaysWhyItLeavesAnUnsignedAppAlone() throws {
+        let script = try text("scripts/install.sh")
+        func part(from first: String, to last: String) throws -> String {
+            let start = try XCTUnwrap(script.range(of: first), first)
+            let end = try XCTUnwrap(script.range(of: last, range: start.upperBound..<script.endIndex), last)
+            return String(script[start.lowerBound..<end.upperBound])
+        }
+        let program = [
+            try part(from: "set -euo pipefail", to: "\n"),
+            #"codesign() { echo "$3: code object is not signed at all" >&2; return 1; }"#,
+            try part(from: "fail() {", to: "}"),
+            try part(from: "requirement() {", to: "\n}\n"),
+            #"DEST="$1"; NEW_REQ="identifier and certificate leaf""#,
+            try part(from: "if [ -d \"$DEST\" ]; then", to: "\nfi\n"),
+            "echo went on",
+        ].joined(separator: "\n")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("scrollio-unsigned-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: folder) }
+
+        let refused = try bash(program, [folder.path])
+        XCTAssertEqual(refused.status, 1)
+        XCTAssertTrue(refused.output.contains("installed: (no signature"), refused.output)
+        XCTAssertTrue(refused.output.contains("Not installed."), refused.output)
+        XCTAssertFalse(refused.output.contains("went on"))
+
+        let nothingThere = try bash(program, [folder.path + "/Missing.app"])
+        XCTAssertEqual(nothingThere.status, 0, nothingThere.output)
+        XCTAssertEqual(nothingThere.output, "went on\n")
+    }
+
     /// With a second .xcodeproj in the folder (a leftover of the project's older name),
     /// `xcodebuild` without `-project` stops: "contains 2 projects".
     func testEveryXcodebuildCallOfTheScriptsNamesTheProject() throws {

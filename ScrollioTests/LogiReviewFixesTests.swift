@@ -168,6 +168,79 @@ final class LogiFeatureDiscoveryQueueTests: XCTestCase {
         XCTAssertEqual(queue.takeAnswer(answer(0x0E))?.entry.featureId, 0x1814)
     }
 
+    /// Regression: one "busy" of the receiver (it was passing on a message of the keyboard)
+    /// failed the look-up of the buttons feature, and the mouse went without its Logitech
+    /// buttons until it connected again. The request stays, goes out again, and is answered.
+    func testALookUpRefusedAsBusyIsSentAgain() throws {
+        var queue = LogiFeatureDiscoveryQueue(softwareId: swid)
+        var got: UInt8??
+        let token = queue.append(deviceIndex: 2, featureId: 0x1B04) { got = .some($0) }
+
+        for _ in 1...LogiRequestRetries.busyLimit {
+            let held = try XCTUnwrap(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01))
+            XCTAssertEqual(held.token, token)
+            XCTAssertFalse(queue.isEmpty, "the discovery is still under way")
+            XCTAssertNil(queue.takeAnswer(answer(0x05, device: 2)), "nothing is out: this is nobody's answer")
+            XCTAssertNil(queue.takeRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01))
+            XCTAssertEqual(queue.sentAgain(token: token)?.deviceIndex, 2)
+        }
+        if let (entry, index) = queue.takeAnswer(answer(0x09, device: 2)) { entry.completion(index) }
+        XCTAssertEqual(got, .some(.some(0x09)))
+        XCTAssertTrue(queue.isEmpty)
+    }
+
+    /// A receiver that stays busy does not keep the discovery waiting for ever.
+    func testALookUpThatStaysBusyFails() {
+        var queue = LogiFeatureDiscoveryQueue(softwareId: swid)
+        let token = queue.append(deviceIndex: 2, featureId: 0x1B04) { _ in }
+        for _ in 1...LogiRequestRetries.busyLimit {
+            XCTAssertNotNil(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01))
+            XCTAssertNotNil(queue.sentAgain(token: token))
+        }
+        XCTAssertNil(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01))
+        XCTAssertEqual(queue.takeRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01)?.token, token)
+        XCTAssertTrue(queue.isEmpty)
+        XCTAssertLessThan(Double(LogiRequestRetries.busyLimit) * LogiRequestRetries.busyDelay, 1)
+    }
+
+    /// Only this app's own look-up is held, and a held one goes behind what was sent
+    /// meanwhile: the answers come in the order of the sends.
+    func testAHeldLookUpKeepsTheOrderOfTheAnswers() {
+        var queue = LogiFeatureDiscoveryQueue(softwareId: swid)
+        let first = queue.append(deviceIndex: 2, featureId: 0x1B04) { _ in }
+        queue.append(deviceIndex: 2, featureId: 0x2201) { _ in }
+        XCTAssertNil(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x1A), "a slot ping")
+        XCTAssertNil(queue.holdRefused(deviceIndex: 3, originalFeatureIndex: 0x00, originalFunctionByte: 0x01), "another slot")
+
+        XCTAssertEqual(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01)?.featureId, 0x1B04)
+        XCTAssertNotNil(queue.sentAgain(token: first))
+        XCTAssertEqual(queue.takeAnswer(answer(0x14, device: 2))?.entry.featureId, 0x2201)
+        XCTAssertEqual(queue.takeAnswer(answer(0x09, device: 2))?.entry.featureId, 0x1B04)
+
+        // A teardown or a new discovery meanwhile: it is not sent any more.
+        let dropped = queue.append(deviceIndex: 2, featureId: 0x1B04) { _ in }
+        XCTAssertNotNil(queue.holdRefused(deviceIndex: 2, originalFeatureIndex: 0x00, originalFunctionByte: 0x01))
+        queue.removeAll()
+        XCTAssertNil(queue.sentAgain(token: dropped))
+    }
+
+    /// The look-up of the buttons feature on a receiver is sent once more when its answer
+    /// got lost; the optional features, and every look-up over Bluetooth, are not.
+    func testALostAnswerOfTheButtonsFeatureIsAskedForOnceMore() {
+        XCTAssertTrue(LogiDeviceSession.lostLookUpIsSentAgain(featureId: 0x1B04, connectionMode: .receiver))
+        XCTAssertFalse(LogiDeviceSession.lostLookUpIsSentAgain(featureId: 0x2201, connectionMode: .receiver))
+        XCTAssertFalse(LogiDeviceSession.lostLookUpIsSentAgain(featureId: 0x1B04, connectionMode: .bleDirect))
+
+        var queue = LogiFeatureDiscoveryQueue(softwareId: swid)
+        let buttons = queue.append(deviceIndex: 2, featureId: 0x1B04, asksAgainWhenLost: true) { _ in }
+        let speed = queue.append(deviceIndex: 2, featureId: 0x2201) { _ in }
+        XCTAssertNil(queue.holdUnanswered(token: speed))
+        XCTAssertEqual(queue.holdUnanswered(token: buttons)?.token, buttons)
+        XCTAssertNotNil(queue.sentAgain(token: buttons))
+        XCTAssertNil(queue.holdUnanswered(token: buttons), "once")
+        XCTAssertNotNil(queue.remove(token: buttons), "then it fails, as every timeout")
+    }
+
     func testShortOrUnrelatedReportsAreNoAnswer() {
         var queue = LogiFeatureDiscoveryQueue(softwareId: swid)
         queue.append(deviceIndex: 0xFF, featureId: 0x1B04) { _ in }
@@ -191,6 +264,18 @@ final class LogiReceiverSweepRebuildTests: XCTestCase {
     func testTheReconnectedCursorSlotIsRebuilt() {
         XCTAssertEqual(LogiDeviceSession.receiverSweepRebuildSlot(cursor: 2, sweptSlots: [2], probeAlreadyRan: true), 2)
         XCTAssertEqual(LogiDeviceSession.receiverSweepRebuildSlot(cursor: 2, sweptSlots: [1, 2], probeAlreadyRan: true), 2)
+    }
+
+    /// The cursor's mouse disconnected while another slot was swept: the mouse that takes its
+    /// place was never asked for its settings, battery and haptics, and is asked now.
+    func testAMouseThatTakesTheCursorAfterASweepIsAsked() {
+        XCTAssertTrue(LogiDeviceSession.receiverSweepProbesCursor(cursor: 3, sweptSlots: [1], probedSlots: [2], probeAlreadyRan: true))
+        XCTAssertFalse(LogiDeviceSession.receiverSweepProbesCursor(cursor: 2, sweptSlots: [1], probedSlots: [2], probeAlreadyRan: true),
+                       "a keyboard woke up: the cursor's mouse was asked before")
+        XCTAssertFalse(LogiDeviceSession.receiverSweepProbesCursor(cursor: 2, sweptSlots: [2], probedSlots: [], probeAlreadyRan: true),
+                       "it was swept: receiverSweepRebuildSlot")
+        XCTAssertFalse(LogiDeviceSession.receiverSweepProbesCursor(cursor: 2, sweptSlots: [2], probedSlots: [], probeAlreadyRan: false),
+                       "at launch the probe runs anyway")
     }
 
     func testAtLaunchTheProbeChainBuildsThem() {

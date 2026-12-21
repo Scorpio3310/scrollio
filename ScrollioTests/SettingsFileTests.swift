@@ -130,12 +130,12 @@ final class SettingsFileFormatTests: XCTestCase {
             "smoothSimTrackpad", "trackpadStyleInBrowsers", "trackpadStyleInMacApps",
             "smoothVertical", "smoothHorizontal", "dash", "slow", "toggle", "block",
             "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings",
-            "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "hideStatusItem",
+            "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "precisePointerSpeed", "hideStatusItem",
         ])
         XCTAssertEqual(SettingsFile.leftOut.map { $0.key + ($0.isPrefix ? "*" : "") }, [
             "optionsExist", "welcomeGuideCompletedVersion", "appsLeftToMacOSOffered", "preferencesSelectedPane", "scrollingAdvancedExpanded",
             "appsPageShownPart", "generalAdvancedExpanded", "durationForOtherTrackpadState", "scrollTuning", "logitechFeatureCache",
-            "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
+            "miceLeftToMacOS", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
             "NSNav*", "NSOSPLastRootDirectory",
         ])
         XCTAssertEqual(SettingsFile.managedSwitchName, "managedByScrollio")
@@ -174,7 +174,7 @@ final class SettingsFileFormatTests: XCTestCase {
             WelcomeGuideProgress.key, AppsLeftToMacOS.offeredKey, PreferencesSplitViewController.selectedPaneDefaultsKey,
             PreferencesScrollingViewController.advancedExpandedDefaultsKey,
             PreferencesGeneralViewController.advancedExpandedDefaultsKey,
-            LogiDeviceSession.featureCacheKeyForTests, "LogiVerboseTraceEnabled",
+            LogiDeviceSession.featureCacheKeyForTests, "LogiVerboseTraceEnabled", MiceCenter.storeKey,
             "SUEnableAutomaticChecks", "SUAutomaticallyUpdate", "SULastCheckTime", "SUHasLaunchedBefore", "SUFeedURL",
             "NSStatusItem Visible Item-0", "NSStatusItem Preferred Position Item-0",
             "NSWindow Frame " + PreferencesWindowLayout.frameAutosaveName,
@@ -218,6 +218,7 @@ final class SettingsFileFormatTests: XCTestCase {
         ]
         options.logiWheel = LogiWheelSettings(managedByScrollio: true, mode: .ratchet)
         options.logiMouse = LogiMouseSettings(pointerDPI: 1600)
+        options.precisePointerSpeed = 0.45
         return own
     }
 
@@ -380,6 +381,7 @@ final class SettingsFileFormatTests: XCTestCase {
         "logiMouseSettings": {
           "pointerDPI": 1600
         },
+        "precisePointerSpeed": 0.45,
         "hideStatusItem": false
       }
     }
@@ -775,7 +777,8 @@ final class SettingsFileFormatTests: XCTestCase {
 
         // A file from elsewhere: a direction whose action this version does not run, or
         // that a gesture cannot run, gets none (and its name goes with it) and is counted;
-        // what is no set is left out and counted while the app stays.
+        // an action that is no text is the default one, as a missing one is; what is no set
+        // is left out and counted while the app stays.
         func app(_ name: String, gestures: String) -> String {
             return #"{"path":"/Applications/"# + name + #".app","gestures":"# + gestures + "}"
         }
@@ -793,8 +796,9 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(own.actions.right, GestureAction(SystemShortcut.copy))
         XCTAssertEqual(own.actions.click, GestureActions.default.click, "a missing action is the default one")
         XCTAssertEqual(foreign.unknownActions, 3)
-        XCTAssertEqual(foreign.unreadableEntries, 2, "two things that are no set")
-        XCTAssertEqual(foreign.applications?.dropFirst().map(\.usesGeneralGestures), [true, true])
+        XCTAssertEqual(foreign.unreadableEntries, 1, "one thing that is no set")
+        XCTAssertEqual(foreign.applications?.dropFirst().map(\.usesGeneralGestures), [false, true])
+        XCTAssertEqual(foreign.applications?[1].ownGestures?.actions, .default)
         XCTAssertTrue(foreign.bringsActions, "the app's set gives a direction another action")
         // A file without gestures for an app (one from 1.0.5): the app uses the general ones.
         let older = try Fixture.contents(#""applications":["# + StoredDataCanaryTests.readableApp + "]")
@@ -1277,7 +1281,9 @@ final class SettingsFileFormatTests: XCTestCase {
             "smoothSimTrackpad": false, "smoothVertical": true, "smoothHorizontal": true,
             "trackpadStyleInBrowsers": true, "trackpadStyleInMacApps": false,
         ])
-        XCTAssertEqual(contents.scrollNumbers, ["step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0])
+        XCTAssertEqual(contents.scrollNumbers, [
+            "step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0, "precisePointerSpeed": 0.45,
+        ], "and Precise Pointer's speed, the one number of another group")
         XCTAssertEqual(contents.scrollHotkeys, [
             "dash": ScrollHotkey(type: .keyboard, code: 58), "block": ScrollHotkey(type: .keyboard, code: 55),
         ], "no \"toggle\": that hold key is none")
@@ -1333,7 +1339,6 @@ final class SettingsFileFormatTests: XCTestCase {
             (#""applications":"none""#, "applications"),
             (#""allowlist":0"#, "allowlist"),
             (#""mouseGestureSettings":[]"#, "mouseGestureSettings"),
-            (#""mouseGestureSettings":{"upAction":5}"#, "mouseGestureSettings"),
             (#""logiWheelSettings":1"#, "logiWheelSettings"),
             (#""logiMouseSettings":"x""#, "logiMouseSettings"),
             (#""thumbWheelSettings":null"#, "thumbWheelSettings"),
@@ -1353,7 +1358,7 @@ final class SettingsFileFormatTests: XCTestCase {
         let tolerant = try Fixture.contents(
             #""thumbWheelSettings":{"function":"teleport","speed":2,"swapsDirection":"x"},"#
                 + #""logiMouseSettings":{"pointerDPI":"fast","hapticStrength":250},"#
-                + #""mouseGestureSettings":{"mode":"telepathy","trackingSpeed":99,"upAction":"appExpose"},"#
+                + #""mouseGestureSettings":{"mode":"telepathy","trackingSpeed":99,"upAction":"appExpose","downAction":5},"#
                 + #""speed":1e300"#
         )
         XCTAssertEqual(tolerant.thumbWheel, ThumbWheelSettings(function: .scroll, speed: 2, swapsDirection: false))
@@ -1361,6 +1366,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(tolerant.gesture?.mode, .discrete)
         XCTAssertEqual(tolerant.gesture?.trackingSpeed, MouseGestureSettings.trackingSpeedRange.upperBound)
         XCTAssertEqual(tolerant.gesture?.upAction, "appExpose")
+        XCTAssertEqual(tolerant.gesture?.downAction, MouseGestureSettings.default.downAction)
         // And the clean-up of the launch: a Speed the slider does not have is brought in.
         let own = OwnSettings(for: self)
         own.options.readOptions()
@@ -1400,6 +1406,51 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(contents.bindings?.map(\.triggerEvent.code), [1006])
         XCTAssertEqual(contents.applications?.map(\.path), ["/Applications/A.app"])
         XCTAssertEqual(contents.unreadableEntries, 3)
+    }
+
+    /// An app under a path longer than any path on a Mac is left out of an import and
+    /// counted with the entries that cannot be read. Such a path was taken, the sheet said
+    /// "1 app on the list" with Return on "Import", and following it folder by folder then
+    /// held the main thread, the one the event taps run on, for minutes, and again at every
+    /// launch (80 KB of it: a minute; a file may hold 2 MB).
+    ///
+    /// The other long values a file can hold (a path and arguments to open, an address up
+    /// to its own limit) are read and written out for the sheet in no time as well: whole,
+    /// since no part of them may be out of sight.
+    func testLongValuesOfAFileDoNotHoldTheApp() throws {
+        let tooLong = "/Applications/" + String(repeating: "a/", count: 60_000) + "X.app"
+        let longest = "/Applications/" + String(repeating: "b", count: 1023 - 14)
+        XCTAssertEqual(longest.utf8.count, 1023, "PATH_MAX counts the byte that ends the text")
+        let path = "/" + String(repeating: "folder/", count: 20_000) + "sync.sh"
+        let arguments = String(repeating: "word \u{202E}", count: 20_000)
+        let address = "https://example.com/" + String(repeating: "x/", count: (OpenTargetPayload.maximumLength - 20) / 2)
+        XCTAssertEqual(address.count, OpenTargetPayload.maximumLength)
+        func opens(_ code: Int, _ target: String) -> String {
+            return #"{"id":""# + UUID().uuidString + #"","triggerEvent":{"type":"mouse","code":\#(code),"modifiers":0},"#
+                + #""systemShortcutName":"openTarget","isEnabled":true,"createdAt":700000000,"openTarget":{"# + target + "}}"
+        }
+        let settings = #""applications":[{"path":""# + tooLong + #""},{"path":""# + longest + #""},{"path":""# + longest + #"b"},"#
+            + #"{"path":"/Applications/Notes.app"}],"buttonBindings":["#
+            + opens(4, #""kind":"script","path":""# + path + #"","arguments":""# + arguments + #"""#) + ","
+            + opens(5, #""kind":"url","path":""# + address + #"","arguments":"""#) + ","
+            + opens(6, #""kind":"url","path":""# + address + #"x","arguments":"""#) + "]"
+
+        let start = Date()
+        let contents = try Fixture.contents(settings)
+        XCTAssertEqual(contents.applications?.map(\.path), [longest, "/Applications/Notes.app"])
+        XCTAssertEqual(contents.unreadableEntries, 3, "two apps and the address that is too long")
+        XCTAssertEqual(contents.leftOutCount, 3, "the sheet says so")
+        let lines = contents.launchActions.map { SettingsFileText.launchLine(for: $0) }
+        XCTAssertEqual(lines.count, 2)
+        XCTAssertTrue(lines.first?.contains(path) == true, "the whole path")
+        XCTAssertTrue(lines.last?.contains(address) == true, "the whole address")
+        XCTAssertEqual(SettingsFileText.actionLines(of: contents).count, 2)
+
+        let target = OwnSettings(for: self)
+        target.options.readOptions()
+        XCTAssertTrue(SettingsFile.apply(contents, to: target.options))
+        XCTAssertEqual(target.options.application.applications.count, 2)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10, "a second at most, in a debug build too")
     }
 
     /// The four numbers of Scrolling are brought into the range the panes and the engine
@@ -2819,7 +2870,7 @@ final class SettingsFileTextTests: XCTestCase {
             (.tooLarge, "It is too large to be a Scrollio settings file."),
             (.notASettingsFile, "It is not a Scrollio settings file, or it is damaged."),
             (.newerFormat, "It was saved by a newer version of Scrollio. Update Scrollio, then import it again."),
-            (.damaged("speed"), "The file is damaged: its part “speed” cannot be read."),
+            (.damaged("speed"), "The file is damaged: “speed” in it cannot be read."),
             (.nothingToImport, "It holds no settings this version of Scrollio knows."),
             (.tooManyEntries, "It holds more than 1000 buttons and keys, or more than that many apps: more than Scrollio takes from a file."),
             (.cannotStore, "Scrollio could not store these settings, so nothing was changed."),
@@ -3565,7 +3616,7 @@ final class PreferencesGeneralSettingsFileTests: XCTestCase {
             (Data("This is a text file.".utf8), "It is not a Scrollio settings file, or it is damaged. Nothing was changed."),
             (Fixture.file(#""speed":3"#, version: "7"),
              "It was saved by a newer version of Scrollio. Update Scrollio, then import it again. Nothing was changed."),
-            (Fixture.file(#""speed":"fast""#), "The file is damaged: its part “speed” cannot be read. Nothing was changed."),
+            (Fixture.file(#""speed":"fast""#), "The file is damaged: “speed” in it cannot be read. Nothing was changed."),
             (Fixture.file(#""warpDrive":1"#), "It holds no settings this version of Scrollio knows. Nothing was changed."),
         ]
         for (index, item) in cases.enumerated() {

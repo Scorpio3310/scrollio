@@ -51,6 +51,8 @@ enum EventTapKind: String, CaseIterable {
     /// One tap for both, as ButtonCore had it before the keyboard got a tap of its own.
     case buttonsAndKeys = "buttons and keys"
     case pointerMovement = "pointer movement"
+    /// The left and right clicks that end Auto Scroll, made only while it is on.
+    case autoScrollClicks = "Auto Scroll clicks"
     /// The key recorder's tap, while a recording runs.
     case recorder = "recorder"
     case other = "other"
@@ -69,6 +71,7 @@ enum EventTapKind: String, CaseIterable {
         if has(.otherMouseDown) && has(.keyDown) { return .buttonsAndKeys }
         if has(.otherMouseDown) { return .buttons }
         if has(.keyDown) { return .keys }
+        if has(.leftMouseDown) && has(.rightMouseDown) { return .autoScrollClicks }
         if has(.leftMouseDown) { return .leftClick }
         return .other
     }
@@ -162,6 +165,66 @@ struct EventTapDisableCounter {
     }
 }
 
+/// What is known of the main thread when macOS turned a tap off for a timeout, without any
+/// work per event: the keepers of the taps (`Interceptor`) run on it every 5 s, and each look
+/// notes the moment and the processor time the thread had used until then. The line of a
+/// timeout says how long ago the last look was, so the stall was no longer than that, and how
+/// much the thread worked since: about as long, and Scrollio's own work held it; next to
+/// nothing, and it waited for something or the Mac gave it no turn. When the next look was
+/// due already, the stall was at least that long. macOS does not say when a stall began
+/// (`CGGetEventTapList` has latencies, but on macOS 27.3 no usable ones), so nothing more
+/// exact is known.
+struct MainThreadLooks {
+
+    struct Look: Equatable {
+        /// Seconds since the Mac started (`ProcessInfo.systemUptime`).
+        let moment: TimeInterval
+        /// The processor time the main thread has used so far, in seconds.
+        let worked: TimeInterval
+
+        /// Now. Main thread only: the processor time is the calling thread's.
+        static func now() -> Look {
+            return Look(
+                moment: ProcessInfo.processInfo.systemUptime,
+                worked: TimeInterval(clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)) / 1_000_000_000
+            )
+        }
+    }
+
+    private(set) var last: Look?
+
+    mutating func note(_ look: Look) {
+        last = look
+    }
+
+    /// What the line of a timeout at `now` ends with; "" before the first look. Pure.
+    func text(at now: Look) -> String {
+        guard let last, now.moment >= last.moment else { return "" }
+        let since = now.moment - last.moment
+        var text = String(format: "; the main thread's last look at the taps was %.2f s before, and it worked %.2f s since",
+                          since, max(0, now.worked - last.worked))
+        let overdue = since - Interceptor.keeperInterval * (1 + CommonModesTimer.safetyTolerance)
+        if overdue > 0 {
+            text += String(format: " (the next look is %.2f s late)", overdue)
+        }
+        return text
+    }
+
+    /// The app's own. Main thread only.
+    private(set) static var live = MainThreadLooks()
+
+    /// A keeper looks (or a tap starts): every 5 s per tap, never for an event.
+    static func noteNow() {
+        guard Thread.isMainThread else { return }
+        live.note(.now())
+    }
+
+    static func textNow() -> String {
+        guard Thread.isMainThread else { return "" }
+        return live.text(at: .now())
+    }
+}
+
 /// The live counters, one per tap. Called from the taps' callbacks only when macOS turned a
 /// tap off, never for an ordinary event.
 enum EventTapDisableLog {
@@ -188,6 +251,11 @@ enum EventTapDisableLog {
         lock.lock()
         let decision = counters[tap, default: EventTapDisableCounter()].note(reason, tap: tap, now: now)
         lock.unlock()
+        if case .log(let line) = decision {
+            // Written at once, so what is known of the main thread now belongs to it.
+            AppSystemLog.problem(line + MainThreadLooks.textNow())
+            return
+        }
         carryOut(decision, tap: tap)
     }
 

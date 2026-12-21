@@ -11,7 +11,8 @@
 //  pull-down reads "Default" where its press passes through: where what the button then
 //  does is certain the pull-down says it ("Default (Back)", its sentence in the tooltip) and
 //  the row has no line; elsewhere a button's line says "Does what the mouse does on its
-//  own." (a key's, "Does what the key does on its own."), and in the Buttons pane the free
+//  own." (a key's, "Does what the key does on its own."; a Double Click's or a Hold's,
+//  "Does what the button's Click does."), and in the Buttons pane the free
 //  Gesture button and Thumb panel say what they are good for while no button does it yet
 //  ("Good for Gestures or the Shortcut Ring.": a line only, nothing is assigned). Where the
 //  press does not pass through (`ButtonDefaultOutcome`) it reads "No Action", and the line
@@ -34,7 +35,7 @@ struct ButtonRowNote: Equatable {
         case keyGestureNavigation
         /// The Shortcut Ring: what it holds is under Shortcut Ring.
         case shortcutRing
-        /// A scroll action works while the button is held.
+        /// A scroll action, or Precise Pointer, works while the button is held.
         case holdAction
         /// A key without an action ("Default"): it does what it does by itself.
         case noAction
@@ -46,7 +47,7 @@ struct ButtonRowNote: Equatable {
         /// What the Logitech mouse says about the button.
         case capture(ButtonCapturePresentationStatus)
         /// A button without an action whose effect is not certain: it does what the mouse
-        /// does on its own.
+        /// does on its own (a Double Click or a Hold: what the button's Click does).
         case defaultAction
         /// A row without an action whose press runs another row's action ("No Action").
         case runsAnother
@@ -215,10 +216,12 @@ struct ButtonRowNote: Equatable {
     /// happens: "Scrollio keeps it for another row, so a press does nothing.". It
     /// passes through ("Default"): a key does what it does by itself; a button nothing
     /// where what it then does is certain (the pull-down says it, "Default (Back)", and its
-    /// tooltip has the sentence), else "Does what the mouse does on its own.".
+    /// tooltip has the sentence), else "Does what the mouse does on its own."; a Double
+    /// Click or a Hold is as if it were not there: "Does what the button's Click does.".
     static func defaultLine(
         for trigger: RecordedEvent, part: ButtonsMousePart? = nil, outcome: ButtonDefaultOutcome? = nil
     ) -> ButtonRowNote? {
+        let own = trigger.pressKind == .click ? "buttons-default-own" : "buttons-default-click"
         switch outcome {
         case .runs(let binding):
             let name = ActionDisplayResolver().actionName(of: binding) ?? text("unbound")
@@ -229,13 +232,13 @@ struct ButtonRowNote: Equatable {
             if trigger.type == .keyboard {
                 return ButtonRowNote(kind: .noAction, text: text("buttons-default-key-own"))
             }
-            return effect == nil ? ButtonRowNote(kind: .defaultAction, text: text("buttons-default-own")) : nil
+            return effect == nil ? ButtonRowNote(kind: .defaultAction, text: text(own)) : nil
         case nil:
             if trigger.type == .keyboard {
                 return ButtonRowNote(kind: .noAction, text: text("buttons-default-key-own"))
             }
             guard ButtonsMousePart.defaultEffect(of: trigger, part: part, isCaught: false) == nil else { return nil }
-            return ButtonRowNote(kind: .defaultAction, text: text("buttons-default-own"))
+            return ButtonRowNote(kind: .defaultAction, text: text(own))
         }
     }
 
@@ -252,11 +255,23 @@ struct ButtonRowNote: Equatable {
                 }
                 return ButtonRowNote(kind: .gestureNavigation, text: text("buttons-note-gesture-navigation"))
             }
+            // Drag to Scroll and Auto Scroll (scroll actions too) say how they are used.
+            switch PointerScrollKind(shortcutIdentifier: shortcut.identifier) {
+            case .drag:
+                return ButtonRowNote(kind: .holdAction, text: text("buttons-note-drag-scroll"))
+            case .auto:
+                return ButtonRowNote(kind: .holdAction, text: text("buttons-note-auto-scroll"))
+            case nil:
+                break
+            }
             if shortcut.identifier == SystemShortcut.shortcutRing.identifier {
                 return ButtonRowNote(kind: .shortcutRing, text: text("buttons-note-shortcut-ring"))
             }
             if SystemShortcut.mouseScrollCategory.shortcuts.contains(where: { $0.identifier == shortcut.identifier }) {
                 return ButtonRowNote(kind: .holdAction, text: text("buttons-note-hold-action"))
+            }
+            if shortcut.identifier == SystemShortcut.precisePointer.identifier {
+                return ButtonRowNote(kind: .holdAction, text: text("buttons-note-precise-pointer"))
             }
             return nil
         case .customBinding, .openTarget:

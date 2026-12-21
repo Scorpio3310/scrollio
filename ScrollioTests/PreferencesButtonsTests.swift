@@ -3248,7 +3248,9 @@ final class PreferencesButtonsTests: XCTestCase {
             XCTAssertTrue(image.isTemplate, "\(item.title): an SF Symbol")
         }
         let scrolling = try XCTUnwrap(menu.items.first { $0.title == "Scrolling" }?.submenu)
-        XCTAssertEqual(scrolling.items.map(\.title), ["Scroll Faster", "Scroll Slower", "Scroll Sideways", "Pause Smoothing"])
+        XCTAssertEqual(scrolling.items.map(\.title), [
+            "Scroll Faster", "Scroll Slower", "Scroll Sideways", "Pause Smoothing", "Drag to Scroll", "Auto Scroll",
+        ])
         let logitech = try XCTUnwrap(menu.items.first { $0.title == "Logitech Mouse" }?.submenu)
         XCTAssertEqual(logitech.items.map(\.title), [
             "Switch Wheel Mode", "Increase Pointer Speed", "Decrease Pointer Speed",
@@ -3258,14 +3260,15 @@ final class PreferencesButtonsTests: XCTestCase {
             "Next Pointer Speed",
         ])
         // The last group: Gesture Navigation and "Show in Gestures", the Shortcut Ring and
-        // "Show in Shortcut Ring" (both hidden: not the action), Open App or File…,
-        // Keyboard Shortcut….
-        let last = Array(menu.items.suffix(6))
-        XCTAssertTrue(menu.items[menu.items.count - 7].isSeparatorItem)
+        // "Show in Shortcut Ring" (both hidden: not the action), Open App or File…, Open Web
+        // Address…, Run Shortcut (the shortcuts of the Shortcuts app), Keyboard Shortcut….
+        let last = Array(menu.items.suffix(8))
+        XCTAssertTrue(menu.items[menu.items.count - 9].isSeparatorItem)
         XCTAssertEqual(last.map(\.title), [
             "Gesture Navigation", "Show in Gestures", "Shortcut Ring", "Show in Shortcut Ring",
-            "Open App or File…", "Keyboard Shortcut…",
+            "Open App or File…", "Open Web Address…", "Run Shortcut", "Keyboard Shortcut…",
         ])
+        XCTAssertTrue(last[6].submenu is RunShortcutMenu)
         XCTAssertTrue(last[1].isHidden)
         XCTAssertTrue(last[3].isHidden)
 

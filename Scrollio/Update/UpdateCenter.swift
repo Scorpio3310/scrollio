@@ -40,7 +40,14 @@
 //    front: Scrollio goes into the Dock with a badge, the menu bar menu starts with
 //    "Update to Scrollio 1.1.0…" and General says so (`UpdateReminder`). The window
 //    opens when the user comes to Scrollio (the Dock icon, ⌘Tab, its settings) or asks
-//    for it in the menu.
+//    for it in the menu;
+//  - with "Install updates automatically" on, a scheduled check downloads the version and
+//    Sparkle's installer puts it in place when Scrollio quits. A menu bar app may not quit
+//    for weeks, so the menu bar menu says "Restart to Update to Scrollio 1.1.0…" and
+//    General "Scrollio 1.1.0 is ready to install" (`readyVersion`). Both open Sparkle's
+//    window ("Install and Relaunch", "Install on Quit"); nothing restarts by itself. No
+//    window opens for it and the Dock is left alone; after a week Sparkle offers it again,
+//    which is a scheduled find as above.
 //
 
 import Cocoa
@@ -71,6 +78,8 @@ struct UpdateStatus: Equatable {
     var lastCheck: Date? = nil
     /// The version that waits for the user's answer ("1.1.0"); nil: none.
     var waitingVersion: String? = nil
+    /// The version that is downloaded and installed when Scrollio quits; nil: none.
+    var readyVersion: String? = nil
 
     var isAvailable: Bool { return availability == .available }
 }
@@ -300,6 +309,10 @@ final class UpdateCenter: NSObject {
     private(set) var availability: UpdateAvailability = .builtFromSource
     private(set) var configuration: Configuration?
     private(set) var reminder = UpdateReminder()
+    /// The version that is downloaded and that Sparkle's installer, a process of its own,
+    /// puts in place when Scrollio quits ("1.1.0"); nil: none. Only in memory: a Scrollio
+    /// that starts again is the new version.
+    private(set) var readyVersion: String?
 
     private var updater: SPUUpdater?
     /// Sparkle's own windows, and what stands between them and the updater.
@@ -419,13 +432,16 @@ final class UpdateCenter: NSObject {
             installsAutomatically: updater.automaticallyDownloadsUpdates,
             canInstallAutomatically: updater.allowsAutomaticUpdates,
             lastCheck: updater.lastUpdateCheckDate,
-            waitingVersion: reminder.waitingVersion
+            waitingVersion: reminder.waitingVersion,
+            readyVersion: readyVersion
         )
     }
 
     /// "Check for Updates…": asks now and says what it found, in Sparkle's windows. While
     /// an update already waits ("Update to Scrollio 1.1.0…", "Update…" in General), this
-    /// puts its window in front of the user.
+    /// puts its window in front of the user. While one is downloaded and waits for the
+    /// quit ("Restart to Update to Scrollio 1.1.0…", "Restart…" in General), Sparkle asks
+    /// no feed and opens that version's window, with "Install and Relaunch".
     func checkForUpdates() {
         guard updaterIsReady() else { return }
         if reminder.waitingVersion != nil {
@@ -488,7 +504,12 @@ final class UpdateCenter: NSObject {
     /// (`standardUserDriverShouldHandleShowingScheduledUpdate`): nothing lands on what the
     /// user is doing. The window opens when he comes to Scrollio (`appBecameActive`) or
     /// asks for it (`checkForUpdates`).
-    func updateWillBeShown(version: String, userInitiated: Bool) {
+    ///
+    /// `isReady`: this version is downloaded and waits for the quit already. One that is
+    /// not says that nothing does: while Sparkle's installer waits, every check leads to
+    /// the version it holds.
+    func updateWillBeShown(version: String, userInitiated: Bool, isReady: Bool = false) {
+        readyVersion = isReady ? version : nil
         reminder.willShow(version: version, userInitiated: userInitiated)
         if !userInitiated {
             showDockIcon()
@@ -545,6 +566,33 @@ final class UpdateCenter: NSObject {
         statusDidChange()
     }
 
+    // MARK: - An update that waits for the quit
+
+    /// "Install updates automatically" downloaded `version`: it is installed when Scrollio
+    /// quits. The menu bar menu and General say so and offer the restart; no window opens,
+    /// and the Dock is left alone.
+    func updateIsReady(version: String) {
+        readyVersion = version
+        statusDidChange()
+    }
+
+    /// "Skip This Version": Sparkle's installer lets go of what it held. (The end of the
+    /// session tells the menus.)
+    func updateWasSkipped() {
+        readyVersion = nil
+    }
+
+    /// A check ended.
+    func checkEnded(kind: CheckKind, error: NSError?) {
+        log(Self.cycleLogLine(kind: kind, error: error))
+        if let error, error.domain == Self.sparkleErrorDomain, error.code == Self.noUpdateErrorCode {
+            // The feed was asked, so no installer waits any more (it was quit from outside).
+            readyVersion = nil
+        }
+        // The time of the last check changed.
+        statusDidChange()
+    }
+
     // MARK: - An alert
 
     /// One of Sparkle's alerts is about to open ("You're up to date!", "Update Error!").
@@ -587,6 +635,24 @@ extension UpdateCenter: SPUUpdaterDelegate {
         log("Updates: found \(item.displayVersionString) (\(item.versionString))")
     }
 
+    /// "Install updates automatically": the new version is downloaded and checked, and
+    /// Sparkle's installer waits for Scrollio to quit.
+    ///
+    /// False: Sparkle goes on as it does without this method. The installer installs at the
+    /// quit, "Check for Updates…" opens this version's window, the next scheduled check is a
+    /// week away and offers this version (a critical one is offered at once). True would
+    /// also install at the quit, but it holds the check open until then: no other check
+    /// could run, "Check for Updates…" would do nothing, and the restart would come from
+    /// `immediateInstallHandler`, without a window that says what is new.
+    func updater(
+        _ updater: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem,
+        immediateInstallationBlock immediateInstallHandler: @escaping () -> Void
+    ) -> Bool {
+        log("Updates: \(item.displayVersionString) (\(item.versionString)) is downloaded and installed when Scrollio quits")
+        updateIsReady(version: item.displayVersionString)
+        return false
+    }
+
     func updater(_ updater: SPUUpdater, willInstallUpdate item: SUAppcastItem) {
         log("Updates: installing \(item.displayVersionString) (\(item.versionString))")
     }
@@ -598,8 +664,11 @@ extension UpdateCenter: SPUUpdaterDelegate {
     /// The user answered the window of a found update; Sparkle acts on the answer after
     /// this call.
     func updater(_ updater: SPUUpdater, userDidMake choice: SPUUserUpdateChoice, forUpdate updateItem: SUAppcastItem, state: SPUUserUpdateState) {
-        if choice == .install {
-            updateWillBeInstalled()
+        switch choice {
+        case .install: updateWillBeInstalled()
+        case .skip: updateWasSkipped()
+        case .dismiss: break
+        @unknown default: break
         }
     }
 
@@ -611,9 +680,7 @@ extension UpdateCenter: SPUUpdaterDelegate {
         case .updateInformation: kind = .feedOnly
         @unknown default: kind = .scheduled
         }
-        log(Self.cycleLogLine(kind: kind, error: error as NSError?))
-        // The time of the last check changed.
-        statusDidChange()
+        checkEnded(kind: kind, error: error as NSError?)
     }
 
     /// Who started a check.
@@ -675,7 +742,11 @@ extension UpdateCenter: SPUStandardUserDriverDelegate {
     }
 
     func standardUserDriverWillHandleShowingUpdate(_ handleShowingUpdate: Bool, forUpdate update: SUAppcastItem, state: SPUUserUpdateState) {
-        updateWillBeShown(version: update.displayVersionString, userInitiated: state.userInitiated)
+        updateWillBeShown(
+            version: update.displayVersionString,
+            userInitiated: state.userInitiated,
+            isReady: state.stage == .installing
+        )
     }
 
     func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {

@@ -64,6 +64,41 @@ final class GestureActionsStorageTests: XCTestCase {
         XCTAssertEqual(try decoded(MouseGestureSettings.self, #"{"upAction":"copy"}"#).actions.down, GestureAction(SystemShortcut.appExpose))
     }
 
+    /// One value of a stored entry that cannot be read falls back by itself. An action that
+    /// was no text, or a switch that was no boolean, put every gesture setting back to the
+    /// defaults, and the next change stored them over the rest.
+    func testOneValueThatCannotBeReadDoesNotTakeTheOthersWithIt() throws {
+        func entry(_ name: String, _ value: String) throws -> [String: Any] {
+            var object = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(oldEntry.utf8)) as? [String: Any])
+            XCTAssertNotNil(object[name], name)
+            object[name] = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data("[\(value)]".utf8)) as? [Any]).first
+            return object
+        }
+        let whole = try decoded(MouseGestureSettings.self, oldEntry)
+        XCTAssertNotEqual(whole, .default)
+        let fallbacks: [(name: String, change: (inout MouseGestureSettings) -> Void)] = [
+            ("upAction", { $0.actions.up = GestureActions.default.up }),
+            ("downAction", { $0.actions.down = GestureActions.default.down }),
+            ("leftAction", { $0.actions.left = GestureActions.default.left }),
+            ("rightAction", { $0.actions.right = GestureActions.default.right }),
+            ("clickAction", { $0.actions.click = GestureActions.default.click }),
+            ("invertHorizontal", { $0.invertHorizontal = MouseGestureSettings.default.invertHorizontal }),
+            ("freezePointer", { $0.freezePointer = MouseGestureSettings.default.freezePointer }),
+            ("mode", { $0.mode = MouseGestureSettings.default.mode }),
+            ("trackingSpeed", { $0.trackingSpeed = MouseGestureSettings.default.trackingSpeed }),
+        ]
+        for (name, change) in fallbacks {
+            var expected = whole
+            change(&expected)
+            for odd in ["7.5", "[]", "{}", "null", name.hasSuffix("Action") ? "true" : "\"odd\""] where !(name == "trackingSpeed" && odd == "7.5") {
+                let data = try JSONSerialization.data(withJSONObject: try entry(name, odd))
+                XCTAssertEqual(try? JSONDecoder().decode(MouseGestureSettings.self, from: data), expected, "\(name): \(odd)")
+            }
+        }
+        // What is no entry at all still reads as none.
+        XCTAssertThrowsError(try decoded(MouseGestureSettings.self, "[]"))
+    }
+
     /// A direction's name and icon are stored beside its action, and come back.
     func testANameAndAnIconComeBackForADirectionAndTheClick() throws {
         var settings = MouseGestureSettings.default
@@ -146,6 +181,12 @@ final class GestureActionsStorageTests: XCTestCase {
         }
         XCTAssertTrue(StoredAction.isKnown(gestureAction: shiftCommandR))
         XCTAssertTrue(StoredAction.isKnown(gestureAction: SystemShortcut.mouseBackClick.identifier))
+        // A held action is no direction's: a file that puts one there is read without it (a
+        // direction presses and lets go at once, which would leave Auto Scroll on).
+        for held in ["scrollDrag", "scrollAuto", "pointerPrecise"] {
+            XCTAssertNotNil(ShortcutExecutor.shared.resolveAction(named: held), held)
+            XCTAssertFalse(StoredAction.isKnown(gestureAction: held), held)
+        }
         // Version 1.0.5 resolves a direction by its name alone (the same code as here):
         // a recorded combination is nothing to it, so it runs nothing and nothing else.
         XCTAssertNil(ShortcutExecutor.shared.resolveAction(named: shiftCommandR))
@@ -303,7 +344,7 @@ final class GestureKeysRunTests: XCTestCase {
         var notices: [String] = []
         var asked: [String] = []
         ShortcutExecutor.shared.switchedOffNotice = { notices.append($0) }
-        ShortcutExecutor.shared.logiActionPerformer = { asked.append($0) }
+        ShortcutExecutor.shared.logiActionPerformer = { name, _ in asked.append(name) }
         defer {
             SystemShortcut.setTestingSystemShortcutState(nil)
             ShortcutExecutor.shared.switchedOffNotice = savedNotice

@@ -851,3 +851,149 @@ final class ScrollModifierHoldKeyLostReleaseTests: XCTestCase {
         XCTAssertTrue(ScrollCore.lostReleaseLine(of: "Pause smoothing", heldFor: -1).contains("held 0.0 s"))
     }
 }
+
+/// The keys of "While you hold a key" of an app with its own settings: which app's keys
+/// count is settled where the wheel turns, not by the app that was scrolled before the key
+/// went down; and a release lets go of what its own press made. The app is the tests' own
+/// process, the wheel events are aimed at it or at no app (pid 1); nothing is posted.
+final class ScrollHoldKeysOfAnAppTests: XCTestCase {
+
+    private let keyD: UInt16 = 2
+    private let keyK: UInt16 = 40
+    private var app: Application!
+    private var inputs: [ScrollPosterInput] = []
+    private var savedScroll: OPTIONS_SCROLL_DEFAULT!
+    private var savedApplications: EnhanceArray<Application>!
+    private var savedAllowlist = false
+    private var savedApplication: Application?
+    private var savedCurrentApplication: Application?
+
+    override func setUpWithError() throws {
+        try super.setUpWithError()
+        savedScroll = Options.shared.scroll
+        savedApplications = Options.shared.application.applications
+        savedAllowlist = Options.shared.application.allowlist
+        savedApplication = ScrollCore.shared.application
+        savedCurrentApplication = ScrollCore.shared.currentApplication
+        // Everywhere ⌥ is "Scroll faster"; in the app the key D is, and ⌥ is nothing.
+        let scroll = OPTIONS_SCROLL_DEFAULT()
+        scroll.reverse = false
+        Options.shared.scroll = scroll
+        app = Application(path: try XCTUnwrap(NSRunningApplication.current.bundleURL?.path))
+        app.inherit = false
+        app.scroll.reverse = false
+        app.scroll.dash = ScrollHotkey(type: .keyboard, code: keyD)
+        Options.shared.application.applications = EnhanceArray<Application>(withArray: [app], matchKey: "path")
+        Options.shared.application.allowlist = false
+        ScrollCore.shared.settingsWereReplaced()   // nothing held, no app scrolled
+        ScrollCore.shared.handover = ScrollHandover()
+        ScrollUtils.shared.treatAsRemoteForTests(sourcePID: nil)
+        ScrollCore.shared.isKeyDown = { _ in false }
+        inputs = []
+        ScrollCore.posterInputObserverForTests = { [unowned self] input in self.inputs.append(input) }
+    }
+
+    override func tearDown() {
+        ScrollCore.posterInputObserverForTests = nil
+        ScrollCore.shared.handleScrollHotkey(code: 50, isDown: false)
+        ScrollCore.shared.settingsWereReplaced()
+        ScrollCore.shared.handover = ScrollHandover()
+        ScrollCore.shared.application = savedApplication
+        ScrollCore.shared.currentApplication = savedCurrentApplication
+        Options.shared.scroll = savedScroll
+        Options.shared.application.applications = savedApplications
+        Options.shared.application.allowlist = savedAllowlist
+        ScrollCore.shared.isKeyDown = { _ in false }
+        ScrollSystemLog.resetPassthroughForTests()
+        super.tearDown()
+    }
+
+    private func key(_ code: UInt16, down: Bool) throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(code), keyDown: down))
+        _ = ScrollCore.shared.hotkeyEventCallBack(CGEventTapProxy(bitPattern: 1)!, down ? .keyDown : .keyUp, event, nil)
+    }
+
+    /// The left ⌥, pressed or let go on a keyboard.
+    private func option(down: Bool) throws {
+        let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(KeyCode.optionL), keyDown: true))
+        event.type = .flagsChanged
+        event.flags = down ? .maskAlternate : []
+        event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+        _ = ScrollCore.shared.hotkeyEventCallBack(CGEventTapProxy(bitPattern: 1)!, .flagsChanged, event, nil)
+    }
+
+    /// How many times its plain distance a click of the wheel goes, over the app or not.
+    private func factor(overTheApp: Bool, _ flags: CGEventFlags = []) throws -> Double {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: -1)
+        event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: -1)
+        event.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: -120)
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 0)
+        event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+        event.setIntegerValueField(.eventTargetUnixProcessID, value: overTheApp ? Int64(ProcessInfo.processInfo.processIdentifier) : 1)
+        event.flags = flags
+        inputs = []
+        _ = ScrollCore.shared.scrollEventCallBack(CGEventTapProxy(bitPattern: 1)!, .scrollWheel, event, nil)
+        XCTAssertEqual(ScrollCore.shared.application === app, overTheApp, "the app's own settings are used over it only")
+        return abs(try XCTUnwrap(inputs.last).y) / (120 * Options.shared.scroll.speed)
+    }
+
+    /// The pointer comes from another app: the app's own key works at the first hold. It did
+    /// nothing, for the press was judged by the app scrolled before.
+    func testAnAppsOwnKey_worksAtTheFirstHoldInTheApp() throws {
+        XCTAssertEqual(try factor(overTheApp: false), 1, accuracy: 1e-9)
+        try key(keyD, down: true)
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9)
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9)
+        XCTAssertEqual(try factor(overTheApp: false), 1, accuracy: 1e-9, "still down over another app: not a key there")
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9)
+        try key(keyD, down: false)
+        XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9)
+    }
+
+    /// The other way round: Scrolling's ⌥ does nothing in the app and works at once in the
+    /// next one. And ⌥ whose release was lost over the app is let go there as anywhere.
+    func testScrollingsKey_worksAtTheFirstHoldAfterTheApp() throws {
+        XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9)
+        try option(down: true)
+        XCTAssertEqual(try factor(overTheApp: true, .maskAlternate), 1, accuracy: 1e-9, "not a key of the app's")
+        XCTAssertEqual(try factor(overTheApp: false, .maskAlternate), 5, accuracy: 1e-9)
+        XCTAssertEqual(try factor(overTheApp: true, .maskAlternate), 1, accuracy: 1e-9)
+        XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9)   // its release never came
+        XCTAssertEqual(try factor(overTheApp: false), 1, accuracy: 1e-9)
+    }
+
+    /// The same key in both. Another key let go after the pointer went from one app to the
+    /// other lets go of nothing (it let go of every hold), the key's own release does.
+    func testAReleaseLetsGoOfWhatItsOwnPressMade() throws {
+        Options.shared.scroll.dash = ScrollHotkey(type: .keyboard, code: keyD)
+        try key(keyD, down: true)
+        XCTAssertEqual(try factor(overTheApp: false), 5, accuracy: 1e-9)
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9)
+        try key(keyK, down: true)
+        try key(keyK, down: false)
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9, "D is still down")
+
+        // Let go over the app, where D is no key any more: up everywhere.
+        app.scroll.dash = nil
+        try key(keyD, down: false)
+        XCTAssertEqual(try factor(overTheApp: false), 1, accuracy: 1e-9)
+    }
+
+    /// A Logitech button (its press and release come over HID++) holds its key until its own
+    /// release, whichever app the wheel turns over and whatever other key is let go.
+    func testALogitechButtonsHold_waitsForItsOwnRelease() throws {
+        let button = ScrollHotkey(type: .mouse, code: 50)
+        Options.shared.scroll.dash = button
+        app.scroll.dash = button
+        app.scroll.slow = ScrollHotkey(type: .keyboard, code: keyD)
+        XCTAssertTrue(ScrollCore.shared.handleScrollHotkey(code: 50, isDown: true))
+        XCTAssertEqual(try factor(overTheApp: false), 5, accuracy: 1e-9)
+        try key(keyD, down: true)
+        XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9, "faster and slower cancel")
+        try key(keyD, down: false)
+        XCTAssertEqual(try factor(overTheApp: true), 5, accuracy: 1e-9)
+        ScrollCore.shared.handleScrollHotkey(code: 50, isDown: false)
+        XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9)
+    }
+}

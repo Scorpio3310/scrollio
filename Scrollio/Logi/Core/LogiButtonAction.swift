@@ -46,6 +46,23 @@ enum LogiButtonAction: Equatable {
     }
 }
 
+/// What the button actions of one mouse (one slot of a receiver) know and wait for between
+/// their reads and their write. Kept per slot: two mice on one receiver, or another model
+/// paired into a slot, used to share the list of DPI values, so DPI up and down could write
+/// a value the mouse does not have.
+struct LogiSlotActions {
+
+    typealias DPIRead = (featureIndex: UInt8, direction: Direction)
+
+    /// The DPI values the mouse accepts, once read from it.
+    var dpiSteps: [UInt16] = []
+    /// DPI up / down waits for the list of values, or for the current one.
+    var dpiListQuery: DPIRead?
+    var dpiCycle: DPIRead?
+    /// Until when each answer may still run its action.
+    var pending = LogiPendingActions()
+}
+
 /// The button actions that first read a value from the mouse and write when the answer
 /// comes, each with the time until which that answer may still run it.
 ///

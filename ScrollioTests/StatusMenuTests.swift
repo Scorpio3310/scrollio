@@ -244,6 +244,32 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(calls.log, ["updates"], "the same call brings the updater's window to the front")
     }
 
+    /// A downloaded update that waits for the quit stands in the same place and offers the
+    /// restart (it was in no menu, and a menu bar app may not quit for weeks). Both ways to
+    /// the updater open its window.
+    func testADownloadedUpdateOffersTheRestartAtTheTopOfTheMenu() throws {
+        let ready = state(updates: .ready(version: "1.1.0"))
+        XCTAssertEqual(rows(ready), [
+            Row(title: "Restart to Update to Scrollio 1.1.0…"),
+            .separator,
+            Row(title: "Pause Scrollio"),
+            Row(title: "Pause For"),
+            .separator,
+            Row(title: "Settings…", shortcut: "⌘,"),
+            .separator,
+            Row(title: "Quit Scrollio", shortcut: "⌘Q"),
+        ])
+        try choose("Restart to Update to Scrollio 1.1.0…", in: menu(ready))
+        XCTAssertEqual(calls.log, ["updates"], "the updater's window asks first; nothing quits from here")
+
+        let status = UpdateStatus(availability: .available, canCheck: true, readyVersion: "1.1.0")
+        XCTAssertEqual(StatusMenu.updates(from: status), .ready(version: "1.1.0"))
+        // Its window is open: the item brings that to the front.
+        var open = status
+        open.waitingVersion = "1.1.0"
+        XCTAssertEqual(StatusMenu.updates(from: open), .waiting(version: "1.1.0"))
+    }
+
     /// An update may be what a copy without the access needs.
     func testWithoutAccessTheUpdaterIsStillThere() {
         XCTAssertEqual(rows(state(access: false, updates: .check(enabled: true))), [
@@ -1359,6 +1385,55 @@ final class AppRunControllerTests: XCTestCase {
         XCTAssertNil(controller.pauseTimer)
         XCTAssertTrue(controller.coresActive)
         XCTAssertEqual(world.log, ["stop", "start"])
+    }
+
+    /// The pause's time comes after `willSleep` and before the wake (macOS lets timers run
+    /// for a moment then, and in a dark wake): the timer, a look at the pause and a change of
+    /// the clock start nothing on a Mac that goes to sleep. The wake ends the pause.
+    func testATimedPauseThatEndsWhileTheMacIsAsleepStartsNothingBeforeTheWake() throws {
+        let world = World()
+        let controller = make(world)
+        controller.start()
+        controller.pause(for: .fifteenMinutes)
+        let end = try XCTUnwrap(controller.pauseEnd)
+        controller.stop(because: .sleep)
+        world.now = end.addingTimeInterval(5)
+        world.log = []
+
+        try XCTUnwrap(controller.pauseTimer).fire()
+        controller.endPauseIfDue()
+        controller.clockDidChange()
+        XCTAssertEqual(world.log, [], "nothing starts before the wake")
+        XCTAssertFalse(controller.coresActive)
+        XCTAssertTrue(controller.isPaused)
+
+        controller.wake()
+        XCTAssertEqual(world.log, ["start"])
+        XCTAssertTrue(controller.coresActive)
+        XCTAssertFalse(controller.isPaused)
+        XCTAssertNil(controller.pauseEnd)
+
+        // After the wake a pause ends by itself again.
+        controller.pause(for: .fifteenMinutes)
+        world.now = try XCTUnwrap(controller.pauseEnd)
+        world.log = []
+        try XCTUnwrap(controller.pauseTimer).fire()
+        XCTAssertEqual(world.log, ["start"])
+    }
+
+    /// A wake that nobody told of must not keep a new pause from ending: whoever chooses one
+    /// has the Mac awake.
+    func testAPauseChosenAfterASleepWithoutAWakeStillEnds() throws {
+        let world = World()
+        let controller = make(world)
+        controller.start()
+        controller.stop(because: .sleep)
+        controller.pause(for: .fifteenMinutes)
+        world.now = try XCTUnwrap(controller.pauseEnd)
+        world.log = []
+        try XCTUnwrap(controller.pauseTimer).fire()
+        XCTAssertEqual(world.log, ["start"])
+        XCTAssertFalse(controller.isPaused)
     }
 
     /// Woken before the end: still paused, and the timer is armed again for what is left

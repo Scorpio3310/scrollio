@@ -226,12 +226,16 @@ final class ApplicationGesturesStorageTests: XCTestCase {
             let json = #"{"path":"/Applications/Notes.app","inherit":false,"gestures":"# + gestures + "}"
             return try JSONDecoder().decode(Application.self, from: Data(json.utf8))
         }
-        // A missing action is the default one, a label that cannot be read is none, a
-        // missing invert switch is off.
-        let patchy = try entry(#"{"inherit":false,"upAction":"copy","downLabel":7,"leftAction":"custom::15:1179648","leftLabel":"x"}"#)
+        // A missing action is the default one, and so is one that is no text (it took the
+        // app's whole set with it before); a label that cannot be read is none, a missing
+        // invert switch is off.
+        let patchy = try entry(
+            #"{"inherit":false,"upAction":"copy","downLabel":7,"leftAction":"custom::15:1179648","leftLabel":"x","rightAction":7}"#
+        )
         XCTAssertEqual(patchy.ownGestures?.actions.up, GestureAction(SystemShortcut.copy))
         XCTAssertEqual(patchy.ownGestures?.actions.down, GestureActions.default.down)
         XCTAssertEqual(patchy.ownGestures?.actions.left, GestureAction(action: "custom::15:1179648"))
+        XCTAssertEqual(patchy.ownGestures?.actions.right, GestureActions.default.right)
         XCTAssertEqual(patchy.ownGestures?.actions.click, GestureActions.default.click)
         XCTAssertEqual(patchy.ownGestures?.invertHorizontal, false)
         // Without the switch the set is kept and not used.
@@ -241,8 +245,8 @@ final class ApplicationGesturesStorageTests: XCTestCase {
         XCTAssertEqual(unsaid.gestures?.invertHorizontal, true)
         XCTAssertTrue(try entry(#"{"inherit":"no","invertHorizontal":"yes"}"#).usesGeneralGestures)
         XCTAssertEqual(try entry(#"{"inherit":false,"invertHorizontal":"yes"}"#).ownGestures?.invertHorizontal, false)
-        // An action that is no text, or no object at all: no set, and the entry is read.
-        for broken in [#"{"inherit":false,"upAction":7}"#, #""copy""#, "[1,2]", "null"] {
+        // No object at all: no set, and the entry is read.
+        for broken in [#""copy""#, "[1,2]", "null"] {
             let application = try entry(broken)
             XCTAssertNil(application.gestures, broken)
             XCTAssertTrue(application.usesGeneralGestures, broken)

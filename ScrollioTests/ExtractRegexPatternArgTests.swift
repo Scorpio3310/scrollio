@@ -27,6 +27,13 @@ final class ExtractRegexPatternArgTests: XCTestCase {
         XCTAssertEqual(extracted, "/Applications/Safari.app")
     }
 
+    /// The range is counted in UTF-16 units, as `NSRegularExpression` reads it. Counted in
+    /// characters it ended too early behind an emoji, and what stood there was not found.
+    func testExtractRegexMatches_findsWhatFollowsAnEmoji() {
+        let extracted = Utils.extractRegexMatches(target: "\u{1F3AE}\u{1F3AE}\u{1F3AE} 42", pattern: "[0-9]+")
+        XCTAssertEqual(extracted, "42")
+    }
+
     /// When the supplied pattern does not match, the whole target is returned (documented fallback).
     func testExtractRegexMatches_noMatch_returnsTarget() {
         let target = "/Applications/Safari.app"

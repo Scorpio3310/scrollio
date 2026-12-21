@@ -642,14 +642,15 @@ final class PreferencesSidebarTests: XCTestCase {
         let scrolling = try XCTUnwrap(preferences.selectedController as? PreferencesScrollingViewController)
         let host = preferences.host
         // The keys and the thumb wheel always show, so the pane with "Advanced" closed is
-        // taller than the default window. Its budget: at most 1060 pt (1000 until "Scroll
-        // slower" became the fourth key row, 53 pt). A fixed window whose column (under the
-        // title bar) holds the budget fits it, and not the open pane.
-        let budget: CGFloat = 1060
+        // taller than the default window. Its budget: at most 1110 pt (1000 until "Scroll
+        // slower" became the fourth key row, 53 pt; 1060 until "Reverse sideways scrolling
+        // too" came under the wheel's direction, 48 pt). A fixed window whose column (under
+        // the title bar) holds the budget fits it, and not the open pane.
+        let budget: CGFloat = 1110
         let closedHeight = scrolling.view.fittingSize.height
         XCTAssertLessThanOrEqual(closedHeight, budget, "the tab with Advanced closed stays within its budget")
         let width = window.contentRect(forFrameRect: window.frame).width
-        window.setContentSize(NSSize(width: width, height: 1120))
+        window.setContentSize(NSSize(width: width, height: 1170))
         window.contentView?.layoutSubtreeIfNeeded()
         let frame = window.frame
         let visible = host.scrollView.contentSize.height
@@ -746,6 +747,8 @@ final class PreferencesNamingTests: XCTestCase {
         XCTAssertEqual(SystemShortcut.scrollSlow.localizedName, "Scroll Slower")
         XCTAssertEqual(SystemShortcut.scrollToggle.localizedName, "Scroll Sideways")
         XCTAssertEqual(SystemShortcut.scrollBlock.localizedName, "Pause Smoothing")
+        XCTAssertEqual(SystemShortcut.scrollDrag.localizedName, "Drag to Scroll")
+        XCTAssertEqual(SystemShortcut.scrollAuto.localizedName, "Auto Scroll")
     }
 
     func testScrollActionIdentifiersAreFrozen() {
@@ -753,9 +756,11 @@ final class PreferencesNamingTests: XCTestCase {
         XCTAssertEqual(SystemShortcut.scrollSlow.identifier, "scrollSlow")
         XCTAssertEqual(SystemShortcut.scrollToggle.identifier, "scrollToggle")
         XCTAssertEqual(SystemShortcut.scrollBlock.identifier, "scrollBlock")
+        XCTAssertEqual(SystemShortcut.scrollDrag.identifier, "scrollDrag")
+        XCTAssertEqual(SystemShortcut.scrollAuto.identifier, "scrollAuto")
         XCTAssertEqual(
             SystemShortcut.mouseScrollCategory.shortcuts.map(\.identifier),
-            ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock"]
+            ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock", "scrollDrag", "scrollAuto"]
         )
     }
 

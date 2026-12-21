@@ -461,6 +461,73 @@ final class UpdateCenterTests: XCTestCase {
         XCTAssertTrue(reminder.windowWasShown, "an asked-for find opens its window at once")
     }
 
+    // MARK: - An update that waits for the quit
+
+    /// "Install updates automatically": a downloaded version waited for the quit without a
+    /// word, for days in a menu bar app. The menus and General read `readyVersion` now;
+    /// nothing opens for it, and the Dock stays as it is.
+    func testADownloadedUpdateIsSaidWithoutAWindowOrTheDock() {
+        let world = World()
+        let center = makeCenter(world, withUpdater: true)
+        var told = 0
+        let token = NotificationCenter.default.addObserver(
+            forName: UpdateCenter.didChangeNotification, object: center, queue: nil
+        ) { _ in told += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+
+        center.updateIsReady(version: "1.2.0")
+        XCTAssertEqual(center.readyVersion, "1.2.0")
+        XCTAssertEqual(told, 1, "the menus and General read it again")
+        XCTAssertEqual(world.asked, [], "no window, no Dock icon, no badge")
+        XCTAssertNil(center.reminder.waitingVersion)
+        XCTAssertFalse(center.holdsDockIcon)
+        // The check that downloaded it ends: it still waits.
+        center.checkEnded(kind: .scheduled, error: nil)
+        XCTAssertEqual(center.readyVersion, "1.2.0")
+        // Coming to Scrollio opens nothing, and its Dock icon leads to the settings.
+        center.appBecameActive()
+        XCTAssertFalse(center.showWaitingUpdate())
+        XCTAssertEqual(world.asked, [])
+    }
+
+    /// "Restart to Update to Scrollio 1.2.0…": Sparkle's window opens where the user is, as
+    /// for an asked-for check (no Dock icon before it). "Install on Quit" there leaves the
+    /// version waiting for the quit.
+    func testTheRestartIsOfferedInSparklesWindowAndTheVersionGoesOnWaiting() {
+        let world = World()
+        let center = makeCenter(world, withUpdater: true)
+        center.updateIsReady(version: "1.2.0")
+        center.checkForUpdates()
+        XCTAssertEqual(world.asked, ["come to the front", "Sparkle: the window in front"])
+        center.updateWillBeShown(version: "1.2.0", userInitiated: true, isReady: true)
+        XCTAssertEqual(center.reminder.waitingVersion, "1.2.0")
+        XCTAssertEqual(world.dockShown, 0)
+
+        center.updateSessionEnded()
+        XCTAssertNil(center.reminder.waitingVersion)
+        XCTAssertEqual(center.readyVersion, "1.2.0")
+    }
+
+    /// What ends the waiting: "Skip This Version", a version that is offered and not
+    /// downloaded, and a check that finds nothing newer (no installer holds one then). A
+    /// check that failed says nothing about it.
+    func testWhatEndsTheWaitForTheQuit() {
+        let center = makeCenter(World(), withUpdater: true)
+        center.updateIsReady(version: "1.2.0")
+        center.updateWasSkipped()
+        XCTAssertNil(center.readyVersion)
+
+        center.updateIsReady(version: "1.2.0")
+        center.updateWillBeShown(version: "1.3.0", userInitiated: false)
+        XCTAssertNil(center.readyVersion)
+
+        center.updateIsReady(version: "1.2.0")
+        center.checkEnded(kind: .askedFor, error: NSError(domain: NSURLErrorDomain, code: NSURLErrorNotConnectedToInternet))
+        XCTAssertEqual(center.readyVersion, "1.2.0")
+        center.checkEnded(kind: .askedFor, error: NSError(domain: UpdateCenter.sparkleErrorDomain, code: UpdateCenter.noUpdateErrorCode))
+        XCTAssertNil(center.readyVersion)
+    }
+
     // MARK: - The Dock icon
 
     /// A window that says what the test wants about itself; it is never shown.
@@ -546,6 +613,7 @@ final class UpdateCenterTests: XCTestCase {
             "feedURLStringForUpdater:",
             "allowedSystemProfileKeysForUpdater:",
             "updater:didFindValidUpdate:",
+            "updater:willInstallUpdateOnQuit:immediateInstallationBlock:",
             "updater:willInstallUpdate:",
             "updaterWillRelaunchApplication:",
             "updater:userDidMakeChoice:forUpdate:state:",

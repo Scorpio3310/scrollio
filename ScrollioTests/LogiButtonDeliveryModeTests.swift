@@ -76,6 +76,33 @@ final class LogiButtonDeliveryModeTests: XCTestCase {
         XCTAssertEqual(store.recordExternalClear(for: key, at: t0.addingTimeInterval(1)), .contended)
     }
 
+    /// Regression: two mice of one model and name shared one key. Each lost its divert once
+    /// (one look at the buttons' state found both), which counted as one mouse that lost it
+    /// twice: "another app took over", and the button was given up on both.
+    func testTwoEqualMiceDoNotCountForEachOther() {
+        let store = LogiButtonDeliveryModeStore(clearWindow: 30, clearThreshold: 2)
+        let sessions = [NSObject(), NSObject()]
+        func key(_ session: Int, slot: UInt8 = 0xFF) -> LogiOwnershipKey {
+            return LogiOwnershipKey(
+                vendorId: 0x046D, productId: 0xB034, name: "MX Master 3S", transport: .bleDirect, cid: 0x00C3,
+                device: .init(session: ObjectIdentifier(sessions[session]), slot: slot)
+            )
+        }
+        let t0 = Date(timeIntervalSince1970: 100)
+
+        XCTAssertEqual(store.recordExternalClear(for: key(0), at: t0), .hidpp)
+        XCTAssertEqual(store.recordExternalClear(for: key(1), at: t0), .hidpp)
+        XCTAssertEqual(store.recordExternalClear(for: key(1, slot: 2), at: t0), .hidpp, "another slot of a receiver")
+        XCTAssertEqual(store.recordExternalClear(for: key(0), at: t0.addingTimeInterval(1)), .contended)
+        XCTAssertEqual(store.recordExternalClear(for: key(1), at: t0.addingTimeInterval(1)), .contended)
+
+        // One of them disconnects: what was found on the other stays.
+        store.removeModes(ofSession: ObjectIdentifier(sessions[0]))
+        XCTAssertEqual(store.mode(for: key(0)), .hidpp)
+        XCTAssertEqual(store.mode(for: key(1)), .contended)
+        XCTAssertEqual(store.recordExternalClear(for: key(0), at: t0.addingTimeInterval(2)), .hidpp, "its count starts again")
+    }
+
     func testClearWindowResetsAfterInterval() {
         let store = LogiButtonDeliveryModeStore(clearWindow: 5, clearThreshold: 2)
         let key = LogiOwnershipKey(

@@ -25,7 +25,8 @@
 //    timer does not count the time asleep, and before the pause is shown (the menu bar
 //    menu, the icon's tooltip, General's row), because macOS may fire the timer of an idle
 //    menu bar app late. At its end the pause is over as after "Resume Scrollio", but
-//    quietly: no window opens. The end, like the pause, is only in memory.
+//    quietly: no window opens. Between going to sleep and waking it ends nothing (timers
+//    also run in a dark wake): the wake looks. The end, like the pause, is only in memory.
 //  - tryAgainNow(): "Try Again Now" in the status-bar menu: a failed start's next try, now.
 //
 //  Starting: the event taps first, then the Logitech sessions, and only when every tap runs.
@@ -140,9 +141,16 @@ final class AppRunController {
                     // (and waited for) right before Scrollio's taps start, each time they
                     // start. Not at launch as such: while Scrollio does nothing, Mos stays.
                     LegacyAppQuitter.quitBeforeStarting()
+                    // Which mice are connected, and which events are theirs (Mouse › Mice):
+                    // the last known ones count at once, the read comes back a moment later;
+                    // watched while the taps run.
+                    MiceCenter.shared.start()
                     return cores.start()
                 },
-                stopCores: cores.stop,
+                stopCores: {
+                    cores.stop()
+                    MiceCenter.shared.stop()
+                },
                 showWelcomeGuide: { IntroductionWindowController.showAutomatically() },
                 showAccessLostToast: {
                     Toast.show(AccessText.localized("toast-accessibility-lost"), style: .warning, duration: 5.0)
@@ -168,8 +176,14 @@ final class AppRunController {
     private var pauseLength: TimeInterval?
     /// `didChangeNotification` is being posted: its observers run now (`endPauseIfDue`).
     private var isTellingOfAChange = false
-    /// This user's session has the Mac (fast user switching). A launch happens in an active session.
+    /// This user's session has the Mac (fast user switching). Taken as true at launch:
+    /// macOS only tells of a change, and "not on the console" (`CGSessionCopyCurrentDictionary`)
+    /// may also be a session someone uses over Screen Sharing, which nothing would then start.
     private(set) var isSessionActive = true
+    /// Between `stop(because: .sleep)` and `wake()`. The end of a timed pause starts nothing
+    /// then: the taps and the Logitech sessions would start on a Mac that goes to sleep, and
+    /// the wake would find them running and not start them anew.
+    private var isAsleep = false
     /// Waits for the Accessibility access (at launch, or after it was lost).
     private(set) var recoveryTimer: Timer?
     /// The access is there but the cores did not all start (an event tap could not be
@@ -242,6 +256,7 @@ final class AppRunController {
     /// The Mac woke up. Like `start()`, but without the access only the timer is armed again:
     /// every wake opened the Welcome Guide again while the access was missing.
     func wake() {
+        isAsleep = false
         // A pause whose end passed while the Mac slept is over: this wake starts the cores.
         _ = clearPauseIfDue()
         start(.wake, showingWelcomeGuide: false)
@@ -275,6 +290,9 @@ final class AppRunController {
 
     /// Mac going to sleep, app quitting.
     func stop(because reason: StopReason = .other) {
+        if reason == .sleep {
+            isAsleep = true
+        }
         AppSystemLog.note("Stopped (\(reason.rawValue)): "
             + (coresActive ? "the event taps and the Logitech sessions are off" : "they were not running"))
         cancelRecovery()
@@ -334,6 +352,8 @@ final class AppRunController {
     /// Pauses for `length`. Chosen again while paused, the last choice wins: the end is
     /// counted from now (or goes, for `.untilResumed`), and nothing is stopped a second time.
     func pause(for length: PauseLength) {
+        // Somebody chose it, so the Mac is awake, whatever was told of a wake.
+        isAsleep = false
         let endBefore = pauseEnd
         clearPauseEnd()
         if let seconds = length.seconds {
@@ -372,9 +392,9 @@ final class AppRunController {
     /// late. Some of them ask from inside this controller's own notification, and there
     /// nothing happens: the change being told may be a stop for sleep or for quitting, and
     /// a start from inside it would leave the cores running behind that stop. The timer,
-    /// the wake or the next look ends the pause.
+    /// the wake or the next look ends the pause. Asleep, only the wake does.
     func endPauseIfDue() {
-        guard !isTellingOfAChange else { return }
+        guard !isTellingOfAChange, !isAsleep else { return }
         if clearPauseIfDue() {
             start(.pauseEnded, showingWelcomeGuide: false)
         }
@@ -387,7 +407,7 @@ final class AppRunController {
     func clockDidChange() {
         guard isPaused, let end = pauseEnd, let length = pauseLength else { return }
         pauseEnd = min(end, Self.pauseEnd(from: environment.now(), after: length))
-        if clearPauseIfDue() {
+        if !isAsleep, clearPauseIfDue() {
             start(.pauseEnded, showingWelcomeGuide: false)
         } else {
             postChange()
@@ -463,8 +483,11 @@ final class AppRunController {
 
     private func scheduleRecovery(every interval: TimeInterval) {
         recoveryTimer?.invalidate()
-        // Also while a menu is open (CommonModesTimer).
-        recoveryTimer = CommonModesTimer.scheduled(withTimeInterval: interval, repeats: true) { [weak self] _ in
+        // Also while a menu is open (CommonModesTimer). A look a little later changes nothing:
+        // the taps are off, and a change of the Accessibility list is looked at at once.
+        recoveryTimer = CommonModesTimer.scheduled(
+            withTimeInterval: interval, repeats: true, tolerance: interval * CommonModesTimer.safetyTolerance
+        ) { [weak self] _ in
             self?.recoveryTick()
         }
     }

@@ -12,10 +12,13 @@ final class LogiCenter {
     private let manager: LogiSessionManager
     internal let registry: UsageRegistry
     internal private(set) var externalBridge: LogiExternalBridge
+    /// Which of Logitech's own apps run (Logi Options+, Logitech Options, G HUB).
+    private let otherApps: LogiOtherAppWatch
 
     // MARK: - Production init
     private init() {
         self.manager = LogiSessionManager.shared
+        self.otherApps = LogiOtherAppWatch.shared
         let mgr = self.manager  // capture for closure
         self.registry = UsageRegistry(sessionProvider: { [weak mgr] in
             return mgr?.activeSessions ?? []
@@ -27,10 +30,12 @@ final class LogiCenter {
     #if DEBUG
     internal init(manager: LogiSessionManager,
                   registry: UsageRegistry,
-                  bridge: LogiExternalBridge = LogiNoOpBridge.shared) {
+                  bridge: LogiExternalBridge = LogiNoOpBridge.shared,
+                  otherApps: LogiOtherAppWatch = LogiOtherAppWatch()) {
         self.manager = manager
         self.registry = registry
         self.externalBridge = bridge
+        self.otherApps = otherApps
     }
     #endif
 
@@ -53,12 +58,61 @@ final class LogiCenter {
             LogiTerminationSignal.shared.install()
         }
         manager.start()
+        otherApps.start()
     }
     func stop() {
         #if DEBUG
         precondition(Thread.isMainThread)
         #endif
+        otherApps.stop()
         manager.stop()
+    }
+
+    // MARK: - Logitech's own apps (contract: Scrollio/Logi/Core/LogiOtherApps.swift)
+
+    /// The names of Logitech's own apps for its mice that run now, app or agent: "Logi
+    /// Options+", "Logitech Options", "Logitech G HUB", in that order. They divert the
+    /// same buttons and write the same settings, so these may not work as set in
+    /// Scrollio. Empty while the Logitech part is stopped (paused, asleep, another user's
+    /// session). Reads nothing itself; `otherAppsChanged` says when it changed. Main
+    /// thread only.
+    func otherLogitechAppNames() -> [String] {
+        #if DEBUG
+        precondition(Thread.isMainThread, "LogiCenter is main-thread-only")
+        #endif
+        return otherApps.running.map(\.name)
+    }
+
+    /// Looks again which of Logitech's own apps run, for a pane that names them and
+    /// appears (an agent that started meanwhile told nobody); `otherAppsChanged` follows
+    /// when that changed. Does nothing while the Logitech part is stopped. Main thread
+    /// only.
+    func lookForOtherLogitechApps() {
+        #if DEBUG
+        precondition(Thread.isMainThread, "LogiCenter is main-thread-only")
+        #endif
+        otherApps.refresh()
+    }
+
+    // MARK: - Mice left to macOS (Mouse › Mice)
+
+    /// Which devices are left to macOS: such a device gets no session, so no button of it
+    /// is diverted and nothing is written to it. Asked at every connection. Main thread.
+    func setLeavesToMacOS(_ leavesToMacOS: @escaping (IOHIDDevice) -> Bool) {
+        #if DEBUG
+        precondition(Thread.isMainThread)
+        #endif
+        manager.leavesToMacOS = leavesToMacOS
+    }
+
+    /// The choices changed: a device now left to macOS gets its buttons back and loses its
+    /// session (nothing is waited for: the event taps run), one taken back gets a session
+    /// as at a connection. Main thread.
+    func devicesLeftToMacOSChanged() {
+        #if DEBUG
+        precondition(Thread.isMainThread)
+        #endif
+        manager.applyDevicesLeftToMacOS()
     }
 
     // MARK: - CID directory (read-only)
@@ -132,10 +186,15 @@ final class LogiCenter {
     func executeSmartShiftToggle() { manager.executeSmartShiftToggle() }
     func executeDPICycle(direction: Direction) { manager.executeDPICycle(direction: direction) }
     /// Runs one of the "Logitech Mouse" actions by its identifier (`logiSmartShiftToggle`,
-    /// `logiHost2`, `logiPointerSpeedCycle`, …) on the connected mouse: the one entry point
-    /// for an action that does not come from a Logitech button of that mouse (a gesture, a
-    /// standard button, a key). Does nothing without a mouse or for a name it does not know.
-    func executeAction(named name: String) { manager.executeLogiAction(named: name) }
+    /// `logiHost2`, `logiPointerSpeedCycle`, …): the one entry point for an action the
+    /// mouse's own session did not run at the press. `origin`: the mouse whose button was
+    /// pressed, for a press that had to wait (Double Click, Hold); the action runs there or
+    /// nowhere. Nil (a gesture, a standard button, a key, the Shortcut Ring): the mouse whose
+    /// button was pressed last (`LogiSessionManager.actionTarget`). Does nothing without a
+    /// mouse or for a name it does not know.
+    func executeAction(named name: String, pressedOn origin: InputEventOrigin? = nil) {
+        manager.executeLogiAction(named: name, pressedOn: origin)
+    }
     /// Whether `name` is a "Logitech Mouse" action this version still runs: not one it
     /// never had, and not one of those that were removed (`LogiButtonAction.removedNames`).
     /// Asks no mouse.
@@ -341,6 +400,8 @@ final class LogiCenter {
     /// was written again, in the pass that ends a re-read of the buttons' state
     /// (`LogiDivertLedger`). Main thread.
     static let divertWrittenAgain    = NSNotification.Name("LogiDivertWrittenAgain")
+    /// `otherLogitechAppNames()` changed. Main thread.
+    static let otherAppsChanged      = LogiOtherAppWatch.changedNotification
 }
 
 /// The role of a Logitech control on the mouse (`LogiCenter.controlRole(forScrollioCode:)`).

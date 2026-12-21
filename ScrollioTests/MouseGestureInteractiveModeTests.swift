@@ -500,6 +500,53 @@ final class MouseGestureInteractiveModeTests: XCTestCase {
         XCTAssertEqual(swipeCalls.count, 3)
     }
 
+    /// Gesture Navigation on Click beside another kind: the press waits, and the hand's
+    /// movement meanwhile is the swipe's.
+    func testTheMovementOfAPressThatWaitedIsTheSwipes() {
+        InputProcessor.shared.setTestingPressKindTiming(clock: { 100 }, doubleClickInterval: 0.5)
+        InputProcessor.shared.setTestingPressKindLog { _ in }
+        defer {
+            InputProcessor.shared.clearActiveBindings()
+            InputProcessor.shared.setTestingPressKindTiming(clock: nil)
+            InputProcessor.shared.setTestingPressKindLog(nil)
+        }
+        func flick(_ distance: CGFloat, beside kind: ButtonPressKind, _ action: String) -> [SwipeCall] {
+            configureGestureBinding(mode: .interactive)
+            Options.shared.buttons.binding.append(ButtonBinding(
+                triggerEvent: RecordedEvent(type: .mouse, code: 3, modifiers: 0, deviceFilter: nil, pressKind: kind),
+                systemShortcutName: action, isEnabled: true
+            ))
+            ButtonUtils.shared.invalidateCache()
+            swipeCalls = []
+            XCTAssertEqual(InputProcessor.shared.process(gestureInputEvent(phase: .down)), .consumed)
+            for _ in 0..<10 {
+                InputProcessor.shared.handlePointerMovement(deltaX: -distance / 10, deltaY: 0, location: pointerAnchor)
+            }
+            XCTAssertEqual(swipeCalls, [], "nothing is posted inside the callbacks")
+            XCTAssertEqual(InputProcessor.shared.process(gestureInputEvent(phase: .up)), .consumed)
+            waitForMainQueue()
+            waitForMainQueue()
+            return swipeCalls
+        }
+        let besideADoubleClick = flick(100, beside: .doubleClick, "copy")
+        XCTAssertEqual(besideADoubleClick.count, 3, "\(besideADoubleClick)")
+        XCTAssertEqual(besideADoubleClick.first, .begin(.horizontal))
+        guard case .end? = besideADoubleClick.last else { return XCTFail("expected end, got \(besideADoubleClick)") }
+
+        // Beside a Hold that reads the hand itself only the release tells: begun and let go
+        // in one moment, a swipe gets no more than a quick flick's way.
+        let quick = flick(120, beside: .hold, "scrollDrag")
+        XCTAssertEqual(quick.first, .begin(.horizontal))
+        let long = flick(600, beside: .hold, "scrollDrag")
+        XCTAssertEqual(long.count, quick.count)
+        for (one, other) in zip(long, quick) {
+            switch (one, other) {
+            case (.update(let a), .update(let b)), (.end(let a), .end(let b)): XCTAssertEqual(a, b, accuracy: 1e-6)
+            default: XCTAssertEqual(one, other)
+            }
+        }
+    }
+
     // MARK: - Frame pacing
 
     func testMovementIsFlushedAtMostOncePerDisplayFrame() {

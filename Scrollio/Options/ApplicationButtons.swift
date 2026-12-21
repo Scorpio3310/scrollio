@@ -14,8 +14,9 @@
 //       "buttons": {"binding": [{"triggerEvent": {…}, "systemShortcutName": "copy", …}]}}
 //
 //  - A binding is the binding of its trigger (`ButtonBindingIdentity`: the kind, the code,
-//    the modifier keys and the mouse it is limited to; the standard number and the Logitech
-//    code of middle, back and forward are one code). The app's binding replaces the
+//    the modifier keys, the mouse it is limited to and the kind of press, Click, Double
+//    Click or Hold; the standard number and the Logitech code of middle, back and forward
+//    are one code). The app's binding replaces the
 //    general binding of the same trigger, and one of a trigger Buttons does not have is
 //    added; every other general binding stays.
 //  - An action of "" ("Default") is the app's own too: while the app is in front the
@@ -47,6 +48,9 @@ struct ButtonBindingIdentity: Equatable {
     /// The modifier keys only.
     let modifiers: UInt
     let deviceFilter: DeviceFilter?
+    /// Click, Double Click or Hold: "Back button · Double Click" is another trigger than
+    /// "Back button" (`ButtonPressKinds.swift`).
+    let pressKind: ButtonPressKind
 
     init(_ trigger: RecordedEvent) {
         type = trigger.type
@@ -55,6 +59,7 @@ struct ButtonBindingIdentity: Equatable {
             : trigger.code
         modifiers = trigger.modifiers & UInt(KeyCode.modifiersMask)
         deviceFilter = trigger.deviceFilter
+        pressKind = trigger.pressKind
     }
 }
 
@@ -126,8 +131,8 @@ enum ApplicationButtons {
     /// general binding of the same trigger while it is on, else the general binding such a
     /// press matches best (a button bound without modifier keys also runs with them; a
     /// standard middle, back or forward button and its Logitech code are one button; a
-    /// binding without an action is skipped, as the input side skips it). Nil: none, the
-    /// button does what it does by itself.
+    /// binding without an action is skipped, as the input side skips it; only bindings of
+    /// the trigger's kind of press). Nil: none, the button does what it does by itself.
     static func generalBinding(for trigger: RecordedEvent, in general: [ButtonBinding]) -> ButtonBinding? {
         let identity = ButtonBindingIdentity(trigger)
         if let same = general.first(where: { $0.identity == identity && $0.isEnabled }) {
@@ -137,7 +142,9 @@ enum ApplicationButtons {
             type: trigger.type, code: trigger.code, modifiers: CGEventFlags(rawValue: UInt64(trigger.modifiers)),
             phase: .down, source: .hidPP, device: nil
         )
-        return ButtonUtils.bestMatch(among: general, for: press, where: { ButtonUtils.isRunnable($0.triggerEvent) })
+        return ButtonUtils.bestMatch(
+            among: general, for: press, kind: trigger.pressKind, where: { ButtonUtils.isRunnable($0.triggerEvent) }
+        )
     }
 }
 

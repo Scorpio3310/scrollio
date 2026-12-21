@@ -85,18 +85,42 @@ enum ScrollActionKind {
     }
 }
 
+/// Drag to Scroll and Auto Scroll: the mouse itself scrolls (`PointerScrollController`).
+enum PointerScrollKind: Equatable {
+    case drag
+    case auto
+
+    init?(shortcutIdentifier: String) {
+        switch shortcutIdentifier {
+        case SystemShortcut.scrollDrag.identifier:
+            self = .drag
+        case SystemShortcut.scrollAuto.identifier:
+            self = .auto
+        default:
+            return nil
+        }
+    }
+}
+
 enum ResolvedAction {
     case customKey(code: UInt16, modifiers: UInt64)
     case customMouseButton(buttonNumber: UInt16, modifiers: UInt64)
     case mouseButton(kind: MouseButtonActionKind)
+    /// Drag to Scroll or Auto Scroll: held like a scroll key, down at the press and up at
+    /// the release.
+    case pointerScroll(kind: PointerScrollKind)
     case scrollAction(role: ScrollRole)
     case systemShortcut(identifier: String)
     case logiAction(identifier: String)
     case openTarget(payload: OpenTargetPayload)
+    /// Precise Pointer, held from the press to the release (`PrecisePointer`).
+    case precisePointer
 
     var executionMode: ActionExecutionMode {
         switch self {
-        case .customKey, .customMouseButton, .mouseButton, .scrollAction:
+        case .customKey, .customMouseButton, .mouseButton, .scrollAction, .precisePointer:
+            return .stateful
+        case .pointerScroll:
             return .stateful
         case .logiAction, .openTarget:
             return .trigger
@@ -121,6 +145,9 @@ enum ShortcutRefusal: Equatable {
     case retired
     /// A Spaces action whose shortcut is switched off in System Settings (a toast says so).
     case switchedOffInSystemSettings
+    /// An action the running macOS does not have (`SystemShortcut.isOffered`: Move & Resize
+    /// before macOS 15), stored on a Mac with a newer one.
+    case notOnThisMacOS
 }
 
 struct MouseTapReplayContext {
@@ -326,18 +353,50 @@ class ShortcutExecutor {
     /// Mos 滚动动作端口 (启动期注入 ScrollCore.shared)。weak: 端口为永生单例, 避免强引用环。
     weak var scrollActionPort: ScrollActionPort?
 
+    /// Hands the press (true) and the release of Drag to Scroll and Auto Scroll to the
+    /// controller that runs them. The seam for tests; the controller itself does nothing
+    /// out of the process under XCTest.
+    var pointerScrollPerformer: (PointerScrollKind, Bool) -> Void = { kind, isDown in
+        PointerScrollController.shared.handle(kind, isDown: isDown)
+    }
+
     /// 修饰键 provider (启动期注入 InputProcessor.shared)。weak: provider 为永生单例。
     weak var modifierFlagsProvider: ModifierFlagsProviding?
 
-    /// Runs one of the "Logitech Mouse" actions by its identifier (`logiSmartShiftToggle`,
-    /// `logiHost2`, …): `LogiCenter` in the app. The seam for tests.
-    var logiActionPerformer: (String) -> Void = { LogiCenter.shared.executeAction(named: $0) }
+    /// Precise Pointer's press (true) and release (false): `PrecisePointer` in the app,
+    /// whose pointer does nothing under XCTest. The seam for tests.
+    var precisePointerHold: (Bool) -> Void = { isDown in
+        if isDown {
+            PrecisePointer.shared.press()
+        } else {
+            PrecisePointer.shared.release()
+        }
+    }
 
-    /// Starts a bound script and calls `ended` (on any queue) when it ended: the seam for
-    /// tests, `ScriptLaunch.start` in the app.
+    /// Runs one of the "Logitech Mouse" actions by its identifier (`logiSmartShiftToggle`,
+    /// `logiHost2`, …) on the mouse whose button was pressed, when a Logitech button's press
+    /// asks for it: `LogiCenter` in the app. The seam for tests.
+    var logiActionPerformer: (String, InputEventOrigin?) -> Void = {
+        LogiCenter.shared.executeAction(named: $0, pressedOn: $1)
+    }
+
+    /// Starts a bound script (or the Shortcuts app's tool for "Run Shortcut") and calls
+    /// `ended` (on any queue) when it ended: the seam for tests, `ScriptLaunch.start` in
+    /// the app.
     var scriptLauncher: (ScriptLaunch, @escaping ScriptLaunch.Ended) throws -> Void = { launch, ended in
         try launch.start(ended: ended)
     }
+
+    /// Opens an address ("Open Web Address…") with the app macOS has for it and says how
+    /// that went, on any queue: the seam for tests, Launch Services in the app. Under XCTest
+    /// it opens nothing, whatever a test forgets to replace.
+    var addressOpener: (URL, @escaping (AddressOpening) -> Void) -> Void = AppRuntime.isRunningXCTest
+        ? { _, done in done(.opened) }
+        : { url, done in ShortcutExecutor.openWithLaunchServices(url, done: done) }
+
+    /// Where "Run Shortcut" looks, after a shortcut failed, whether the Shortcuts app still
+    /// has one of that name.
+    var appleShortcuts: AppleShortcuts = .shared
 
     /// Tells the user that a Spaces action did nothing because its shortcut is switched off
     /// in System Settings (the action's name is passed). Tests replace it.
@@ -356,6 +415,24 @@ class ShortcutExecutor {
     var post: (CGEvent) -> Void = AppRuntime.isRunningXCTest
         ? { _ in }
         : { $0.post(tap: .cghidEventTap) }
+
+    /// The major version of the running macOS, which says whether an action that needs a
+    /// newer one is sent (`SystemShortcut.isOffered`). Tests give another.
+    var macOSMajorVersion = SystemShortcut.runningMajorVersion
+
+    /// Moves the window of the app in front to a half of its screen (`WindowTiling`). The
+    /// seam: tests replace it. Under XCTest it does nothing.
+    var tileWindow: (WindowHalf) -> Void = AppRuntime.isRunningXCTest
+        ? { _ in }
+        : { WindowTiling.shared.tile($0) }
+
+    /// One press of a special key of an Apple keyboard (a listed action of Media or
+    /// Display): its down and its up, through `post`, as `SystemVolumeKeys` presses the
+    /// volume keys for the thumb wheel.
+    func press(_ key: SystemKey) {
+        if let down = key.event(down: true) { post(down) }
+        if let up = key.event(down: false) { post(up) }
+    }
 
     /// Asks the Dock for Mission Control or Show Desktop (DockModes.swift). False: it cannot
     /// be asked here, and the action is sent as its key. Under XCTest the Dock is never
@@ -409,6 +486,18 @@ class ShortcutExecutor {
     /// carries (`keyUpFlags`). Tests give their own, so that a key someone holds on the
     /// keyboard during a run changes nothing they see.
     var heldModifierFlags: () -> UInt64 = { CGEventSource.flagsState(.hidSystemState).rawValue }
+
+    /// The modifier keys whose own key is down on the keyboards now, as raw flags. Asked key
+    /// by key, not read from the flags the system reports: keys a button holds have changed
+    /// those by the time it is let go, and not the keys. Under XCTest none is down; a test
+    /// gives its own.
+    var modifierKeysDown: () -> UInt64 = AppRuntime.isRunningXCTest
+        ? { 0 }
+        : {
+            KeyCode.modifierKeys.reduce(0) { down, code in
+                CGEventSource.keyState(.hidSystemState, key: CGKeyCode(code)) ? down | KeyCode.getKeyMask(code).rawValue : down
+            }
+        }
 
     private var testingMouseEventObserver: ((CGEvent) -> Void)?
     private var testingKeyboardShortcutObserver: ((CGKeyCode, UInt64, Bool) -> Void)?
@@ -625,7 +714,8 @@ class ShortcutExecutor {
         action: ResolvedAction,
         phase: InputPhase,
         mouseSessionID: UUID? = nil,
-        inputModifiers: CGEventFlags? = nil
+        inputModifiers: CGEventFlags? = nil,
+        origin: InputEventOrigin? = nil
     ) -> ActionExecutionResult {
         switch action {
         case .customKey(let code, let modifiers):
@@ -649,12 +739,18 @@ class ShortcutExecutor {
                     inputModifiers: inputModifiers
                 )
             )
+        case .pointerScroll(let kind):
+            pointerScrollPerformer(kind, phase == .down)
+            return .none
         case .scrollAction(let role):
             scrollActionPort?.handleScrollAction(role: role, isDown: phase == .down)
             return .none
+        case .precisePointer:
+            precisePointerHold(phase == .down)
+            return .none
         case .logiAction(let identifier):
             guard phase == .down else { return .none }
-            executeLogiAction(identifier)
+            executeLogiAction(identifier, origin: origin)
             return .none
         case .openTarget(let payload):
             guard phase == .down else { return .none }
@@ -715,8 +811,14 @@ class ShortcutExecutor {
         if let kind = MouseButtonActionKind(shortcutIdentifier: shortcutName) {
             return .mouseButton(kind: kind)
         }
+        if let pointerScroll = PointerScrollKind(shortcutIdentifier: shortcutName) {
+            return .pointerScroll(kind: pointerScroll)
+        }
         if let scrollAction = ScrollActionKind(shortcutIdentifier: shortcutName) {
             return .scrollAction(role: scrollAction.role)
+        }
+        if shortcutName == SystemShortcut.precisePointer.identifier {
+            return .precisePointer
         }
         // Gesture navigation is driven by InputProcessor while its trigger is held;
         // it is a menu action, not a synthetic keyboard shortcut.
@@ -741,6 +843,21 @@ class ShortcutExecutor {
     private func executeResolvedSystemShortcut(named shortcutName: String) -> ShortcutRefusal? {
         // A retired action ("Shut Down…") sends nothing.
         guard !SystemShortcut.isRetired(shortcutName) else { return .retired }
+        // Nor does one this macOS does not have: Move & Resize before macOS 15, whose keys
+        // would go to the app in front as plain keys.
+        guard SystemShortcut.isOffered(shortcutName, onMacOS: macOSMajorVersion) else { return .notOnThisMacOS }
+        // The special keys of an Apple keyboard (Media, Display) are no key codes: they are
+        // pressed as the keyboard sends them, as system-defined events.
+        if let key = SystemKey(shortcutIdentifier: shortcutName) {
+            press(key)
+            return nil
+        }
+        // The halves of Move & Resize are no keys either: the app's own menu item is
+        // pressed, or the window moved (`WindowTiling`, off the main thread).
+        if let half = WindowHalf(shortcutIdentifier: shortcutName) {
+            tileWindow(half)
+            return nil
+        }
         // "Move left a space" and "Move right a space" work through the user's shortcut for
         // them. Switched off in System Settings, the standard keys (⌃← / ⌃→) used to be sent
         // anyway: no Space changed and the app in front got them (the text cursor jumped a
@@ -777,10 +894,58 @@ class ShortcutExecutor {
 
     // MARK: - Custom Binding Execution
 
+    /// A key or a modifier key that a button (or a key) of the user holds down.
+    private struct HeldCustomKey {
+        let code: UInt16
+        let modifiers: UInt64
+        /// The modifier keys a hand held when it went down (none that a button holds).
+        let heldByHand: UInt64
+    }
+
+    /// The held ones: each down adds one, its up takes it away. Main thread.
+    private var heldCustomKeys: [HeldCustomKey] = []
+
+    /// The modifiers that buttons hold now: those of every held modifier key.
+    private var modifiersHeldByButtons: UInt64 {
+        return heldCustomKeys.reduce(0) { held, key in
+            guard KeyCode.modifierKeys.contains(key.code) else { return held }
+            return held | key.modifiers | KeyCode.getKeyMask(key.code).rawValue
+        }
+    }
+
+    /// Whether recorded keys are ⌘Tab or ⇧⌘Tab, which keep their modifiers on the key up
+    /// as the listed ones do: the app switcher needs them.
+    private static func keepsFlagsOnKeyUp(code: UInt16, modifiers: UInt64) -> Bool {
+        return [SystemShortcut.switchApp, SystemShortcut.switchAppReverse].contains {
+            $0.preserveFlagsOnKeyUp && $0.code == code && UInt64($0.modifiers.rawValue) == modifiers
+        }
+    }
+
     /// 执行自定义绑定 (1:1 down/up 映射)
     private func executeCustom(code: UInt16, modifiers: UInt64, phase: InputPhase) {
-        guard let source = CGEventSource(stateID: .hidSystemState) else { return }
         let isModifierKey = KeyCode.modifierKeys.contains(code)
+        // What the other buttons hold, and what a hand holds: held before this key's down
+        // and still. (Of a modifier key pressed during the hold the hand's next event tells
+        // the system anyway. Counted here, one that a button let go a moment ago could be
+        // taken for the hand's, and stay set.)
+        let heldByOthers: UInt64
+        var heldByHand: UInt64 = 0
+        if phase == .down {
+            heldByOthers = modifiersHeldByButtons
+            if !isModifierKey {
+                heldByHand = modifierKeysDown() & Self.modifierKeyMask & ~heldByOthers
+            }
+            heldCustomKeys.append(HeldCustomKey(code: code, modifiers: modifiers, heldByHand: heldByHand))
+        } else {
+            if let index = heldCustomKeys.lastIndex(where: { $0.code == code && $0.modifiers == modifiers }) {
+                heldByHand = heldCustomKeys.remove(at: index).heldByHand
+            }
+            if heldByHand != 0 {
+                heldByHand &= modifierKeysDown()
+            }
+            heldByOthers = modifiersHeldByButtons
+        }
+        guard let source = CGEventSource(stateID: .hidSystemState) else { return }
 
         if isModifierKey {
             // 修饰键: 使用 flagsChanged 事件类型
@@ -788,12 +953,14 @@ class ShortcutExecutor {
             event.type = .flagsChanged
             event.setIntegerValueField(.keyboardEventKeycode, value: Int64(code))
             if phase == .down {
-                // 按下: 设置所有修饰键 flags (自身 + 附加修饰键)
+                // 按下: 设置所有修饰键 flags (自身 + 附加修饰键), and those other buttons hold.
                 let keyMask = KeyCode.getKeyMask(code)
-                event.flags = CGEventFlags(rawValue: modifiers | keyMask.rawValue)
+                event.flags = CGEventFlags(rawValue: modifiers | keyMask.rawValue | heldByOthers)
             } else {
-                // 松开: 清除所有 flags (释放全部修饰键)
-                event.flags = CGEventFlags(rawValue: 0)
+                // Let go: only what other buttons still hold stays set. (It was cleared
+                // whole: a click after Command was let go had lost the Shift of another
+                // button.)
+                event.flags = CGEventFlags(rawValue: heldByOthers)
             }
             // 标记为 Mos 合成事件, 避免被 ScrollCore/ButtonCore/KeyRecorder 误处理
             event.setIntegerValueField(.eventSourceUserData, value: ScrollioEventMarker.syntheticCustom)
@@ -801,7 +968,14 @@ class ShortcutExecutor {
         } else {
             // 普通键: 使用 keyDown/keyUp
             guard let event = CGEvent(keyboardEventSource: source, virtualKey: code, keyDown: phase == .down) else { return }
-            event.flags = CGEventFlags(rawValue: modifiers)
+            if phase == .down || Self.keepsFlagsOnKeyUp(code: code, modifiers: modifiers) {
+                event.flags = CGEventFlags(rawValue: modifiers)
+            } else {
+                // Not the keys' own modifiers: the system would go on reporting them as
+                // pressed (`keyUpFlags`), which is where the press of a Logitech button
+                // takes its modifiers from.
+                event.flags = CGEventFlags(rawValue: heldByHand | heldByOthers)
+            }
             // 标记为 Mos 合成事件
             event.setIntegerValueField(.eventSourceUserData, value: ScrollioEventMarker.syntheticCustom)
             post(event)
@@ -1050,26 +1224,38 @@ class ShortcutExecutor {
 
     /// 执行 Logitech HID++ 动作
     /// Every "Logitech Mouse" action goes to the one entry point of `LogiCenter`, which runs
-    /// it on the connected mouse. Only three of the ten were known here: a gesture or a
+    /// it on the mouse whose button was pressed (`origin`: a press that waited for its kind),
+    /// else on the one pressed last. Only three of the ten were known here: a gesture or a
     /// standard button set to "Switch to Computer 2", "Toggle Hi-Res Scrolling" and the like
     /// did nothing (a Logitech button bound directly never came this way: its own session
     /// runs the action).
-    private func executeLogiAction(_ name: String) {
-        logiActionPerformer(name)
+    private func executeLogiAction(_ name: String, origin: InputEventOrigin?) {
+        logiActionPerformer(name, origin)
     }
 
     // MARK: - Open Target Actions
 
-    /// 专用串行后台队列, 用于把 OpenTarget 实际执行 (NSWorkspace/Process/FileManager)
-    /// 调离 CGEvent tap 回调链.
-    private static let openTargetQueue = DispatchQueue(
-        label: "com.nikklemenc.Scrollio.openTarget",
-        qos: .userInitiated
-    )
+    /// Off the event tap's callback, all that NSWorkspace, Process and FileManager do for an
+    /// open target: one serial queue for each thing that is opened or run. The presses of
+    /// one run in their order, and one that is stuck (a file on a network volume that no longer
+    /// answers) holds up only itself. It was one queue for all: nothing opened any more
+    /// until the volume answered. At most as many as there are bound targets.
+    private static var openTargetQueues: [OpenTargetPayload: DispatchQueue] = [:]
+    private static let openTargetQueuesLock = NSLock()
 
-    /// Whether "Open App or File…" opens anything. Off under XCTest unless a test switches
-    /// it on: a binding pressed in a test starts no app, opens no file and runs no script
-    /// on the Mac the tests run on.
+    private static func openTargetQueue(for payload: OpenTargetPayload) -> DispatchQueue {
+        openTargetQueuesLock.lock()
+        defer { openTargetQueuesLock.unlock() }
+        if let queue = openTargetQueues[payload] { return queue }
+        let queue = DispatchQueue(label: "com.nikklemenc.Scrollio.openTarget", qos: .userInitiated)
+        openTargetQueues[payload] = queue
+        return queue
+    }
+
+    /// Whether "Open App or File…", "Open Web Address…" and "Run Shortcut" open or run
+    /// anything. Off under XCTest unless a test switches it on: a binding pressed in a test
+    /// starts no app, opens no file or address and runs no script or shortcut on the Mac
+    /// the tests run on.
     var opensTargets = !AppRuntime.isRunningXCTest
 
     private func executeOpenTarget(_ payload: OpenTargetPayload) {
@@ -1079,12 +1265,118 @@ class ShortcutExecutor {
         // CGEvent tap 有严格的回调延迟约束 (默认 1s 超时), 超时后系统会自动禁用 tap, 整个
         // 鼠标事件流断掉. NSWorkspace.openApplication / Process.run() / FileManager 都可能
         // 卡在 LaunchServices RPC、网络盘 stat、fork+exec、文件系统查询上, 同步执行有真实风险.
-        Self.openTargetQueue.async { [payload] in
+        Self.openTargetQueue(for: payload).async { [payload] in
             switch payload.kind {
             case .application: self.launchApplication(payload)
             case .script:      self.runScript(payload)
             case .file:        self.openFile(payload)
+            case .url:         self.openAddress(payload)
+            case .shortcut:    self.runShortcut(payload)
             }
+        }
+    }
+
+    // MARK: - Web addresses
+
+    /// How opening an address went.
+    enum AddressOpening: Equatable {
+        case opened
+        /// No app on this Mac opens addresses of its kind (its scheme).
+        case noApp
+        /// macOS could not open it: the error for the log (`logText(of:)`).
+        case failed(String)
+    }
+
+    /// Opens `url` with the app macOS has for its kind (the default browser for a web
+    /// page), brought to the front; `done` on any queue.
+    static func openWithLaunchServices(_ url: URL, done: @escaping (AddressOpening) -> Void) {
+        guard NSWorkspace.shared.urlForApplication(toOpen: url) != nil else {
+            done(.noApp)
+            return
+        }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.activates = true
+        NSWorkspace.shared.open(url, configuration: configuration) { _, error in
+            done(error.map { .failed(logText(of: $0)) } ?? .opened)
+        }
+    }
+
+    /// "Open Web Address…": the address with the app macOS has for it. The log never
+    /// names the address: the user typed it.
+    private func openAddress(_ payload: OpenTargetPayload) {
+        let shown = payload.plainName
+        guard let url = payload.address else {
+            Toast.show(String(format: NSLocalizedString("toast-open-address-failed", comment: ""), shown), style: .error)
+            AppSystemLog.problem("Open Web Address: the stored address cannot be opened")
+            return
+        }
+        addressOpener(url) { outcome in
+            switch outcome {
+            case .opened:
+                break
+            case .noApp:
+                Toast.show(String(format: NSLocalizedString("toast-open-address-no-app", comment: ""), shown), style: .warning)
+                AppSystemLog.problem("Open Web Address: no app opens addresses of this kind")
+            case .failed(let error):
+                Toast.show(String(format: NSLocalizedString("toast-open-address-failed", comment: ""), shown), style: .error)
+                AppSystemLog.problem("Open Web Address: macOS could not open the address (\(error))")
+            }
+        }
+    }
+
+    // MARK: - Shortcuts
+
+    /// How "Run Shortcut" runs the shortcut called `name`: the Shortcuts app's tool,
+    /// `shortcuts run -- <name>` ("--" so that a name that begins with "-" is a name, not
+    /// an option), started as a bound script is (`ScriptLaunch`: as a program of its own),
+    /// in the home folder, with the app's environment without what a debugger injects. Pure.
+    static func shortcutLaunch(named name: String, environment: [String: String], home: URL) -> ScriptLaunch {
+        return ScriptLaunch(
+            executable: URL(fileURLWithPath: AppleShortcuts.toolPath),
+            arguments: ["run", "--", name],
+            environment: filterEnvironment(environment),
+            workingDirectory: home
+        )
+    }
+
+    /// "Run Shortcut": the shortcut, by its name. One that ends with an error soon after
+    /// the press gets a toast, as a script does: "can't be found" when the Shortcuts app
+    /// has no shortcut of that name now (it may have been renamed), else "ended with an
+    /// error". The log never names the shortcut.
+    private func runShortcut(_ payload: OpenTargetPayload) {
+        let name = payload.path
+        guard OpenTargetPayload.isShortcutName(name) else { return }
+        let launch = Self.shortcutLaunch(
+            named: name, environment: ProcessInfo.processInfo.environment,
+            home: FileManager.default.homeDirectoryForCurrentUser
+        )
+        let started = ProcessInfo.processInfo.systemUptime
+        do {
+            try scriptLauncher(launch) { [weak self] status, endedBySignal in
+                let elapsed = ProcessInfo.processInfo.systemUptime - started
+                guard Self.showsScriptFailure(status: status, endedBySignal: endedBySignal, elapsed: elapsed) else { return }
+                AppSystemLog.problem("Run Shortcut: the shortcut ended with exit code \(status) after "
+                    + String(format: "%.1f s", elapsed))
+                DispatchQueue.main.async {
+                    self?.tellShortcutFailed(named: name)
+                }
+            }
+        } catch {
+            Toast.show(String(format: NSLocalizedString("toast-shortcut-could-not-start", comment: ""), name), style: .error)
+            AppSystemLog.problem("Run Shortcut: the Shortcuts tool could not be started (\(Self.logText(of: error)))")
+        }
+    }
+
+    /// The toast of a shortcut that failed, once the Shortcuts app was asked again which
+    /// shortcuts it has. Main thread.
+    private func tellShortcutFailed(named name: String) {
+        let library = appleShortcuts
+        library.refresh {
+            let isMissing = library.names.map { !$0.contains(name) } ?? false
+            Toast.show(
+                String(format: NSLocalizedString(isMissing ? "toast-shortcut-not-found" : "toast-shortcut-failed", comment: ""), name),
+                style: .warning
+            )
         }
     }
 

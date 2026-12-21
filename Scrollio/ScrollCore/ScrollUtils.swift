@@ -27,7 +27,14 @@ class ScrollUtils {
     private var lastEventTargetPID: pid_t = 1  // 事件的目标进程 PID (先前)
     private var currEventTargetPID: pid_t = 1  // 事件的目标进程 PID (当前)
     private var cachedRunningApplication: NSRunningApplication?
-    func getRunningApplication(from event: CGEvent) -> NSRunningApplication? {
+    /// The app of a process, as macOS knows it (nil: none, or not yet). A test puts its own here.
+    var runningApplicationOfProcess: (pid_t) -> NSRunningApplication? = { NSRunningApplication(processIdentifier: $0) }
+    /// When the app of the current target was looked up last (`ScrollPoster.monotonicNow`).
+    private var lastRunningApplicationLookup: CFTimeInterval = -.infinity
+    /// A process macOS knew no app for is looked up again after this long, while it is scrolled.
+    static let runningApplicationRetry: CFTimeInterval = 1
+    /// `now` is read only when an app is looked up, and while none was found.
+    func getRunningApplication(from event: CGEvent, now: @autoclosure () -> CFTimeInterval = ScrollPoster.monotonicNow()) -> NSRunningApplication? {
         // Guard
         let pid = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
         if pid == pid_t(1) { return nil }
@@ -37,8 +44,12 @@ class ScrollUtils {
         currEventTargetPID = pid
         // 使用 PID 获取 BID
         // 如果目标 PID 变化, 则重新获取一次窗口 BID
-        if lastEventTargetPID != currEventTargetPID {
-            cachedRunningApplication = NSRunningApplication.init(processIdentifier: pid)
+        // (And while none was found: an app that was still launching at its first wheel event
+        // went without its own settings until another app was scrolled.)
+        if lastEventTargetPID != currEventTargetPID
+            || (cachedRunningApplication == nil && now() - lastRunningApplicationLookup >= Self.runningApplicationRetry) {
+            lastRunningApplicationLookup = now()
+            cachedRunningApplication = runningApplicationOfProcess(pid)
         }
         return cachedRunningApplication
     }
@@ -279,7 +290,7 @@ class ScrollUtils {
     /// outside the folders that may be looked into.
     static func lookFindsGlideFollower(bundleURL: URL, homeDirectory: String = ScrollUtils.homeDirectory) -> Bool {
 #if DEBUG
-        lookThreadObserverForTests?(Thread.isMainThread)
+        lookThreadObserverForTests?(bundleURL, Thread.isMainThread)
 #endif
         let resolved = bundleURL.resolvingSymlinksInPath()
         return mayLookIntoBundle(atPath: resolved.path, homeDirectory: homeDirectory) && scrollsByGlideEvents(bundleURL: resolved)
@@ -290,7 +301,7 @@ class ScrollUtils {
     /// looked into.
     static func lookFindsNativeShell(bundleURL: URL, homeDirectory: String = ScrollUtils.homeDirectory) -> Bool {
 #if DEBUG
-        lookThreadObserverForTests?(Thread.isMainThread)
+        lookThreadObserverForTests?(bundleURL, Thread.isMainThread)
 #endif
         let resolved = bundleURL.resolvingSymlinksInPath()
         return mayLookIntoBundle(atPath: resolved.path, homeDirectory: homeDirectory) && isNativeShellAroundChromium(bundleURL: resolved)
@@ -323,8 +334,9 @@ class ScrollUtils {
     }
 
 #if DEBUG
-    /// Tests: called by every look into a bundle with whether it runs on the main thread.
-    static var lookThreadObserverForTests: ((Bool) -> Void)?
+    /// Tests: called by every look into a bundle with the bundle it was asked about and
+    /// whether it runs on the main thread.
+    static var lookThreadObserverForTests: ((URL, Bool) -> Void)?
 #endif
 
     /// Whether an app scrolls by the events of a glide and makes none of its own: the
@@ -472,6 +484,13 @@ class ScrollUtils {
     }
 
     // MARK: - 滚动参数: 热键
+    /// Whether one of the four hold keys that count in this app is `key`.
+    func optionsHaveHoldKey(_ key: ScrollHotkey, application: Application?) -> Bool {
+        if let targetApplication = application, !targetApplication.inherit {
+            return targetApplication.scroll.hasHoldKey(key)
+        }
+        return Options.shared.scroll.hasHoldKey(key)
+    }
     // 返回 ScrollHotkey? 供 ScrollCore 使用
     func optionsDashKey(application: Application?) -> ScrollHotkey? {
         if let targetApplication = application {
@@ -500,5 +519,12 @@ class ScrollUtils {
         } else {
             return Options.shared.scroll.block
         }
+    }
+}
+
+extension OPTIONS_SCROLL_DEFAULT {
+    /// Whether one of the four keys of "While you hold a key" is `key`.
+    func hasHoldKey(_ key: ScrollHotkey) -> Bool {
+        return dash == key || slow == key || toggle == key || block == key
     }
 }

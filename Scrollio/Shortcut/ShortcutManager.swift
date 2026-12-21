@@ -16,6 +16,11 @@ class ShortcutManager {
     enum MenuMarker {
         /// "Open App or File…": the caller asks which app or file.
         static let openTarget = "__open__"
+        /// "Open Web Address…": the caller asks for the address.
+        static let openAddress = "__openAddress__"
+        /// "Run Shortcut": the item whose submenu (`RunShortcutMenu`) lists the shortcuts of
+        /// the Shortcuts app; each of them carries a `RunShortcutChoice`.
+        static let runShortcut = "__runShortcut__"
         /// "Keyboard Shortcut…": the caller records a key.
         static let keyboardShortcut = "__custom__"
         /// "Show in Gestures": the caller shows the Gestures pane.
@@ -38,11 +43,12 @@ class ShortcutManager {
     /// - 索引2: "No Action" - representedObject 为 nil
     /// - 索引3: 分割线 #2 - 分隔操作区和分类菜单
     /// - 索引4+: 分类子菜单 (功能键,应用与窗口等), then Modifier Keys, Mouse Buttons,
-    ///   Scrolling and, for a Logitech button, Logitech Mouse; every category with a symbol
+    ///   Scrolling, Pointer and, for a Logitech button, Logitech Mouse; every category with a symbol
     /// - last group, after a separator: "Gesture Navigation" (and "Show in Gestures"
     ///   while it is the button's action), "Shortcut Ring" (and "Show in Shortcut Ring"
-    ///   likewise), "Open App or File…" and "Keyboard Shortcut…",
-    ///   the actions that are configured rather than picked from a list
+    ///   likewise), "Open App or File…", "Open Web Address…", "Run Shortcut" (a submenu
+    ///   of the Shortcuts app's shortcuts) and "Keyboard Shortcut…", the actions that are
+    ///   configured rather than picked from a list
     ///
     /// - Parameter menu: 目标菜单对象
     /// - Parameter target: 菜单项点击事件的目标对象
@@ -52,8 +58,9 @@ class ShortcutManager {
     ///   and "Show in Shortcut Ring" under the Shortcut Ring (the pull-down shows each only
     ///   while its action is the button's).
     /// - Parameter forRingPlace: the menu of a place of the Shortcut Ring: only what a
-    ///   place can hold (`ShortcutRingPlace.shortcut(named:)`, "Open App or File…",
-    ///   "Keyboard Shortcut…"). The modifier keys, the scroll holds, the left, right and
+    ///   place can hold (`ShortcutRingPlace.shortcut(named:)`, "Open App or File…", "Open
+    ///   Web Address…", "Run Shortcut", "Keyboard Shortcut…"). The modifier keys, the
+    ///   scroll holds, Precise Pointer, the left, right and
     ///   middle click, the Logitech actions, Gesture Navigation and the ring itself are
     ///   left out.
     static func buildShortcutMenu(
@@ -169,6 +176,17 @@ class ShortcutManager {
             )
         }
 
+        // Pointer: Precise Pointer, a hold action too
+        if !forRingPlace {
+            addCategoryToMenu(
+                menu: menu,
+                category: SystemShortcut.pointerCategory,
+                target: target,
+                action: action,
+                totalShortcuts: &totalShortcuts
+            )
+        }
+
         // Logitech Mouse: only for a Logitech button
         if showLogiActions && !forRingPlace {
             addCategoryToMenu(
@@ -245,6 +263,28 @@ class ShortcutManager {
         openItem.representedObject = MenuMarker.openTarget as NSString
         openItem.image = createSymbolImage("arrow.up.forward.app")
         menu.addItem(openItem)
+
+        // "Open Web Address…"
+        let addressItem = NSMenuItem(
+            title: NSLocalizedString("open-target-address-action", comment: ""),
+            action: action,
+            keyEquivalent: ""
+        )
+        addressItem.target = target
+        addressItem.representedObject = MenuMarker.openAddress as NSString
+        addressItem.image = createSymbolImage("globe")
+        menu.addItem(addressItem)
+
+        // "Run Shortcut": the shortcuts of the Shortcuts app, listed when it opens.
+        let runItem = NSMenuItem(
+            title: NSLocalizedString("open-target-shortcut-action", comment: ""),
+            action: nil,
+            keyEquivalent: ""
+        )
+        runItem.representedObject = MenuMarker.runShortcut as NSString
+        runItem.image = createSymbolImage(OpenTargetPayload.shortcutSymbolName)
+        runItem.submenu = RunShortcutMenu(target: target, action: action)
+        menu.addItem(runItem)
 
         // "Keyboard Shortcut…"
         let customItem = NSMenuItem(

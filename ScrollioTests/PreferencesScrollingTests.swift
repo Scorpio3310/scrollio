@@ -204,7 +204,9 @@ final class PreferencesScrollingTests: XCTestCase {
         let controller = makeController(advanced: true)
         XCTAssertEqual(controller.sections.count, 4)
         let boxes = controller.sections.map(\.box)
-        XCTAssertEqual(boxes[0].rows, [controller.smoothRow, controller.feelRow, controller.speedRow, controller.reverseRow])
+        XCTAssertEqual(boxes[0].rows, [
+            controller.smoothRow, controller.feelRow, controller.speedRow, controller.reverseRow, controller.reverseSidewaysRow,
+        ])
         XCTAssertEqual(boxes[1].rows, [
             controller.thumbWheelFunctionRow, controller.thumbWheelReverseRow, controller.thumbWheelFollowRow, controller.thumbWheelSpeedRow,
         ])
@@ -278,6 +280,7 @@ final class PreferencesScrollingTests: XCTestCase {
         let shown = allSubviews(of: controller.view).compactMap { ($0 as? NSTextField)?.stringValue }
         let expected = [
             "Smooth scrolling", "Feel", "Speed", "Slow", "Fast", "Reverse wheel direction",
+            "Reverse sideways scrolling too", text("scrolling-reverse-sideways-hint"),
             "Glide time", "Shorter", "Longer", "Smallest step", "Smaller", "Larger",
             "Trackpad-style scrolling (Experimental)", "While you hold a key",
             "Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing",
@@ -309,8 +312,8 @@ final class PreferencesScrollingTests: XCTestCase {
             + controller.keyBindButtons + controller.keyClearButtons
         XCTAssertEqual(buttons, Set(expectedButtons.map(ObjectIdentifier.init)))
         // (Two of them stand under the Experimental switch and show only while it is on, one
-        // in the thumb wheel's box only for Switch Desktops.)
-        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 7)
+        // in the thumb wheel's box only for Switch Desktops; one is the sideways direction's.)
+        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 8)
     }
 
     // MARK: - Smooth scrolling
@@ -2247,15 +2250,17 @@ final class PreferencesScrollingTests: XCTestCase {
             XCTAssertEqual(box.maxX, boxRight, accuracy: 0.5)
         }
         // Titles start at the box's inset; controls end at it. The two rows that depend on
-        // the Experimental switch stand further in.
+        // the Experimental switch, and the sideways direction under the wheel's, stand further in.
         let rows: [PreferencesGroupRow] = controller.sections.flatMap(\.box.rows).filter { !($0 is PreferencesDisclosureRow) }
-        let dependent: [PreferencesGroupRow] = [controller.trackpadBrowsersRow, controller.trackpadMacAppsRow]
+        let dependent: [PreferencesGroupRow] = [
+            controller.trackpadBrowsersRow, controller.trackpadMacAppsRow, controller.reverseSidewaysRow,
+        ]
         for row in rows {
             let indent = dependent.contains { $0 === row } ? PreferencesGroupedForm.dependentRowIndent : 0
             XCTAssertEqual(frame(of: row.titleLabel, in: controller).minX, margin + inset + indent, accuracy: 0.5, row.title)
         }
         var rightEdges: [NSView] = [
-            controller.smoothSwitch, controller.reverseSwitch, controller.trackpadEventsSwitch,
+            controller.smoothSwitch, controller.reverseSwitch, controller.reverseSidewaysSwitch, controller.trackpadEventsSwitch,
             controller.scrollSpeedValueLabel, controller.glideTimeValueLabel, controller.smallestStepValueLabel,
             controller.feelControl, controller.thumbWheelFunctionPopUp, controller.thumbWheelReverseSwitch,
         ]
@@ -2604,6 +2609,12 @@ final class PreferencesScrollingRenderTests: XCTestCase {
             Options.shared.scroll.smooth = false
             tab.syncViewWithOptions()
             try render(tab.view, name: "tab-\(state)-smooth-off", into: directory)
+
+            // "Reverse wheel direction" off: the sideways switch under it dims.
+            Options.shared.scroll = OPTIONS_SCROLL_DEFAULT()
+            Options.shared.scroll.reversesWheel = false
+            tab.syncViewWithOptions()
+            try render(tab.view, name: "tab-\(state)-reverse-off", into: directory)
 
             // Three kinds of hold key: a modifier, a mouse button, none.
             if advanced {

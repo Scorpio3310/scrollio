@@ -144,6 +144,27 @@ struct SystemShortcut {
                 case "invertColors": return "circle.lefthalf.filled.inverse"
                 case "zoomIn": return "plus.magnifyingglass"
                 case "zoomOut": return "minus.magnifyingglass"
+                // Move & Resize, full screen
+                case "windowFill": return "rectangle.inset.filled"
+                case "windowCenter": return "rectangle.center.inset.filled"
+                case "windowLeftHalf": return "rectangle.lefthalf.inset.filled"
+                case "windowRightHalf": return "rectangle.righthalf.inset.filled"
+                case "windowTopHalf": return "rectangle.tophalf.inset.filled"
+                case "windowBottomHalf": return "rectangle.bottomhalf.inset.filled"
+                case "windowPreviousSize": return "arrow.uturn.backward.square"
+                case "toggleFullScreen": return "arrow.up.left.and.arrow.down.right"
+                // Notification Center, Control Center
+                case "notificationCenter": return "bell.badge"
+                case "controlCenter": return "switch.2"
+                // Media, display
+                case "mediaPlayPause": return "playpause"
+                case "mediaNextTrack": return "forward.end"
+                case "mediaPreviousTrack": return "backward.end"
+                case "volumeMute": return "speaker.slash"
+                case "volumeDown": return "speaker.wave.1"
+                case "volumeUp": return "speaker.wave.3"
+                case "brightnessDown": return "sun.min"
+                case "brightnessUp": return "sun.max"
                 // 鼠标按键
                 case "mouseLeftClick": return "cursorarrow.click"
                 case "mouseRightClick": return "cursorarrow.click.2"
@@ -153,10 +174,14 @@ struct SystemShortcut {
                 case "mouseGestureNavigation": return "arrow.up.and.down.and.arrow.left.and.right"
                 case "shortcutRing": return "circle.grid.cross"
                 // Mos 鼠标滚动
+                case "scrollDrag": return "hand.draw"
+                case "scrollAuto": return "arrow.up.and.down.circle"
                 case "scrollDash": return "speedometer"
                 case "scrollSlow": return "tortoise"
                 case "scrollToggle": return "arrow.left.arrow.right"
                 case "scrollBlock": return "hand.raised"
+                // The pointer
+                case "pointerPrecise": return "scope"
                 // 修饰键
                 case "modifierShift": return "shift"
                 case "modifierOption": return "option"
@@ -314,6 +339,49 @@ struct SystemShortcut {
     static let zoomIn = Shortcut("zoomIn", 24, [.command, .option])  // Command-Option-=
     static let zoomOut = Shortcut("zoomOut", 27, [.command, .option])  // Command-Option--
 
+    // Full screen: Control-Command-F, the full-screen key of macOS's own View menu and of
+    // the apps that make their own (browsers, Electron apps). Apple: "Use or stop using
+    // the app in full screen, if supported by the app."
+    static let toggleFullScreen = Shortcut("toggleFullScreen", 3, [.control, .command])  // Control-Command-F
+
+    // Move & Resize (Window › Move & Resize, macOS 15 and later: `isOffered`). Fill,
+    // Center and Return to Previous Size are the menu items' own keys, matched by the app
+    // in front as menu key equivalents: Globe (fn) and Control with a letter ("Mac window
+    // tiling icons & keyboard shortcuts", Apple's Mac User Guide), sent with the fn flag,
+    // which the app's menu takes from a posted key as from a pressed one.
+    static let windowFill = Shortcut("windowFill", 3, [.control, .function])  // Globe-Control-F
+    static let windowCenter = Shortcut("windowCenter", 8, [.control, .function])  // Globe-Control-C
+    static let windowPreviousSize = Shortcut("windowPreviousSize", 15, [.control, .function])  // Globe-Control-R
+    // The halves' keys are Globe-Control and an arrow, and macOS takes no posted arrow for
+    // them (nor Home, End, Page Up, Page Down; seen on macOS 26): their menu item is
+    // pressed instead (`WindowTiling`). No key: the code is a placeholder
+    // (`windowHalfCode`), the modifiers' raw value tells them apart.
+    static let windowHalfCode: UInt16 = 0xFFF9
+    static let windowLeftHalf = Shortcut("windowLeftHalf", windowHalfCode, NSEvent.ModifierFlags(rawValue: 0))
+    static let windowRightHalf = Shortcut("windowRightHalf", windowHalfCode, NSEvent.ModifierFlags(rawValue: 1))
+    static let windowTopHalf = Shortcut("windowTopHalf", windowHalfCode, NSEvent.ModifierFlags(rawValue: 2))
+    static let windowBottomHalf = Shortcut("windowBottomHalf", windowHalfCode, NSEvent.ModifierFlags(rawValue: 3))
+
+    // Notification Center and Control Center: Globe-N and Globe-C (Apple: "Fn-N: Show or
+    // hide Notification Center", "Fn-C: Show or hide Control Center"), sent as N and C
+    // with the fn flag.
+    static let notificationCenter = Shortcut("notificationCenter", 45, .function)  // Globe-N
+    static let controlCenter = Shortcut("controlCenter", 8, .function)  // Globe-C
+
+    // Media and display: the special keys of an Apple keyboard, no key codes. They are
+    // pressed as system-defined events (`SystemKey`, SystemVolumeKeys.swift); the code is
+    // a placeholder (`systemKeyCode`) and the modifiers' raw value is the key's type
+    // (ev_keymap.h), which tells them apart.
+    static let systemKeyCode: UInt16 = 0xFFFA
+    static let mediaPlayPause = Shortcut("mediaPlayPause", systemKeyCode, NSEvent.ModifierFlags(rawValue: 16))
+    static let mediaNextTrack = Shortcut("mediaNextTrack", systemKeyCode, NSEvent.ModifierFlags(rawValue: 19))
+    static let mediaPreviousTrack = Shortcut("mediaPreviousTrack", systemKeyCode, NSEvent.ModifierFlags(rawValue: 20))
+    static let volumeMute = Shortcut("volumeMute", systemKeyCode, NSEvent.ModifierFlags(rawValue: 7))
+    static let volumeUp = Shortcut("volumeUp", systemKeyCode, NSEvent.ModifierFlags(rawValue: 0))
+    static let volumeDown = Shortcut("volumeDown", systemKeyCode, NSEvent.ModifierFlags(rawValue: 1))
+    static let brightnessUp = Shortcut("brightnessUp", systemKeyCode, NSEvent.ModifierFlags(rawValue: 2))
+    static let brightnessDown = Shortcut("brightnessDown", systemKeyCode, NSEvent.ModifierFlags(rawValue: 3))
+
     // MARK: - 辅助方法
 
     /// 所有系统快捷键的集合
@@ -347,16 +415,33 @@ struct SystemShortcut {
         "switchTabLeft": switchTabLeft, "switchTabRight": switchTabRight,
         // 辅助功能
         "invertColors": invertColors, "zoomIn": zoomIn, "zoomOut": zoomOut,
+        // Full screen, Move & Resize
+        "toggleFullScreen": toggleFullScreen,
+        "windowFill": windowFill, "windowCenter": windowCenter,
+        "windowLeftHalf": windowLeftHalf, "windowRightHalf": windowRightHalf,
+        "windowTopHalf": windowTopHalf, "windowBottomHalf": windowBottomHalf,
+        "windowPreviousSize": windowPreviousSize,
+        // Notification Center, Control Center
+        "notificationCenter": notificationCenter, "controlCenter": controlCenter,
+        // Media, display
+        "mediaPlayPause": mediaPlayPause, "mediaNextTrack": mediaNextTrack,
+        "mediaPreviousTrack": mediaPreviousTrack, "volumeMute": volumeMute,
+        "volumeUp": volumeUp, "volumeDown": volumeDown,
+        "brightnessUp": brightnessUp, "brightnessDown": brightnessDown,
         // 鼠标按键
         "mouseLeftClick": mouseLeftClick, "mouseRightClick": mouseRightClick,
         "mouseMiddleClick": mouseMiddleClick, "mouseBackClick": mouseBackClick,
         "mouseForwardClick": mouseForwardClick, "mouseGestureNavigation": mouseGestureNavigation,
         "shortcutRing": shortcutRing,
         // Mos 鼠标滚动
+        "scrollDrag": scrollDrag,
+        "scrollAuto": scrollAuto,
         "scrollDash": scrollDash,
         "scrollSlow": scrollSlow,
         "scrollToggle": scrollToggle,
         "scrollBlock": scrollBlock,
+        // The pointer
+        "pointerPrecise": precisePointer,
         // 修饰键
         "modifierShift": modifierShift, "modifierOption": modifierOption,
         "modifierControl": modifierControl, "modifierCommand": modifierCommand,
@@ -385,6 +470,35 @@ struct SystemShortcut {
         return retiredIdentifiers.contains(identifier)
     }
 
+    /// The major version of the running macOS, for the actions that need a newer one.
+    static let runningMajorVersion = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+
+    /// The actions of Window › Move & Resize, which came with macOS 15.
+    static let moveAndResizeIdentifiers: Set<String> = [
+        "windowFill", "windowCenter", "windowLeftHalf", "windowRightHalf",
+        "windowTopHalf", "windowBottomHalf", "windowPreviousSize",
+    ]
+
+    /// Whether macOS `majorVersion` has what the action works with: the Move & Resize
+    /// actions need macOS 15, every other action is there on every supported version. One
+    /// that is not is neither offered (`shortcutsByCategory`) nor sent: a binding stored
+    /// with one (a settings file of a Mac with a newer macOS) sends nothing.
+    static func isOffered(_ identifier: String, onMacOS majorVersion: Int = runningMajorVersion) -> Bool {
+        return majorVersion >= 15 || !moveAndResizeIdentifiers.contains(identifier)
+    }
+
+    /// The groups of the action menus on macOS `majorVersion`: those of `allCategories`
+    /// with the actions that version has (`isOffered`), and no group left empty.
+    static func categories(onMacOS majorVersion: Int) -> [(category: String, shortcuts: [Shortcut])] {
+        return allCategories.compactMap { entry in
+            let offered = entry.shortcuts.filter { isOffered($0.identifier, onMacOS: majorVersion) }
+            return offered.isEmpty ? nil : (category: entry.category, shortcuts: offered)
+        }
+    }
+
+    /// The groups of the action menus on the running macOS (`categories(onMacOS:)`).
+    static let shortcutsByCategory: [(category: String, shortcuts: [Shortcut])] = categories(onMacOS: runningMajorVersion)
+
     /// 按类别分组的快捷键 (有序数组,顺序即菜单显示顺序)
     /// Grouped by what the actions do, not by how they are sent: "Mission Control & Spaces"
     /// holds what moves the desktop, the other keys of Apple keyboards (Dictation, Do Not
@@ -394,13 +508,19 @@ struct SystemShortcut {
     /// Spotlight is listed once, as ⌘Space under System ("Spotlight"): `spotlightSys`
     /// (the Spotlight key of Apple keyboards, "Spotlight (System)") is no longer offered.
     /// A binding stored with it still runs and shows under its own name (`allShortcuts`).
-    static let shortcutsByCategory: [(category: String, shortcuts: [Shortcut])] = [
+    /// Every group, whatever the macOS: the menus show `shortcutsByCategory`, which leaves
+    /// out what the running one does not have (Move & Resize before macOS 15).
+    static let allCategories: [(category: String, shortcuts: [Shortcut])] = [
         ("categoryMissionControlAndSpaces", [
             missionControl, appExpose, showDesktop, moveSpaceLeft, moveSpaceRight
         ]),
         ("categoryAppsAndWindows", [
             switchApp, switchAppReverse,
-            minimizeWindow, hideApplication, hideOthers, nextWindow, closeWindow, closeAllWindows, quitApp
+            minimizeWindow, toggleFullScreen, hideApplication, hideOthers, nextWindow, closeWindow, closeAllWindows, quitApp
+        ]),
+        ("categoryMoveAndResize", [
+            windowFill, windowCenter, windowLeftHalf, windowRightHalf, windowTopHalf, windowBottomHalf,
+            windowPreviousSize
         ]),
         ("categoryDocumentEditing", [
             copy, paste, cut, undo, redo, selectAll, find, bold, italic, underline
@@ -410,8 +530,14 @@ struct SystemShortcut {
             viewAsIcons, viewAsList, viewAsColumns, viewAsGallery
         ]),
         ("categorySystem", [
-            spotlight, dictation, characterViewer, doNotDisturb, escapeKey,
+            spotlight, dictation, characterViewer, doNotDisturb, notificationCenter, controlCenter, escapeKey,
             forceQuit, lockScreen, logout
+        ]),
+        ("categoryMedia", [
+            mediaPlayPause, mediaPreviousTrack, mediaNextTrack, volumeMute, volumeDown, volumeUp
+        ]),
+        ("categoryDisplay", [
+            brightnessDown, brightnessUp
         ]),
         ("categoryScreenshot", [
             screenshot, screenshotSelection, screenshotAndRecording
@@ -455,10 +581,27 @@ struct SystemShortcut {
     // Mos 鼠标滚动动作 (由 ShortcutExecutor 转发给 ScrollCore, 保留旧的单热键配置不迁移)
     // 使用 code=0xFFFC 作为占位, modifiers.rawValue 区分滚动功能角色
 
+    /// The mouse itself scrolls (`PointerScrollController`, Scrollio/PointerScroll/): while
+    /// the button is held the pointer stays where it is and the page follows the hand
+    /// ("Drag to Scroll"); a click sets an anchor and the pointer's distance from it is the
+    /// speed ("Auto Scroll"). The same placeholder code as the scroll keys, told apart by
+    /// the modifiers' raw value; `ShortcutExecutor.resolveAction` gives them their own kind.
+    static let scrollDrag = Shortcut("scrollDrag", 0xFFFC, NSEvent.ModifierFlags(rawValue: 4), executionMode: .stateful)
+    static let scrollAuto = Shortcut("scrollAuto", 0xFFFC, NSEvent.ModifierFlags(rawValue: 5), executionMode: .stateful)
+
     static let scrollDash = Shortcut("scrollDash", 0xFFFC, NSEvent.ModifierFlags(rawValue: 0), executionMode: .stateful)
     static let scrollToggle = Shortcut("scrollToggle", 0xFFFC, NSEvent.ModifierFlags(rawValue: 1), executionMode: .stateful)
     static let scrollBlock = Shortcut("scrollBlock", 0xFFFC, NSEvent.ModifierFlags(rawValue: 2), executionMode: .stateful)
     static let scrollSlow = Shortcut("scrollSlow", 0xFFFC, NSEvent.ModifierFlags(rawValue: 3), executionMode: .stateful)
+
+    // MARK: - Pointer Actions
+
+    /// Precise Pointer: while its button or key is held, the pointer moves at a share of
+    /// its speed (`PrecisePointer`, the share under Mouse › Precise Pointer). No key: the
+    /// executor holds it from the press to the release (`ResolvedAction.precisePointer`).
+    /// The placeholder code of the actions that are no key, told apart by the modifiers'
+    /// raw value (Gesture Navigation 0, the Shortcut Ring 1).
+    static let precisePointer = Shortcut("pointerPrecise", 0xFFFB, NSEvent.ModifierFlags(rawValue: 2), executionMode: .stateful)
 
     // MARK: - Modifier Key Actions
     // 预定义单修饰键动作 (复用 custom modifier 的 stateful 执行语义)
@@ -504,7 +647,16 @@ struct SystemShortcut {
     /// Mos 鼠标滚动动作分类
     static let mouseScrollCategory: (category: String, shortcuts: [Shortcut]) = (
         "categoryMouseScroll", [
-            scrollDash, scrollSlow, scrollToggle, scrollBlock
+            scrollDash, scrollSlow, scrollToggle, scrollBlock,
+            scrollDrag, scrollAuto
+        ]
+    )
+
+    /// The pointer's hold actions: Precise Pointer. Offered to buttons and keys, not to a
+    /// place of the ring or a gesture direction (one press would end it at once).
+    static let pointerCategory: (category: String, shortcuts: [Shortcut]) = (
+        "categoryPointer", [
+            precisePointer
         ]
     )
 
@@ -537,6 +689,9 @@ struct SystemShortcut {
         switch categoryIdentifier {
         case "categoryMissionControlAndSpaces": return "rectangle.3.group"
         case "categoryAppsAndWindows": return "macwindow.on.rectangle"
+        case "categoryMoveAndResize": return "rectangle.split.2x1"
+        case "categoryMedia": return "music.note"
+        case "categoryDisplay": return "display"
         case "categoryDocumentEditing": return "doc.text"
         case "categoryFinderActions": return "folder"
         case "categorySystem": return "gearshape"
@@ -546,6 +701,7 @@ struct SystemShortcut {
         case "categoryModifierKeys": return "command"
         case "categoryMouseButtons": return "computermouse"
         case "categoryMouseScroll": return "scroll"
+        case "categoryPointer": return "cursorarrow"
         case "categoryLogiActions": return "computermouse"
         default: return "questionmark.folder"
         }
@@ -595,7 +751,13 @@ struct SystemShortcut {
         return getShortcut(named: identifier)
     }
 
-    static func displayShortcut(matchingBindingName bindingName: String) -> Shortcut? {
+    /// The listed action a binding's name stands for, stored under its identifier or as
+    /// recorded keys. Recorded keys are none that macOS `majorVersion` does not have
+    /// (`isOffered`): 🌐⌃F recorded on macOS 14 was stored as "Fill Screen" and then sent
+    /// nothing.
+    static func displayShortcut(
+        matchingBindingName bindingName: String, onMacOS majorVersion: Int = runningMajorVersion
+    ) -> Shortcut? {
         if let directShortcut = getShortcut(named: bindingName) {
             return directShortcut
         }
@@ -619,8 +781,9 @@ struct SystemShortcut {
         // "Quit App", and ⌘Q as "Select All".
         let layoutKeys = KeyboardLayoutKeys.shared
         let matchingShortcuts = allShortcuts.values.filter { shortcut in
-            shortcut.code < 0xFFFB &&  // 0xFFFB... are pseudo actions, not recordable key equivalents
+            shortcut.code < windowHalfCode &&  // 0xFFF9... are pseudo actions, not recordable key equivalents
             !isRetired(shortcut.identifier) &&
+            isOffered(shortcut.identifier, onMacOS: majorVersion) &&
             layoutKeys.keyCode(for: shortcut) == payload.code &&
             shortcut.modifiers.rawValue == payload.modifiers
         }

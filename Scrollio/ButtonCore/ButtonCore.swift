@@ -26,6 +26,9 @@ class ButtonCore {
     static let shared = ButtonCore()
     init() {}
 
+    /// The presses of mice left to macOS that the buttons tap let through (`handle`).
+    private static var passedPresses = MouseGatePassedPresses()
+
     // 执行状态
     var isActive = false
 
@@ -100,6 +103,18 @@ class ButtonCore {
     private static func handle(type: CGEventType, event: CGEvent) -> Unmanaged<CGEvent>? {
         // 跳过 Mos 合成事件, 避免 executeCustom 发出的事件被重复处理
         if event.getIntegerValueField(.eventSourceUserData) == ScrollioEventMarker.syntheticCustom {
+            return Unmanaged.passUnretained(event)
+        }
+        // A press of a mouse left to macOS (Mouse › Mice) does what macOS does with it: no
+        // binding, no gesture, no Shortcut Ring, and its release goes on untouched too. The
+        // release of a press taken before the mouse was left to macOS goes on to
+        // InputProcessor, which lets go of it.
+        if type == .otherMouseDown, MouseEventGate.isLeftToMacOS(event) {
+            passedPresses.notePassed(event.getIntegerValueField(.mouseEventButtonNumber))
+            return Unmanaged.passUnretained(event)
+        }
+        if type == .otherMouseUp, MouseEventGate.isLeftToMacOS(event),
+           passedPresses.takeRelease(event.getIntegerValueField(.mouseEventButtonNumber)) {
             return Unmanaged.passUnretained(event)
         }
 

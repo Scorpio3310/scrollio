@@ -142,23 +142,44 @@ struct ScrollSliderSetting: Equatable {
 // MARK: - Direction
 
 extension OPTIONS_SCROLL_DEFAULT {
-    /// The one "Reverse wheel direction" switch. The model keeps a main flag and one per
-    /// axis (older builds had a switch for each). The
-    /// switch is on while the engine reverses either axis (`ScrollCore` reverses an axis when
-    /// the main flag and that axis's flag are on); on turns everything on, off turns the
-    /// main flag off, which stops both axes.
+    /// The "Reverse wheel direction" switch. The model keeps a main flag and one per axis
+    /// (older builds had a switch for each); `ScrollCore` reverses an axis when the main
+    /// flag and that axis's flag are on. The switch is on while the engine reverses either
+    /// axis. On turns the main flag and the vertical one on and leaves the sideways one to
+    /// its own switch, "Reverse sideways scrolling too" (`reversesSideways`), so a sideways
+    /// axis switched off stays off while the main switch goes off and on again; only when
+    /// neither axis is on (left by the per-axis switches of older builds) do both come on.
+    /// Off turns the main flag off, which stops both axes.
     var reversesWheel: Bool {
         get {
             return reverse && (reverseVertical || reverseHorizontal)
         }
         set {
             if newValue {
+                let neitherAxis = !reverseVertical && !reverseHorizontal
                 if !reverse { reverse = true }
                 if !reverseVertical { reverseVertical = true }
-                if !reverseHorizontal { reverseHorizontal = true }
+                if neitherAxis { reverseHorizontal = true }
             } else if reverse {
                 reverse = false
             }
+        }
+    }
+
+    /// "Reverse sideways scrolling too", under "Reverse wheel direction" and dimmed while it
+    /// is off: the sideways axis's flag (a wheel that tilts, the thumb wheel while it scrolls
+    /// sideways, the wheel while "Scroll sideways" is held). On for everyone at first, as
+    /// the axes' flags always were. A change while the main flag is on makes the main switch
+    /// mean the wheel's up and down as well: the vertical flag comes on if settings of older
+    /// builds had it off (the switch said on all the same, for the sideways axis), so the
+    /// main switch does not go off under the hand that changed the one below it.
+    var reversesSideways: Bool {
+        get {
+            return reverseHorizontal
+        }
+        set {
+            if reverseHorizontal != newValue { reverseHorizontal = newValue }
+            if reverse && !reverseVertical { reverseVertical = true }
         }
     }
 }

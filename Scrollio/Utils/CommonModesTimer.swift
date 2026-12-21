@@ -18,14 +18,23 @@ enum CommonModesTimer {
     /// The run-loop mode every timer made here is added in.
     static let mode: RunLoop.Mode = .common
 
+    /// The part of its interval by which a repeating safety timer may come late, so macOS
+    /// can wake the Mac once for several timers: a tenth, as Apple advises. Only for a timer
+    /// whose late look harms nothing.
+    static let safetyTolerance = 0.1
+
     /// A timer on the main run loop in the common modes. Call it on the main thread, as
     /// `Timer.scheduledTimer` was called for the timers it replaces.
+    ///
+    /// `tolerance`: how much later than due it may fire (seconds); 0, on time.
     static func scheduled(
         withTimeInterval interval: TimeInterval,
         repeats: Bool,
+        tolerance: TimeInterval = 0,
         block: @escaping (Timer) -> Void
     ) -> Timer {
         let timer = Timer(timeInterval: interval, repeats: repeats, block: block)
+        timer.tolerance = tolerance
         RunLoop.main.add(timer, forMode: mode)
         return timer
     }

@@ -37,9 +37,22 @@
 //
 //  The open menu ticks what the row shows (`shownActionItem`), every time it opens: a
 //  listed action inside its category, which gets the dash; "Keyboard Shortcut…" for
-//  recorded keys, "Open App or File…" for an app or a file, Gesture Navigation and the
-//  Shortcut Ring their own items, "Default" or "No Action" without an action. Nothing
-//  else, "Same as Other Apps (…)" never. The order of the menu stays.
+//  recorded keys, "Open App or File…" for an app or a file, "Open Web Address…" for an
+//  address, "Run Shortcut" (the dash; its submenu ticks the shortcut) for a shortcut,
+//  Gesture Navigation and the Shortcut Ring their own items, "Default" or "No Action"
+//  without an action. Nothing else, "Same as Other Apps (…)" never. The order of the menu
+//  stays.
+//
+//  "Open Web Address…" and "Run Shortcut" are the pull-down's own: the popover for the
+//  address stands at `popoverAnchor` (`WebAddressPopover`), the shortcuts are the submenu
+//  of the Shortcuts app's (`RunShortcutMenu`), and what is chosen goes to the owner as
+//  what to open (`onOpenTargetChosen`), as "Open App or File…" does through the owner's
+//  popover.
+//
+//  A row of Buttons, or of an app's Buttons, whose owner hears of it (`onPressKindChosen`)
+//  ends the menu of a mouse button with how it is pressed: "Click", "Double Click",
+//  "Hold", after a separator, the row's own ticked (`pressKindItems`). A key, and the left
+//  and the right button, have Click alone: the items are hidden.
 //
 //  The owner of a row can end the menu with an item of its own, after a separator
 //  (`trailingItem`: "Swap With" of a place of the ring), and open the menu away from the
@@ -94,12 +107,35 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     var onCustomShortcutRecorded: ((String, ShortcutLabel?) -> Void)?
     /// "Open App or File…" was chosen.
     var onOpenTargetSelectionRequested: (() -> Void)?
+    /// An address to open ("Open Web Address…") or a shortcut to run ("Run Shortcut") was
+    /// chosen: the row shows it already, the owner stores it.
+    var onOpenTargetChosen: ((OpenTargetPayload) -> Void)?
     /// "Show in Gestures" was chosen.
     var onGestureSettingsRequested: (() -> Void)?
     /// "Show in Shortcut Ring" was chosen.
     var onRingSettingsRequested: (() -> Void)?
     /// "Same as Other Apps (…)" was chosen (an app's Buttons part).
     var onSameAsOtherApps: (() -> Void)?
+    /// "Click", "Double Click" or "Hold" was chosen: the owner gives the row's button that
+    /// kind of press. Set (before the menu opens), the menu of a mouse button ends with the
+    /// three; nil: it has none (the Shortcut Ring's places, the Gestures pane).
+    var onPressKindChosen: ((ButtonPressKind) -> Void)? {
+        didSet {
+            guard (onPressKindChosen == nil) != (oldValue == nil) else { return }
+            if let menu, onPressKindChosen != nil, trailingItem == nil {
+                // At the end of the menu there is: every row of a list gets them right
+                // after its (long) menu was built.
+                appendPressKindItems(to: menu)
+            } else {
+                buildMenu()
+            }
+            showItemsOfTrigger()
+        }
+    }
+    /// "Click", "Double Click", "Hold", in that order, while the owner hears of them; the
+    /// separator before them is `pressKindSeparator`.
+    private(set) var pressKindItems: [NSMenuItem] = []
+    private var pressKindSeparator: NSMenuItem?
 
     // MARK: State
 
@@ -216,6 +252,15 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         return awayAnchor ?? self
     }
 
+    /// "Open Web Address", while it is open.
+    private(set) var webAddressPopover: WebAddressPopover?
+    /// Shows "Open Web Address" at the pull-down (`popoverAnchor`) with the address the row
+    /// opens now. Tests replace it: nothing opens.
+    var presentWebAddress: (WebAddressPopover, NSView, String?) -> Void = { popover, anchor, existing in
+        guard anchor.window != nil else { return }
+        popover.show(at: anchor, existing: existing)
+    }
+
     /// What the pull-down shows now.
     var actionState: CellActionState {
         if isCustomRecordingActive { return .recordingPrompt }
@@ -260,6 +305,8 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         customRecorder?.stopRecording()
         detailsPopover?.onClose = nil
         detailsPopover?.hide()
+        webAddressPopover?.onCancel = nil
+        webAddressPopover?.hide()
     }
 
     /// Shows `binding`'s action. The menu is built for the trigger once (again only when
@@ -271,12 +318,23 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         if rebuild {
             buildMenu()
         }
+        showItemsOfTrigger()
+    }
+
+    /// The items that depend on the binding's trigger and action, shown or hidden; then the
+    /// action shown.
+    private func showItemsOfTrigger() {
         gestureSettingsItem?.isHidden = !isGestureNavigationBound
         ringSettingsItem?.isHidden = !isShortcutRingBound
         // Gesture Navigation is held while the mouse moves: a key cannot run it (the input
         // side passes such a binding through), so a key is not offered it. A key that
         // already has it keeps the item, so the menu still shows what is set.
         gestureNavigationItem?.isHidden = binding.triggerEvent.type == .keyboard && !isGestureNavigationBound
+        let offersKinds = ButtonPressKind.isOffered(for: binding.triggerEvent)
+        pressKindSeparator?.isHidden = !offersKinds
+        for item in pressKindItems {
+            item.isHidden = !offersKinds
+        }
         refreshActionDisplay()
     }
 
@@ -305,14 +363,44 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         if menu.items.count > 1, menu.items[1].isSeparatorItem {
             menu.items[1].isHidden = true
         }
+        appendPressKindItems(to: menu)
         appendTrailingItem(to: menu)
         // Key equivalents only show while the menu is open: a shortcut a button sends
         // must never pick an item of a closed menu.
         disableKeyEquivalents(in: menu)
         self.menu = menu
+        runShortcutMenu?.chosenName = { [weak self] in self?.shortcutName }
         applyNoActionTitle()
         applySameAsOtherApps()
         applyShowInTitles()
+    }
+
+    /// "Click", "Double Click", "Hold" after a separator, when the owner hears of them (a
+    /// row of Buttons or of an app's Buttons). Hidden for a trigger without kinds.
+    private func appendPressKindItems(to menu: NSMenu) {
+        pressKindItems = []
+        pressKindSeparator = nil
+        guard onPressKindChosen != nil, use == .binding else { return }
+        let offersKinds = ButtonPressKind.isOffered(for: binding.triggerEvent)
+        let separator = NSMenuItem.separator()
+        separator.isHidden = !offersKinds
+        menu.addItem(separator)
+        pressKindSeparator = separator
+        for (index, kind) in ButtonPressKind.allCases.enumerated() {
+            let item = NSMenuItem(title: kind.localizedName, action: #selector(pressKindSelected(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.isHidden = !offersKinds
+            menu.addItem(item)
+            pressKindItems.append(item)
+        }
+    }
+
+    @objc func pressKindSelected(_ sender: NSMenuItem) {
+        let kinds = ButtonPressKind.allCases
+        guard kinds.indices.contains(sender.tag) else { return }
+        refreshActionDisplay()
+        onPressKindChosen?(kinds[sender.tag])
     }
 
     private func appendTrailingItem(to menu: NSMenu) {
@@ -420,6 +508,28 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         return menu?.items.first { $0.representedObject as? String == ShortcutManager.MenuMarker.ringSettings }
     }
 
+    /// "Run Shortcut", the item whose submenu lists the shortcuts.
+    var runShortcutItem: NSMenuItem? {
+        return menu?.items.first { $0.representedObject as? String == ShortcutManager.MenuMarker.runShortcut }
+    }
+
+    /// The submenu of "Run Shortcut".
+    var runShortcutMenu: RunShortcutMenu? {
+        return runShortcutItem?.submenu as? RunShortcutMenu
+    }
+
+    /// The name of the shortcut the row runs; nil when it runs none.
+    var shortcutName: String? {
+        guard let target = binding.openTarget, target.kind == .shortcut else { return nil }
+        return target.path
+    }
+
+    /// The address the row opens; nil when it opens none.
+    var webAddress: String? {
+        guard let target = binding.openTarget, target.kind == .url else { return nil }
+        return target.path
+    }
+
     private var isLogitechTrigger: Bool {
         return binding.triggerEvent.type == .mouse && LogiCenter.shared.isLogiCode(binding.triggerEvent.code)
     }
@@ -512,10 +622,17 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
 
     /// Ends a "Keyboard Shortcut…" recording that still waits for a key (the pane went
     /// away): the recorder closes and the action shows again. A key already caught is
-    /// kept, and so are a name and an icon that were being set.
+    /// kept, and so are a name and an icon that were being set. "Open Web Address" closes
+    /// as Cancel.
     func cancelShortcutRecording() {
         customRecorder?.stopRecording()
         detailsPopover?.hide()
+        // ("Open Web Address" goes too, as Cancel.)
+        if let popover = webAddressPopover {
+            webAddressPopover = nil
+            popover.onCancel = nil
+            popover.hide()
+        }
         guard isCustomRecordingActive, !isShortcutCaught else { return }
         isCustomRecordingActive = false
         refreshActionDisplay()
@@ -602,10 +719,23 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     // MARK: Menu
 
     @objc func shortcutSelected(_ sender: NSMenuItem) {
+        // A shortcut of "Run Shortcut".
+        if let choice = sender.representedObject as? RunShortcutChoice {
+            choose(.shortcut(named: choice.name))
+            return
+        }
         switch sender.representedObject as? String {
         case ShortcutManager.MenuMarker.openTarget?:
             refreshActionDisplay()
             onOpenTargetSelectionRequested?()
+            return
+        case ShortcutManager.MenuMarker.openAddress?:
+            refreshActionDisplay()
+            beginWebAddress()
+            return
+        case ShortcutManager.MenuMarker.runShortcut?:
+            // (The item only holds the submenu.)
+            refreshActionDisplay()
             return
         case ShortcutManager.MenuMarker.keyboardShortcut?:
             // Keys that are there already: their name and icon first, other keys from there.
@@ -640,6 +770,36 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         onShortcutSelected?(shortcut)
     }
 
+    // MARK: Open Web Address and Run Shortcut
+
+    /// "Open Web Address…": the popover at `popoverAnchor`, with the address the row opens
+    /// now. Done stores the address it shows.
+    func beginWebAddress() {
+        webAddressPopover?.onCancel = nil
+        webAddressPopover?.hide()
+        let popover = WebAddressPopover()
+        webAddressPopover = popover
+        popover.onCommit = { [weak self, weak popover] url in
+            guard let self, let popover, self.webAddressPopover === popover else { return }
+            self.webAddressPopover = nil
+            self.choose(.address(url))
+        }
+        popover.onCancel = { [weak self, weak popover] in
+            guard let self, let popover, self.webAddressPopover === popover else { return }
+            self.webAddressPopover = nil
+        }
+        presentWebAddress(popover, popoverAnchor, webAddress)
+    }
+
+    /// The row shows `payload` and the owner hears of it.
+    private func choose(_ payload: OpenTargetPayload) {
+        let old = binding
+        configure(with: ButtonBinding(
+            id: old.id, triggerEvent: old.triggerEvent, openTarget: payload, isEnabled: true, createdAt: old.createdAt
+        ))
+        onOpenTargetChosen?(payload)
+    }
+
     /// Opens the pull-down's own menu at `point` of `view` (a drop of the ring's drawing):
     /// the same items, tick and actions, without the title item, which a pull-down never
     /// lists. What the menu then opens stands at `anchor`. Returns when the menu closed.
@@ -668,8 +828,10 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// The item of what the row shows, and the category it sits in (nil: the menu's own
     /// level); nil when the menu has none. A listed action is its item; recorded keys
     /// "Keyboard Shortcut…", unless they read as a listed action (no name of their own);
-    /// an app or a file "Open App or File…"; Gesture Navigation and the Shortcut Ring their
-    /// own items; no action "Default" or "No Action". "Same as Other Apps (…)" never.
+    /// an app or a file "Open App or File…", an address "Open Web Address…", a shortcut
+    /// "Run Shortcut" (which gets the dash: its submenu ticks the shortcut); Gesture
+    /// Navigation and the Shortcut Ring their own items; no action "Default" or "No
+    /// Action". "Same as Other Apps (…)" never.
     var shownActionItem: (item: NSMenuItem, category: NSMenuItem?)? {
         guard let menu else { return nil }
         // (What is stored: a recording that waits for a key changes nothing yet.)
@@ -688,16 +850,29 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
                 return listed
             }
             return Self.item(marked: ShortcutManager.MenuMarker.keyboardShortcut, in: menu)
-        case .openTarget:
-            return Self.item(marked: ShortcutManager.MenuMarker.openTarget, in: menu)
+        case .openTarget(let target):
+            switch target.kind {
+            case .url:
+                return Self.item(marked: ShortcutManager.MenuMarker.openAddress, in: menu)
+            case .shortcut:
+                return Self.item(marked: ShortcutManager.MenuMarker.runShortcut, in: menu)
+            case .application, .script, .file:
+                return Self.item(marked: ShortcutManager.MenuMarker.openTarget, in: menu)
+            }
         }
     }
 
     /// Clears every state, then ticks what the row shows and puts the dash on its category.
+    /// An item that holds a submenu ("Run Shortcut") gets the dash, not the tick.
     private func tickShownAction(in menu: NSMenu) {
         Self.clearStates(in: menu)
+        // How the row's button is pressed: its own kind of the three.
+        let kind = binding.triggerEvent.pressKind
+        for (item, itemKind) in zip(pressKindItems, ButtonPressKind.allCases) {
+            item.state = itemKind == kind ? .on : .off
+        }
         guard let shown = shownActionItem else { return }
-        shown.item.state = .on
+        shown.item.state = shown.item.submenu == nil ? .on : .mixed
         shown.category?.state = .mixed
     }
 

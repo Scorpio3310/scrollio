@@ -695,25 +695,26 @@ final class MousePreferencesViewControllerTests: XCTestCase {
     }
 
     /// With a Logitech mouse what is this mouse's comes first: the switch with its line, Sensor,
-    /// Scroll wheel, Haptics; the macOS settings for every mouse come last, as "All mice
-    /// (macOS)". Without one the card and that box, as before.
+    /// Scroll wheel, Haptics; the settings for every mouse come last: the macOS ones, as "All
+    /// mice (macOS)", then Scrollio's Precise Pointer. Without one the card and those boxes.
     func testTheManageSwitchComesFirstAndAllMiceLast() throws {
         manage(false)
         let controller = makeController([Fixtures.mxMaster4()])
         let content = try XCTUnwrap(controller.headerView.superview as? NSStackView)
         func shown() -> [NSView] { return content.arrangedSubviews.filter { !$0.isHidden } }
+        let precise = try XCTUnwrap(controller.precisePointer?.section)
         XCTAssertEqual(shown(), [controller.headerView!, controller.managedSection!, controller.managedOffNote!,
                                  controller.pointerSection!, controller.wheelSection!, controller.hapticsSection!,
-                                 controller.macSection!])
+                                 controller.macSection!, precise])
         XCTAssertEqual(controller.macSection.titleLabel?.stringValue, "All mice (macOS)")
 
         set(controller.managedSwitch, true)
         XCTAssertEqual(shown(), [controller.headerView!, controller.managedSection!, controller.pointerSection!,
-                                 controller.wheelSection!, controller.hapticsSection!, controller.macSection!])
+                                 controller.wheelSection!, controller.hapticsSection!, controller.macSection!, precise])
 
         devices = []
         controller.reloadDevices()
-        XCTAssertEqual(shown(), [controller.headerView!, controller.macSection!])
+        XCTAssertEqual(shown(), [controller.headerView!, controller.macSection!, precise])
     }
 
     func testTheTabFollowsTheMiceComingAndGoing() {

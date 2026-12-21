@@ -54,7 +54,8 @@ final class PreferencesFormTests: XCTestCase {
 }
 
 /// Toasts: how long one stays (as long as its text takes to read, and not while the pointer
-/// is over it) and that VoiceOver hears it. No toast is put on screen here.
+/// is over it), where they come up (a drag moves them, a click does not) and that VoiceOver
+/// hears it. No toast is put on screen here.
 final class ToastTests: XCTestCase {
 
     private func text(_ key: String) -> String {
@@ -64,6 +65,7 @@ final class ToastTests: XCTestCase {
     /// A manager of its own that shows nothing and says nothing aloud.
     private func makeManager() -> (manager: ToastManager, spoken: () -> [String]) {
         let manager = ToastManager()
+        manager.storage = ToastStorage(defaults: TestDefaults.make(for: self))
         manager.orderFront = { _ in }
         var spoken: [String] = []
         manager.announce = { message, _ in spoken.append(message) }
@@ -213,6 +215,131 @@ final class ToastTests: XCTestCase {
         view.mouseExited(with: moved)
         XCTAssertEqual(manager.testingToasts.map(\.isPaused), [false])
         XCTAssertEqual(manager.testingToasts.map(\.hasTimer), [true])
+    }
+
+    // MARK: - Click, drag and double-click
+
+    /// One toast of a manager that stores into a store of the test's own, its view, and the
+    /// pointer of the test: `press` goes down, along `moves` (from where it stands) and up.
+    private final class PressedToast {
+        let manager = ToastManager()
+        let defaults: UserDefaults
+        let panel: NSPanel
+        let view: ToastContentView
+        private var pointer = NSPoint(x: 500, y: 500)
+
+        init(for test: XCTestCase) throws {
+            defaults = TestDefaults.make(for: test)
+            manager.storage = ToastStorage(defaults: defaults)
+            manager.orderFront = { _ in }
+            manager.announce = { _, _ in }
+            // Every toast stands in its place at once.
+            manager.prefersReducedMotion = { true }
+            manager.present(message: "Battery is low.", style: .info, duration: 60, icon: nil, showsIcon: true)
+            panel = try XCTUnwrap(manager.testingToasts.first).panel
+            view = try XCTUnwrap(panel.contentView as? ToastContentView)
+            view.pointerLocation = { [unowned self] in self.pointer }
+        }
+
+        var storesAPlace: Bool {
+            return defaults.object(forKey: "positionX") != nil || defaults.object(forKey: "positionY") != nil
+        }
+
+        func press(clicks: Int = 1, moves: [NSPoint] = []) throws {
+            func event(_ type: NSEvent.EventType) throws -> NSEvent {
+                return try XCTUnwrap(NSEvent.mouseEvent(
+                    with: type, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: panel.windowNumber,
+                    context: nil, eventNumber: 0, clickCount: clicks, pressure: 0
+                ))
+            }
+            view.mouseDown(with: try event(.leftMouseDown))
+            for move in moves {
+                pointer = NSPoint(x: pointer.x + move.x, y: pointer.y + move.y)
+                view.mouseDragged(with: try event(.leftMouseDragged))
+            }
+            view.mouseUp(with: try event(.leftMouseUp))
+        }
+    }
+
+    func testAPressIsADragOnlyPastTheTremblingOfAClick() {
+        let start = NSPoint(x: 100, y: 100)
+        XCTAssertFalse(ToastLayout.isDrag(from: start, to: start))
+        XCTAssertFalse(ToastLayout.isDrag(from: start, to: NSPoint(x: 102, y: 98)))
+        XCTAssertFalse(ToastLayout.isDrag(from: start, to: NSPoint(x: 100, y: 103)))
+        XCTAssertTrue(ToastLayout.isDrag(from: start, to: NSPoint(x: 103, y: 97)))
+        XCTAssertTrue(ToastLayout.isDrag(from: start, to: NSPoint(x: 100, y: 96)))
+    }
+
+    /// A click on a toast stored the place the toast stood at: from then on every toast came
+    /// up there, on that display, instead of on the display the pointer is on, also after
+    /// the next start.
+    func testAClickOnAToastStoresNoPlace() throws {
+        let toast = try PressedToast(for: self)
+        let origin = toast.panel.frame.origin
+        try toast.press()
+        XCTAssertFalse(toast.storesAPlace, "a click")
+        try toast.press(moves: [NSPoint(x: 1, y: 0), NSPoint(x: 1, y: -1)])
+        XCTAssertFalse(toast.storesAPlace, "a click of a hand that trembles")
+        XCTAssertEqual(toast.panel.frame.origin, origin, "nor does it move the toast")
+        toast.manager.testingRemoveAll()
+    }
+
+    /// Dragged, a toast stays where it is put and the next ones come up there; a
+    /// double-click puts them back to their usual place, the way back for someone whose
+    /// toasts are pinned.
+    func testADragStoresThePlaceAndADoubleClickPutsItBack() throws {
+        let toast = try PressedToast(for: self)
+        let origin = toast.panel.frame.origin
+        try toast.press(moves: [NSPoint(x: 40, y: -30), NSPoint(x: 80, y: -60)])
+        XCTAssertTrue(toast.storesAPlace)
+        if !NSScreen.screens.isEmpty {
+            XCTAssertEqual(toast.panel.frame.origin.x, origin.x + 120, accuracy: 1)
+            XCTAssertEqual(toast.panel.frame.origin.y, origin.y - 90, accuracy: 1)
+            XCTAssertTrue(toast.manager.storage.hasCustomPosition)
+        }
+
+        try toast.press()
+        XCTAssertTrue(toast.storesAPlace, "one click leaves it where it was put")
+        try toast.press(clicks: 2)
+        XCTAssertFalse(toast.storesAPlace, "the double-click takes it back")
+        XCTAssertFalse(toast.manager.storage.hasCustomPosition)
+        XCTAssertEqual(toast.panel.frame.origin.x, origin.x, accuracy: 1)
+        XCTAssertEqual(toast.panel.frame.origin.y, origin.y, accuracy: 1)
+        toast.manager.testingRemoveAll()
+    }
+
+    /// A toast dragged a little and snapped back to its usual place was put nowhere else.
+    func testAToastThatSnapsBackStoresNoPlace() throws {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "without a screen there is nothing to snap to")
+        let toast = try PressedToast(for: self)
+        let origin = toast.panel.frame.origin
+        try toast.press(moves: [NSPoint(x: 6, y: 0), NSPoint(x: 6, y: 0)])
+        XCTAssertEqual(toast.panel.frame.origin.x, origin.x, accuracy: 1)
+        XCTAssertFalse(toast.storesAPlace)
+        toast.manager.testingRemoveAll()
+    }
+
+    // MARK: - Reduce Motion
+
+    /// A toast that makes room for the next one slid there whatever Reduce Motion said.
+    /// With it, each stands in its place at once; without it the slide is still to come
+    /// when the call returns.
+    func testWithReduceMotionNoToastSlides() throws {
+        for reduces in [true, false] {
+            let (manager, _) = makeManager()
+            manager.prefersReducedMotion = { reduces }
+            manager.present(message: "First", style: .info, duration: 60, icon: nil, showsIcon: true)
+            let first = try XCTUnwrap(manager.testingToasts.first).panel
+            let before = first.frame.origin
+            manager.present(message: "Second", style: .info, duration: 60, icon: nil, showsIcon: true)
+            if reduces {
+                XCTAssertGreaterThan(abs(first.frame.origin.y - before.y), 5, "at its new place at once")
+            } else {
+                XCTAssertEqual(first.frame.origin.y, before.y, accuracy: 0.5, "it has the way before it")
+            }
+            XCTAssertEqual(first.frame.origin.x, before.x, accuracy: 1, "straight up or down")
+            manager.testingRemoveAll()
+        }
     }
 
     // MARK: - VoiceOver

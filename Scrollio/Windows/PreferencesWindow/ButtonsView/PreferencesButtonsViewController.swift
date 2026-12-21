@@ -21,7 +21,9 @@
 //  adds the trigger's optional `mousePart`. The one row that is no button, the MX Master's
 //  thumb wheel (after the mode shift button), edits what the sideways wheel does instead
 //  (Options.shared.thumbWheel, as Scrolling › Thumb wheel does) and never a binding; its
-//  change has its Undo on the same manager too.
+//  change has its Undo on the same manager too. While one of Logitech's own apps runs (Logi
+//  Options+, …) and a Logitech mouse is connected, a line with an orange sign under the
+//  card says so (`OtherLogitechAppsLine`).
 //  Created by Claude on 2025/8/10.
 //  Copyright © 2025年 Caldis. All rights reserved.
 //
@@ -44,6 +46,12 @@ struct ButtonsDeviceSource {
     /// What "+" records for a button of the connected mouse pressed without modifiers
     /// (`ButtonsMousePart.recordedTrigger`). Reads only.
     var recordedTrigger: (ButtonsMousePart) -> RecordedEvent = { $0.recordedTrigger() }
+    /// The names of Logitech's own apps that run now (Logi Options+, …): the line under the
+    /// card. Reads only.
+    var otherApps: () -> [String] = { [] }
+    /// Looks again which of them run (the pane appears: an agent that started meanwhile
+    /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
+    var lookForOtherApps: () -> Void = {}
 
     static let live = ButtonsDeviceSource(
         captureStatus: { code in
@@ -54,7 +62,9 @@ struct ButtonsDeviceSource {
         deviceName: { MousePaneModel.shownMouse()?.deviceName },
         isBusy: { LogiCenter.shared.isBusy },
         refresh: { LogiCenter.shared.refreshReportingStates() },
-        warnBluetoothButton: { LogiCenter.shared.showBLEHIDPPUnstableToast(forScrollioCode: $0) }
+        warnBluetoothButton: { LogiCenter.shared.showBLEHIDPPUnstableToast(forScrollioCode: $0) },
+        otherApps: { LogiCenter.shared.otherLogitechAppNames() },
+        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() }
     )
 }
 
@@ -155,6 +165,9 @@ class PreferencesButtonsViewController: NSViewController {
     // MARK: - Views (read access for tests)
 
     private(set) var headerView: ButtonsHeaderView!
+    /// "Logi Options+ is running. …" under the card, while it runs and a Logitech mouse is
+    /// connected.
+    private(set) var otherAppsLine: OtherLogitechAppsLine!
     private(set) var list: PreferencesListBox!
     private(set) var busyView: NSStackView!
     private(set) var busySpinner: NSProgressIndicator!
@@ -211,7 +224,9 @@ class PreferencesButtonsViewController: NSViewController {
         list.footerAccessory = makeBusyView()
         self.list = list
 
-        PreferencesGroupedForm.add([header, list], to: content)
+        let otherAppsLine = OtherLogitechAppsLine(width: Self.boxWidth)
+        self.otherAppsLine = otherAppsLine
+        PreferencesGroupedForm.add([header, otherAppsLine, list], to: content)
         view = root
         recorder.delegate = self
         reload()
@@ -241,6 +256,10 @@ class PreferencesButtonsViewController: NSViewController {
         observers.append(center.addObserver(forName: LogiCenter.activityChanged, object: nil, queue: .main) { [weak self] _ in
             self?.syncBusy()
         })
+        // Logi Options+ (or another of Logitech's apps) started or quit: the line follows.
+        observers.append(center.addObserver(forName: LogiCenter.otherAppsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.syncOtherAppsLine()
+        })
         // What the thumb wheel does may change under Scrolling while this pane exists.
         thumbWheelObserver = ThumbWheelSettingsChange.addObserver { [weak self] in
             self?.syncThumbWheel()
@@ -260,7 +279,9 @@ class PreferencesButtonsViewController: NSViewController {
         super.viewWillAppear()
         isAway = false
         // Bindings may have changed elsewhere (the Gestures or Shortcut Ring pane's
-        // pull-down); then ask the mice again.
+        // pull-down), and one of Logitech's own apps may have started without a word; then
+        // ask the mice again.
+        deviceSource.lookForOtherApps()
         reload()
         deviceSource.refresh()
         syncBusy()
@@ -600,11 +621,17 @@ class PreferencesButtonsViewController: NSViewController {
         pullDown.onOpenTargetSelectionRequested = { [weak self] in
             self?.presentOpenTargetPopover(forRow: rowID)
         }
+        pullDown.onOpenTargetChosen = { [weak self] payload in
+            self?.setAction(ofRow: rowID, toOpen: payload)
+        }
         pullDown.onGestureSettingsRequested = { [weak self] in
             self?.showGesturesPane()
         }
         pullDown.onRingSettingsRequested = { [weak self] in
             self?.showRingPane()
+        }
+        pullDown.onPressKindChosen = { [weak self] kind in
+            self?.setPressKind(ofRow: rowID, to: kind)
         }
         let row = ButtonBindingRow(
             binding: binding, title: title, note: note, mouse: mouse, pullDown: pullDown, part: part, isStored: isStored,
@@ -756,6 +783,35 @@ class PreferencesButtonsViewController: NSViewController {
         // The replaced row first: Undo shows that one.
         let states = touched.filter { $0.id == binding.id } + touched.filter { $0.id != binding.id }
         registerUndo(of: ButtonRowChange(kind: .whichButton, states: states), name: undoName)
+    }
+
+    /// "Click", "Double Click" or "Hold" in the menu of the row with `id`: its binding is
+    /// for that kind of press from now on (a Click binding of a button of the mouse leaves
+    /// its row, which reads "Default", for the other buttons, and back). A binding of the
+    /// same button and kind merges into it, as for "Use Standard Button"; Undo ("Undo
+    /// Change Press") puts both back. A button of the mouse without a binding gets one of
+    /// that kind, without an action yet, and its menu opens.
+    func setPressKind(ofRow id: AnyHashable, to kind: ButtonPressKind) {
+        if let stored = storedBinding(ofRow: id) {
+            let trigger = stored.triggerEvent
+            guard trigger.pressKind != kind, ButtonPressKind.isOffered(for: trigger) else { return }
+            replaceBinding(stored.replacingTriggerEvent(trigger.pressed(as: kind)), undoName: text("buttons-undo-press-kind"))
+            // It may have moved to another row: the selection goes with it.
+            list.select(rowID(forBinding: stored.id))
+            return
+        }
+        guard kind != .click, let part = id as? ButtonsMousePart, let shown = row(for: part)?.binding,
+              ButtonPressKind.isOffered(for: shown.triggerEvent) else { return }
+        let trigger = placedLikeItsButton(shown.triggerEvent).pressed(as: kind)
+        let isNew = existingBinding(for: trigger) == nil
+        let added = addBinding(for: trigger, action: nil)
+        guard isNew else { return }
+        // As after "+": from the run loop, never from a block of the main queue.
+        UpdateWindows.fromTheRunLoop { [weak self] in
+            guard let self, !self.isAway, let row = self.row(for: added),
+                  self.list.selectedID == AnyHashable(added) else { return }
+            self.openActionMenu(row.pullDown)
+        }
     }
 
     /// "Use Standard Button": the Logitech button becomes the standard button it stands
@@ -1216,6 +1272,24 @@ class PreferencesButtonsViewController: NSViewController {
             listIsEmpty: list.rows.isEmpty,
             focus: focus
         )
+        syncOtherAppsLine(logitechMouseConnected: deviceName != nil)
+    }
+
+    /// The line under the card names the Logitech apps that run while the card is about a
+    /// Logitech mouse (nil: the device source is asked); the gap above it is a note's while
+    /// it shows. The pane fits its height when the line comes, goes or changes.
+    func syncOtherAppsLine(logitechMouseConnected: Bool? = nil) {
+        guard let otherAppsLine, let headerView, let content = headerView.superview as? NSStackView else { return }
+        let names = OtherLogitechApps.shownNames(
+            running: deviceSource.otherApps(),
+            logitechMouseConnected: logitechMouseConnected ?? (deviceSource.deviceName() != nil)
+        )
+        guard otherAppsLine.show(names: names) else { return }
+        content.setCustomSpacing(
+            otherAppsLine.isHidden ? PreferencesGroupedForm.boxSpacing : PreferencesGroupedForm.noteSpacing,
+            after: headerView
+        )
+        PreferencesForm.fitToContent(self)
     }
 
     /// How many buttons have an action, for the card's "3 buttons have actions": mouse

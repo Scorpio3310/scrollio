@@ -4,14 +4,18 @@
 //  "Mouse" preferences tab, in the boxes of System Settings like the Scrolling tab
 //  (PreferencesGroupedForm). On top a card with the mouse. With a Logitech mouse the card
 //  shows its name and battery, and "Let Scrollio manage this mouse", Sensor (the pointer
-//  speed), Scroll wheel and Haptics follow under it; last comes "All mice (macOS)", the
-//  user's macOS tracking speed and pointer acceleration, shown for any mouse (without a
-//  Logitech mouse right under the card). A row for something the mouse does not have, or a
-//  macOS value that could not be read, is hidden. A muted line under the
-//  switch says why the rows are greyed while it is off (their values, what the mouse
+//  speed), Scroll wheel and Haptics follow under it; then "Mice", the connected mice, each
+//  Scrollio's or left to macOS (MousePreferencesMice.swift, MiceCenter), and "All mice
+//  (macOS)", the user's macOS tracking speed and pointer acceleration, shown for any mouse
+//  (without a Logitech mouse these two come right under the card); last comes "Precise
+//  Pointer", Scrollio's own speed while a Precise Pointer button or key is held, for every
+//  mouse (PrecisePointerSettingsSection). A row for something the mouse
+//  does not have, or a macOS value that could not be read, is hidden. A muted line under
+//  the switch says why the rows are greyed while it is off (their values, what the mouse
 //  reports, stay in the label colour so they can be read), and, while it is on, that a value
 //  is not on the mouse, with "Send Again" (LogiCenter reads the mice again and writes what
-//  differs, as on a reconnect).
+//  differs, as on a reconnect). While one of Logitech's own apps runs (Logi Options+, …) a
+//  line with an orange sign under the card says so (`OtherLogitechAppsLine`).
 //
 //  The Logitech rows only edit Options.shared.logiMouse and Options.shared.logiWheel; the
 //  Logi layer sends them to the mice (LogiUsageBootstrap). What the mice report comes in
@@ -43,6 +47,10 @@ final class MousePreferencesViewController: NSViewController {
         static let haptics = NSUserInterfaceItemIdentifier("mouse-haptics")
         static let strength = NSUserInterfaceItemIdentifier("mouse-haptics-strength")
         static let pressForce = NSUserInterfaceItemIdentifier("mouse-press-force")
+        static let mice = NSUserInterfaceItemIdentifier("mouse-mice")
+        static let miceChoice = NSUserInterfaceItemIdentifier("mouse-mice-choice")
+        static let miceForget = NSUserInterfaceItemIdentifier("mouse-mice-forget")
+        static let miceNote = NSUserInterfaceItemIdentifier("mouse-mice-note")
     }
 
     /// As wide as the Scrolling tab: the sliders sit on the right of their rows.
@@ -61,6 +69,9 @@ final class MousePreferencesViewController: NSViewController {
 
     /// The user's macOS pointer settings; tests and renders replace it.
     var pointerSettings: MacPointerSettings = .standard
+
+    /// Mouse › Mice: the connected mice and those left to macOS; tests and renders replace it.
+    var miceSource: MiceSource = .live
 
     /// The macOS pointer settings as last read.
     private(set) var macPointer = MacPointerState()
@@ -91,10 +102,23 @@ final class MousePreferencesViewController: NSViewController {
     private(set) var pointerSection: PreferencesGroupSection!
     private(set) var wheelSection: PreferencesGroupSection!
     private(set) var hapticsSection: PreferencesGroupSection!
+    /// "Mice": one row per mouse, rebuilt when the list changes; the muted line under it.
+    private(set) var miceSection: PreferencesGroupSection!
+    private(set) var miceNote: NSView!
+    /// What the rows of "Mice" show, top to bottom, with their rows and pop-ups (nil for a
+    /// mouse that is not connected).
+    private(set) var miceRows: [MiceRow] = []
+    private(set) var miceRowViews: [PreferencesGroupRow] = []
+    private(set) var micePopUps: [NSPopUpButton?] = []
+    /// Mouse › Precise Pointer, for every mouse (`PrecisePointerSettingsSection`).
+    private(set) var precisePointer: PrecisePointerSettingsSection!
     /// The muted lines under the switch: why the rows are greyed while it is off, and "a value
     /// is not on the mouse" with "Send Again" while it is on. At most one shows.
     private(set) var managedOffNote: NSView!
     private(set) var notOnTheMouseNote: NSView!
+    /// "Logi Options+ is running. …" under the card, while it runs and a Logitech mouse is
+    /// connected.
+    private(set) var otherAppsLine: OtherLogitechAppsLine!
     private(set) var sendAgainButton: NSButton!
 
     private(set) var trackingSpeedRow: PreferencesSliderRow!
@@ -162,6 +186,7 @@ final class MousePreferencesViewController: NSViewController {
         managedSection = PreferencesGroupSection(width: width, rows: [makeManagedRow()])
         managedOffNote = makeManagedOffNote()
         notOnTheMouseNote = makeNotOnTheMouseNote()
+        otherAppsLine = OtherLogitechAppsLine(width: width)
         pointerSection = PreferencesGroupSection(
             title: MouseText.text("mouse-pointer-header"), width: width, rows: [makePointerSpeedRow()]
         )
@@ -173,10 +198,18 @@ final class MousePreferencesViewController: NSViewController {
             title: MouseText.text("mouse-haptics-header"), width: width,
             rows: [makeHapticsRow(), makeStrengthRow(), makePressForceRow()]
         )
+        miceSection = PreferencesGroupSection(title: MouseText.text("mouse-mice-header"), width: width, rows: [])
+        miceSection.identifier = Identifier.mice
+        miceSection.isHidden = true
+        miceNote = makeMiceNote()
 
-        // This mouse's settings first, the macOS settings for every mouse last.
+        precisePointer = PrecisePointerSettingsSection(width: width, valueWidth: Self.sliderValueWidth)
+
+        // This mouse's settings first, then which mice Scrollio handles, the settings for
+        // every mouse last.
         PreferencesGroupedForm.add(
-            [header, managedSection, managedOffNote, notOnTheMouseNote, pointerSection, wheelSection, hapticsSection, macSection],
+            [header, otherAppsLine, managedSection, managedOffNote, notOnTheMouseNote, pointerSection, wheelSection,
+             hapticsSection, miceSection, miceNote, macSection, precisePointer.section],
             to: content
         )
 
@@ -221,15 +254,30 @@ final class MousePreferencesViewController: NSViewController {
             name: NSApplication.didBecomeActiveNotification,
             object: nil
         )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(otherAppsDidChange(_:)),
+            name: LogiCenter.otherAppsChanged,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(miceDidChange(_:)),
+            name: MiceCenter.didChange,
+            object: nil
+        )
     }
 
     override func viewWillAppear() {
         super.viewWillAppear()
         // Show what is known right away, then ask the mice again; the answer arrives as
-        // `mouseStateChanged`. The macOS settings may have changed in System Settings.
+        // `mouseStateChanged`. The macOS settings may have changed in System Settings, and
+        // one of Logitech's own apps may have started without a word.
         macPointer = pointerSettings.read()
+        deviceSource.lookForOtherApps()
         reloadDevices()
         deviceSource.refresh()
+        miceSource.refresh()
     }
 
     /// Back from System Settings, say: the pane shows what macOS has now.
@@ -255,12 +303,23 @@ final class MousePreferencesViewController: NSViewController {
         updateEmphasis()
     }
 
+    /// Logi Options+ (or another of Logitech's apps) started or quit: the line follows.
+    @objc private func otherAppsDidChange(_ notification: Notification) {
+        syncControls()
+    }
+
     @objc private func mouseStateDidChange(_ notification: Notification) {
         if Thread.isMainThread {
             reloadDevices()
         } else {
             DispatchQueue.main.async { [weak self] in self?.reloadDevices() }
         }
+    }
+
+    /// The mice came or went, or a choice changed. After the action that changed it: a row
+    /// is not rebuilt under its own control's action.
+    @objc private func miceDidChange(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.syncControls() }
     }
 
     // MARK: - Refresh
@@ -294,6 +353,9 @@ final class MousePreferencesViewController: NSViewController {
         self.model = model
 
         headerView.content = model.header
+        otherAppsLine.show(names: OtherLogitechApps.shownNames(
+            running: deviceSource.otherApps(), logitechMouseConnected: model.hasMouse
+        ))
         applyMacPointer(MacPointerPaneModel(macPointer))
         managedSection.isHidden = !model.hasMouse
         managedRow.isOn = model.managed
@@ -323,10 +385,12 @@ final class MousePreferencesViewController: NSViewController {
         }
         apply(model.strength, to: strengthRow, hint: "mouse-haptics-strength-hint")
         apply(model.pressForce, to: pressForceRow, hint: "mouse-press-force-hint")
+        precisePointer.sync()
 
         for section in [pointerSection!, wheelSection!, hapticsSection!] {
             section.isHidden = !model.hasMouse || section.box.visibleRows.isEmpty
         }
+        applyMice(miceSource.rows())
         updateEmphasis()
         // Only a row or a line that comes or goes changes the height: the window follows
         // then, not on every step of a slider.
@@ -370,8 +434,9 @@ final class MousePreferencesViewController: NSViewController {
     /// What decides the pane's height: which boxes, lines and rows show, and what each
     /// explanation says (an "On the mouse" line with its reason may wrap).
     private var layoutShape: [String] {
-        let views: [NSView] = contentStack.arrangedSubviews + settingRows
-        return views.map { $0.isHidden ? "0" : "1" } + settingRows.map { $0.explanation ?? "" }
+        let views: [NSView] = contentStack.arrangedSubviews + settingRows + miceRowViews
+        return views.map { $0.isHidden ? "0" : "1" } + (settingRows + miceRowViews).map { $0.explanation ?? "" }
+            + [otherAppsLine.sentence ?? ""]
     }
 
     private func apply(_ slider: MousePaneModel.Slider?, to row: PreferencesSliderRow, hint: String) {
@@ -405,7 +470,8 @@ final class MousePreferencesViewController: NSViewController {
         for (above, below) in zip(shown, shown.dropFirst()) {
             let titled = (below as? PreferencesGroupSection)?.titleLabel != nil
             // A muted line sits close under its box.
-            let note = below === managedOffNote || below === notOnTheMouseNote
+            let note = below === managedOffNote || below === notOnTheMouseNote || below === otherAppsLine
+                || below === miceNote
             contentStack.setCustomSpacing(
                 note ? PreferencesGroupedForm.noteSpacing
                     : titled ? PreferencesGroupedForm.sectionSpacing : PreferencesGroupedForm.boxSpacing,
@@ -715,6 +781,112 @@ final class MousePreferencesViewController: NSViewController {
             middle, hug,
         ])
         return holder
+    }
+
+    // MARK: - Mice
+
+    /// "Mice" shows `rows`: the same mice as before keep their rows (a row is not rebuilt
+    /// under the pop-up the user just chose in), another list gets new ones.
+    private func applyMice(_ rows: [MiceRow]) {
+        let sameMice = rows.map(\.listKey) == miceRows.map(\.listKey)
+        if !sameMice {
+            miceSection.box.removeAllRows()
+            miceRowViews = []
+            micePopUps = []
+            for mouse in rows {
+                let (row, popUp) = makeMiceRow(mouse)
+                miceSection.box.addRow(row)
+                miceRowViews.append(row)
+                micePopUps.append(popUp)
+            }
+        }
+        for (index, mouse) in rows.enumerated() {
+            // (A mouse renamed in Bluetooth settings is the same mouse: its row stays.)
+            let title = MouseText.miceTitle(mouse)
+            if miceRowViews[index].title != title {
+                miceRowViews[index].title = title
+            }
+            miceRowViews[index].explanation = MouseText.miceExplanation(mouse)
+            let choice: MouseText.MiceChoice = mouse.isLeftToMacOS ? .leftToMacOS : .useScrollio
+            micePopUps[index]?.selectItem(withTag: choice.rawValue)
+        }
+        miceRows = rows
+        miceSection.isHidden = rows.isEmpty
+        miceNote.isHidden = rows.isEmpty
+    }
+
+    /// A connected mouse: its name, how it is connected, "Use Scrollio" or "Left to macOS".
+    /// One that is not connected: its name, dimmed, "Not connected", "Forget".
+    /// The control carries its mouse, never its place in the list: a mouse can come or go
+    /// while the pop-up's menu is open, and the choice is still for this one.
+    private func makeMiceRow(_ mouse: MiceRow) -> (PreferencesGroupRow, NSPopUpButton?) {
+        let title = MouseText.miceTitle(mouse)
+        guard mouse.isConnected else {
+            let button = PreferencesGroupedForm.makePushButton(
+                title: MouseText.text("mouse-mice-forget"), target: self, action: #selector(forgetMouse(_:))
+            )
+            button.identifier = Identifier.miceForget
+            button.cell?.representedObject = mouse.identity
+            button.toolTip = MouseText.text("mouse-mice-forget-help")
+            button.setAccessibilityHelp(MouseText.text("mouse-mice-forget-help"))
+            let row = PreferencesGroupRow(title: title, explanation: MouseText.miceExplanation(mouse), accessory: button)
+            row.titleLabel.textColor = .secondaryLabelColor
+            return (row, nil)
+        }
+        let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        popUp.identifier = Identifier.miceChoice
+        popUp.target = self
+        popUp.action = #selector(miceChoiceChanged(_:))
+        for choice in MouseText.MiceChoice.allCases {
+            popUp.addItem(withTitle: MouseText.text(choice.titleKey))
+            popUp.lastItem?.tag = choice.rawValue
+            popUp.lastItem?.representedObject = mouse.identity
+        }
+        // (A choice changes the row's line, and so its height: the window follows, as for
+        // the other lines of the pane.)
+        let row = PreferencesGroupRow(title: title, explanation: MouseText.miceExplanation(mouse), accessory: popUp)
+        return (row, popUp)
+    }
+
+    /// "Trackpads, the Magic Mouse and drawing tablets are not listed.", under the box at
+    /// the rows' inset.
+    private func makeMiceNote() -> NSView {
+        let label = Self.makeNote(MouseText.text("mouse-mice-note"))
+        label.identifier = Identifier.miceNote
+        label.preferredMaxLayoutWidth = Self.boxWidth - 2 * PreferencesGroupedForm.rowHorizontalInset
+        let holder = NSView()
+        holder.translatesAutoresizingMaskIntoConstraints = false
+        holder.isHidden = true
+        holder.addSubview(label)
+        let inset = PreferencesGroupedForm.rowHorizontalInset
+        NSLayoutConstraint.activate([
+            label.leadingAnchor.constraint(equalTo: holder.leadingAnchor, constant: inset),
+            label.trailingAnchor.constraint(lessThanOrEqualTo: holder.trailingAnchor, constant: -inset),
+            label.topAnchor.constraint(equalTo: holder.topAnchor),
+            label.bottomAnchor.constraint(equalTo: holder.bottomAnchor),
+        ])
+        return holder
+    }
+
+    @objc private func miceChoiceChanged(_ sender: NSPopUpButton) {
+        guard let mouse = sender.selectedItem?.representedObject as? MouseIdentity,
+              let choice = MouseText.MiceChoice(rawValue: sender.selectedTag()) else { return }
+        miceSource.setLeftToMacOS(listedMouse(mouse), choice == .leftToMacOS)
+        syncControls()
+    }
+
+    /// The mouse of a row's control as the list has it now (its name may have changed since
+    /// the row was made); one that is no longer listed as the control knows it.
+    private func listedMouse(_ mouse: MouseIdentity) -> MouseIdentity {
+        return miceRows.first { $0.identity.isSameMouse(as: mouse) }?.identity ?? mouse
+    }
+
+    /// The row goes at once; the list is rebuilt after the click (not under its button).
+    @objc private func forgetMouse(_ sender: NSButton) {
+        guard let mouse = sender.cell?.representedObject as? MouseIdentity else { return }
+        miceSource.forget(listedMouse(mouse))
+        miceRowViews.first { $0.accessory === sender }?.isHidden = true
+        DispatchQueue.main.async { [weak self] in self?.syncControls() }
     }
 
     /// A muted line under a box, in the explanations' style.

@@ -4004,6 +4004,28 @@
         }
       }
     },
+    "scrolling-reverse-sideways": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse sideways scrolling too"
+          }
+        }
+      }
+    },
+    "scrolling-reverse-sideways-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Also a wheel that tilts, the thumb wheel while it scrolls sideways, and the wheel while you hold Scroll sideways."
+          }
+        }
+      }
+    },
     "scrolling-advanced": {
       "extractionState": "manual",
       "localizations": {
@@ -6038,6 +6060,18 @@
         }
       }
     },
+    "buttons-default-click": {
+      "comment": "Buttons pane: under a row for a button's Double Click or Hold without an action (\"Click\" as in the end of the row's menu)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Does what the button's Click does."
+          }
+        }
+      }
+    },
     "buttons-list-other": {
       "comment": "Buttons pane: small title inside the list, above the bindings that are not one of the connected mouse's buttons (with modifiers, keys, other buttons)",
       "extractionState": "manual",
@@ -6503,6 +6537,17 @@
         }
       }
     },
+    "status-menu-update-ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart to Update to Scrollio %@…"
+          }
+        }
+      }
+    },
     "general-updates-header": {
       "extractionState": "manual",
       "localizations": {
@@ -6631,6 +6676,39 @@
           "stringUnit": {
             "state": "translated",
             "value": "Update…"
+          }
+        }
+      }
+    },
+    "general-updates-ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio %@ is ready to install"
+          }
+        }
+      }
+    },
+    "general-updates-ready-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It is installed when Scrollio quits. Restart Scrollio to use it now."
+          }
+        }
+      }
+    },
+    "general-updates-restart": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart…"
           }
         }
       }
@@ -7235,7 +7313,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The file is damaged: its part “%@” cannot be read."
+            "value": "The file is damaged: “%@” in it cannot be read."
           }
         }
       }
@@ -11892,6 +11970,873 @@
           "stringUnit": {
             "state": "translated",
             "value": "Runs once. The Show Desktop trackpad gesture is off in System Settings."
+          }
+        }
+      }
+    },
+    "logi-other-app-running": {
+      "comment": "Mouse and Buttons panes: line under the mouse's card while one of Logitech's own apps runs. %@ is its name (Logi Options+, Logitech Options, Logitech G HUB).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ is running. It takes over the same buttons and settings, so they may not work as set here. Quit it, or leave the mouse to macOS under Mouse › Mice."
+          }
+        }
+      }
+    },
+    "logi-other-apps-running": {
+      "comment": "Mouse and Buttons panes: the same line while two or more of Logitech's own apps run. %@ is their names as a list (Logi Options+ and Logitech G HUB).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ are running. They take over the same buttons and settings, so they may not work as set here. Quit them, or leave the mouse to macOS under Mouse › Mice."
+          }
+        }
+      }
+    },
+    "categoryMoveAndResize": {
+      "comment": "Action menus: the group of the window tiling commands of Window › Move & Resize (macOS 15 and later)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move & Resize"
+          }
+        }
+      }
+    },
+    "windowFill": {
+      "comment": "Action menus: Window › Move & Resize › Fill, the window fills the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fill Screen"
+          }
+        }
+      }
+    },
+    "windowCenter": {
+      "comment": "Action menus: Window › Move & Resize › Center",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Center Window"
+          }
+        }
+      }
+    },
+    "windowLeftHalf": {
+      "comment": "Action menus: Window › Move & Resize › Left, the window takes the left half of the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left Half"
+          }
+        }
+      }
+    },
+    "windowRightHalf": {
+      "comment": "Action menus: Window › Move & Resize › Right, the window takes the right half of the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right Half"
+          }
+        }
+      }
+    },
+    "windowTopHalf": {
+      "comment": "Action menus: Window › Move & Resize › Top, the window takes the top half of the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top Half"
+          }
+        }
+      }
+    },
+    "windowBottomHalf": {
+      "comment": "Action menus: Window › Move & Resize › Bottom, the window takes the bottom half of the screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bottom Half"
+          }
+        }
+      }
+    },
+    "windowPreviousSize": {
+      "comment": "Action menus: Window › Move & Resize › Return to Previous Size",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Return to Previous Size"
+          }
+        }
+      }
+    },
+    "toggleFullScreen": {
+      "comment": "Action menus: Control-Command-F, the app in front enters or leaves full screen",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter or Exit Full Screen"
+          }
+        }
+      }
+    },
+    "notificationCenter": {
+      "comment": "Action menus: shows or hides Notification Center (Globe-N)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification Center"
+          }
+        }
+      }
+    },
+    "controlCenter": {
+      "comment": "Action menus: shows or hides Control Center (Globe-C)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control Center"
+          }
+        }
+      }
+    },
+    "categoryMedia": {
+      "comment": "Action menus: the group of the media and volume keys",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Media"
+          }
+        }
+      }
+    },
+    "mediaPlayPause": {
+      "comment": "Action menus: the Play/Pause key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Play/Pause"
+          }
+        }
+      }
+    },
+    "mediaNextTrack": {
+      "comment": "Action menus: the next-track key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next Track"
+          }
+        }
+      }
+    },
+    "mediaPreviousTrack": {
+      "comment": "Action menus: the previous-track key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Previous Track"
+          }
+        }
+      }
+    },
+    "volumeMute": {
+      "comment": "Action menus: the Mute key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mute"
+          }
+        }
+      }
+    },
+    "volumeUp": {
+      "comment": "Action menus: the Volume Up key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume Up"
+          }
+        }
+      }
+    },
+    "volumeDown": {
+      "comment": "Action menus: the Volume Down key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Volume Down"
+          }
+        }
+      }
+    },
+    "categoryDisplay": {
+      "comment": "Action menus: the group of the brightness keys",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Display"
+          }
+        }
+      }
+    },
+    "brightnessUp": {
+      "comment": "Action menus: the Brightness Up key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness Up"
+          }
+        }
+      }
+    },
+    "brightnessDown": {
+      "comment": "Action menus: the Brightness Down key of an Apple keyboard",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness Down"
+          }
+        }
+      }
+    },
+    "mouse-mice-header": {
+      "comment": "Mouse pane, title of the box that lists the connected mice",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mice"
+          }
+        }
+      }
+    },
+    "mouse-mice-use-scrollio": {
+      "comment": "Mouse pane, Mice, pop-up item: Scrollio smooths, reverses and runs the buttons of this mouse",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use Scrollio"
+          }
+        }
+      }
+    },
+    "mouse-mice-left-to-macos": {
+      "comment": "Mouse pane, Mice, pop-up item: Scrollio leaves this mouse alone",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left to macOS"
+          }
+        }
+      }
+    },
+    "mouse-mice-usb": {
+      "comment": "Mouse pane, Mice, line under a mouse: how it is connected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "USB"
+          }
+        }
+      }
+    },
+    "mouse-mice-bluetooth": {
+      "comment": "Mouse pane, Mice, line under a mouse: how it is connected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bluetooth"
+          }
+        }
+      }
+    },
+    "mouse-mice-left-hint": {
+      "comment": "Mouse pane, Mice, line under a mouse left to macOS",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolls the way macOS does: not smoothed, not reversed. Its buttons do what macOS does with them."
+          }
+        }
+      }
+    },
+    "mouse-mice-left-logitech-hint": {
+      "comment": "Mouse pane, Mice, line under a Logitech mouse left to macOS",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrolls the way macOS does: not smoothed, not reversed. Scrollio leaves its buttons and settings alone."
+          }
+        }
+      }
+    },
+    "mouse-mice-not-connected": {
+      "comment": "Mouse pane, Mice, line under a remembered mouse that is not connected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected. Left to macOS when it is back."
+          }
+        }
+      }
+    },
+    "mouse-mice-forget": {
+      "comment": "Mouse pane, Mice, button next to a remembered mouse that is not connected",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Forget"
+          }
+        }
+      }
+    },
+    "mouse-mice-forget-help": {
+      "comment": "Mouse pane, Mice, help of the Forget button",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio forgets this mouse. When it is back, it uses Scrollio again."
+          }
+        }
+      }
+    },
+    "mouse-mice-unnamed": {
+      "comment": "Mouse pane, Mice, title of a mouse that has no name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unnamed mouse"
+          }
+        }
+      }
+    },
+    "mouse-mice-note": {
+      "comment": "Mouse pane, muted line under Mice",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trackpads, the Magic Mouse and drawing tablets are not listed."
+          }
+        }
+      }
+    },
+    "categoryPointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointer"
+          }
+        }
+      }
+    },
+    "pointerPrecise": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precise Pointer"
+          }
+        }
+      }
+    },
+    "buttons-note-precise-pointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slows the pointer while you hold it. Set its speed under Mouse."
+          }
+        }
+      }
+    },
+    "mouse-precise-pointer-header": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precise Pointer"
+          }
+        }
+      }
+    },
+    "mouse-precise-pointer-speed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Speed while held"
+          }
+        }
+      }
+    },
+    "mouse-precise-pointer-speed-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How fast the pointer moves while you hold a button or key set to Precise Pointer under Buttons. A drag goes on at the same speed."
+          }
+        }
+      }
+    },
+    "mouse-precise-pointer-slow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Slow"
+          }
+        }
+      }
+    },
+    "mouse-precise-pointer-fast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        }
+      }
+    },
+    "general-settings-import-precise-pointer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Precise Pointer speed: %@"
+          }
+        }
+      }
+    },
+    "open-target-address-action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Web Address…"
+          }
+        }
+      }
+    },
+    "open-target-address-title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Web Address"
+          }
+        }
+      }
+    },
+    "open-target-address-placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "example.com or mailto:name@example.com"
+          }
+        }
+      }
+    },
+    "open-target-address-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A web page, or an address another app opens, such as mailto: or obsidian://."
+          }
+        }
+      }
+    },
+    "open-target-address-opens": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens %@"
+          }
+        }
+      }
+    },
+    "open-target-address-invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This is not an address that can be opened."
+          }
+        }
+      }
+    },
+    "open-target-address-file": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To open a file, choose Open App or File… instead."
+          }
+        }
+      }
+    },
+    "open-target-shortcut-action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Shortcut"
+          }
+        }
+      }
+    },
+    "open-target-shortcut-loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Shortcuts…"
+          }
+        }
+      }
+    },
+    "open-target-shortcut-none": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Shortcuts"
+          }
+        }
+      }
+    },
+    "open-target-shortcut-unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcuts Can't Be Listed"
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: opens the address %2$@"
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: runs the shortcut %2$@"
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-any-one": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 action opens an app, a file or an address, or runs a script or a shortcut"
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-any-other": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d actions open an app, a file or an address, or run a script or a shortcut"
+          }
+        }
+      }
+    },
+    "general-settings-import-action-address": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Web Address: %@"
+          }
+        }
+      }
+    },
+    "general-settings-import-action-shortcut": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Run Shortcut: %@"
+          }
+        }
+      }
+    },
+    "toast-open-address-failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Address \"%@\" can't be opened."
+          }
+        }
+      }
+    },
+    "toast-open-address-no-app": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app on this Mac opens \"%@\"."
+          }
+        }
+      }
+    },
+    "toast-shortcut-not-found": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut \"%@\" can't be found in the Shortcuts app."
+          }
+        }
+      }
+    },
+    "toast-shortcut-failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut \"%@\" ended with an error."
+          }
+        }
+      }
+    },
+    "toast-shortcut-could-not-start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut \"%@\" can't run."
+          }
+        }
+      }
+    },
+    "buttons-note-drag-scroll": {
+      "comment": "Buttons pane: under a button or key set to Drag to Scroll",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold it and move the mouse: the page follows your hand."
+          }
+        }
+      }
+    },
+    "buttons-note-auto-scroll": {
+      "comment": "Buttons pane: under a button or key set to Auto Scroll",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Press it, then move the pointer away from the mark to scroll. A click or Esc stops it."
+          }
+        }
+      }
+    },
+    "scrollDrag": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag to Scroll"
+          }
+        }
+      }
+    },
+    "scrollAuto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auto Scroll"
+          }
+        }
+      }
+    },
+    "buttons-press-click": {
+      "comment": "Buttons: the action menu of a mouse button, how the button is pressed for the row: once (the way every binding was)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Click"
+          }
+        }
+      }
+    },
+    "buttons-press-double-click": {
+      "comment": "Buttons: the action menu of a mouse button, how the button is pressed for the row: twice, within the double-click time of System Settings; also the end of the row's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double Click"
+          }
+        }
+      }
+    },
+    "buttons-press-hold": {
+      "comment": "Buttons: the action menu of a mouse button, how the button is pressed for the row: held down a moment; also the end of the row's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold"
+          }
+        }
+      }
+    },
+    "buttons-trigger-press-kind": {
+      "comment": "Buttons: the title of a row for a double click or a hold of a button; %1$@ is the button (\"Back button\", \"⌥ Middle button\"), %2$@ how it is pressed (Double Click, Hold)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ · %2$@"
+          }
+        }
+      }
+    },
+    "buttons-undo-press-kind": {
+      "comment": "Edit menu: after Click, Double Click or Hold was chosen in a row's menu (\"Undo Change Press\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Press"
           }
         }
       }

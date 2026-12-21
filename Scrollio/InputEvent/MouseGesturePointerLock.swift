@@ -2,9 +2,9 @@
 //  MouseGesturePointerLock.swift
 //  Mos
 //
-//  Keeps the pointer in place while a Gesture Navigation button is held, or the button of a
-//  Shortcut Ring that was asked to keep it still. Each of the two asks for itself (`Owner`):
-//  the pointer is free again when neither holds it.
+//  Keeps the pointer in place while a Gesture Navigation button is held, the button of a
+//  Shortcut Ring that was asked to keep it still, or a Drag to Scroll button. Each asks for
+//  itself (`Owner`): the pointer is free again when none holds it.
 //
 //  The pointer is detached from the mouse with CGAssociateMouseAndMouseCursorPosition(false);
 //  movement still arrives as event deltas, so gesture recognition keeps working. If the
@@ -108,10 +108,13 @@ final class MouseGesturePointerLock {
     }
 
     /// Who keeps the pointer still. The gesture holds are one owner: `InputProcessor` counts
-    /// them and lets go when the last one ends.
+    /// them and lets go when the last one ends. Drag to Scroll keeps it still while its
+    /// button is held (`PointerScrollController`, which asks again every second: a drag can
+    /// last longer than the safety timeout).
     enum Owner: Hashable {
         case gestures
         case shortcutRing
+        case pointerScroll
     }
 
     private(set) var anchor: CGPoint?

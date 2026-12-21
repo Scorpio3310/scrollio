@@ -50,8 +50,10 @@ fail() { echo "install: $*" >&2; exit 1; }
 
 requirement() {
     # The designated requirement: what macOS compares when it decides whether an updated
-    # app is still the app the user gave a permission to.
-    codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p'
+    # app is still the app the user gave a permission to. Empty for an app that has none:
+    # codesign fails on an unsigned one, and under "set -e" with pipefail that ended the
+    # script here without a word.
+    codesign -d -r- "$1" 2>&1 | sed -n 's/^designated => //p' || true
 }
 
 # --- Stamp ---------------------------------------------------------------------------
@@ -110,7 +112,7 @@ esac
 if [ -d "$DEST" ]; then
     OLD_REQ="$(requirement "$DEST")"
     if [ "$NEW_REQ" != "$OLD_REQ" ]; then
-        echo "installed: $OLD_REQ" >&2
+        echo "installed: ${OLD_REQ:-(no signature, or one that cannot be read)}" >&2
         echo "built:     $NEW_REQ" >&2
         fail "the signature differs from the installed app's: macOS would ask for Accessibility again. Not installed."
     fi

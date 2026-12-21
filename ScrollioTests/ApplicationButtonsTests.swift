@@ -680,6 +680,38 @@ final class ApplicationButtonsTests: XCTestCase {
         }
     }
 
+    /// A stored path no file can have (an import took one until now, and preferences can be
+    /// written by hand) is an app like any other that is not there: found by its path, and
+    /// not followed folder by folder, which held the launch for minutes. The walk itself
+    /// ends at the first part of a path that is not there, passes over ".", and still finds
+    /// a link behind folders that are.
+    func testAnOverLongStoredPathIsNotFollowed() throws {
+        let deep = "/Applications/" + String(repeating: "Not There/", count: 30_000) + "X.app"
+        let start = Date()
+        XCTAssertFalse(StoredPathLinks.canBeAPath(deep))
+        XCTAssertEqual(StoredPathLinks.forms(of: deep), [])
+        let entry = Application(path: deep)
+        let list = Self.makeStore([entry, Application(path: "/Applications/Notes.app")])
+        XCTAssertTrue(list.get(by: deep) === entry)
+        XCTAssertNil(StoredPathLinks.followingFirstLink(in: deep), "nothing is there: no further")
+        XCTAssertNil(StoredPathLinks.followingFirstLink(in: "/" + String(repeating: "./", count: 30_000)))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5, "a fraction of a second")
+
+        let files = FileManager.default
+        let resolved = try XCTUnwrap(realpath(files.temporaryDirectory.path, nil))
+        defer { free(resolved) }
+        let folder = URL(fileURLWithPath: String(cString: resolved)).appendingPathComponent("scrollio-walk-\(UUID().uuidString)")
+        addTeardownBlock { try? files.removeItem(at: folder) }
+        let inner = folder.appendingPathComponent("One/Two/Three")
+        try files.createDirectory(at: inner, withIntermediateDirectories: true)
+        let link = inner.appendingPathComponent("Link.app").path
+        try files.createSymbolicLink(atPath: link, withDestinationPath: "../Gone.app")
+        let target = folder.path + "/One/Two/Gone.app/Contents/MacOS/Program"
+        XCTAssertEqual(StoredPathLinks.followingFirstLink(in: link + "/Contents/MacOS/Program"), target, "a link to nothing is a link")
+        XCTAssertEqual(StoredPathLinks.followingFirstLink(in: folder.path + "/./One/Two/./Three/Link.app/Contents/MacOS/Program"), target)
+        XCTAssertNil(StoredPathLinks.followingFirstLink(in: target))
+    }
+
     /// "Everywhere: …": the general binding of the same trigger, else the one such a press
     /// matches best, else none.
     func testWhatTheButtonDoesEverywhere() {

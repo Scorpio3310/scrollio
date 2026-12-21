@@ -28,6 +28,7 @@ extension LogiSessionManager {
     /// Called for every diverted button-down, before the event is dispatched.
     func noteButtonPress(scrollioCode: UInt16, session: LogiDeviceSession, slot: UInt8) {
         gestureHoldOwners[scrollioCode] = LogiGestureHoldOwner(session: session, slot: slot)
+        lastButtonPress = InputEventOrigin(session: ObjectIdentifier(session), slot: slot)
     }
 
     /// Plays the cue on the mouse the button was last pressed on. Returns whether a pulse

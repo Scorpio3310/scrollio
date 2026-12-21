@@ -168,8 +168,10 @@ final class WelcomeGuideFeelStep: NSObject, WelcomeGuideStepView {
         artwork.restartDemo()
     }
 
-    /// The Scrolling pane's switch: on reverses both axes, off clears the main flag. The
-    /// engine reads the options at every wheel event, so the next scroll on the page has it.
+    /// The Scrolling pane's switch: on reverses the wheel up and down, and sideways unless
+    /// Scrolling's "Reverse sideways scrolling too" is off (`reversesWheel`); off clears the
+    /// main flag. The engine reads the options at every wheel event, so the next scroll on
+    /// the page has it.
     @objc func reverseClicked(_ sender: NSSwitch) {
         setReversesWheel(sender.state == .on)
     }

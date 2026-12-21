@@ -431,6 +431,9 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         pullDown.onOpenTargetSelectionRequested = { [weak self] in
             self?.presentOpenTargetPopover(forRow: id)
         }
+        pullDown.onOpenTargetChosen = { [weak self] payload in
+            self?.setAction(of: id, toOpen: payload)
+        }
         // The gestures and the ring this app runs are on its own page: "Show in Safari ›
         // Gestures", "Show in Safari › Shortcut Ring".
         pullDown.showsInApplication = application.getName()
@@ -443,6 +446,9 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         // "Same as Other Apps (…)": what "−" does.
         pullDown.onSameAsOtherApps = { [weak self] in
             self?.removeOwnBinding(id: id, undoName: NSLocalizedString("buttons-undo-change-action", comment: ""))
+        }
+        pullDown.onPressKindChosen = { [weak self] kind in
+            self?.setPressKind(of: id, to: kind)
         }
         // (No place menu here: where a numbered button is, the Buttons pane says.) Without
         // an action the button does what it does by itself here: "Default".
@@ -481,6 +487,25 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         change(id) { old in
             ButtonBinding(id: old.id, triggerEvent: old.triggerEvent, openTarget: payload, isEnabled: true, createdAt: old.createdAt)
         }
+    }
+
+    /// "Click", "Double Click" or "Hold" for the app's binding `id`: its trigger is that
+    /// kind of press from now on. Another binding of the app with that trigger goes (this
+    /// one keeps its action); Undo ("Undo Change Press") puts both back.
+    func setPressKind(of id: UUID, to kind: ButtonPressKind) {
+        var own = ownBindings
+        guard let index = own.firstIndex(where: { $0.id == id }) else { return }
+        let old = own[index]
+        guard old.triggerEvent.pressKind != kind, ButtonPressKind.isOffered(for: old.triggerEvent) else { return }
+        let new = old.replacingTriggerEvent(old.triggerEvent.pressed(as: kind))
+        var states: [ButtonRowChange.State] = [.init(id: id, binding: old, index: index)]
+        for (otherIndex, other) in own.enumerated() where other.id != id && other.identity == new.identity {
+            states.append(.init(id: other.id, binding: other, index: otherIndex))
+        }
+        own[index] = new
+        own.removeAll { $0.id != id && $0.identity == new.identity }
+        store(own)
+        registerOwnRowUndo(ButtonRowChange(kind: .action, states: states), name: text("buttons-undo-press-kind"))
     }
 
     /// Changes the app's binding `id`; the window's Undo ("Undo Change Action", or "Undo

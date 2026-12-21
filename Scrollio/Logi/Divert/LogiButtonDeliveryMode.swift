@@ -17,6 +17,16 @@ struct LogiOwnershipKey: Hashable {
     let name: String
     let transport: LogiTransportIdentity
     let cid: UInt16
+    /// Which mouse: two of one model can carry the same name, and every mouse of a receiver
+    /// has the receiver's. Sharing one key, two mice that each lost a divert once counted as
+    /// one that lost it twice, which reads as "another app took it over".
+    var device: Device? = nil
+
+    /// One connection and, on a receiver, the slot of it.
+    struct Device: Hashable {
+        let session: ObjectIdentifier
+        let slot: UInt8
+    }
 }
 
 enum LogiButtonDeliveryMode: Equatable {
@@ -170,9 +180,11 @@ final class LogiButtonDeliveryModeStore {
         return hadContended
     }
 
-    func removeModes(forDeviceNamed name: String, productId: UInt16) {
-        modes = modes.filter { $0.key.name != name || $0.key.productId != productId }
-        clearWindows = clearWindows.filter { $0.key.name != name || $0.key.productId != productId }
+    /// A connection ended: forgets what was found on it, and nothing about another mouse of
+    /// the same model.
+    func removeModes(ofSession session: ObjectIdentifier) {
+        modes = modes.filter { $0.key.device?.session != session }
+        clearWindows = clearWindows.filter { $0.key.device?.session != session }
     }
 }
 

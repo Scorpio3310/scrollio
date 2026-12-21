@@ -40,9 +40,11 @@ final class InertPointerMotionTap: PointerMotionTap {
 }
 
 /// The pointer-movement tap is made on demand: by the first gesture hold that reads pointer
-/// movement, a Shortcut Ring that is held open, a synthetic mouse drag or a virtual modifier. Between those it is paused. When
+/// movement, a Shortcut Ring that is held open, Precise Pointer, a synthetic mouse drag or a virtual modifier. Between those it is paused. When
 /// the cores stop (AppRunController) it is released and the next use makes a new one; a
 /// tap that is off right after it was started is replaced once (`startRunningMotionTap`).
+/// Drag to Scroll and Auto Scroll need it too (`PointerScrollController`), and a press that
+/// waits for its kind while its Click reads the hand (`InputProcessor`).
 final class MouseInteractionSessionController {
     static let shared = MouseInteractionSessionController()
 
@@ -73,11 +75,18 @@ final class MouseInteractionSessionController {
     private var testStopMotionTap: (() -> Void)?
     var activeSessionCount: Int { activeSessions.count }
     private var hasActiveVirtualModifiers: Bool { InputProcessor.shared.activeModifierFlags != 0 }
+    /// A held Drag to Scroll reads the hand's movement, Auto Scroll where the pointer is.
+    private var scrollsWithPointer: Bool { PointerScrollController.existing?.readsPointer ?? false }
     /// Only gesture holds that read pointer movement need the tap; a hold the mouse
     /// tracks itself (raw XY over HID++) does not.
     private var hasActiveMouseGestures: Bool { InputProcessor.shared.hasPointerTrackedMouseGestureSessions }
     /// A Shortcut Ring that is held open reads the hand's movement, as a gesture hold does.
     private var hasHeldShortcutRing: Bool { InputProcessor.shared.hasHeldShortcutRing }
+    /// Precise Pointer moves the pointer by each motion event while it is held.
+    private var hasHeldPrecisePointer: Bool { PrecisePointer.shared.isActive }
+    /// A press that waits to be a click, a double click or a hold, and that the hand's
+    /// movement can decide.
+    private var hasPressThatReadsMovement: Bool { InputProcessor.shared.hasPendingPressThatReadsMovement }
 
     init(
         startMotionTap: (() -> Void)? = nil,
@@ -172,8 +181,11 @@ final class MouseInteractionSessionController {
     func releaseMotionTap() {
         if InputProcessor.shared.hasActiveMouseGestureSessions
             || hasHeldShortcutRing
+            || hasHeldPrecisePointer
             || hasActiveVirtualModifiers
+            || hasPressThatReadsMovement
             || !activeSessions.isEmpty
+            || PointerScrollController.isActive
             || MouseGesturePointerLock.shared.isLocked {
             InputProcessor.shared.clearActiveBindings()
         }
@@ -256,7 +268,9 @@ final class MouseInteractionSessionController {
     }
 
     private var shouldKeepMotionTapRunning: Bool {
+        scrollsWithPointer ||
         !activeSessions.isEmpty || hasActiveVirtualModifiers || hasActiveMouseGestures || hasHeldShortcutRing
+            || hasHeldPrecisePointer || hasPressThatReadsMovement
     }
 
     private func rewrite(_ event: CGEvent, as target: SyntheticMouseTarget) {
@@ -409,6 +423,8 @@ final class MouseInteractionSessionController {
         let deltaY = CGFloat(event.getDoubleValueField(.mouseEventDeltaY))
         InputProcessor.shared.handlePointerMovement(deltaX: deltaX, deltaY: deltaY, location: event.location)
         MouseGesturePointerLock.shared.constrain(event)
+        // After the readers of the hand's movement: they read it as it came.
+        PrecisePointer.shared.steer(event)
         rewriteMouseInteractionEvent(event)
         return Unmanaged.passUnretained(event)
     }

@@ -211,7 +211,9 @@ enum ButtonDefaultOutcome: Equatable {
         isLogitechCode: (UInt16) -> Bool = { LogiCenter.shared.isLogiCode($0) },
         logitechRole: (UInt16) -> LogiControlRole? = { LogiCenter.shared.controlRole(forScrollioCode: $0) }
     ) -> ButtonDefaultOutcome {
-        let effect = ButtonsMousePart.defaultEffect(of: trigger, part: rowPart, isCaught: false, logitechRole: logitechRole)
+        // (A Double Click or a Hold has no effect of its own to name: see below.)
+        let effect = trigger.pressKind == .click
+            ? ButtonsMousePart.defaultEffect(of: trigger, part: rowPart, isCaught: false, logitechRole: logitechRole) : nil
         // The control the button is, whatever the modifier keys (a key and a button the Mac
         // knows only by its number are none).
         let part = trigger.type == .mouse && ButtonTriggerPicture.number(for: trigger) == nil
@@ -251,10 +253,16 @@ enum ButtonDefaultOutcome: Equatable {
             type: trigger.type, code: code, modifiers: CGEventFlags(rawValue: UInt64(trigger.modifiers)),
             phase: .down, source: .hidPP, device: nil
         )
-        let match = ButtonUtils.bestMatch(among: bindings, for: press, where: { ButtonUtils.isRunnable($0.triggerEvent) })
+        // (A Double Click goes by the Double Click bindings only, a Hold by the Holds.)
+        let match = ButtonUtils.bestMatch(
+            among: bindings, for: press, kind: trigger.pressKind, where: { ButtonUtils.isRunnable($0.triggerEvent) }
+        )
         if let match, CellActionState(binding: match).hasBoundAction {
             return .runs(match)
         }
+        // A Double Click or a Hold without an action is as if it were not there: the
+        // presses do what the button's Click does (`InputProcessor.pressKindBindings`).
+        guard trigger.pressKind == .click else { return .passes(nil) }
         guard caught else { return .passes(effect) }
         // A caught middle, back or forward button goes on as the standard button it is
         // when no binding takes its press (`InputProcessor.standardButton(
@@ -386,13 +394,15 @@ struct ButtonsListLayout: Equatable {
     }
 
     /// The part `event` presses when it has no modifiers; nil for a key, a trigger with
-    /// modifiers ("⌥ Back button") and a button the drawing does not show.
+    /// modifiers ("⌥ Back button"), a Double Click or a Hold ("Back button · Hold": listed
+    /// under the other buttons) and a button the drawing does not show.
     static func plainPart(
         of event: RecordedEvent,
         logitechRole: (UInt16) -> LogiControlRole? = { LogiCenter.shared.controlRole(forScrollioCode: $0) }
     ) -> ButtonsMousePart? {
         guard event.type == .mouse,
-              UInt64(event.modifiers) & ButtonBinding.customBindingRelevantModifierMask == 0
+              UInt64(event.modifiers) & ButtonBinding.customBindingRelevantModifierMask == 0,
+              event.pressKind == .click
         else { return nil }
         return ButtonsMousePart.part(for: event, logitechRole: logitechRole)
     }

@@ -203,7 +203,8 @@ struct ThumbWheelSettings: Codable, Equatable {
     /// Each inside `speedRange`.
     var speeds: ThumbWheelSpeeds
     /// "Reverse direction" of each function. While the wheel scrolls it turns the wheel
-    /// around on top of what "Reverse wheel direction" (or an app's own rule) gives.
+    /// around on top of what "Reverse wheel direction" with "Reverse sideways scrolling too"
+    /// (or an app's own rule) gives.
     var reverses: ThumbWheelReversal
     /// Switch Desktops' "Follow the wheel": the desktops slide with the wheel like a
     /// trackpad swipe and settle when it rests, instead of one step per stroke. Off by

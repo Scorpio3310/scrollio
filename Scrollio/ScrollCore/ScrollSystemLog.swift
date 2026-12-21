@@ -95,6 +95,8 @@ enum ScrollSystemLog {
         case silentLink = "the display link sent no frames"
         /// Scrollio stopped handling scrolling: Pause, sleep, another user, quit.
         case stopped = "stopped"
+        /// Drag to Scroll or Auto Scroll began: the page follows the mouse now.
+        case pointerScroll = "Drag to Scroll or Auto Scroll began"
     }
 
     static func message(for session: Session, ended reason: EndReason) -> String {
@@ -177,6 +179,8 @@ enum ScrollSystemLog {
         /// Smoothing wanted, but macOS does not let Scrollio post events
         /// (`ScrollPoster.canPostEvents`).
         case noPostEventAccess
+        /// The event came from a mouse that is left to macOS (Mouse › Mice).
+        case mouseLeftToMacOS
 
         var text: String {
             switch self {
@@ -188,6 +192,7 @@ enum ScrollSystemLog {
             case .unusableSettings: return "Step or Speed is not a finite number"
             case .silentDisplayLink: return "the display link sends no frames"
             case .noPostEventAccess: return "macOS does not let Scrollio post events"
+            case .mouseLeftToMacOS: return "the mouse is left to macOS"
             }
         }
     }
@@ -613,6 +618,12 @@ enum ScrollSystemLog {
         logger.notice("\(line, privacy: .public)")
     }
     #endif
+
+    /// The one line of a use of Drag to Scroll or Auto Scroll (`PointerScrollLog`). Main
+    /// queue, at the end of the use, never inside a tap callback.
+    static func notePointerScroll(_ line: String) {
+        logger.notice("\(line, privacy: .public)")
+    }
 
     /// Main queue, never inside the tap callback.
     static func noteThumbWheelRoll(_ roll: ThumbWheelRoll) {

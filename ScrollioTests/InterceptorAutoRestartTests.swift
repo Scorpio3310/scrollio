@@ -152,6 +152,24 @@ final class InterceptorAutoRestartTests: XCTestCase {
         }
     }
 
+    /// A safety timer that repeats may come a little late, so macOS can wake the Mac once for
+    /// several of them. One that is asked for a moment has no such leeway.
+    func testARepeatingSafetyTimerHasATolerance() {
+        let keeper = CommonModesTimer.scheduled(withTimeInterval: 60, repeats: true, tolerance: 6) { _ in }
+        let restart = CommonModesTimer.scheduled(withTimeInterval: 60, repeats: false) { _ in }
+        defer { keeper.invalidate(); restart.invalidate() }
+        XCTAssertEqual(keeper.tolerance, 6, accuracy: 0.001)
+        XCTAssertEqual(restart.tolerance, 0, accuracy: 0.001)
+
+        let controller = AppRunController(environment: AppRunController.Environment(
+            hasAccess: { false }, startCores: { false }, stopCores: {},
+            showWelcomeGuide: {}, showAccessLostToast: {}
+        ))
+        defer { controller.stop() }
+        controller.start()
+        XCTAssertEqual(controller.recoveryTimer?.tolerance ?? 0, AppRunController.launchRecoveryInterval / 10, accuracy: 0.001)
+    }
+
     /// The safety timers are made through the helper: the keeper and the restart of every
     /// event tap, the recovery of AppRunController and the end of a pause that ends by
     /// itself, the keeper and the rate checks of the
@@ -384,6 +402,8 @@ final class EventTapLogTests: XCTestCase {
         XCTAssertEqual(EventTapKind.of(mask: mask(.leftMouseDown) | mask(.rightMouseDown) | mask(.otherMouseDown)
             | mask(.keyDown) | mask(.flagsChanged)), .recorder)
         XCTAssertEqual(EventTapKind.of(mask: MouseInteractionSessionController.motionEventMask), .pointerMovement)
+        // Auto Scroll's clicks: the left and the right button, not the left-click tap.
+        XCTAssertEqual(EventTapKind.of(mask: AutoScrollClickTap.eventMask), .autoScrollClicks)
         XCTAssertEqual(EventTapKind.of(mask: mask(.tabletPointer)), .other)
         XCTAssertEqual(EventTapKind.scroll.rawValue, "scroll")
         XCTAssertEqual(EventTapKind.buttonsAndKeys.rawValue, "buttons and keys")
@@ -469,6 +489,39 @@ final class EventTapLogTests: XCTestCase {
         // A counter that was never told of a timeout has nothing to write.
         var counter = EventTapDisableCounter()
         XCTAssertEqual(counter.flush(tap: .scroll, now: 100), EventTapDisableCounter.Decision.none)
+    }
+
+    // MARK: What is known of the main thread at a timeout
+
+    /// "Answered too slowly" did not say for how long. The line of a timeout now ends with
+    /// what the keepers' looks tell: how long ago the last one was (the stall was no longer),
+    /// how much the main thread worked since, and by how much the next one is late.
+    func testTheLineOfATimeoutSaysWhatIsKnownOfTheMainThread() {
+        var looks = MainThreadLooks()
+        XCTAssertEqual(looks.text(at: .init(moment: 100, worked: 7)), "", "no look yet")
+        looks.note(.init(moment: 100, worked: 7))
+        XCTAssertEqual(looks.text(at: .init(moment: 103.2, worked: 7.12)),
+                       "; the main thread's last look at the taps was 3.20 s before, and it worked 0.12 s since")
+        XCTAssertEqual(looks.text(at: .init(moment: 105.4, worked: 7)),
+                       "; the main thread's last look at the taps was 5.40 s before, and it worked 0.00 s since",
+                       "within the keeper's tolerance the next look is not late")
+        XCTAssertEqual(looks.text(at: .init(moment: 109, worked: 15.5)),
+                       "; the main thread's last look at the taps was 9.00 s before, and it worked 8.50 s since "
+                           + "(the next look is 3.50 s late)")
+        looks.note(.init(moment: 110, worked: 16))
+        XCTAssertEqual(looks.text(at: .init(moment: 111, worked: 16.5)),
+                       "; the main thread's last look at the taps was 1.00 s before, and it worked 0.50 s since")
+    }
+
+    /// The looks come from the taps' keepers, every 5 s, and from a tap's start.
+    func testATapsStartAndItsKeeperNoteTheMainThread() throws {
+        let interceptor = try FakeEventTapSystem().makeInterceptor()
+        defer { interceptor.stop() }
+        let started = try XCTUnwrap(MainThreadLooks.live.last)
+        interceptor.keeperLook()
+        let looked = try XCTUnwrap(MainThreadLooks.live.last)
+        XCTAssertGreaterThan(looked.moment, started.moment)
+        XCTAssertGreaterThanOrEqual(looked.worked, started.worked)
     }
 
     // MARK: Restarts and their throttle

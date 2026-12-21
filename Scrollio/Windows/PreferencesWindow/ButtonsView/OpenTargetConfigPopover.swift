@@ -52,8 +52,16 @@ final class OpenTargetConfigPopover: NSObject {
 
     // MARK: - Show
 
+    /// What the popover starts from for a row that does `existing`: an app, a file or a
+    /// script; nothing for an address or a shortcut, which are no file to show. Pure.
+    static func startingPoint(for existing: OpenTargetPayload?) -> OpenTargetPayload? {
+        guard let existing, existing.kind.isFile else { return nil }
+        return existing
+    }
+
     func show(at sourceView: NSView, existing: OpenTargetPayload?) {
         hide()
+        let existing = Self.startingPoint(for: existing)
         self.existingPayload = existing
         self.selectedPath = existing?.path
         self.selectedBundleID = existing?.bundleID
@@ -702,6 +710,7 @@ final class FileSlotView: NSView {
     func setState(_ newState: State, animated: Bool = true) {
         guard newState != state else { return }
         state = newState
+        filledView.viewWithTag(99)?.isHidden = newState == .empty
 
         let (showView, hideView): (NSView, NSView) = {
             switch newState {
@@ -857,6 +866,9 @@ final class FileSlotView: NSView {
 
         let clearBtn = HoverableClearButton()
         clearBtn.tag = 99  // used in mouseDown hit test
+        // Only there with a file: the view around it is just transparent without one, and a
+        // transparent button still takes clicks and the keyboard (`setState` shows it).
+        clearBtn.isHidden = true
         clearBtn.bezelStyle = .inline
         clearBtn.isBordered = false
         clearBtn.image = NSImage(systemSymbolName: "xmark", accessibilityDescription: nil)

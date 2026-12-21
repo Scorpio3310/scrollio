@@ -44,6 +44,13 @@ class ToastManager {
         ? { _ in }
         : { $0.orderFrontRegardless() }
 
+    /// Where the toasts' place and looks are stored. Tests replace it.
+    var storage = ToastStorage.shared
+
+    /// Reduce Motion in System Settings › Accessibility: no toast slides, each stands in its
+    /// place at once; they still fade in and out. Tests replace it.
+    var prefersReducedMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
+
     /// 递增 ID 生成器
     private var nextId: UInt = 0
 
@@ -79,7 +86,7 @@ class ToastManager {
         }
         announce(message, style)
 
-        let maxCount = ToastStorage.shared.maxCount
+        let maxCount = storage.maxCount
 
         // 溢出淘汰：仅 active toast 参与容量限制，淡出中的不阻塞新 toast
         while ToastVisibilityRules.activeCount(in: visibilityEntries()) >= maxCount {
@@ -88,7 +95,7 @@ class ToastManager {
 
         // 首个 active toast 时固定本轮默认锚点，避免鼠标换屏后整组 toast 跳动
         if ToastVisibilityRules.activeCount(in: visibilityEntries()) == 0,
-           ToastStorage.shared.savedPosition == nil {
+           storage.savedPosition == nil {
             transientAnchorPoint = defaultAnchorPoint()
         }
 
@@ -101,12 +108,12 @@ class ToastManager {
         let anchorPoint = resolvedAnchorPoint()
         let resolvedIcon = showsIcon ? (icon ?? ToastContentView.defaultIcon(for: style)) : nil
         let accentColor = ToastContentView.accentColor(for: style)
-        let resolvedWrapWidth = wrapWidth ?? ToastStorage.shared.defaultWrapWidth
+        let resolvedWrapWidth = wrapWidth ?? storage.defaultWrapWidth
         let contentView = ToastContentView(
             message: message,
             icon: resolvedIcon,
             accentColor: accentColor,
-            showsAccentIndicator: ToastStorage.shared.showsAccentIndicator,
+            showsAccentIndicator: storage.showsAccentIndicator,
             wrapWidth: resolvedWrapWidth,
             singleLineMaxWidth: singleLineMaxWidth(for: anchorPoint)
         )
@@ -116,6 +123,8 @@ class ToastManager {
             guard let self, let panel else { return }
             self.setHovered(hovered, for: panel)
         }
+        contentView.manager = self
+        contentView.onDoubleClick = { [weak self] in self?.resetToDefaultAnchor() }
 
         // 创建条目
         let id = nextId
@@ -308,7 +317,7 @@ class ToastManager {
         )
         let targetAlphas = ToastLayout.stackOpacities(
             count: activeToasts.count,
-            maxVisibleCount: ToastStorage.shared.maxCount
+            maxVisibleCount: storage.maxCount
         )
 
         guard animated else {
@@ -326,6 +335,7 @@ class ToastManager {
             return
         }
 
+        let slides = !prefersReducedMotion()
         NSAnimationContext.runAnimationGroup({ context in
             context.duration = 0.2
             context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
@@ -336,7 +346,11 @@ class ToastManager {
                 let targetAlpha = targetAlphas[index]
                 let targetFrame = NSRect(origin: targetOrigin, size: entry.panel.frame.size)
 
-                entry.panel.animator().setFrame(targetFrame, display: false)
+                if slides {
+                    entry.panel.animator().setFrame(targetFrame, display: false)
+                } else {
+                    entry.panel.setFrame(targetFrame, display: false)
+                }
                 if !entry.isDismissing {
                     entry.panel.animator().alphaValue = targetAlpha
                 }
@@ -348,7 +362,7 @@ class ToastManager {
 
     /// maxCount 变更时调用 (由 ToastPanel 触发)
     func applyMaxCountChange() {
-        let maxCount = ToastStorage.shared.maxCount
+        let maxCount = storage.maxCount
 
         // 超出部分立即淘汰
         while ToastVisibilityRules.activeCount(in: visibilityEntries()) > maxCount {
@@ -360,8 +374,9 @@ class ToastManager {
     }
 
     /// 当前有 toast 可见时, 立即恢复到默认锚点并归位
+    /// (A double-click on a toast, and "Reset" of the debug panel.)
     func resetToDefaultAnchor() {
-        ToastStorage.shared.resetPosition()
+        storage.resetPosition()
         transientAnchorPoint = defaultAnchorPoint()
         recalculateDirection()
         repositionAllToasts(animated: true)
@@ -371,12 +386,12 @@ class ToastManager {
     func saveAnchor(for panel: NSPanel) {
         guard let anchorPoint = anchorPoint(for: panel) else { return }
         transientAnchorPoint = nil
-        ToastStorage.shared.savedPosition = anchorPoint
+        storage.savedPosition = anchorPoint
         NotificationCenter.default.post(name: .toastAnchorDidChange, object: nil)
     }
 
     func applyAccentIndicatorVisibilityChange() {
-        let showsAccentIndicator = ToastStorage.shared.showsAccentIndicator
+        let showsAccentIndicator = storage.showsAccentIndicator
         for entry in activeToasts {
             entry.contentView.setShowsAccentIndicator(showsAccentIndicator)
         }
@@ -435,7 +450,7 @@ class ToastManager {
     }
 
     private func resolvedAnchorPoint() -> NSPoint {
-        if let savedPosition = ToastStorage.shared.savedPosition {
+        if let savedPosition = storage.savedPosition {
             return savedPosition
         }
         if let transientAnchorPoint = transientAnchorPoint {

@@ -223,7 +223,10 @@ class ScrollPoster {
     }
     // 滚动数据
     private var current = (y: 0.0, x: 0.0)  // 当前滚动距离
-    private var delta = (y: 0.0, x: 0.0)  // 滚动方向记录
+    private var delta = (y: 0.0, x: 0.0)  // 滚动方向记录: the last wheel event's, 0 on an axis it did not turn
+    /// The direction each axis was turned in last, whichever event turned it (0: not in this
+    /// scroll). An event that turns only the other axis leaves it (`applyInputLocked`).
+    private var heading = (y: 0.0, x: 0.0)
     private var buffer = (y: 0.0, x: 0.0)  // 滚动缓冲距离
     // 滚动配置
     private var shifting = false
@@ -1993,27 +1996,33 @@ extension ScrollPoster {
         duration = input.duration
         let timeConstant = ScrollMotion.timeConstant(forTransition: input.duration)
         // 同向累加, 反向则重新开始
-        if input.y*delta.y > 0 {
-            buffer.y += input.y
-        } else {
-            buffer.y = input.y
-            current.y = 0.0
-            leadLimiterY.reset()
-        }
-        if input.x*delta.x > 0 {
-            buffer.x += input.x
-        } else {
-            buffer.x = input.x
-            current.x = 0.0
-            leadLimiterX.reset()
-        }
+        // Each axis by itself: one this event does not turn goes on with what it has to go. It
+        // used to count as turned back, so a tick of the thumb wheel (or a tilt) dropped the
+        // rest of the page's glide, and the next click began anew: ten clicks with a tick
+        // every 100 ms went a third of their way.
         // 限制领先量: 滚轮减速或停下时, 不再继续释放之前积累的距离
         if input.y != 0.0 {
+            if input.y*heading.y > 0 {
+                buffer.y += input.y
+            } else {
+                buffer.y = input.y
+                current.y = 0.0
+                leadLimiterY.reset()
+            }
+            heading.y = input.y
             let inputSpeed = leadLimiterY.register(distance: input.y, at: now, timeConstant: timeConstant)
             let cap = ScrollLeadLimiter.cap(notch: input.notch, distance: input.y, inputSpeed: inputSpeed, timeConstant: timeConstant)
             buffer.y = ScrollLeadLimiter.limit(buffer: buffer.y, current: current.y, cap: cap)
         }
         if input.x != 0.0 {
+            if input.x*heading.x > 0 {
+                buffer.x += input.x
+            } else {
+                buffer.x = input.x
+                current.x = 0.0
+                leadLimiterX.reset()
+            }
+            heading.x = input.x
             let inputSpeed = leadLimiterX.register(distance: input.x, at: now, timeConstant: timeConstant)
             let cap = ScrollLeadLimiter.cap(notch: input.notch, distance: input.x, inputSpeed: inputSpeed, timeConstant: timeConstant)
             buffer.x = ScrollLeadLimiter.limit(buffer: buffer.x, current: current.x, cap: cap)
@@ -2034,13 +2043,22 @@ extension ScrollPoster {
         shifting = enable
         os_unfair_lock_unlock(&stateLock)
     }
+    /// A frame's sideways distance under this (px) is none: what the filter still holds of a
+    /// sideways scroll that is over halves with every few frames and never reaches 0.
+    static let sidewaysRest = 0.001
+    /// A frame's distance, turned sideways while "Scroll sideways" is held. Caller holds stateLock.
     func shift(with nextValue: ( y: Double, x: Double )) -> (y: Double, x: Double) {
         // 如果按下 Shift, 则始终将滚动转为横向
         if shifting {
             // 判断哪个轴有值, 有值则赋给 X
             // 某些鼠标 (MXMaster/MXAnywhere), 按下 Shift 后会显式转换方向为横向, 此处针对这类转换进行归一化处理
-            if nextValue.y != 0.0 && nextValue.x == 0.0 {
-                return (y: nextValue.x, x: nextValue.y)
+            // Both axes move: from two wheels (the last event turned one of them only), all of
+            // it goes sideways; from a device whose events carry both, it stays as it is.
+            // (The rule asked for an X of exactly 0: right after the thumb wheel the main wheel
+            // went up and down with the key held, for the trace the filter still had of X.)
+            let turnsOneAxis = (delta.y == 0.0) != (delta.x == 0.0)
+            if nextValue.y != 0.0 && (turnsOneAxis || nextValue.x.magnitude < Self.sidewaysRest) {
+                return (y: 0.0, x: nextValue.x + nextValue.y)
             } else {
                 return (y: nextValue.y, x: nextValue.x)
             }
@@ -2250,6 +2268,7 @@ extension ScrollPoster {
     private func resetMotionLocked() {
         current = ( y: 0.0, x: 0.0 )
         delta = ( y: 0.0, x: 0.0 )
+        heading = ( y: 0.0, x: 0.0 )
         buffer = ( y: 0.0, x: 0.0 )
         leadLimiterY.reset()
         leadLimiterX.reset()

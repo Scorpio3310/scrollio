@@ -122,7 +122,10 @@ final class PreferencesRingTests: XCTestCase {
         let menu = try XCTUnwrap(controller.placePopUps[0].menu)
         let top = menu.items.dropFirst().filter { !$0.isSeparatorItem && $0 !== controller.placePopUps[0].trailingItem }
         XCTAssertEqual(top.first?.title, "No Action")
-        let categories = top.filter { $0.submenu != nil }
+        // "Run Shortcut" holds the shortcuts of the Shortcuts app, no category.
+        let run = try XCTUnwrap(top.first { $0.representedObject as? String == ShortcutManager.MenuMarker.runShortcut })
+        XCTAssertTrue(run.submenu is RunShortcutMenu)
+        let categories = top.filter { $0.submenu != nil && $0 !== run }
         XCTAssertEqual(
             categories.map { $0.title },
             SystemShortcut.shortcutsByCategory.map { SystemShortcut.localizedCategoryName($0.category) } + ["Mouse Buttons"]
@@ -136,7 +139,7 @@ final class PreferencesRingTests: XCTestCase {
         let mouse = try XCTUnwrap(categories.last?.submenu)
         XCTAssertEqual(mouse.items.compactMap { ($0.representedObject as? SystemShortcut.Shortcut)?.identifier }, ["mouseBackClick", "mouseForwardClick"])
         let leaves = top.filter { $0.submenu == nil }.map { $0.title }
-        XCTAssertEqual(leaves, ["No Action", "Open App or File…", "Keyboard Shortcut…"])
+        XCTAssertEqual(leaves, ["No Action", "Open App or File…", "Open Web Address…", "Keyboard Shortcut…"])
     }
 
     // MARK: A key combination and an app in a place
@@ -1764,6 +1767,89 @@ final class PreferencesRingTests: XCTestCase {
         let third = try XCTUnwrap(card.pressLayer)
         XCTAssertFalse(third === second)
         XCTAssertEqual(card.artwork.base.viewpoint, .thumbSide)
+    }
+
+    /// The drawing's face was made again at every reload (twice when the pane opened, then
+    /// at every switch and Undo), each place with its look on disk and its icon drawn, on
+    /// the thread the event taps wait on. Now a place that holds what it held keeps what
+    /// was looked up for it.
+    func testAPlaceIsLookedUpAgainOnlyWhenItChanged() throws {
+        ShortcutRingController.forgetPreparedFaces()
+        defer { ShortcutRingController.forgetPreparedFaces() }
+        let files = FileManager.default
+        let folder = files.temporaryDirectory.appendingPathComponent("ScrollioTests-ring-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? files.removeItem(at: folder) }
+        let info = folder.appendingPathComponent("Sample.app/Contents/Info.plist")
+        try files.createDirectory(at: info.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data("1".utf8).write(to: info)
+        let sample = OpenTargetPayload(
+            path: folder.appendingPathComponent("Sample.app").path, bundleID: nil, arguments: "", kind: .application
+        )
+        Options.shared.ring[4] = ShortcutRingPlace(openTarget: sample)
+
+        var made: [ShortcutRingPlace] = []
+        func makePane() -> RingPreferencesViewController {
+            let pane = RingPreferencesViewController()
+            pane.bindingSummary = { [unowned self] in self.summary }
+            pane.makePlace = {
+                made.append($0)
+                return ShortcutRingFace.place($0)
+            }
+            _ = pane.view
+            return pane
+        }
+        let pane = makePane()
+        XCTAssertEqual(made, Options.shared.ring.places, "nobody has made this ring's face yet")
+        let icon = try XCTUnwrap(pane.previewView.face.places[4].image)
+
+        made = []
+        pane.viewWillAppear()
+        pane.reload()
+        let toggle = try XCTUnwrap(pane.freezeToggle as? NSSwitch)
+        toggle.state = .on
+        pane.freezeToggled(toggle)
+        XCTAssertEqual(made, [], "the pane appears, a reload, the freeze switch: nothing to look up")
+        XCTAssertTrue(pane.previewView.face.places[4].image === icon)
+        XCTAssertTrue(ShortcutRingController.preparedFace?.ring == Options.shared.ring, "handed on for the ring as it is stored now")
+
+        pane.setPlace(ShortcutRingPlace(action: "undo"), at: 0)
+        XCTAssertEqual(made, [ShortcutRingPlace(action: "undo")], "the place that changed, and no other")
+        XCTAssertEqual(pane.previewView.face.places[0].title, "Undo")
+
+        // The app is updated: the pane shows what it is now.
+        made = []
+        try Data("2".utf8).write(to: info, options: .atomic)
+        pane.viewWillAppear()
+        XCTAssertEqual(made, [ShortcutRingPlace(openTarget: sample)])
+        XCTAssertFalse(pane.previewView.face.places[4].image === icon)
+
+        // A pane made later takes the face that is there.
+        made = []
+        let later = makePane()
+        XCTAssertEqual(made, [])
+        XCTAssertTrue(later.previewView.face.places[4].image === pane.previewView.face.places[4].image)
+        XCTAssertEqual(later.previewView.face.places.map(\.title), pane.previewView.face.places.map(\.title))
+    }
+
+    /// On another keyboard layout the keys have other names: the drawing is made again.
+    func testAnotherKeyboardLayoutMakesTheDrawingAgain() {
+        let savedLayoutID = ShortcutRingSuggestions.layoutID
+        defer { ShortcutRingSuggestions.layoutID = savedLayoutID }
+        ShortcutRingSuggestions.layoutID = { "US" }
+        let pane = RingPreferencesViewController()
+        pane.bindingSummary = { [unowned self] in self.summary }
+        var made = 0
+        pane.makePlace = {
+            made += 1
+            return ShortcutRingFace.place($0)
+        }
+        _ = pane.view
+        made = 0
+        pane.reload()
+        XCTAssertEqual(made, 0)
+        ShortcutRingSuggestions.layoutID = { "another" }
+        pane.reload()
+        XCTAssertEqual(made, ShortcutRingSettings.placeCount)
     }
 
     /// A mouse that comes or goes changes the picture alone: the pane is not reloaded (that

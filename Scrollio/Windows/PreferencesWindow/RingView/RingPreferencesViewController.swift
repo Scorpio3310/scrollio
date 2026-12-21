@@ -400,6 +400,9 @@ final class RingPreferencesViewController: NSViewController {
     /// On an app's page: the app's mark (its icon for the drawing's middle) with its look
     /// on disk, when the ring on screen has none made yet. Tests replace it.
     var makeAppMark: (String) -> ShortcutRingAppMark = { ShortcutRingAppMark.make(forPath: $0) }
+    /// One place of the drawing's face, with its look on disk (an app's name and icon, the
+    /// icon drawn). Tests replace it.
+    var makePlace: (ShortcutRingPlace) -> ShortcutRingFace.Place = { ShortcutRingFace.place($0) }
     /// "Open App or File" while it is open for a place.
     private(set) var openTargetPopover: OpenTargetConfigPopover?
     /// The pull-downs' stand-in bindings keep their identity while the pane lives.
@@ -625,7 +628,7 @@ final class RingPreferencesViewController: NSViewController {
             // (A place that runs nothing shows "No Action", as the ring shows a dot.)
             popUp.configure(with: ring[place].asBinding(id: placeIDs[place]))
         }
-        previewView.face = ShortcutRingFace(ring)
+        previewView.face = face(of: ring)
         // The ring on screen shows this face too: it is made here, not at a press.
         ShortcutRingController.prepare(previewView.face, for: ring)
         previewView.appIcon = appMarkOfOwnRing()?.icon
@@ -635,6 +638,32 @@ final class RingPreferencesViewController: NSViewController {
         if application == nil {
             PreferencesForm.fitToContent(self)
         }
+    }
+
+    /// What the drawing's face was made for: the places, and the keyboard layout that names
+    /// their keys.
+    private var drawn: (places: [ShortcutRingPlace], layout: String?)?
+
+    /// The face of `ring` for the drawing. A place that holds what it held keeps what the
+    /// face has of it (the one drawn; for a pane that has none yet, the one the ring on
+    /// screen shows): an app's icon takes up to a tenth of a second to look up and draw,
+    /// the event taps wait on this thread, and the pane reloads at every switch, Undo and
+    /// each time it appears. Made anew is what changed: another action, another keyboard
+    /// layout, an app that was updated, moved or deleted since.
+    private func face(of ring: ShortcutRingSettings) -> ShortcutRingFace {
+        let layout = ShortcutRingSuggestions.layoutID()
+        var known: (places: [ShortcutRingPlace], face: ShortcutRingFace)?
+        if let drawn, drawn.layout == layout {
+            known = (drawn.places, previewView.face)
+        } else if let prepared = ShortcutRingController.preparedFace(for: ring) {
+            known = (ring.places, prepared)
+        }
+        drawn = (ring.places, layout)
+        return ShortcutRingFace(places: ring.places.enumerated().map { index, place in
+            guard let known, known.places.indices.contains(index), known.places[index] == place,
+                  known.face.places[index].file?.isOutdated != true else { return makePlace(place) }
+            return known.face.places[index]
+        })
     }
 
     /// A text of two lines at any width, for the room a row keeps (`reservedExplanations`).
@@ -1165,6 +1194,9 @@ final class RingPreferencesViewController: NSViewController {
         }
         popUp.onOpenTargetSelectionRequested = { [weak self] in
             self?.presentOpenTargetPopover(forPlace: place)
+        }
+        popUp.onOpenTargetChosen = { [weak self] payload in
+            self?.setPlace(ShortcutRingPlace(openTarget: payload), at: place)
         }
         return popUp
     }

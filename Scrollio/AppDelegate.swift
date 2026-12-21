@@ -294,6 +294,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // 上次运行若在手势冻结指针时退出, 先恢复指针与鼠标的关联
         MouseGesturePointerLock.shared.forceRelease()
         LogiCenter.shared.installBridge(LogiIntegrationBridge.shared)
+        // A Logitech mouse left to macOS (Mouse › Mice) gets no session.
+        MiceCenter.shared.connectToLogitech()
         Self.connectParts()
         LogiUsageBootstrap.installOptionsObservers()
         // One more re-read of the Logitech buttons after a re-read that wrote a divert again.

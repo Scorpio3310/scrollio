@@ -1025,12 +1025,12 @@ final class PreferencesGeneralTests: XCTestCase {
     /// A released copy, as the updater reports it.
     private func updating(
         checks: Bool = true, installs: Bool = false, canCheck: Bool = true,
-        lastCheck: Date? = nil, waiting: String? = nil
+        lastCheck: Date? = nil, waiting: String? = nil, ready: String? = nil
     ) -> UpdateStatus {
         return UpdateStatus(
             availability: .available, canCheck: canCheck, checksAutomatically: checks,
             installsAutomatically: installs, canInstallAutomatically: checks,
-            lastCheck: lastCheck, waitingVersion: waiting
+            lastCheck: lastCheck, waitingVersion: waiting, readyVersion: ready
         )
     }
 
@@ -1145,6 +1145,33 @@ final class PreferencesGeneralTests: XCTestCase {
         XCTAssertEqual(world.updateChecks, 1)
         XCTAssertEqual(world.openedURLs, [])
         XCTAssertEqual(world.automaticChecksSet, [])
+    }
+
+    /// A downloaded update that waits for the quit: the row names it and offers the restart,
+    /// which the updater's window asks about. It used to say only when the last check was.
+    func testADownloadedUpdateNamesItsVersionAndOffersTheRestart() throws {
+        install(.notRegistered)
+        let world = World()
+        world.updates = updating(installs: true, ready: "1.1.0")
+        let pane = try makePane(world)
+        XCTAssertEqual(pane.updatesCheckRow.title, "Scrollio 1.1.0 is ready to install")
+        XCTAssertEqual(pane.updatesCheckRow.explanation, "It is installed when Scrollio quits. Restart Scrollio to use it now.")
+        XCTAssertEqual(pane.updatesCheckButton.title, "Restart…")
+        XCTAssertTrue(pane.updatesCheckButton.isEnabled)
+        XCTAssertEqual(pane.view.frame.size, pane.view.fittingSize)
+        click(pane.updatesCheckButton)
+        XCTAssertEqual(world.updateChecks, 1)
+
+        // Its window is open: the row leads there.
+        world.updates.waitingVersion = "1.1.0"
+        pane.refreshUpdateState()
+        XCTAssertEqual(pane.updatesCheckButton.title, "Update…")
+        // Skipped: the row is the check's again.
+        world.updates.waitingVersion = nil
+        world.updates.readyVersion = nil
+        pane.refreshUpdateState()
+        XCTAssertEqual(pane.updatesCheckRow.title, "Check for updates")
+        XCTAssertEqual(pane.updatesCheckButton.title, "Check Now")
     }
 
     /// The switches go to the updater, which stores them; the pane shows what it then says.

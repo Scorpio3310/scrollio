@@ -287,6 +287,16 @@ final class PreferencesGroupBox: NSView {
         needsDisplay = true
     }
 
+    /// Takes every row out (a box whose rows follow a list: Mouse › Mice).
+    func removeAllRows() {
+        for row in rows {
+            stack.removeArrangedSubview(row)
+            row.removeFromSuperview()
+        }
+        rows.removeAll()
+        needsDisplay = true
+    }
+
     /// The rows that show, top to bottom.
     var visibleRows: [PreferencesGroupRow] {
         return rows.filter { !$0.isHidden }

@@ -358,6 +358,72 @@ final class ScrollCoreEnableTests: XCTestCase {
         XCTAssertEqual(cleanedUp, 1)
     }
 
+    /// The two listen-only taps, the hold keys' and the left click's, restart after a timeout
+    /// as the scroll tap does. Their callbacks took the notice for an event: nothing was
+    /// restarted until the keeper's next look (up to 5 s), a hold key let go meanwhile
+    /// stayed held (its release was never seen), and the left click tap's notice stopped the
+    /// scroll as a click does.
+    func testATimeoutOfTheHoldKeyTapOrTheLeftClickTapRestartsIt() throws {
+        let (_, restore) = standInForTheDisplay()
+        defer { restore() }
+        let core = ScrollCore.shared
+        XCTAssertFalse(core.isActive, "the tests' app starts no core")
+        let saved = (core.makeInterceptor, Options.shared.scroll.dash, core.application, core.currentApplication)
+        var systems: [FakeEventTapSystem] = []
+        core.makeInterceptor = { mask, callback, options in
+            let system = FakeEventTapSystem()
+            systems.append(system)
+            return try system.makeInterceptor(mask: mask, callback: callback, options: options)
+        }
+        core.settingsWereReplaced()   // nothing held
+        let keyD: UInt16 = 2
+        Options.shared.scroll.dash = ScrollHotkey(type: .keyboard, code: keyD)
+        defer {
+            core.disable()
+            core.settingsWereReplaced()
+            core.makeInterceptor = saved.0
+            Options.shared.scroll.dash = saved.1
+            core.application = saved.2
+            core.currentApplication = saved.3
+        }
+        core.enable()
+        XCTAssertEqual(systems.count, 3)
+        let proxy = CGEventTapProxy(bitPattern: 1)!
+        let press = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(keyD), keyDown: true))
+        let wheel = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
+        let input = ScrollPosterInput(y: 40, x: 0, notch: 40, duration: OPTIONS_SCROLL_DEFAULT().durationTransition)
+        func isOnAgain(_ system: FakeEventTapSystem) -> Bool {
+            let deadline = Date().addingTimeInterval(3)
+            while !system.isOn && Date() < deadline {
+                _ = RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05))
+            }
+            return system.isOn
+        }
+
+        _ = core.hotkeyEventCallBack(proxy, .keyDown, press, nil)
+        XCTAssertTrue(core.dashScroll)
+        systems[1].turnOffAsMacOSDoes()
+        XCTAssertNil(core.hotkeyEventCallBack(proxy, .tapDisabledByTimeout, press, nil))
+        XCTAssertFalse(core.dashScroll, "its release may come while the tap is off")
+        XCTAssertEqual(core.dashAmplification, 1.0)
+        XCTAssertTrue(isOnAgain(systems[1]))
+        _ = core.hotkeyEventCallBack(proxy, .keyDown, press, nil)
+        XCTAssertTrue(core.dashScroll, "pressed again: held again")
+
+        XCTAssertTrue(ScrollPoster.shared.smooth(event: wheel, input: input))
+        systems[2].turnOffAsMacOSDoes()
+        XCTAssertNil(core.mouseLeftEventCallBack(proxy, .tapDisabledByTimeout, wheel, nil))
+        XCTAssertTrue(ScrollPoster.shared.isGliding, "no click: the scroll goes on")
+        XCTAssertTrue(isOnAgain(systems[2]))
+
+        // Switched off on purpose (Pause, sleep): not restarted from here.
+        let switches = systems.map(\.switches.count)
+        _ = core.hotkeyEventCallBack(proxy, .tapDisabledByUserInput, press, nil)
+        _ = core.mouseLeftEventCallBack(proxy, .tapDisabledByUserInput, wheel, nil)
+        XCTAssertEqual(systems.map(\.switches.count), switches)
+        XCTAssertFalse(core.dashScroll)
+    }
+
     // MARK: - Scrollio's own events
 
     /// The scroll tap also sees the frames Scrollio posts itself; they carry a mark. Such

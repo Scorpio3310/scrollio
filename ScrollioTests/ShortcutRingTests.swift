@@ -263,7 +263,9 @@ final class ShortcutRingSettingsTests: XCTestCase {
         for absent in ["Modifier Keys", "Scrolling", "Logitech Mouse", "Gesture Navigation", "Shortcut Ring"] + showIn {
             XCTAssertFalse(titles.contains(absent), absent)
         }
-        XCTAssertEqual(Array(titles.suffix(2)), ["Open App or File…", "Keyboard Shortcut…"])
+        XCTAssertEqual(
+            Array(titles.suffix(4)), ["Open App or File…", "Open Web Address…", "Run Shortcut", "Keyboard Shortcut…"]
+        )
     }
 
     /// A name of a newer version stays stored at launch and runs nothing; a settings file

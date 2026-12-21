@@ -7,7 +7,8 @@
 //  scene is a shell.
 //
 //  On top a preview, then a box with what most people need: smooth scrolling, its feel,
-//  the speed and the direction. Under it "Thumb wheel": what the sideways wheel of a mouse
+//  the speed and the direction (with "Reverse sideways scrolling too" under it, dimmed
+//  while "Reverse wheel direction" is off). Under it "Thumb wheel": what the sideways wheel of a mouse
 //  does, the chosen action's own "Reverse direction" (each action keeps its own), for
 //  Switch Desktops "Follow the wheel", and the chosen action's own Speed (each action keeps
 //  its own: choosing another action shows that action's), with a line under the box on which wheel that is
@@ -172,6 +173,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         static let feelHint = NSUserInterfaceItemIdentifier("scrolling-feel-hint")
         static let speed = NSUserInterfaceItemIdentifier("scrolling-speed")
         static let reverse = NSUserInterfaceItemIdentifier("scrolling-reverse")
+        static let reverseSideways = NSUserInterfaceItemIdentifier("scrolling-reverse-sideways")
         static let advanced = NSUserInterfaceItemIdentifier("scrolling-advanced")
         static let glideTime = NSUserInterfaceItemIdentifier("scrolling-glide-time")
         static let smallestStep = NSUserInterfaceItemIdentifier("scrolling-smallest-step")
@@ -235,9 +237,9 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     /// the reset, as the reset's Undo does.
     var showUndoneResetOfApplication: ((Application) -> Void)?
 
-    /// On an app's page: the app's own settings changed here, by hand in "Smooth scrolling"
-    /// or "Reverse wheel direction" (true), or by "Copy from Scrolling" (false). The app's
-    /// Scrolling part decides what "Scrolling in Safari" shows.
+    /// On an app's page: the app's own settings changed here, by hand in "Smooth scrolling",
+    /// "Reverse wheel direction" or the sideways switch under it (true), or by "Copy from
+    /// Scrolling" (false). The app's Scrolling part decides what "Scrolling in Safari" shows.
     var onApplicationScrollChange: ((_ byHand: Bool) -> Void)?
 
     /// On an app's page with Left to macOS: only what still acts shows, the Thumb wheel box.
@@ -286,6 +288,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private(set) var scrollSpeedSlider: NSSlider!
     private(set) var scrollSpeedValueLabel: NSTextField!
     private(set) var reverseSwitch: NSSwitch!
+    private(set) var reverseSidewaysSwitch: NSSwitch!
     private(set) var advancedButton: NSButton!
     private(set) var glideTimeSlider: NSSlider!
     private(set) var glideTimeValueLabel: NSTextField!
@@ -304,6 +307,9 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private(set) var feelRow: PreferencesGroupRow!
     private(set) var speedRow: PreferencesSliderRow!
     private(set) var reverseRow: PreferencesSwitchRow!
+    /// "Reverse sideways scrolling too": under the direction's switch, set in, and on only
+    /// while that is on.
+    private(set) var reverseSidewaysRow: PreferencesSwitchRow!
     /// The last box: "Advanced" and what it opens in that box.
     private(set) var advancedSection: PreferencesGroupSection!
     private(set) var advancedRow: PreferencesDisclosureRow!
@@ -367,7 +373,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
 
         let width = Self.boxWidth
         let basic = PreferencesGroupSection(width: width, rows: [
-            makeSmoothRow(), makeFeelRow(), makeSpeedRow(), makeReverseRow(),
+            makeSmoothRow(), makeFeelRow(), makeSpeedRow(), makeReverseRow(), makeReverseSidewaysRow(),
         ])
         let advanced = PreferencesGroupSection(width: width, rows: [
             makeAdvancedRow(), makeGlideTimeRow(), makeSmallestStepRow(), makeTrackpadEventsRow(),
@@ -510,6 +516,10 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
 
         reverseRow.isOn = scroll.reversesWheel
         reverseRow.isEnabled = editable
+        // "Reverse sideways scrolling too": dimmed while the wheel goes as macOS turns it, as
+        // Feel and Speed are while it is not smoothed. Its value stays stored meanwhile.
+        reverseSidewaysRow.isOn = scroll.reversesSideways
+        reverseSidewaysRow.isEnabled = editable && scroll.reversesWheel
 
         sync(glideTimeRow, .glideTime, value: scroll.duration, enabled: smoothEditable)
         sync(smallestStepRow, .smallestStep, value: scroll.step, enabled: smoothEditable)
@@ -690,11 +700,14 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         scene.smoothing = scroll.smooth
         scene.duration = scroll.duration
         scene.speed = scroll.speed
-        // The preview turns the vertical wheel and moves the page as it really moves on this
-        // Mac: macOS's Natural scrolling turns the wheel, and the engine turns that axis back
-        // while it reverses it (the switch is also on when only the horizontal one is).
-        scene.reversed = (scroll.reverse && scroll.reverseVertical) != macScrollsNaturally
         scene.emphasis = previewEmphasis
+        // The preview turns the wheel and moves the page as it really moves on this Mac:
+        // macOS's Natural scrolling turns the wheel, and the engine turns the axis the page
+        // moves on back while it reverses it: the vertical one (the switch is also on when
+        // only the horizontal one is), and the horizontal one while "Scroll sideways" is
+        // pointed at ("Reverse sideways scrolling too").
+        let reversesAxis = scene.emphasis == .sideways ? scroll.reverseHorizontal : scroll.reverseVertical
+        scene.reversed = (scroll.reverse && reversesAxis) != macScrollsNaturally
         if previewView.scene != scene {
             previewView.scene = scene
         }
@@ -826,6 +839,14 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
 
     @objc func scrollReverseClick(_ sender: NSSwitch) {
         getTargetApplicationScrollOptions().reversesWheel = sender.state == .on
+        syncViewWithOptions()
+        if currentTargetApplication != nil {
+            onApplicationScrollChange?(true)
+        }
+    }
+
+    @objc func scrollReverseSidewaysClick(_ sender: NSSwitch) {
+        getTargetApplicationScrollOptions().reversesSideways = sender.state == .on
         syncViewWithOptions()
         if currentTargetApplication != nil {
             onApplicationScrollChange?(true)
@@ -1280,6 +1301,21 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         row.toggle.identifier = Identifier.reverse
         reverseRow = row
         reverseSwitch = row.toggle
+        return row
+    }
+
+    /// Depends on the switch above it: set in by the indent of a dependent row.
+    private func makeReverseSidewaysRow() -> PreferencesGroupRow {
+        let row = PreferencesSwitchRow(
+            title: text("scrolling-reverse-sideways"),
+            explanation: text("scrolling-reverse-sideways-hint"),
+            target: self,
+            action: #selector(scrollReverseSidewaysClick(_:)),
+            leadingInset: PreferencesGroupedForm.rowHorizontalInset + PreferencesGroupedForm.dependentRowIndent
+        )
+        row.toggle.identifier = Identifier.reverseSideways
+        reverseSidewaysRow = row
+        reverseSidewaysSwitch = row.toggle
         return row
     }
 

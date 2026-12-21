@@ -156,10 +156,14 @@ struct MouseGestureSettings: Codable, Equatable {
         // The actions are keys of this same entry (`GestureActions` reads its own).
         actions = try GestureActions(from: decoder)
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        invertHorizontal = try c.decodeIfPresent(Bool.self, forKey: .invertHorizontal) ?? fallback.invertHorizontal
-        freezePointer = try c.decodeIfPresent(Bool.self, forKey: .freezePointer) ?? fallback.freezePointer
-        // A missing, unknown or malformed mode or speed must not throw: a failed decode would
-        // reset every gesture setting. Data written by a newer build falls back to discrete.
+        // A missing, unknown or malformed value must not throw: a failed decode would reset
+        // every gesture setting, and the next save would store that. Each falls back by
+        // itself.
+        let storedInvert = (try? c.decodeIfPresent(Bool.self, forKey: .invertHorizontal)) ?? nil
+        invertHorizontal = storedInvert ?? fallback.invertHorizontal
+        let storedFreeze = (try? c.decodeIfPresent(Bool.self, forKey: .freezePointer)) ?? nil
+        freezePointer = storedFreeze ?? fallback.freezePointer
+        // A mode written by a newer build falls back to discrete.
         let storedMode = (try? c.decodeIfPresent(String.self, forKey: .mode)) ?? nil
         mode = storedMode.flatMap(MouseGestureMode.init(rawValue:)) ?? fallback.mode
         let storedSpeed = (try? c.decodeIfPresent(Double.self, forKey: .trackingSpeed)) ?? nil

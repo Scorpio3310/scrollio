@@ -26,9 +26,11 @@ class ToastStorage {
         static let showsIcon = "showsIcon"
     }
 
-    init() {
+    /// - Parameter defaults: where it stores; nil: the suite of its own. A test passes a
+    ///   store of its own, so that nothing lands in the app's.
+    init(defaults: UserDefaults? = nil) {
         let suiteName = "\(Bundle.main.bundleIdentifier ?? "app").toast"
-        defaults = UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
+        self.defaults = defaults ?? UserDefaults(suiteName: suiteName) ?? UserDefaults.standard
     }
 
     // MARK: - Position

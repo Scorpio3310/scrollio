@@ -8,6 +8,15 @@
   with the wheel in the classic direction for that Mac: the switch is on when macOS's
   Natural scrolling is on and off when it is off. Settings that exist keep theirs. Reset to
   Defaults brings that direction back.
+- Reverse sideways scrolling too, under it (on at first, so the wheel turns round both
+  ways as it always did; dimmed while "Reverse wheel direction" is off). Off, "Reverse
+  wheel direction" turns the wheel round up and down only, and everything that scrolls
+  sideways goes the way macOS turns it: a wheel that tilts, the thumb wheel while it
+  scrolls sideways (its own "Reverse direction" turns it round on top, see
+  [Thumb wheel](features.md#thumb-wheel)), and the wheel while you hold Scroll sideways.
+  It stays as you set it while "Reverse wheel direction" is off, and applies again when
+  that comes back on; the Welcome Guide's switch leaves it as it is. An app's Own Settings
+  have their own (Apps), and a settings file carries it.
 - Under Advanced: an exact glide time, the smallest step, and
   "Trackpad-style scrolling (Experimental)": apps treat the wheel like a trackpad and bounce at
   the ends of a page. Sideways scrolling stays as it is. What it does in which app, and
@@ -19,11 +28,18 @@
   are the other three, and ⌃ with the wheel is the screen zoom of macOS for those who
   turned that on. Held together, "Scroll faster" and "Scroll slower" cancel. A mouse
   button can hold them too. These keys work while Smooth scrolling is on (an app left to
-  macOS does not show them). A key that is ⌥, ⇧, ⌘ or ⌃, pressed on a keyboard, counts
-  as let go at the first turn of the wheel without it once the keyboard says it is up,
-  also when another app (a window switcher) swallowed its release. A turn a driver
-  posts (Logi Options+, SteerMouse, USB Overdrive) lets no key go; a key another app
-  pressed, a button, another key and fn wait for their own release.
+  macOS does not show them). In an app with its own settings its own keys count, from the
+  first turn of the wheel over it, also for a key that is already down (a Logitech button
+  Scrollio catches from the mouse keeps what it held at its press). A key that is ⌥, ⇧, ⌘
+  or ⌃, pressed on a keyboard, counts as let go at the first turn of the wheel without it
+  once the keyboard says it is up, also when another app (a window switcher) swallowed its
+  release. A turn a driver posts (Logi Options+, SteerMouse, USB Overdrive) lets no key
+  go; a key another app pressed, a button, another key and fn wait for their own release.
+- The mouse itself can scroll too: Drag to Scroll (hold a button and move the mouse) and
+  Auto Scroll (press its button or key, then move the pointer away from the mark),
+  actions for a button or a key ([Buttons and keys](features.md#buttons-and-keys)). They
+  work in every app, also with smoothing off and in an app left to macOS, and the
+  settings here do not change them. A turn of the wheel ends their glide and Auto Scroll.
 - "Reset to Defaults" can be taken back: for a few seconds the button reads "Undo Reset".
 - Per app (Apps): on an app's page, "Scrolling in Safari" is Same as Scrolling, Own
   Settings (its own settings, under the pop-up) or Left to macOS (not smoothed, not
@@ -46,8 +62,9 @@
   Left to macOS would also stop reversing the wheel in Calendar, so it would turn the
   other way round there than in every other app. Scrollio adds no app to the list by
   itself (version 1.0.4 added Calendar; an entry it made is yours to keep or remove).
-- Trackpads and the Magic Mouse are left alone. With several displays, the motion is
-  timed to the display under the pointer.
+- Trackpads and the Magic Mouse are left alone, and so is a mouse you leave to macOS
+  under [Mouse › Mice](features.md#mice). With several displays, the motion is timed to
+  the display under the pointer.
 
 ## Trackpad-style scrolling (Experimental)
 
@@ -193,12 +210,11 @@ Its limits:
   name of its own and is not left alone either: by Godot's code a game that listens for
   the wheel's steps gets none from a trackpad's scroll (it gets a pan instead). Turn it
   off for such a game in the Apps pane.
-- A scroll is either up-down or sideways. Turning the other wheel while a scroll still
-  glides cuts that glide short with the switch off too (what the first wheel had left is
-  dropped); with it on the scroll ends at once, so a little more is lost (a click and a
-  sideways click 150 ms later: 124 of the 205 px, against 166 with the switch off).
-  Pressing or letting go of "Scroll sideways" while a scroll with a trackpad's form still
-  glides ends that scroll. And a sideways list does not bounce at its end.
+- A scroll is either up-down or sideways: turning the other wheel while a scroll still
+  glides ends that scroll at once, and what it had left is dropped (a click and a sideways
+  click 150 ms later: 124 of the 205 px). With the switch off both wheels go their whole
+  way. Pressing or letting go of "Scroll sideways" while a scroll with a trackpad's form
+  still glides ends that scroll. And a sideways list does not bounce at its end.
 - A device whose turns go both ways at once (a trackball, a wheel that tilts as it
   turns) keeps the kind of scroll it began with until the other direction leads two to
   one.

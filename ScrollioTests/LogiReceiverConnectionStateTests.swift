@@ -29,6 +29,23 @@ final class LogiReceiverConnectionStateTests: XCTestCase {
         ))
     }
 
+    /// GetControlInfo without an answer: asked once more on a receiver as over Bluetooth, so
+    /// that one lost answer does not cost the mouse a button. Never to a slot that is empty.
+    func testALostControlInfoIsAskedAgainOnAReceiverUnlessTheSlotDisconnected() {
+        func asksAgain(_ mode: LogiDeviceSession.ConnectionMode, isConnected: Bool, times: Int) -> [Bool] {
+            var retries = LogiRequestRetries()
+            return (0..<times).map { _ in
+                LogiDeviceSession.lostControlInfoIsAskedAgain(
+                    connectionMode: mode, deviceIndex: 0x03,
+                    pairedDevices: [.init(slot: 0x03, isConnected: isConnected)], retries: &retries
+                )
+            }
+        }
+        XCTAssertEqual(asksAgain(.receiver, isConnected: true, times: 2), [true, false])
+        XCTAssertEqual(asksAgain(.bleDirect, isConnected: true, times: 2), [true, false])
+        XCTAssertEqual(asksAgain(.receiver, isConnected: false, times: 1), [false])
+    }
+
     // MARK: - chooseReceiverTargetSlot (Phase 0 prefer-mouse 巡检游标)
 
     private func device(
@@ -450,6 +467,16 @@ final class LogiReceiverConnectionStateTests: XCTestCase {
         XCTAssertGreaterThan(LogiDeviceSession.controlCountTimeout, 0.7, "the first write after an idle time took up to 0.7 s")
     }
 
+    /// A busy receiver refused it twice within a few milliseconds, and the discovery ended
+    /// without buttons: "busy" is asked again as often as a slot is pinged.
+    func testAControlCountRefusedAsBusyIsAskedMoreOften() {
+        for attempt in 1..<LogiDeviceSession.slotPingAttemptLimit {
+            XCTAssertEqual(LogiDeviceSession.controlCountFailureStep(attempt: attempt, isBusy: true), .sendAgain(attempt: attempt + 1))
+        }
+        XCTAssertEqual(
+            LogiDeviceSession.controlCountFailureStep(attempt: LogiDeviceSession.slotPingAttemptLimit, isBusy: true), .endDiscovery)
+    }
+
     // MARK: - The device's own name (feature 0x0005)
 
     private func nameReport(function: UInt8, payload: [UInt8]) -> [UInt8] {
@@ -531,6 +558,19 @@ final class LogiReceiverConnectionStateTests: XCTestCase {
                      "no mouse on the receiver")
         XCTAssertNil(LogiDeviceSession.cursorAfterInspection(cursor: 3, cursorIsMouse: false, mouseSlots: [1], idle: false),
                      "a slot is discovered with the cursor on it")
+    }
+
+    // MARK: - The cursor's mouse disconnects
+
+    /// Regression: with two mice on one receiver, the cursor stayed on the slot of the one
+    /// that was switched off. The other one, in use, had no managed settings, no battery and
+    /// no haptics until it connected again.
+    func testAnotherMouseTakesTheCursorWhenItsMouseDisconnects() {
+        XCTAssertEqual(LogiDeviceSession.cursorAfterDisconnect(cursor: 1, cursorIsConnected: false, mouseSlots: [4, 3]), 3)
+        XCTAssertNil(LogiDeviceSession.cursorAfterDisconnect(cursor: 1, cursorIsConnected: false, mouseSlots: []),
+                     "no other mouse: it waits for this one")
+        XCTAssertNil(LogiDeviceSession.cursorAfterDisconnect(cursor: 1, cursorIsConnected: true, mouseSlots: [3]),
+                     "its mouse is back already")
     }
 
     // MARK: - A receiver's answers

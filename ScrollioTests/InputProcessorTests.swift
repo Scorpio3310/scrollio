@@ -2558,7 +2558,7 @@ final class InputProcessorTests: XCTestCase {
         Options.shared.gesture.upAction = "logiHost2"
         var performed: [String] = []
         let original = ShortcutExecutor.shared.logiActionPerformer
-        ShortcutExecutor.shared.logiActionPerformer = { performed.append($0) }
+        ShortcutExecutor.shared.logiActionPerformer = { name, _ in performed.append(name) }
         defer { ShortcutExecutor.shared.logiActionPerformer = original }
 
         XCTAssertEqual(InputProcessor.shared.process(gestureInputEvent(phase: .down)), .consumed)

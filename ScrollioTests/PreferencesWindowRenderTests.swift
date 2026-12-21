@@ -2267,6 +2267,50 @@ final class PreferencesWindowRenderTests: XCTestCase {
         }
     }
 
+    /// "Open Web Address" empty, with an address, an e-mail address, a long one and text
+    /// that is none (`web-address-<case>-<appearance>.png`); the Buttons pane with rows
+    /// that open an address and run a shortcut (`buttons-open-address-and-shortcut`); and
+    /// the last group of a row's menu with "Run Shortcut" and its submenu drawn as stand-ins
+    /// (`buttons-menu-open-group`, `buttons-menu-run-shortcut`). Drawn without the arrow.
+    func testRenderOpenWebAddressAndRunShortcut() throws {
+        let cases: [(name: String, text: String)] = [
+            ("empty", ""),
+            ("address", "example.com/docs"),
+            ("mailto", "mailto:name@example.com"),
+            ("long", "https://example.com/a/rather/long/path/that/goes/on/and/on/to/see/how/the/line/under/the/field/wraps?query=1"),
+            ("invalid", "exa mple"),
+            ("file", "file:///Users/someone/a.pdf"),
+        ]
+        for item in cases {
+            let popover = WebAddressPopover()
+            let view = popover.makeContent(existing: item.text)
+            view.layoutSubtreeIfNeeded()
+            view.setFrameSize(view.fittingSize)
+            try renderInPopoverMaterial(view, name: "web-address-\(item.name)")
+        }
+
+        let option = UInt(CGEventFlags.maskAlternate.rawValue)
+        let key = { (code: UInt16) in RecordedEvent(type: .keyboard, code: code, modifiers: option, deviceFilter: nil) }
+        Options.shared.buttons.binding = [
+            ButtonBinding(triggerEvent: key(96), openTarget: .address(URL(string: "https://www.example.com/docs/")!)),
+            ButtonBinding(triggerEvent: key(97), openTarget: .address(URL(string: "mailto:name@example.com")!)),
+            ButtonBinding(triggerEvent: key(98), openTarget: .address(URL(string: "obsidian://open?vault=Notes")!)),
+            ButtonBinding(triggerEvent: key(100), openTarget: .shortcut(named: "Make GIF")),
+        ]
+        let plain = ButtonsDeviceSource(captureStatus: { _ in .normal }, deviceName: { "MX Master 4" }, isBusy: { false }, refresh: {}, warnBluetoothButton: { _ in })
+        try renderButtons(name: "buttons-open-address-and-shortcut", source: plain)
+
+        let pullDown = ButtonActionPullDown(binding: Options.shared.buttons.binding[3])
+        let menu = try XCTUnwrap(pullDown.menu)
+        pullDown.menuWillOpen(menu)
+        let last = Array(menu.items.drop { !$0.isSeparatorItem || menu.items.lastIndex(where: \.isSeparatorItem) != menu.index(of: $0) })
+        try renderMenuStandIn(last.filter { !$0.isHidden }, name: "buttons-menu-open-group")
+        let run = try XCTUnwrap(pullDown.runShortcutMenu)
+        run.library = AppleShortcuts(lister: { ["Make GIF", "Resize Images", "Start Focus"] }, runsInBackground: false)
+        run.menuNeedsUpdate(run)
+        try renderMenuStandIn(run.items, name: "buttons-menu-run-shortcut")
+    }
+
     /// The key recorder's popover while it waits, in each mode and for the gesture button
     /// (`key-recorder-<case>-<appearance>.png`); then with ⌘ held, a refused key, and a
     /// recorded button. Drawn without the popover's arrow.

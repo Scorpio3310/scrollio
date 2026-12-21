@@ -5,10 +5,84 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
 
 ## Buttons and keys
 
-- The actions: a system shortcut (Mission Control and Spaces, apps and windows, editing,
-  Finder, screenshots, navigation and more), a keyboard shortcut you record, a modifier
-  key, another mouse button, one of the scroll keys, Gesture Navigation, the
-  [Shortcut Ring](#shortcut-ring), or opening an app, a file or a script.
+- The actions: a system shortcut (Mission Control and Spaces, apps and windows, Move &
+  Resize, editing, Finder, system, media, display, screenshots, navigation and more), a
+  keyboard shortcut you record, a modifier key, another mouse button, one of the scroll
+  keys, Drag to Scroll, Auto Scroll, Precise Pointer, Gesture Navigation, the
+  [Shortcut Ring](#shortcut-ring), opening an app, a file or a script, opening a web
+  address, or running a shortcut of the Shortcuts app.
+- Some of the listed actions do what a key of an Apple keyboard or a menu of macOS does,
+  and work where that does:
+  - Media (Play/Pause, Previous Track, Next Track, Mute, Volume Down, Volume Up) presses
+    the media and volume keys of an Apple keyboard: the app that plays answers as it does
+    to the keys (Music, a video in a browser, Spotify), and the volume changes with its
+    picture on screen. Previous Track and Next Track are the keys ⏪ and ⏩ (F7 and F9): a
+    press goes back or on by one track.
+  - Display (Brightness Down, Brightness Up) presses the brightness keys: they change the
+    built-in display of a MacBook or an iMac; an external display, Apple's own among
+    them, may not answer.
+  - Move & Resize (Fill Screen, Center Window, Left Half, Right Half, Top Half, Bottom
+    Half, Return to Previous Size) runs the items of Window › Move & Resize in the app in
+    front. Fill Screen, Center Window and Return to Previous Size send the items' own keys
+    (🌐⌃F, 🌐⌃C, 🌐⌃R): an app without the menu (some that draw their own) does nothing
+    with them, and keys you gave those items in System Settings › Keyboard › Keyboard
+    Shortcuts › App Shortcuts take their place. macOS takes no sent 🌐⌃ arrow for the
+    halves, so a half presses its menu item itself, through Accessibility: the item is
+    found by its key (⌃ and the arrow, with the other three beside it), not by its name,
+    so it works in every language. In an app that has no such item (or whose halves have
+    other keys in App Shortcuts), the window in front is set to that half of the screen it
+    is on, without the margins macOS leaves between tiled windows; a window in full screen
+    stays as it is. An app that has the item switched off gets its window set the same way
+    if the window can be moved and resized; a window of a fixed size stays where it is. An
+    app that is slow to answer is left alone once 2 seconds have passed since the press.
+    Move & Resize is listed from macOS 15 on only, which brought that menu; on macOS 14 a
+    stored one does nothing, and Import… leaves such actions out of a settings file.
+  - Enter or Exit Full Screen sends ⌃⌘F, the key of View › Enter Full Screen.
+  - Notification Center and Control Center (under System) send 🌐N and 🌐C, the keys of
+    macOS for them.
+  - Going back to version 1.1.4 or earlier: those know none of these actions (Media,
+    Display, Move & Resize, Enter or Exit Full Screen, Notification Center, Control
+    Center). There a key, or a button macOS sees, that has one does what it does by
+    itself, and a Logitech button that Scrollio takes from the mouse does nothing; its row
+    reads "Default" and the binding stays stored. A direction of Gestures or a place of
+    the Shortcut Ring with one runs nothing there (the place shows empty) and is kept.
+    Their Import… leaves such actions out of a settings file.
+- Precise Pointer (under Pointer in a row's menu): while you hold its button or key, the
+  pointer moves at a share of its speed, for fine work such as a pixel in a picture, a
+  handle or a narrow divider. How much is "Speed while held" under Mouse › Precise
+  Pointer: 10 to 80 %, 30 % unless you change it, the same for every mouse. A drag goes
+  on while you hold it (hold the button or key, press the left button and move), at the
+  same speed, and apps are told where the pointer is and how far it moved. For drags a
+  mouse button or a function key (F1 to F20, which can be set alone) suits it best: the
+  ⌘, ⌥, ⌃ or ⇧ of a key combination is held too, and a click or drag gets it (⌃ and a
+  click is a right click). The pointer
+  stops at the edges of the screens as it always does, and crosses from one screen to
+  the next. Let go and it has its full speed again; so it has when Scrollio pauses, the
+  Mac sleeps or another user takes over, and when the mouse moves again after it has
+  rested for 20 seconds (press again to go on). A gesture hold and a Shortcut Ring that keeps
+  the pointer still come first: while one of them holds the pointer, Precise Pointer
+  waits, and goes on from there. It is offered to buttons and keys (an app's own under
+  Apps too), not to the gesture directions or the places of the Shortcut Ring, where a
+  press would end it at once. Version 1.1.4 and earlier do not know it: there a key, or
+  a button macOS sees, does what it does by itself, and a Logitech button that Scrollio
+  takes from the mouse does nothing; its row reads "Default" and the binding stays
+  stored. Their Import… leaves such a button or key out.
+- "Open Web Address…" asks for the address in a small popover: a web page
+  ("example.com" is "https://example.com"), or an address another app opens, such as
+  mailto: or obsidian://. The line under the field says what a press will open, and
+  Done waits for an address that can be opened; a file's address (file:) is for "Open
+  App or File…". A press opens it with the app macOS has for it, the default browser for
+  a web page. The row shows the address short ("example.com/docs") with a globe, an
+  envelope for an e-mail address, a link for any other. Scrollio shows no website's
+  icon: it would have to fetch it, and Scrollio makes no network request.
+- "Run Shortcut" lists your shortcuts of the Shortcuts app in a submenu, by name. The
+  list is asked of the Shortcuts app's own tool ("shortcuts list") each time the submenu
+  opens, and the one from before is shown at once meanwhile. A press runs the shortcut
+  by its name with that tool ("shortcuts run"), started as a script is: as a program of
+  its own, not with Scrollio's access. It gets no input (no selected text or file). A
+  shortcut that ends with an error within 5 seconds of the press gets a message: that
+  it can't be found (renamed or deleted in Shortcuts: choose it again) or that it ended
+  with an error.
 - A row's menu ticks the action the row shows (a listed one inside its group, which gets
   a dash), and so do the menus of the Shortcut Ring's places and of the gesture
   directions ("Default" or "No Action" is ticked while there is none). Under Gesture
@@ -16,8 +90,80 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
   "Show in Shortcut Ring" leads to its pane.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
   keyboard layout, and keys are named as your keyboard names them.
+- Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
+  make the mouse itself scroll the view under the pointer, up and down and sideways:
+  - Drag to Scroll: while the button is held the pointer stays where it is and the page
+    follows the hand. Let go during a quick move, the page glides on and slows down; let
+    go still, it stops at once. During the glide the pointer is free again; a turn of the
+    wheel, a click or another button ends the glide. A click or another button also ends
+    a drag whose button is still held (the way out when a button's release was lost). A
+    hold without a movement is the button's own click, sent at the release, as with the
+    scroll keys. A hold whose hand rests for 20 seconds ends by itself (press again to go
+    on).
+  - Auto Scroll: a press sets an anchor where the pointer is and shows a small mark
+    there; the farther the pointer goes from it, the faster the view under the pointer
+    scrolls that way (nothing within 10 points of it; up and down and sideways each on
+    their own). Any
+    click, Esc, its button or key again, a turn of the wheel or another app coming to the
+    front ends it, and the click that ends it goes nowhere; other keys go on to the app.
+    Held down and moved, it ends when the button or key is let go, as in Firefox. A
+    button set to Auto Scroll no longer clicks.
+  - Both work in every app, also one whose scrolling is left to macOS, with smoothing off
+    and while "Change scrolling only in these apps" leaves the app alone: they are a
+    button's actions, not the wheel's, and the Scrolling settings (feel, speed, reverse)
+    do not change them. The page moves by pixels, as with a trackpad, without bouncing
+    at its ends and without swiping between pages. Neither can be a place of the
+    Shortcut Ring. Each use leaves one line in the `scroll` log
+    ([troubleshooting.md](troubleshooting.md), "Diagnostics").
+  - Going back to version 1.1.4 or earlier: there such a key, or a button macOS sees,
+    does what it does by itself, and a Logitech button that Scrollio takes from the mouse
+    does nothing (the binding is kept for a later version); Import… there leaves it out
+    of a settings file.
 - To record a button or a key, click + and press it. Esc, a left click, closing the
   popover or switching to another app ends the recording.
+- Click, Double Click and Hold: a mouse button other than the left and the right one
+  can have an action for each way it is pressed. The end of a row's menu says which
+  press the row is for ("Click", "Double Click" or "Hold", ticked); choose another and
+  the row is for that press ("Undo Change Press"). A row for a Double Click or a Hold
+  is listed with the other buttons and keys and says so after the button's name ("Back
+  button · Double Click"); the button's own row stays its Click. On a button of your
+  mouse that reads "Default", Double Click or Hold adds a row for that press and opens
+  its menu. A key, and the left and right buttons, have Click alone.
+  - A button with only a Click works as before: its action runs at the press.
+  - With a Double Click, a second press within the double-click time of macOS runs it.
+    A single press then waits that long before its Click runs: its action, or the
+    button's own click, sent then where it was pressed.
+  - With a Hold, holding the button for 0.35 seconds runs it. Let go sooner and its
+    Click runs as you let go (with a Double Click too, after the double-click time).
+  - An action that lasts while the button is held (a modifier key, a scroll key, Drag
+    to Scroll, Auto Scroll, Precise Pointer, the Shortcut Ring, Gesture Navigation)
+    starts at the 0.35 seconds on Hold and lasts until you let go; on Double Click it
+    lasts while the second press is held. Such an action on Click beside a Double Click
+    starts at the 0.35 seconds too; beside a Hold, a Click with the mouse kept still is
+    only ever a short press, so it is pressed and let go at once (a scroll key's short
+    press is the button's click, as always).
+  - An action on Click that uses the movement of the mouse (Gesture Navigation, Drag to
+    Scroll, Auto Scroll, Precise Pointer, the Shortcut Ring, a left, right or middle
+    click that can drag) does not wait: it starts as soon as the mouse has moved more
+    than about 10 points, so a quick flick is a gesture beside a Double Click or a Hold
+    too. For the Hold, keep the mouse nearly still; a press that moves is not the first
+    one of a double click. Where the Hold's own action uses the movement as well, only
+    the 0.35 seconds tell the two apart, and a flick that is let go before is the
+    Click's. The middle button with a Double Click, and without a Click or a Hold, can be
+    dragged with at once as well.
+  - A Double Click or a Hold without an action ("Default") is as if it were not there:
+    its line says "Does what the button's Click does."
+    An app's own Buttons have the three presses too; what counts is what the app in
+    front has for the button when it goes down. A Logitech button works the same way.
+    Each Double Click or Hold, and each Click that waited, leaves one line in the `app`
+    log, which names the button and what ran, never the action.
+  - Going back to version 1.1.4 or earlier: they know Click alone. A Double Click or a
+    Hold (in Buttons or an app's own) is kept as it is stored and does nothing there, and
+    no row shows it; the button's own Click works as before, and coming back to this
+    version shows the row again. A settings file with them leaves them out when it is
+    imported there. (In versions 1.0.0 to 1.0.5 an app that has a Double Click or a Hold
+    among its own buttons is kept as stored as a whole, so none of its settings count
+    until you come back; their Import… keeps the app and leaves those buttons out.)
 - A keyboard shortcut you record ("Keyboard Shortcut…" in a row's menu) can have a name
   and an icon, since "⇧⌘R" does not say what it does. Once the keys are recorded, the
   same popover shows a small square for the icon beside a field for the name. A click on
@@ -43,6 +189,14 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
   1.0.5 save every setting first, so they drop all of it at once, from the file Export…
   writes too. Coming back to this version does not bring them back: export your settings
   in this version before you go back, and importing that file here later does.
+- Going back to version 1.1.4 or before: those know no web address and no shortcut of
+  the Shortcuts app. A button or key that opens one (in Buttons or an app's own) is kept
+  as it is stored and does nothing there, and no row shows it; the others work as
+  before, and coming back to this version shows it again. A place of the Shortcut Ring
+  with one is empty there, and lost once that version saves it (a change in Shortcut
+  Ring; for an app's own ring any change under Apps, or "Smooth Scrolling in …" in the
+  menu bar menu; or an import). A settings file with them leaves those actions out when
+  it is imported there.
 - A drawing of the mouse lights the button each row is about. The MX Master 4, the MX
   Master 3 and 3S, the MX Anywhere 3 and 3S and the MX Vertical each have a drawing of
   their own, from above and from their thumb side, where the side buttons are (on an MX
@@ -63,7 +217,10 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
 - On a Logitech mouse, buttons that macOS does not report (such as the gesture button,
   the mode shift button and the thumb panel) can have actions too. With a Logitech mouse
   connected, a button, a key or a gesture can also run a Logitech action: switch the
-  wheel mode, change the pointer speed, or switch the mouse to another computer.
+  wheel mode, change the pointer speed, or switch the mouse to another computer. With
+  more than one Logitech mouse it runs on the one whose button you pressed; from a key or
+  from a mouse of another make, on the one on which you last pressed a button with an
+  action.
 - A row says when its button is also a scroll key, or when another app (Logi Options+)
   may take it over.
 - Removing a button or an app can be undone (Edit › Undo), and so can every change of a
@@ -335,9 +492,12 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   the direction of your hand chooses, and the pointer is where you left it when the
   shortcut runs. A ring that stays open always has a free pointer, for the click.
 - A place holds what a button can: one of the listed keyboard shortcuts (Mission Control
-  and Spaces, apps and windows, editing, Finder, system, screenshots, navigation), the
-  Back or Forward click, a key combination you record ("Keyboard Shortcut…"), or an
-  app, a file or a script to open ("Open App or File…"); or nothing. A change, in the
+  and Spaces, apps and windows, Move & Resize, editing, Finder, system, media, display,
+  screenshots, navigation), the Back or Forward click, a key combination you record
+  ("Keyboard Shortcut…"), an app, a file or a script to open ("Open App or File…"), a web
+  address to open ("Open Web Address…") or a shortcut of the Shortcuts app to run ("Run
+  Shortcut"); or nothing. An address and a shortcut show their symbol in the ring, as a
+  row does. A change, in the
   pane or an app's own ring, can be undone as a direction of Gestures can. An app shows its
   icon in the ring, a key combination its keys, and the drop in the middle of the ring
   names what is lit. A key combination with a name and an icon (see
@@ -448,8 +608,9 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   keys (VoiceOver is told the name of the shortcut that lights). Everything a place can
   hold can also be given to a button or a key directly.
 - Not in a place: the left, right and middle click (they would click where your hand
-  ended up), the modifier keys and the scroll keys (they only mean something while
-  held), Gesture Navigation, the Logitech actions and the ring itself.
+  ended up), the modifier keys, the scroll keys and Precise Pointer (they only mean
+  something while held), Drag to Scroll and Auto Scroll, Gesture Navigation, the
+  Logitech actions and the ring itself.
 - Not in this version: rings inside rings; pictures of your own as icons (a key
   combination you record takes a listed symbol, a character or an emoji); more or fewer
   than eight places; a step of the Welcome Guide.
@@ -470,7 +631,10 @@ wheel.
   off nothing is sent that way, and a note says where to switch it on. Follow the wheel
   does not need them.
 - Reverse direction, one switch for each action: the box shows the chosen action's, and
-  each action keeps its own (Volume can be turned around without Switch Desktops). The
+  each action keeps its own (Volume can be turned around without Switch Desktops). For
+  Scroll Sideways it turns the wheel around on top of Scrolling's "Reverse wheel
+  direction" with "Reverse sideways scrolling too" (or an app's own): with both on the
+  wheel scrolls sideways the way macOS turns it. The
   one "Swap direction" of 1.0.5 and before gives every action its value; 1.0.5 reads the
   chosen action's.
 - Switch Desktops goes in steps: the first desktop after a short turn, each further one
@@ -575,11 +739,25 @@ is on, and then only the values you set that the mouse does not already have, ag
 time it connects. While the switch is off, the pane shows what the mouse reports. Do not
 run Logi Options+ at the same time.
 
+While Logi Options+, the older Logitech Options or Logitech G HUB runs and a Logitech
+mouse is connected, the Mouse and the Buttons pane say so under the mouse's card, with an
+orange sign: "Logi Options+ is running. It takes over the same buttons and settings, so
+they may not work as set here. Quit it, or leave the mouse to macOS under Mouse › Mice."
+Such an app takes the same buttons and writes the same settings, so the two take them from
+each other. It counts as running while its app or its background agent runs: the agent
+that drives the mouse starts at login and keeps running when the app's window is closed.
+To keep Logi Options+ from starting, turn it off under System Settings › General › Login
+Items & Extensions (Allow in the Background), or remove it with Logitech's uninstaller.
+Scrollio never quits, starts or changes such an app. The `logi` log says what Scrollio
+found when it starts to look (at launch, on Resume, after a sleep), and once when one of
+these apps starts or stops running.
+
 Apart from those settings, and whatever that switch says:
 
 - For a Logitech-only button that has an action, and for a gesture button the mouse
   tracks itself, Scrollio asks the mouse to send that button to Scrollio, and gives it
-  back when Scrollio pauses or quits. A button that only an app gives an action, or that
+  back when Scrollio pauses or quits, and when the mouse is left to macOS (Mouse › Mice).
+  A button that only an app gives an action, or that
   an app sets to "Default", is taken or given back as that app comes to or leaves the
   front (so is the mouse's tracking of a gesture button). A button Scrollio has that is
   down stays with Scrollio until it is up; one that is down while the mouse handles it
@@ -598,6 +776,8 @@ Apart from those settings, and whatever that switch says:
 - A Logitech action changes the mouse when its button, key or gesture runs it.
 - The pulse of a gesture or of the Shortcut Ring plays on the mouse and can switch its
   haptics on, unless Haptic feedback is turned off.
+- The mouse plays one pulse as a sample when you let go of the haptic strength slider,
+  unless its haptics are off. The pulse changes no setting.
 
 A value written to the mouse is stored in the mouse: it stays after Scrollio quits or is
 removed. If a Logitech button stops working after Scrollio crashed or was force quit,
@@ -605,11 +785,44 @@ switch the mouse off and on.
 
 Logitech mice work over a Logitech receiver (Bolt or Unifying) or Bluetooth. A low
 battery gets one notice at 10 % and one at 5 %, and its percentage stands next to the
-menu bar icon until the mouse charges.
+menu bar icon until the mouse charges. With two mice on one receiver, the Logitech buttons
+of both work, while the settings, the battery and the haptics are those of one of them.
+When that one is switched off or out of range, the other takes its place.
 
-The same pane ends with "All mice (macOS)": two macOS settings for every mouse, "Tracking
-speed" and "Pointer acceleration", as in System Settings › Mouse. Scrollio changes them
-only when you move those controls.
+Under the Logitech mouse's settings (without one, right under the card on top) come
+"Mice" (see [Mice](#mice)), then "All mice (macOS)": two macOS settings for every mouse,
+"Tracking speed" and "Pointer acceleration", as in System Settings › Mouse. Scrollio
+changes them only when you move those controls. The pane ends with "Precise Pointer":
+"Speed while held", how fast the pointer moves while a button or key set to
+[Precise Pointer](#buttons-and-keys) is held (10 to 80 % in steps of 5, 30 % unless you
+change it), Scrollio's own setting for every mouse, which a settings file holds.
+
+### Mice
+
+"Mice", between the Logitech mouse's settings and "All mice (macOS)", lists the mice that
+are connected, each with "Use Scrollio" (what every mouse gets until you choose) or "Left
+to macOS". A mouse left to macOS scrolls the way macOS does, not smoothed and not
+reversed, and its buttons do what macOS does with them: no action, gesture or Shortcut
+Ring of Scrollio's, and no scroll key ("Scroll faster" and the others) held with them. A
+Logitech mouse left to macOS also gets back every button Scrollio had; Scrollio writes
+nothing to it, and neither its settings nor its battery show in Scrollio: Logi Options+
+can have it. The other mice work as before.
+
+- Trackpads, the Magic Mouse and drawing tablets are not listed. The scrolling of a
+  trackpad and of the Magic Mouse Scrollio leaves to macOS anyway.
+- A mouse is told apart by its maker's and its model's number, and its serial number;
+  without one, by its name. The same mouse over a Logitech receiver and over Bluetooth is
+  two mice. Every mouse paired with one Logitech receiver is one: macOS cannot tell their
+  events apart, so the list names the receiver ("USB Receiver").
+- Two mice of the same model without a serial number share their choice.
+- A mouse left to macOS that is not connected is listed dimmed, with "Forget": forgotten,
+  it uses Scrollio again when it is back.
+- What a program posts (a remote desktop, another mouse tool, Logi Options+'s own
+  actions) comes from no mouse, and Scrollio takes it as before.
+- The choice stays on this Mac: a settings file does not hold it.
+
+Scrollio reads which mice are connected from macOS's list of devices, without opening
+them, while it runs, and again when a mouse comes or goes.
 
 ## Menu bar
 
@@ -688,7 +901,10 @@ only when you move those controls.
   is paused or still waits for the access, Mos is left running. Mos's settings are not
   read.
 - Scrollio's notices stay on screen as long as their text takes to read (3 to 10
-  seconds) and wait while the pointer is over them.
+  seconds) and wait while the pointer is over them. Dragged somewhere else, a notice
+  stays there and the next ones come up there too; a double-click on a notice puts them
+  back to their usual place, near the top of the display the pointer is on. With Reduce
+  Motion on (System Settings › Accessibility) they do not slide.
 
 ## Settings window
 
@@ -714,13 +930,14 @@ move to another Mac, to keep a copy, or to pass a setup on.
 - "Export…" writes one JSON file ("Scrollio Settings 2026-11-12.json") that any text
   editor opens. It holds what you set in Scrollio's panes: the scroll settings and the
   thumb wheel, the buttons and keys with their actions, the gestures, what the
-  Shortcut Ring holds, the apps with their own settings (an app's own buttons, gestures and ring among them) and "Change scrolling only in these apps", the Logitech values, and
-  "Show in menu bar".
+  Shortcut Ring holds, the apps with their own settings (an app's own buttons, gestures and ring among them) and "Change scrolling only in these apps", the Logitech values,
+  Precise Pointer's speed, and "Show in menu bar".
 - It does not hold, and an import never changes: "Let Scrollio manage this mouse" (it
   stays as it is on each Mac: the Logitech values of a file are imported, but they are
   written to a mouse only where that switch is on), "Open at login", the Welcome Guide's
-  progress, the update switches, and the two macOS settings of the Mouse pane
-  ("Tracking speed" and "Pointer acceleration" are macOS's own).
+  progress, the update switches, which mice are left to macOS (Mouse › Mice), and the
+  two macOS settings of the Mouse pane ("Tracking speed" and "Pointer acceleration" are
+  macOS's own).
 - What Scrollio asks of a Logitech mouse whatever that switch says (see
   [Logitech MX mice](#logitech-mx-mice)) follows the imported settings as it follows
   yours: a Logitech button that has an action in the file is asked of the mouse, and a
@@ -732,8 +949,9 @@ move to another Mac, to keep a copy, or to pass a setup on.
   each app's own thumb wheel action; an app's own gestures in use with only the default
   actions, or with “Invert left and right” on, have a line too. What is an app's own is named with the app (by its file,
   where it runs). A recorded keyboard
-  shortcut that the file gives a name is listed by its keys, with the name after them. For buttons, keys and places of a ring that open an app or a file,
-  or run a script, a box of its own lists each one's whole path and arguments. Read those lists when the file is not
+  shortcut that the file gives a name is listed by its keys, with the name after them. For buttons, keys and places of a ring that open an app, a file or
+  a web address, or run a script or a shortcut of the Shortcuts app, a box of its own
+  lists each one's whole path and arguments, whole address or shortcut's name. Read those lists when the file is not
   your own: an action starts at a press of its button. Unless the file gives no button
   or key an action and leaves the gestures (an app's own left and right too) and every
   ring as they are by default, Return presses "Cancel". Importing itself starts nothing.
@@ -784,6 +1002,12 @@ get the next version by hand, once.
   Scrollio …" and General names the version. The window opens when you come to Scrollio
   (its Dock icon, ⌘Tab, its settings) or choose that menu item, which opens it where
   you are.
+- With "Install updates automatically" on, a downloaded version waits until Scrollio
+  quits, and says so meanwhile: the menu bar menu starts with "Restart to Update to
+  Scrollio …" and General says that it is ready to install, with "Restart…". Both open a
+  window with what is new, "Install and Relaunch" and "Install on Quit"; Scrollio never
+  restarts by itself. After a week it is offered again like a version the daily check
+  found.
 - An update is installed only when its disk image carries a signature made with
   Scrollio's update key (or, should that key ever be replaced, the signature of the
   same Developer ID as the installed app), and that is checked before the image is

@@ -46,10 +46,17 @@ final class LogiIntegrationBridge: LogiExternalBridge {
         // hardware action stays scoped to the originating device (no global
         // activeBindings registration). The best binding for the press is chosen first, as
         // InputProcessor chooses it: a Logitech action on the plain button must not win over
-        // a binding of the same button with modifier keys that the press holds.
-        if let scope,
+        // a binding of the same button with modifier keys that the press holds. A button
+        // with a Double Click or Hold binding goes to InputProcessor whatever it binds: only
+        // it knows what the press is, and runs a Logitech action of it there, on the mouse
+        // the event names (`ShortcutExecutor.logiActionPerformer`).
+        // It is a press like any other to what is going on: a click of another button that
+        // waits runs first, a drag's glide ends, and a press that ends Auto Scroll does
+        // nothing else.
+        if let scope, !InputProcessor.shared.pressWaitsForItsKind(event, scope: scope),
            let binding = ButtonUtils.shared.getBestMatchingBinding(for: event, scope: scope),
            binding.systemShortcutName.hasPrefix("logi") {
+            if InputProcessor.shared.takesPressBeforeLogitechAction(event) { return .consumed }
             return .logiAction(name: binding.systemShortcutName)
         }
 

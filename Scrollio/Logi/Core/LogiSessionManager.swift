@@ -28,7 +28,16 @@ internal class LogiSessionManager {
     // MARK: - State
     private var hidManager: IOHIDManager?
     private var sessions: [IOHIDDevice: LogiDeviceSession] = [:]
+    /// Sessions of devices that were left to macOS while connected (Mouse › Mice), until
+    /// the requests that give their buttons back went out and the device was closed. Such
+    /// a device gets no new session before (a new one would open the device that the old
+    /// one is about to close).
+    private var retiring: [IOHIDDevice: LogiDeviceSession] = [:]
     private(set) var isActive = false
+    /// Whether a device is left to macOS (Mouse › Mice): then it gets no session, so none
+    /// of its buttons is diverted and nothing is written to it. Set by the app through
+    /// `LogiCenter.setLeavesToMacOS`.
+    var leavesToMacOS: (IOHIDDevice) -> Bool = { _ in false }
     private let deliveryModes = LogiButtonDeliveryModeStore()
 
     /// 用户的滚轮设置 (由 Integration 层从 Options 推入). 新连接/重连的设备据此决定
@@ -118,6 +127,11 @@ internal class LogiSessionManager {
             session.teardown()
         }
         sessions.removeAll()
+        // A device left to macOS a moment ago: its buttons go back before the manager closes
+        // it. (Its session stays in `retiring` until the device was closed.)
+        for (_, session) in retiring {
+            session.waitForRetirement()
+        }
 
         if let manager = hidManager {
             IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone))
@@ -170,12 +184,21 @@ internal class LogiSessionManager {
 
         // 避免重复会话
         guard sessions[device] == nil else { return }
+        // Left to macOS a moment ago: it comes back through `retired` once it was let go.
+        guard retiring[device] == nil else { return }
 
         // 键盘接口跳过: Mos 对键盘没有 HID++ 用途, 一旦创建会话会在接口上注册
         // input-report 回调, 使键盘无法进入休眠, 导致背光常亮 (issue #948)。
         // 不创建 LogiDeviceSession 即可完全不触碰该 HID 接口。
         guard Self.shouldAttachSession(usagePage: usagePage, usage: usage) else {
             LogiDebugPanel.log("[LogitechHID] Skipping keyboard interface (keeps device awake): \(productName)")
+            return
+        }
+
+        // Left to macOS (Mouse › Mice): Scrollio does not talk to it at all.
+        if leavesToMacOS(device) {
+            LogiSystemLog.note(String(format: "%04X:%04X (usage %04X/%04X) is left to macOS: no session",
+                                      vendorId & 0xFFFF, productId & 0xFFFF, usagePage & 0xFFFF, usage & 0xFFFF))
             return
         }
 
@@ -201,9 +224,11 @@ internal class LogiSessionManager {
     }
 
     private func deviceDisconnected(_ device: IOHIDDevice) {
+        // One that was being let go: nothing more to give back (its writer closes it).
+        retiring.removeValue(forKey: device)
         guard let session = sessions.removeValue(forKey: device) else { return }
         LogiDebugPanel.log("[LogitechHID] Device disconnected: \(session.deviceInfo.name)")
-        deliveryModes.removeModes(forDeviceNamed: session.deviceInfo.name, productId: session.deviceInfo.productId)
+        deliveryModes.removeModes(ofSession: ObjectIdentifier(session))
         // The device is gone: nothing can be given back, and nothing is waited for (the
         // event taps are running; see LogiDeviceSession.teardown).
         session.teardown(deviceGone: true)
@@ -212,6 +237,52 @@ internal class LogiSessionManager {
         notifyGestureStateChanged()
         // 断开的 session 可能曾处于 busy 状态, 重新聚合一次防止 spinner 卡住.
         recomputeAndNotifyActivityState()
+    }
+
+    // MARK: - Mice left to macOS
+
+    /// Follows a change of the choices in Mouse › Mice: the sessions of devices now left to
+    /// macOS give their buttons back and go, devices taken back get a session as at a
+    /// connection. Nothing is waited for: the event taps run.
+    func applyDevicesLeftToMacOS() {
+        guard isActive else { return }
+        var letGo = false
+        for (device, session) in sessions where leavesToMacOS(device) {
+            sessions.removeValue(forKey: device)
+            deliveryModes.removeModes(ofSession: ObjectIdentifier(session))
+            retiring[device] = session
+            // No cue of a gesture may go to it any more.
+            gestureHoldOwners = gestureHoldOwners.filter { $0.value.session !== session }
+            LogiSystemLog.note(String(format: "046D:%04X is left to macOS: its buttons are given back and its session ends",
+                                      Int(session.deviceInfo.productId)))
+            session.retire { [weak self] in
+                self?.retired(device)
+            }
+            letGo = true
+        }
+        for device in connectedDevices where sessions[device] == nil && retiring[device] == nil && !leavesToMacOS(device) {
+            // (Posts what a connection posts.)
+            deviceConnected(device)
+        }
+        guard letGo else { return }
+        NotificationCenter.default.post(name: Self.sessionChangedNotification, object: nil)
+        notifyWheelStateChanged()
+        notifyGestureStateChanged()
+        recomputeAndNotifyActivityState()
+    }
+
+    /// A device left to macOS was let go: closed, its last requests sent. Taken back
+    /// meanwhile, and still there, it gets its session now.
+    private func retired(_ device: IOHIDDevice) {
+        guard retiring.removeValue(forKey: device) != nil else { return }
+        guard isActive, sessions[device] == nil, !leavesToMacOS(device), connectedDevices.contains(device) else { return }
+        deviceConnected(device)
+    }
+
+    /// The devices the manager has now.
+    private var connectedDevices: Set<IOHIDDevice> {
+        guard let manager = hidManager, let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> else { return [] }
+        return devices
     }
 
     // MARK: - Query
@@ -481,36 +552,68 @@ internal class LogiSessionManager {
 
     // MARK: - Logi Action Execution
 
-    /// 获取最佳活跃 session (优先已完成 init 的, 其次 BLE)
-    private var primarySession: LogiDeviceSession? {
-        // 优先: 已完成 init 的 session
-        if let ready = sessions.values.first(where: { $0.isHIDPPCandidate && $0.debugReprogInitComplete }) {
-            return ready
+    /// The mouse a Logitech button was last pressed on (`noteButtonPress`).
+    var lastButtonPress: InputEventOrigin?
+
+    /// What `actionTarget` compares of a session.
+    struct ActionCandidate {
+        let session: ObjectIdentifier
+        /// Its buttons are set up.
+        let isReady: Bool
+        let isBluetooth: Bool
+        /// The same at every connection: the order between equals.
+        let order: String
+        /// Whether a mouse is connected on the slot (always, over Bluetooth).
+        let hasMouse: (UInt8) -> Bool
+    }
+
+    /// Which mouse a "Logitech Mouse" action runs on. The press of a Logitech button
+    /// (`pressed`): that mouse, or none when it is gone. Any other action (a key, a gesture,
+    /// the Shortcut Ring, a standard button): the mouse whose button was pressed last, else
+    /// one that is ready, one on Bluetooth, any, always the same one of several. `slot` nil:
+    /// the one the session is on.
+    static func actionTarget(
+        pressed: InputEventOrigin?, last: InputEventOrigin?, candidates: [ActionCandidate]
+    ) -> (session: ObjectIdentifier, slot: UInt8?)? {
+        func isThere(_ mouse: InputEventOrigin) -> Bool {
+            return candidates.contains { $0.session == mouse.session && $0.hasMouse(mouse.slot) }
         }
-        // 其次: BLE 候选
-        if let ble = sessions.values.first(where: { $0.isHIDPPCandidate && $0.debugIsBLE }) {
-            return ble
+        if let pressed {
+            return isThere(pressed) ? (pressed.session, pressed.slot) : nil
         }
-        // 最后: 任意候选
-        return sessions.values.first(where: { $0.isHIDPPCandidate })
+        if let last, isThere(last) {
+            return (last.session, last.slot)
+        }
+        let sorted = candidates.sorted { $0.order < $1.order }
+        let best = sorted.first { $0.isReady } ?? sorted.first { $0.isBluetooth } ?? sorted.first
+        return best.map { ($0.session, nil) }
     }
 
     /// SmartShift 切换: 读取当前模式, 取反
     func executeSmartShiftToggle() {
-        guard let session = primarySession else { return }
-        session.executeSmartShiftToggle()
+        executeLogiAction(named: "logiSmartShiftToggle")
     }
 
     /// DPI 循环
     func executeDPICycle(direction: Direction) {
-        guard let session = primarySession else { return }
-        session.executeDPICycle(direction: direction)
+        executeLogiAction(named: direction == .up ? "logiDPICycleUp" : "logiDPICycleDown")
     }
 
-    /// Any of the "Logitech Mouse" actions by its identifier, on the primary session
-    /// (`LogiCenter.executeAction(named:)`).
-    func executeLogiAction(named name: String) {
-        guard let session = primarySession else { return }
-        session.executeLogiAction(name)
+    /// Any of the "Logitech Mouse" actions by its identifier, on the mouse `actionTarget`
+    /// names (`LogiCenter.executeAction(named:pressedOn:)`).
+    func executeLogiAction(named name: String, pressedOn pressed: InputEventOrigin? = nil) {
+        let mice = sessions.values.filter { $0.isHIDPPCandidate }
+        let target = Self.actionTarget(pressed: pressed, last: lastButtonPress, candidates: mice.map { mouse in
+            ActionCandidate(
+                session: ObjectIdentifier(mouse), isReady: mouse.debugReprogInitComplete, isBluetooth: mouse.debugIsBLE,
+                order: "\(mouse.deviceInfo.name) \(mouse.twinOrderKey)", hasMouse: { mouse.hasMouse(onSlot: $0) }
+            )
+        })
+        guard let target, let session = mice.first(where: { ObjectIdentifier($0) == target.session }) else { return }
+        if let slot = target.slot {
+            session.executeLogiAction(name, slot: slot)
+        } else {
+            session.executeLogiAction(name)
+        }
     }
 }

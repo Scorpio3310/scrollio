@@ -174,6 +174,30 @@ final class ScrollTargetApplicationRulesTests: XCTestCase {
         XCTAssertNil(ScrollUtils.shared.getTargetApplication(from: current))
     }
 
+    /// An app macOS does not know yet at its first wheel event (it is still launching) is
+    /// looked up again while it is scrolled, once a second. The empty answer was kept until
+    /// another app was scrolled: the app went without its own settings that long.
+    func testAnAppNotFoundAtItsFirstWheelEvent_isLookedUpAgain() throws {
+        let utils = ScrollUtils()
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(.eventTargetUnixProcessID, value: 4242)
+        var known: NSRunningApplication?
+        var asked: [pid_t] = []
+        utils.runningApplicationOfProcess = { asked.append($0); return known }
+
+        XCTAssertNil(utils.getRunningApplication(from: event, now: 10))
+        XCTAssertNil(utils.getRunningApplication(from: event, now: 10.5))
+        XCTAssertEqual(asked, [4242], "not at every wheel event")
+        known = NSRunningApplication.current
+        XCTAssertTrue(utils.getRunningApplication(from: event, now: 11) === known, "a second later")
+        XCTAssertTrue(utils.getRunningApplication(from: event, now: 100) === known)
+        XCTAssertEqual(asked, [4242, 4242], "once found it is not asked for again")
+
+        event.setIntegerValueField(.eventTargetUnixProcessID, value: 4243)
+        XCTAssertTrue(utils.getRunningApplication(from: event, now: 100.1) === known)
+        XCTAssertEqual(asked, [4242, 4242, 4243], "another process: at once, as before")
+    }
+
     // MARK: - Launchpad
 
     /// Before macOS 26, Launchpad is drawn by the Dock process; only a scroll aimed at the

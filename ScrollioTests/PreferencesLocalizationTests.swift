@@ -24,6 +24,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "mouse-battery-accessibility-charging",
         "mouse-macos-header", "mouse-macos-tracking-speed", "mouse-macos-tracking-speed-hint",
         "mouse-macos-tracking-speed-slow", "mouse-macos-tracking-speed-fast", "mouse-macos-tracking-speed-value",
+        "mouse-precise-pointer-header", "mouse-precise-pointer-speed", "mouse-precise-pointer-speed-hint",
+        "mouse-precise-pointer-slow", "mouse-precise-pointer-fast",
         "mouse-macos-acceleration", "mouse-macos-acceleration-hint",
         "mouse-wheel-managed", "mouse-wheel-managed-hint",
         "mouse-pointer-header", "mouse-pointer-speed", "mouse-pointer-speed-hint", "mouse-pointer-speed-slower",
@@ -40,6 +42,12 @@ final class PreferencesLocalizationTests: XCTestCase {
         "mouse-readback-sending", "mouse-readback-refused", "mouse-readback-no-answer", "mouse-readback-not-kept",
         "mouse-readback-changed", "mouse-managed-off-note", "mouse-not-on-mouse-note", "mouse-send-again",
         "mouse-send-again-help",
+        // The line under the card while Logi Options+ or another of Logitech's apps runs
+        // (also the Buttons pane's).
+        "logi-other-app-running", "logi-other-apps-running",
+        "mouse-mice-header", "mouse-mice-use-scrollio", "mouse-mice-left-to-macos", "mouse-mice-usb",
+        "mouse-mice-bluetooth", "mouse-mice-left-hint", "mouse-mice-left-logitech-hint", "mouse-mice-not-connected",
+        "mouse-mice-forget", "mouse-mice-forget-help", "mouse-mice-unnamed", "mouse-mice-note",
     ]
 
     /// Scrolling pane.
@@ -51,6 +59,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "scrolling-feel-custom-hint",
         "scrolling-speed-label", "scrolling-speed-hint", "scrolling-speed-shorter", "scrolling-speed-farther",
         "scrolling-reverse", "scrolling-reverse-hint",
+        "scrolling-reverse-sideways", "scrolling-reverse-sideways-hint",
         "scrolling-advanced", "scrolling-glide-time-label", "scrolling-glide-time-hint",
         "scrolling-step-label", "scrolling-step-hint",
         "scrolling-trackpad-events", "scrolling-trackpad-events-hint",
@@ -95,12 +104,15 @@ final class PreferencesLocalizationTests: XCTestCase {
         "buttons-header-recording-hint-gesture", "buttons-gesture-needs-mouse-button",
         "buttons-gesture-needs-mouse-button-detail",
         "buttons-empty-title", "buttons-empty-hint", "buttons-list-label",
-        "buttons-note-gesture-navigation", "buttons-note-hold-action",
+        "buttons-note-gesture-navigation", "buttons-note-hold-action", "buttons-note-precise-pointer",
         "buttons-note-scroll-key", "buttons-note-conflict", "buttons-note-contended", "buttons-note-bluetooth",
         "buttons-note-standard-button", "buttons-note-standard-button-no-pulse", "buttons-scroll-key-title", "buttons-scroll-key-detail",
         "buttons-problem-info", "buttons-checking", "buttons-undo-remove", "buttons-show-gesture-settings", "buttons-thumb-wheel-settings",
+        "buttons-note-drag-scroll", "buttons-note-auto-scroll",
         "buttons-undo-change-action", "buttons-undo-rename", "buttons-undo-which-button", "buttons-undo-clear-action", "buttons-clear-action",
         "buttons-trigger-placed", "buttons-header-place-this-one", "buttons-place-title", "buttons-place-help",
+        "buttons-press-click", "buttons-press-double-click", "buttons-press-hold", "buttons-trigger-press-kind",
+        "buttons-undo-press-kind",
         "buttons-place-gesture", "buttons-place-thumb-panel", "buttons-place-back", "buttons-place-forward",
         "buttons-place-mode-shift", "buttons-place-middle", "buttons-place-none", "buttons-place-used-by",
         "buttons-place-in-list", "buttons-header-not-on-this-mouse", "buttons-note-key-gesture-navigation",
@@ -110,12 +122,25 @@ final class PreferencesLocalizationTests: XCTestCase {
         "unbound", "custom-recording-prompt", "custom-shortcut", "open-target-action",
         "mouseGestureNavigation", "gesture-navigation-menu-tooltip",
         "categoryMouseScroll", "categoryLogiActions", "categoryFinderActions",
+        "categoryPointer", "pointerPrecise",
         "open-target-title", "open-target-empty-primary", "open-target-empty-secondary",
         "open-target-arguments-placeholder", "open-target-stale-warning", "open-target-cancel", "open-target-done",
         "open-target-placeholder-stale", "open-target-arguments-label", "open-target-arguments-optional-suffix",
         "open-target-empty-tooltip", "open-target-filled-tooltip", "open-target-clear-tooltip",
         "open-target-panel-message", "open-target-panel-prompt",
+        // "Open Web Address…" and "Run Shortcut"
+        "open-target-address-action", "open-target-address-title", "open-target-address-placeholder",
+        "open-target-address-hint", "open-target-address-opens", "open-target-address-invalid",
+        "open-target-address-file", "open-target-shortcut-action", "open-target-shortcut-loading",
+        "open-target-shortcut-none", "open-target-shortcut-unavailable",
         "appExposeApps", "categoryMissionControlAndSpaces",
+        // The actions of Media, Display and Move & Resize, Full Screen, Notification Center
+        // and Control Center (ListedActionsTests).
+        "categoryMoveAndResize", "windowFill", "windowCenter", "windowLeftHalf", "windowRightHalf",
+        "windowTopHalf", "windowBottomHalf", "windowPreviousSize", "toggleFullScreen",
+        "notificationCenter", "controlCenter",
+        "categoryMedia", "mediaPlayPause", "mediaNextTrack", "mediaPreviousTrack", "volumeMute", "volumeUp", "volumeDown",
+        "categoryDisplay", "brightnessUp", "brightnessDown",
         "key-recorder-waiting-combination", "key-recorder-waiting-adaptive", "buttons-recorder-waiting-gesture",
         "key-recorder-left-right-refused", "key-recorder-left-refused", "key-recorder-secure-input",
         "key-recorder-name", "key-recorder-name-placeholder", "key-recorder-icon", "key-recorder-icon-choose",
@@ -130,7 +155,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "buttons-recorder-in-list", "buttons-recorder-own-button", "buttons-recorder-own-key", "buttons-undo-add",
         "key-recorder-needs-access-hint", "key-recorder-could-not-start", "key-recorder-try-again", "key-recorder-paused",
         "buttons-default", "buttons-default-back", "buttons-default-forward", "buttons-default-middle",
-        "buttons-default-mode-shift", "buttons-default-own", "buttons-list-other",
+        "buttons-default-mode-shift", "buttons-default-own", "buttons-default-click", "buttons-list-other",
         "buttons-default-with", "buttons-default-effect-back", "buttons-default-effect-forward", "buttons-default-effect-middle",
         "buttons-trigger-choice-recorded-replaces",
         "buttons-default-runs-another", "buttons-default-caught", "buttons-default-key-own",
@@ -231,7 +256,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-updates-install", "general-updates-install-hint",
         "general-updates-check", "general-updates-check-now", "general-updates-last-checked",
         "general-updates-never-checked", "general-updates-waiting", "general-updates-waiting-hint",
-        "general-updates-show", "general-updates-unavailable", "general-updates-unavailable-source",
+        "general-updates-show", "general-updates-ready", "general-updates-ready-hint", "general-updates-restart",
+        "general-updates-unavailable", "general-updates-unavailable-source",
         "general-updates-unavailable-place", "general-updates-unavailable-failed",
         // The settings file: the row, the panels and the notices; the sheet before an
         // import; why a file cannot be used.
@@ -243,12 +269,15 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-title", "general-settings-import-source", "general-settings-import-source-version",
         "general-settings-import-source-plain", "general-settings-import-scrolling", "general-settings-import-thumb-wheel",
         "general-settings-import-actions-none", "general-settings-import-actions-one", "general-settings-import-actions-other",
-        "general-settings-import-gestures", "general-settings-import-logitech",
+        "general-settings-import-gestures", "general-settings-import-logitech", "general-settings-import-precise-pointer",
         "general-settings-import-apps-none", "general-settings-import-apps-one", "general-settings-import-apps-other",
         "general-settings-import-apps-limit", "general-settings-import-menu-bar-on", "general-settings-import-menu-bar-off",
         "general-settings-import-launch-one", "general-settings-import-launch-other", "general-settings-import-launch-hint",
         "general-settings-import-launch-app", "general-settings-import-launch-file", "general-settings-import-launch-script",
         "general-settings-import-launch-arguments", "general-settings-import-launch-identifier",
+        "general-settings-import-launch-address", "general-settings-import-launch-shortcut",
+        "general-settings-import-launch-any-one", "general-settings-import-launch-any-other",
+        "general-settings-import-action-address", "general-settings-import-action-shortcut",
         "general-settings-import-note",
         "general-settings-import-unreadable-one", "general-settings-import-unreadable-other",
         "general-settings-import-corrected-one", "general-settings-import-corrected-other",
@@ -297,6 +326,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "logi-feature-wheel-force", "logi-feature-press-force",
         "logi_hidpp_contention_toast", "openTargetScriptNotExecutable",
         "openTargetScriptExitedWithError", "toast-mos-quit", "toast-system-shortcut-off",
+        "toast-open-address-failed", "toast-open-address-no-app", "toast-shortcut-not-found",
+        "toast-shortcut-failed", "toast-shortcut-could-not-start",
         "launch-location-title", "launch-location-message", "launch-location-quit", "launch-location-continue",
         "main-menu-application", "main-menu-about", "main-menu-settings", "main-menu-services",
         "main-menu-hide", "main-menu-hide-others", "main-menu-show-all", "main-menu-quit",
@@ -304,6 +335,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "main-menu-paste", "main-menu-select-all", "main-menu-window", "main-menu-minimize",
         "main-menu-zoom", "main-menu-close", "main-menu-bring-all-to-front", "main-menu-help",
         "main-menu-welcome-guide", "main-menu-check-for-updates", "status-menu-update-waiting",
+        "status-menu-update-ready",
         // Round 3 C4
         "status-menu-app-settings",
         // Round 4 D5: "Pause For" with its lengths, and a pause that says until when
@@ -396,11 +428,14 @@ final class PreferencesLocalizationTests: XCTestCase {
         "mouse-readback-no-answer": "@",
         "mouse-readback-not-kept": "@",
         "mouse-readback-changed": "@",
+        "logi-other-app-running": "@",
+        "logi-other-apps-running": "@",
         // Scrolling pane
         "scrolling-key-clear-for": "@",
         "scrolling-speed-value": "@",
         // Buttons pane (ButtonTriggerNaming also names the Scrolling pane's hold keys)
         "buttons-trigger-placed": "@d",
+        "buttons-trigger-press-kind": "@@",
         "buttons-trigger-number": "d",
         "buttons-trigger-logitech": "@",
         "buttons-trigger-logitech-twin": "@",
@@ -453,6 +488,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "about-version-commit-date": "@@@@",
         "general-updates-last-checked": "@",
         "general-updates-waiting": "@",
+        "general-updates-ready": "@",
         "general-settings-file-previous-hint": "d@",
         "general-settings-file-default-name": "@",
         "general-settings-file-exported": "@",
@@ -467,6 +503,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-launch-script": "@@",
         "general-settings-import-launch-arguments": "@@",
         "general-settings-import-launch-identifier": "@@",
+        "general-settings-import-launch-address": "@@",
+        "general-settings-import-launch-shortcut": "@@",
+        "general-settings-import-launch-any-other": "d",
+        "general-settings-import-action-address": "@",
+        "general-settings-import-action-shortcut": "@",
         "general-settings-import-unreadable-other": "d",
         "general-settings-import-corrected-other": "d",
         "general-settings-import-action-line": "@@",
@@ -485,6 +526,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-launch-trigger-app": "@@",
         "general-settings-import-gesture-defaults-app": "@",
         "general-settings-import-gesture-invert-app": "@",
+        "general-settings-import-precise-pointer": "@",
         // An app's page
         "apps-buttons-note": "@",
         "apps-buttons-note-empty": "@",
@@ -505,6 +547,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "status-menu-battery-charging": "@@",
         "status-menu-app-smoothing": "@",
         "status-menu-update-waiting": "@",
+        "status-menu-update-ready": "@",
         // Round 4 D5: the time a pause ends at
         "status-menu-title-paused-until": "@",
         "status-item-paused-until": "@",
@@ -525,6 +568,12 @@ final class PreferencesLocalizationTests: XCTestCase {
         "openTargetScriptFailed": "@",
         "openTargetScriptExitedWithError": "@d",
         "toast-system-shortcut-off": "@",
+        "open-target-address-opens": "@",
+        "toast-open-address-failed": "@",
+        "toast-open-address-no-app": "@",
+        "toast-shortcut-not-found": "@",
+        "toast-shortcut-failed": "@",
+        "toast-shortcut-could-not-start": "@",
         // Round 2 B1: "Scrolling in Safari", the line under the app's box, the thumb wheel's
         "apps-detail-scrolling-choice": "@",
         "apps-detail-scrolling-macos-hint": "@",
@@ -645,6 +694,17 @@ final class PreferencesLocalizationTests: XCTestCase {
                 XCTAssertNotEqual(value, Self.missing, "\(locale): \(key) missing")
                 XCTAssertEqual(Self.arguments(ofFormat: value), passed, "\(locale): \(key) = \"\(value)\"")
             }
+        }
+    }
+
+    /// The interface never says "pane" or "part" (AGENTS.md, "Words in the interface"): a
+    /// place has its name. "The file is damaged: its part “…” cannot be read." did.
+    func testNoStringSaysPaneOrPart() throws {
+        let words = try NSRegularExpression(pattern: "\\b(pane|panes|part|parts)\\b", options: .caseInsensitive)
+        let english = try XCTUnwrap(bundle(for: "en"), "en.lproj")
+        for key in Self.keys {
+            let value = english.localizedString(forKey: key, value: Self.missing, table: nil)
+            XCTAssertNil(words.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)), "\(key) = \"\(value)\"")
         }
     }
 

@@ -16,6 +16,15 @@ enum ToastLayout {
     private static let stackStepRatio: CGFloat = 3.0 / 10.0
     private static let minimumStackAlpha: CGFloat = 0.4
     private static let defaultSnapTolerance: CGFloat = 20.0
+    /// How far something must have moved to have been dragged (points): a hand trembles by
+    /// one or two during a click.
+    static let dragThreshold: CGFloat = 3.0
+
+    /// Whether what went from `start` to `end` during a press of a toast was dragged there:
+    /// the pointer, or the toast itself (which snapping can hold where it was).
+    static func isDrag(from start: NSPoint, to end: NSPoint) -> Bool {
+        return hypot(end.x - start.x, end.y - start.y) > dragThreshold
+    }
 
     static func defaultAnchorPoint(in visibleFrame: NSRect) -> NSPoint {
         return NSPoint(

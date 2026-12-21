@@ -62,6 +62,12 @@ struct OptionItem {
         static let Settings = "shortcutRingSettings"
     }
 
+    /// Precise Pointer (Mouse › Precise Pointer).
+    struct Pointer {
+        /// The share of the pointer's speed while Precise Pointer is held, a fraction (0.1 … 0.8).
+        static let PreciseSpeed = "precisePointerSpeed"
+    }
+
     struct Application {
         static let Allowlist = "allowlist"
         static let Applications = "applications"
@@ -71,6 +77,8 @@ struct OptionItem {
 /// 配置分组: 变更通知与脏组写入的粒度
 enum OptionsGroup: CaseIterable {
     case general, scroll, buttons, application, gesture, logiWheel, logiMouse, thumbWheel, ring
+    /// Precise Pointer's speed.
+    case pointer
 }
 
 class Options {
@@ -148,6 +156,11 @@ class Options {
     // What opens the ring is a binding of Buttons, not a setting of its own.
     var ring = ShortcutRingSettings.default {
         didSet { markChanged(.ring) }
+    }
+    /// How fast the pointer moves while Precise Pointer is held, as a share of its speed
+    /// (`PrecisePointerSpeed`). Read at each press.
+    var precisePointerSpeed = PrecisePointerSpeed.defaultValue {
+        didSet { markChanged(.pointer) }
     }
     /// "Let Scrollio manage this mouse": the one switch for everything Scrollio writes to a
     /// Logitech mouse (wheel and basic settings). Stored as `logiWheel.managedByScrollio`.
@@ -338,6 +351,9 @@ extension Options {
         thumbWheel = Self.decodeThumbWheelSettings(defaults.data(forKey: OptionItem.ThumbWheel.Settings))
         // The Shortcut Ring
         ring = Self.decodeShortcutRingSettings(defaults.data(forKey: OptionItem.Ring.Settings))
+        // Precise Pointer: missing or not a number is the default; out of range is brought in.
+        precisePointerSpeed = (defaults.object(forKey: OptionItem.Pointer.PreciseSpeed) as? Double)
+            .map(PrecisePointerSpeed.clamped) ?? PrecisePointerSpeed.defaultValue
         // What the Scrolling tab can no longer show is brought in line (global and per app),
         // and the keys of retired settings are removed. Still inside the lock: nothing is
         // notified or saved, the next save writes it.
@@ -493,6 +509,8 @@ extension Options {
             } else {
                 AppSystemLog.problem("Settings: the Shortcut Ring could not be written")
             }
+        case .pointer:
+            defaults.set(precisePointerSpeed, forKey: OptionItem.Pointer.PreciseSpeed)
         }
     }
 

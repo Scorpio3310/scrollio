@@ -236,10 +236,11 @@ See `.agents/docs/code-map.md` for the map. The rules:
 - No setting is written to a Logitech mouse unless "Let Scrollio manage this mouse"
   (`Options.shared.logiMouseManaged`) is on, the user set that value and the value
   freshly read from the mouse differs. Apart from settings: a button is diverted for a
-  binding and while a button is recorded, and given back when Scrollio pauses or quits; a
-  button that only an app binds, or that an app sets to "Default", is diverted or given
-  back as that app comes to or leaves the front (so is raw XY tracking of a gesture
-  button; `LogiUsageBootstrap`), and a diverted button that is down stays diverted until
+  binding and while a button is recorded, and given back when Scrollio pauses or quits
+  and when the mouse is left to macOS (Mouse › Mice); a button that only an app binds,
+  or that an app sets to "Default", is diverted or given back as that app comes to or
+  leaves the front (so is raw XY tracking of a gesture button; `LogiUsageBootstrap`),
+  and a diverted button that is down stays diverted until
   it is up (one that is down while the mouse handles it is diverted mid-press); a
   Logitech button action writes when its button is pressed; a cue of a gesture or of the
   Shortcut Ring plays a pulse and may switch the haptics on. Reading needs no switch. The header of
@@ -255,8 +256,9 @@ See `.agents/docs/code-map.md` for the map. The rules:
   Resume does), quit. An active event tap that
   is not serviced freezes input system-wide: never leave one installed while the cores
   count as stopped, and never block the main thread while one runs. The pointer-movement
-  tap of gesture holds (and of a Shortcut Ring that is held open) is made on demand
-  while the cores run; their stop releases it.
+  tap of gesture holds (and of a Shortcut Ring that is held open, a held Precise Pointer,
+  Drag to Scroll and Auto Scroll, and of a press that waits for its kind and whose Click
+  uses the movement) is made on demand while the cores run; their stop releases it.
   ButtonCore's keys tap too: it exists only while a key is bound, a button holds a
   modifier or a key-started action is held.
 

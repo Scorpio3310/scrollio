@@ -27,8 +27,9 @@
 //  - "Updates": in a copy that updates itself (a released one, UpdateCenter) the two
 //    switches "Check for updates automatically" and "Install updates automatically", and
 //    a row with "Check Now" and the time of the last check, which says "Scrollio 1.1.0 is
-//    available" with "Update…" while a found update waits. In every other copy one line
-//    that says why it does not update itself.
+//    available" with "Update…" while a found update waits, and "Scrollio 1.1.0 is ready
+//    to install" with "Restart…" while a downloaded one waits for Scrollio to quit. In
+//    every other copy one line that says why it does not update itself.
 //  - "Settings file": "Export…" writes all settings to a file the user names, "Import…"
 //    reads such a file, says in a sheet what it holds and asks before anything changes
 //    (SettingsFile, SettingsFileCenter, SettingsImportSheet). Under it, once an import
@@ -193,7 +194,8 @@ class PreferencesGeneralViewController: NSViewController {
     private(set) var updatesSection: PreferencesGroupSection!
     private(set) var updatesAutomaticRow: PreferencesSwitchRow!
     private(set) var updatesInstallRow: PreferencesSwitchRow!
-    /// "Check for updates" with "Check Now"; "Scrollio 1.1.0 is available" with "Update…".
+    /// "Check for updates" with "Check Now"; "Scrollio 1.1.0 is available" with "Update…";
+    /// "Scrollio 1.1.0 is ready to install" with "Restart…".
     private(set) var updatesCheckRow: PreferencesGroupRow!
     private(set) var updatesCheckButton: NSButton!
     /// Shown alone in a copy that does not update itself: why not (built from source, or
@@ -414,7 +416,8 @@ class PreferencesGeneralViewController: NSViewController {
     }
 
     /// "Check for updates" with "Check Now" and the time of the last check; while a found
-    /// update waits, its version with "Update…".
+    /// update waits, its version with "Update…"; while a downloaded one waits for the quit,
+    /// its version with "Restart…".
     private func makeUpdatesCheckRow() -> PreferencesGroupRow {
         let button = PreferencesGroupedForm.makePushButton(
             title: text("general-updates-check-now"),
@@ -725,6 +728,10 @@ class PreferencesGeneralViewController: NSViewController {
                 updatesCheckRow.title = String(format: text("general-updates-waiting"), version)
                 updatesCheckRow.explanation = text("general-updates-waiting-hint")
                 updatesCheckButton.title = text("general-updates-show")
+            } else if let version = status.readyVersion {
+                updatesCheckRow.title = String(format: text("general-updates-ready"), version)
+                updatesCheckRow.explanation = text("general-updates-ready-hint")
+                updatesCheckButton.title = text("general-updates-restart")
             } else {
                 updatesCheckRow.title = text("general-updates-check")
                 updatesCheckRow.explanation = Self.lastCheckText(status.lastCheck)

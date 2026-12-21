@@ -147,26 +147,35 @@ extension EnhanceArray {
 /// Safari.app`, and `/System/Cryptexes/App` is a link into `/System/Volumes/Preboot`; the
 /// running Safari reports the path at the end. Every path on the way counts.
 ///
-/// Only the links themselves are read (`readlink`, one folder name at a time), and only
-/// while the path is inside the folders that may be looked into
-/// (`ScrollUtils.mayLookIntoBundle`: the Applications folders and /System). Nothing is asked
-/// about a path on another volume, on a network share or in a folder macOS guards with a
-/// prompt, also not where a link leads there: this runs at launch and when a settings file
-/// is imported, on the main thread, with whatever paths the list holds.
+/// Only the links themselves are read (`readlink`, one folder name at a time, as far as
+/// there is something at the path so far), and only while the path is inside the folders
+/// that may be looked into (`ScrollUtils.mayLookIntoBundle`: the Applications folders and
+/// /System). Nothing is asked about a path on another volume, on a network share or in a
+/// folder macOS guards with a prompt, also not where a link leads there: this runs at
+/// launch and when a settings file is imported, on the main thread, with whatever paths
+/// the list holds.
 enum StoredPathLinks {
 
     /// Which paths may be looked at on disk. A seam: tests point it at a temporary folder.
     static var mayLookAt: (String) -> Bool = { ScrollUtils.mayLookIntoBundle(atPath: $0) }
 
+    /// Whether a file can be at `path` at all: macOS opens no path of `PATH_MAX` (1024)
+    /// bytes or more. A longer one can only come from a settings file or preferences made
+    /// by hand, and following it folder by folder held the main thread for minutes: an
+    /// import leaves such an app out, and one that is stored has no other forms.
+    static func canBeAPath(_ path: String) -> Bool {
+        return path.utf8.count < Int(PATH_MAX)
+    }
+
     /// The paths `path` leads to through its symbolic links, nearest first. None for a path
-    /// without a link, for a file that is not there, for a key that is no path and for a
-    /// path that may not be looked at.
+    /// without a link, for a file that is not there, for a key that is no path, for a path
+    /// too long to be one and for a path that may not be looked at.
     static func forms(of path: String) -> [String] {
         var forms: [String] = []
         var current = path
         // (A chain longer than this is a loop.)
         for _ in 0..<8 {
-            guard mayLookAt(current), let next = followingFirstLink(in: current),
+            guard canBeAPath(current), mayLookAt(current), let next = followingFirstLink(in: current),
                   next != path, !forms.contains(next) else { break }
             forms.append(next)
             current = next
@@ -176,13 +185,19 @@ enum StoredPathLinks {
 
     /// `path` with its first symbolic link replaced by what the link points to; nil when
     /// no part of it is a link, and for a link that cannot be followed by its text alone
-    /// (a ".." after a name, which may itself be a link).
+    /// (a ".." after a name, which may itself be a link). A "." names no folder and is
+    /// passed over.
     static func followingFirstLink(in path: String) -> String? {
         guard path.hasPrefix("/") else { return nil }
-        let parts = path.split(separator: "/").map(String.init)
+        let parts = path.split(separator: "/").map(String.init).filter { $0 != "." }
         for index in parts.indices {
             let prefix = "/" + parts[...index].joined(separator: "/")
-            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: prefix) else { continue }
+            guard let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: prefix) else {
+                // No link. Every longer part of the path goes through this one, so where
+                // nothing is here there is no link further on either.
+                guard FileManager.default.fileExists(atPath: prefix) else { return nil }
+                continue
+            }
             // The folders before the link hold no link, so the ".." a relative link starts
             // with climb them as written.
             var base = destination.hasPrefix("/") ? [] : Array(parts[..<index])

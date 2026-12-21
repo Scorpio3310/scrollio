@@ -3247,6 +3247,19 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
         return facts
     }
 
+    /// The size of an element is what another app says it is: a number no `Int` holds is "?"
+    /// in the log line. Making an `Int` of it stopped Scrollio.
+    func testTheLineOfALook_takesASizeNoIntHolds() {
+        XCTAssertTrue(pageFacts.line.contains("frame 1100 x 800 in a window 1400 wide"), pageFacts.line)
+        for value in [Double.infinity, -.infinity, .nan, 1e300, -1e19] {
+            var facts = pageFacts
+            facts.width = value
+            facts.height = value
+            facts.windowWidth = value
+            XCTAssertTrue(facts.line.contains("frame ? x ? in a window ? wide"), "\(value): \(facts.line)")
+        }
+    }
+
     /// Over a web page nothing changes: where the look says "the page", cannot tell, comes
     /// late or never answers, the scroll is the flick, frame for frame as in any Chromium
     /// app. One look per place, and it asks no roles.
@@ -3927,6 +3940,27 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             XCTAssertEqual(frames.filter { $0.x != 0 }.map(\.x), Self.defaultClick)
             XCTAssertEqual(run.sessions.first?.session.trackpadStyleSideways, false)
             XCTAssertEqual(ScrollSystemLog.message(for: try XCTUnwrap(run.sessions.first?.session), ended: .glidedOut).contains("trackpad-style off,"), true)
+        }
+    }
+
+    /// With the switch off a sideways click leaves the glide of an up-down one alone: both go
+    /// their whole way, in one scroll. (150 ms apart the first went 166 of its 205 px.)
+    func testTheRealPath_withTheSwitchOff_aSidewaysClickLeavesTheUpDownGlideAlone() throws {
+        try withSettings(switchOn: false) {
+            let click = Self.defaultClick.reduce(0, +)
+            for gap in [0.05, 0.15, 0.3] {
+                let run = realRun(over: .touchOnly)
+                XCTAssertTrue(try run.wheel(at: 0))
+                XCTAssertTrue(try run.wheel(at: gap, y: 0, x: 211.68))
+                run.run(until: 3)
+                let frames = run.finish()
+                let label = "\(Int((gap * 1000).rounded())) ms apart"
+                // (Its last pixels go out with the other's: a little more than the click alone.)
+                XCTAssertTrue((click...212).contains(frames.reduce(0) { $0 + $1.y }), "\(label): \(frames.map(\.y))")
+                XCTAssertTrue((click...212).contains(frames.reduce(0) { $0 + $1.x }), "\(label): \(frames.map(\.x))")
+                XCTAssertFalse(frames.contains { $0.hasPhase }, label)
+                XCTAssertEqual(run.sessions.map(\.reason), [.glidedOut], label)
+            }
         }
     }
 

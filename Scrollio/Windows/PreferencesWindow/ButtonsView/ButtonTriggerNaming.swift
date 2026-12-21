@@ -25,12 +25,13 @@ enum ButtonTriggerNaming {
 
     // MARK: - Triggers
 
-    /// The row title of a trigger: the modifiers in front, then the button or the key.
+    /// The row title of a trigger: the modifiers in front, then the button or the key, and
+    /// a kind of press other than Click after it ("Back button · Double Click").
     static func title(for event: RecordedEvent, logitech: Logitech = .live) -> String {
         let modifiers = UInt64(event.modifiers)
         switch event.type {
         case .mouse:
-            return joined(symbols(modifiers), buttonName(for: event, logitech: logitech))
+            return pressed(joined(symbols(modifiers), buttonName(for: event, logitech: logitech)), as: event.pressKind)
         case .keyboard:
             if KeyCode.modifierKeys.contains(event.code) {
                 // A modifier on its own: every modifier held, its own included.
@@ -43,13 +44,15 @@ enum ButtonTriggerNaming {
 
     /// The keys of a trigger, one cap each, as the trigger pictures draw them: the modifiers
     /// in the order of `title(for:)` ("Fn" first), then the key or the button by its name
-    /// ("⌃⌥ Space": ["⌃", "⌥", "Space"]; "⌥ Back button": ["⌥", "Back button"]). A modifier
+    /// ("⌃⌥ Space": ["⌃", "⌥", "Space"]; "⌥ Back button": ["⌥", "Back button"]), and a kind
+    /// of press other than Click ("Back button · Hold": ["Back button", "Hold"]). A modifier
     /// on its own is its modifiers only. The same pieces as the title, never another name.
     static func capLabels(for event: RecordedEvent, logitech: Logitech = .live) -> [String] {
         let modifiers = UInt64(event.modifiers)
         switch event.type {
         case .mouse:
-            return modifierSymbols(modifiers) + [buttonName(for: event, logitech: logitech)]
+            let kind = event.pressKind == .click ? [] : [event.pressKind.localizedName]
+            return modifierSymbols(modifiers) + [buttonName(for: event, logitech: logitech)] + kind
         case .keyboard:
             if KeyCode.modifierKeys.contains(event.code) {
                 return modifierSymbols(modifiers | KeyCode.getKeyMask(event.code).rawValue, includesFn: true)
@@ -188,6 +191,12 @@ enum ButtonTriggerNaming {
     private static func impliesFn(_ code: UInt16) -> Bool {
         let navigation: Set<UInt16> = [115, 116, 119, 121, 131, 160, 176, 177, 178]
         return KeyCode.functionKeys.contains(code) || KeyCode.arrowKeys.contains(code) || navigation.contains(code)
+    }
+
+    /// `title` with a kind of press other than Click after it: "Back button · Double Click".
+    static func pressed(_ title: String, as kind: ButtonPressKind) -> String {
+        guard kind != .click else { return title }
+        return String(format: text("buttons-trigger-press-kind"), title, kind.localizedName)
     }
 
     private static func joined(_ modifiers: String, _ name: String) -> String {

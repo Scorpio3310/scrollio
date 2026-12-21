@@ -48,6 +48,15 @@ struct DeviceFilter: Codable, Equatable {
     }
 }
 
+// MARK: - InputEventOrigin
+/// The mouse a HID++ event came from: its Logitech session, and on a receiver the slot.
+/// `InputDevice` cannot tell two mice of one model apart. Runtime only: compared, and handed
+/// back to `LogiCenter`; never stored.
+struct InputEventOrigin: Hashable {
+    let session: ObjectIdentifier
+    let slot: UInt8
+}
+
 // MARK: - InputEvent
 /// 统一输入事件 (运行时对象, 不可序列化)
 struct InputEvent {
@@ -70,6 +79,8 @@ struct InputEvent {
     /// True for a keyDown the system repeats while the key is held (`keyboardEventAutorepeat`).
     /// False for the first keyDown, every other event and everything from HID++.
     let isAutoRepeat: Bool
+    /// Which mouse a HID++ event came from; nil for an event of an event tap.
+    let origin: InputEventOrigin?
 
     /// 从 CGEvent 构造
     /// 注意: .flagsChanged 事件也属于键盘域 (修饰键按下/抬起), 必须和 keyDown/keyUp 同类处理
@@ -90,12 +101,14 @@ struct InputEvent {
         self.isSyntheticRelease = false
         self.isAutoRepeat = event.type == .keyDown
             && event.getIntegerValueField(.keyboardEventAutorepeat) != 0
+        self.origin = nil
     }
 
     /// 从 HID++ 数据构造
     init(type: EventType, code: UInt16, modifiers: CGEventFlags,
          phase: InputPhase, source: InputSource, device: InputDevice?,
-         tracksMovementOnDevice: Bool = false, isSyntheticRelease: Bool = false) {
+         tracksMovementOnDevice: Bool = false, isSyntheticRelease: Bool = false,
+         origin: InputEventOrigin? = nil) {
         self.type = type
         self.code = code
         self.modifiers = modifiers
@@ -105,6 +118,7 @@ struct InputEvent {
         self.tracksMovementOnDevice = tracksMovementOnDevice
         self.isSyntheticRelease = isSyntheticRelease && phase == .up
         self.isAutoRepeat = false
+        self.origin = origin
     }
 
     // MARK: - Display

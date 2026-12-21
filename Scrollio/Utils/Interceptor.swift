@@ -51,6 +51,10 @@ class Interceptor {
     // 用户永远点不到弹窗. 窗口期内重启达到上限即进入冷却, 让系统输入保持可用.
     static let autoRestartWindow: TimeInterval = 60
     static let autoRestartLimit = 3
+    /// Between two looks of the keeper. A look may come a little later (its tolerance): what
+    /// it finds is mostly known sooner, a timeout in the tap's callback and a lost access
+    /// from macOS's own notification.
+    static let keeperInterval: TimeInterval = 5
     /// A restarted tap goes on again after this long (`restart`).
     static let restartDelay: TimeInterval = 0.5
 
@@ -149,13 +153,18 @@ extension Interceptor {
         // 启动拦截层
         system.enable(tap, true)
         // 启动守护 (also while a menu is open: see CommonModesTimer)
-        Self.replaceKeeper(&keeper, with: CommonModesTimer.scheduled(withTimeInterval: 5.0, repeats: true) { [weak self] _ in
+        MainThreadLooks.noteNow()
+        Self.replaceKeeper(&keeper, with: CommonModesTimer.scheduled(
+            withTimeInterval: Self.keeperInterval, repeats: true,
+            tolerance: Self.keeperInterval * CommonModesTimer.safetyTolerance
+        ) { [weak self] _ in
             self?.keeperLook()
         })
     }
 
     /// One look of the keeper, every 5 s while the tap is started.
     func keeperLook() {
+        MainThreadLooks.noteNow()
         // 权限被撤销时, 主动停止 tap 并通知, 不等 restart 判断
         guard system.isTrusted() else {
             stop()

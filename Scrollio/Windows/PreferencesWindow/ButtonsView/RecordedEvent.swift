@@ -98,9 +98,33 @@ struct RecordedEvent: Codable, Equatable {
     /// execution and `==` ignore it. Stored under "mousePart" only when set, so a trigger
     /// without it is written as before; a value this version does not know reads as nil.
     let mousePart: PlacedMousePart?
+    /// How the button is pressed for the binding (`ButtonPressKind`), nil for a Click: part
+    /// of the trigger, as the modifier keys are ("Back button · Double Click" is another
+    /// trigger than "Back button"). Stored under "pressKind" only when it is not a Click,
+    /// and then under a "type" of its own (`StoredType`), so a Click is written as before; a
+    /// value this version does not know fails the binding (it is kept as stored and never
+    /// run).
+    private let storedPressKind: ButtonPressKind?
 
     enum CodingKeys: String, CodingKey {
         case type, code, modifiers, deviceFilter, mousePart
+        case storedPressKind = "pressKind"
+    }
+
+    /// The names "type" is stored under: persisted, never rename one. A Click has the names
+    /// of `EventType`, as every version wrote it. A Double Click or a Hold has a name of its
+    /// own, with "pressKind" beside it. Version 1.1.4 and earlier know Click alone and do not
+    /// look at "pressKind": under "mouse" such a binding ran there at a single click, and
+    /// became a Click for good at their next save. A type they do not know makes it a binding
+    /// they cannot read: kept as stored, never run.
+    private enum StoredType: String {
+        case keyboard, mouse
+        case keyboardPress, mousePress
+    }
+
+    /// Click, Double Click or Hold. Only a mouse button has another kind than Click.
+    var pressKind: ButtonPressKind {
+        return storedPressKind ?? .click
     }
 
     // MARK: - 计算属性
@@ -137,6 +161,7 @@ struct RecordedEvent: Codable, Equatable {
         }
         self.deviceFilter = nil
         self.mousePart = nil
+        self.storedPressKind = nil
     }
 
     /// 从 InputEvent 构造
@@ -146,15 +171,20 @@ struct RecordedEvent: Codable, Equatable {
         self.modifiers = UInt(event.modifiers.rawValue)
         self.deviceFilter = deviceFilter
         self.mousePart = nil
+        self.storedPressKind = nil
     }
 
     /// 便捷构造 - 直接指定事件字段
-    init(type: EventType, code: UInt16, modifiers: UInt, deviceFilter: DeviceFilter?, mousePart: PlacedMousePart? = nil) {
+    init(
+        type: EventType, code: UInt16, modifiers: UInt, deviceFilter: DeviceFilter?, mousePart: PlacedMousePart? = nil,
+        pressKind: ButtonPressKind = .click
+    ) {
         self.type = type
         self.code = code
         self.modifiers = modifiers
         self.deviceFilter = deviceFilter
         self.mousePart = mousePart
+        self.storedPressKind = pressKind == .click ? nil : pressKind
     }
 
     /// 兼容旧调用点: displayComponents 已改为动态计算, 这里不再存储传入值.
@@ -164,25 +194,77 @@ struct RecordedEvent: Codable, Equatable {
         self.modifiers = modifiers
         self.deviceFilter = deviceFilter
         self.mousePart = nil
+        self.storedPressKind = nil
     }
 
     /// The fields as the synthesized decoder read them, and `mousePart` only when it is a
     /// value this version knows (anything else, a wrong type included, reads as nil and
-    /// does not fail the binding). Encoding stays synthesized: `mousePart` is left out
-    /// while nil.
+    /// does not fail the binding). `type` and `pressKind` are read strictly: a value this
+    /// version does not know, or a type that says there is a kind without one, fails the
+    /// trigger (and so its binding, which is then kept as stored and never matched);
+    /// "click" reads as no kind. A kind beside "mouse" is read too: the builds between 1.1.4
+    /// and the version after it wrote it so.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        self.type = try c.decode(EventType.self, forKey: .type)
+        guard let storedType = StoredType(rawValue: try c.decode(String.self, forKey: .type)) else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .type, in: c, debugDescription: "A type of trigger this version does not know"
+            )
+        }
+        let saysItHasAKind = storedType == .keyboardPress || storedType == .mousePress
+        self.type = storedType == .keyboard || storedType == .keyboardPress ? .keyboard : .mouse
         self.code = try c.decode(UInt16.self, forKey: .code)
         self.modifiers = try c.decode(UInt.self, forKey: .modifiers)
         self.deviceFilter = try c.decodeIfPresent(DeviceFilter.self, forKey: .deviceFilter)
         let stored = (try? c.decodeIfPresent(String.self, forKey: .mousePart)) ?? nil
         self.mousePart = stored.flatMap(PlacedMousePart.init(rawValue:))
+        if let kind = try c.decodeIfPresent(String.self, forKey: .storedPressKind) {
+            guard let known = ButtonPressKind(rawValue: kind) else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .storedPressKind, in: c, debugDescription: "A kind of press this version does not know"
+                )
+            }
+            self.storedPressKind = known == .click ? nil : known
+        } else {
+            guard !saysItHasAKind else {
+                throw DecodingError.dataCorruptedError(
+                    forKey: .storedPressKind, in: c, debugDescription: "The kind of press is missing"
+                )
+            }
+            self.storedPressKind = nil
+        }
+    }
+
+    /// The fields under their names, `deviceFilter`, `mousePart` and `pressKind` only when
+    /// set: a Click as the synthesized encoder of the versions before wrote it, a Double
+    /// Click or a Hold under a type of its own (`StoredType`).
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        let storedType: StoredType
+        switch type {
+        case .keyboard: storedType = storedPressKind == nil ? .keyboard : .keyboardPress
+        case .mouse: storedType = storedPressKind == nil ? .mouse : .mousePress
+        }
+        try c.encode(storedType.rawValue, forKey: .type)
+        try c.encode(code, forKey: .code)
+        try c.encode(modifiers, forKey: .modifiers)
+        try c.encodeIfPresent(deviceFilter, forKey: .deviceFilter)
+        try c.encodeIfPresent(mousePart, forKey: .mousePart)
+        try c.encodeIfPresent(storedPressKind, forKey: .storedPressKind)
     }
 
     /// The same trigger, said to be `part` of the mouse (nil: not said).
     func placed(at part: PlacedMousePart?) -> RecordedEvent {
-        return RecordedEvent(type: type, code: code, modifiers: modifiers, deviceFilter: deviceFilter, mousePart: part)
+        return RecordedEvent(
+            type: type, code: code, modifiers: modifiers, deviceFilter: deviceFilter, mousePart: part, pressKind: pressKind
+        )
+    }
+
+    /// The same trigger pressed as `kind` (Click: as every trigger was before).
+    func pressed(as kind: ButtonPressKind) -> RecordedEvent {
+        return RecordedEvent(
+            type: type, code: code, modifiers: modifiers, deviceFilter: deviceFilter, mousePart: mousePart, pressKind: kind
+        )
     }
 
     func standardMouseAliasTriggerIfAvailable() -> RecordedEvent? {
@@ -237,11 +319,13 @@ struct RecordedEvent: Codable, Equatable {
         return expectedModifiers.nonzeroBitCount
     }
 
-    /// Equatable: the same trigger, wherever it is said to be (`mousePart` is display only).
+    /// Equatable: the same trigger, wherever it is said to be (`mousePart` is display only),
+    /// pressed the same way.
     static func == (lhs: RecordedEvent, rhs: RecordedEvent) -> Bool {
         return lhs.type == rhs.type &&
                lhs.code == rhs.code &&
-               lhs.modifiers == rhs.modifiers
+               lhs.modifiers == rhs.modifiers &&
+               lhs.pressKind == rhs.pressKind
     }
 }
 

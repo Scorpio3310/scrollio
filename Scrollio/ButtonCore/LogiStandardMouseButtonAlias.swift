@@ -43,7 +43,8 @@ enum LogiStandardMouseButtonAlias {
             type: .mouse,
             code: nativeCode,
             modifiers: event.modifiers,
-            deviceFilter: nil
+            deviceFilter: nil,
+            pressKind: event.pressKind
         )
     }
 

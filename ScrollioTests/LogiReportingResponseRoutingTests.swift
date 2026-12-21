@@ -90,22 +90,27 @@ final class LogiReportingResponseRoutingTests: XCTestCase {
         )
     }
 
-    func testBLEControlInfoTimeoutRetriesBeforeSkipping() {
-        XCTAssertTrue(LogiDeviceSession.shouldRetryControlInfoTimeoutForTests(
-            connectionMode: .bleDirect,
-            retryCount: 0
-        ))
-        XCTAssertFalse(LogiDeviceSession.shouldRetryControlInfoTimeoutForTests(
-            connectionMode: .bleDirect,
-            retryCount: 1
-        ))
+    /// GetControlInfo without an answer is sent once more, then the control is skipped. Over
+    /// Bluetooth only, before: on a receiver one lost answer cost a button until the mouse
+    /// connected again, and a lost left or right click cost all of them (the slot was taken
+    /// for a keyboard).
+    func testALostControlInfoIsAskedOnceMoreBeforeItIsSkipped() {
+        var retries = LogiRequestRetries()
+        XCTAssertTrue(retries.askAgainAfterNoAnswer())
+        XCTAssertFalse(retries.askAgainAfterNoAnswer())
+        XCTAssertEqual(retries.afterNoAnswer, 1)
     }
 
-    func testReceiverControlInfoTimeoutDoesNotRetry() {
-        XCTAssertFalse(LogiDeviceSession.shouldRetryControlInfoTimeoutForTests(
-            connectionMode: .receiver,
-            retryCount: 0
-        ))
+    /// "Busy" is asked again more often, as the slot pings are, and does not use up the one
+    /// retry a lost answer has.
+    func testAControlInfoRefusedAsBusyIsAskedAgainAFewTimes() {
+        var retries = LogiRequestRetries()
+        for _ in 1..<LogiDeviceSession.slotPingAttemptLimit {
+            XCTAssertTrue(retries.askAgainAfterBusy())
+        }
+        XCTAssertFalse(retries.askAgainAfterBusy())
+        XCTAssertEqual(LogiRequestRetries.busyDelay, LogiDeviceSession.slotPingRetryDelay)
+        XCTAssertTrue(retries.askAgainAfterNoAnswer())
     }
 
     func testIRootPingResponseIsNotADivertedButtonEvent() {

@@ -42,6 +42,9 @@ struct ShortcutRingFace {
         var glyphIsIcon = false
         /// Nothing is here, or nothing this version runs: a faint dot.
         var isEmpty: Bool
+        /// How the app or file was on disk when its name and icon were looked up; nil when
+        /// nothing was.
+        var file: ShortcutRingFileStamp?
 
         static let empty = Place(title: "", symbolName: "", isEmpty: true)
     }
@@ -110,13 +113,19 @@ struct ShortcutRingFace {
             }
             return shown
         case .open(let target):
+            // An address or a shortcut: its symbol and its name, nothing on disk.
+            if !target.kind.isFile {
+                return Place(title: target.plainName, symbolName: target.symbolName ?? "link", isEmpty: false)
+            }
             guard looksOnDisk else {
                 return Place(title: Self.plainName(of: target), symbolName: "arrow.up.forward.app", isEmpty: false)
             }
+            // (Taken first: a change during the look is found the next time.)
+            let file = ShortcutRingFileStamp(target)
             let shown = resolver.resolve(state: CellActionState(binding: place.asBinding()))
             return Place(
                 title: shown.title, symbolName: shown.symbolName ?? "arrow.up.forward.app",
-                image: shown.image.map { Self.drawnIcon($0) }, isEmpty: false
+                image: shown.image.map { Self.drawnIcon($0) }, isEmpty: false, file: file
             )
         }
     }
@@ -129,13 +138,21 @@ struct ShortcutRingFace {
     struct InSteps {
         let ring: ShortcutRingSettings
         private var face: ShortcutRingFace
-        /// The places that open something and are not looked up yet, in order.
+        /// The places that open an app or a file and are not looked up yet, in order.
         private var waiting: [Int]
 
         init(_ ring: ShortcutRingSettings) {
             self.ring = ring
             face = ShortcutRingFace(ring, looksOnDisk: false)
-            waiting = face.places.indices.filter { ring[$0].openTarget != nil }
+            waiting = face.places.indices.filter { ring[$0].openTarget?.kind.isFile == true }
+        }
+
+        /// Begun from a whole face of `ring`: only `places`, whose apps or files changed
+        /// since, are looked up again.
+        init(_ ring: ShortcutRingSettings, renewing places: [Int], of face: ShortcutRingFace) {
+            self.ring = ring
+            self.face = face
+            waiting = places
         }
 
         /// The whole face, once the last place is in; nil before.
@@ -190,11 +207,10 @@ struct ShortcutRingFace {
     }
 
     /// What a place that opens something is called without a look on disk: the file's
-    /// name as its path has it, an app's without ".app".
+    /// name as its path has it, an app's without ".app"; an address as a row shows it, a
+    /// shortcut by its name (`OpenTargetPayload.plainName`).
     static func plainName(of target: OpenTargetPayload) -> String {
-        let file = (target.path as NSString).lastPathComponent
-        let name = target.kind == .application ? (file as NSString).deletingPathExtension : file
-        return name.isEmpty ? target.path : name
+        return target.plainName
     }
 
     /// A key combination as it stands in a place: "⇧⌘K" on one line; the modifiers above
@@ -208,6 +224,78 @@ struct ShortcutRingFace {
     }
 }
 
+/// How an app or a file that a ring shows was on disk when its name and icon were looked
+/// up. `isOutdated` looks again and says whether they can be others by now: the app was
+/// updated, moved or deleted, the file is gone or back. A few looks at the file system and
+/// nothing more, safe on any thread; on a network volume that went away they can take long,
+/// so the ring asks away from the main thread (`ShortcutRingController.renewLater`).
+struct ShortcutRingFileStamp: Equatable {
+
+    /// What is at a path: which file, and when it last changed.
+    private struct State: Equatable {
+        var file: UInt64 = 0
+        var seconds = 0
+        var nanoseconds = 0
+    }
+
+    private let paths: [String]
+    /// False for a document or a script: what is written into it changes neither its name
+    /// nor its icon, so only whether it is there counts.
+    private let isApp: Bool
+    /// Neither at its path nor known to macOS by its identifier: it may be by now, which
+    /// no path tells, so it is looked up again each time.
+    private let isMissing: Bool
+    /// One per path; nil: nothing is there.
+    private let states: [State?]
+
+    private init(paths: [String], isApp: Bool, isMissing: Bool = false) {
+        self.paths = paths
+        self.isApp = isApp
+        self.isMissing = isMissing
+        states = paths.map { Self.state(ofPath: $0, isApp: isApp) }
+    }
+
+    /// The app at `path`: its bundle (an update puts another in its place) and its
+    /// Info.plist (one that is updated in place gets a new one).
+    init(appAt path: String) {
+        self.init(paths: Self.watched([path]), isApp: true)
+    }
+
+    /// What `target` opens. An app that is not at its stored path is shown from where macOS
+    /// knows it (`ShortcutExecutor.applicationURL`): both places count.
+    init(_ target: OpenTargetPayload) {
+        guard target.kind == .application else {
+            self.init(paths: [target.path], isApp: false)
+            return
+        }
+        let shown = ShortcutExecutor.applicationURL(
+            for: target,
+            fileExists: { FileManager.default.fileExists(atPath: $0) },
+            urlForBundleIdentifier: { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) }
+        )?.path
+        self.init(
+            paths: Self.watched([target.path] + [shown].compactMap { $0 }.filter { $0 != target.path }),
+            isApp: true, isMissing: shown == nil && target.bundleID != nil
+        )
+    }
+
+    private static func watched(_ apps: [String]) -> [String] {
+        return apps.flatMap { [$0, $0 + "/Contents/Info.plist"] }
+    }
+
+    private static func state(ofPath path: String, isApp: Bool) -> State? {
+        var found = stat()
+        guard stat(path, &found) == 0 else { return nil }
+        guard isApp else { return State() }
+        return State(file: UInt64(found.st_ino), seconds: found.st_mtimespec.tv_sec, nanoseconds: found.st_mtimespec.tv_nsec)
+    }
+
+    /// The name or the icon can be another one now. Looks at the file system.
+    var isOutdated: Bool {
+        return isMissing || states != paths.map { Self.state(ofPath: $0, isApp: isApp) }
+    }
+}
+
 /// What an app's own ring shows of the app: its icon in the middle while nothing is lit,
 /// and its name for VoiceOver. Made with a look on disk at a quiet moment
 /// (`ShortcutRingController.prepareAppMarks`), never at a press, and not part of a face:
@@ -217,14 +305,17 @@ struct ShortcutRingAppMark {
     var icon: NSImage
     /// The app's name, as the Apps list shows it.
     var name: String
+    /// How the app was on disk when these were looked up; nil when they were not.
+    var file: ShortcutRingFileStamp?
 
     /// The mark of the app stored at `path` (an app's bundle, or its program), with its
     /// look on disk: the icon by `NSWorkspace.icon(forFile:)`, drawn now.
     static func make(forPath path: String) -> ShortcutRingAppMark {
+        let file = ShortcutRingFileStamp(appAt: path)
         let icon = Utils.getApplicationIcon(fromPath: path)
         return ShortcutRingAppMark(
             icon: ShortcutRingFace.drawnIcon(icon, side: ShortcutRingArtwork.appIconSide),
-            name: Utils.getApplicationName(fromPath: path)
+            name: Utils.getApplicationName(fromPath: path), file: file
         )
     }
 

@@ -8,6 +8,65 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**More from every button:** a click, a double click and a hold of one button can each
+do something else; scroll with the mouse itself, slow the pointer down, play music, move
+windows, open a web page or run a shortcut.
+
+### New
+
+- **Click, Double Click and Hold.** Any mouse button but the left and right can do one
+  thing on a click, another on a double click and a third while you hold it. Choose at
+  the end of its row's menu, in Buttons and for one app under Apps. With a double click
+  set, a single click waits for the double-click time of macOS.
+- **Drag to Scroll.** Hold a button or key and move the mouse: the page follows your
+  hand, up and down and sideways. Let go during a quick move and it glides on.
+- **Auto Scroll.** Press a button or key, then move the pointer away from the mark it
+  leaves: the farther you go, the faster the page scrolls. A click or Esc stops it.
+- **Precise Pointer.** Hold a button or key and the pointer slows down, for small
+  targets. Set its speed under Mouse.
+- **Open Web Address… and Run Shortcut.** A button, a key or a place of the Shortcut
+  Ring can open a web page or another app's address (mailto:, obsidian://), or run one
+  of your shortcuts from the Shortcuts app.
+- **Media and brightness:** Play/Pause, Next and Previous Track, Volume Up, Volume Down,
+  Mute, Brightness Up and Brightness Down.
+- **Move & Resize** a window: Left, Right, Top or Bottom Half, Fill Screen, Center
+  Window and Return to Previous Size, on macOS 15 and later. Also Enter or Exit Full
+  Screen, Notification Center and Control Center.
+- **Reverse sideways scrolling too:** a switch of its own under Scrolling, for a wheel
+  that tilts, the thumb wheel and Scroll sideways.
+- **Mice:** under Mouse, leave a mouse to macOS. Scrollio then leaves its scrolling and
+  its buttons alone, and Logi Options+ can have it.
+- **Another Logitech app running** (Logi Options+, G HUB) is named under Mouse and
+  Buttons: it takes over the same buttons and settings.
+- **An update that waits** for Scrollio to quit is named in the menu and in General, and
+  you can restart into it there.
+
+### Fixed
+
+- **The page glides on when you touch the other wheel.** A tick of the thumb wheel, or a
+  tilt, used to cut off the scroll that was still running (with Trackpad-style scrolling
+  on, it still does).
+- **Scroll sideways** works right after a sideways scroll; the page went up and down.
+- **An app's own keys under "While you hold a key"** work from the first turn of the
+  wheel in that app, and letting go of another key no longer ends them.
+- **A Logitech mouse on a receiver keeps its extra buttons** when the receiver was busy
+  while the mouse connected.
+- **Two Logitech mice:** on one receiver, the second takes over settings, battery and
+  haptics when the first is switched off. A Logitech action run by a gesture goes to the
+  mouse whose button you pressed last.
+- **Recorded keys on a button** no longer leave ⌘, ⌥, ⌃ or ⇧ pressed when you let go. With
+  two buttons that each hold one of them, letting go of one keeps the other.
+- **An app, file or script that is stuck opening** no longer holds up the others.
+- **A click on a notice** no longer keeps all later ones at that spot. A double-click puts
+  them back to their usual place. With Reduce Motion on they do not slide.
+- **The Shortcut Ring** shows an app's new icon and name after the app was updated or
+  moved.
+- **A damaged settings file** can no longer freeze Scrollio with an impossibly long path,
+  and one unreadable gesture setting no longer resets the others.
+- **Pause For** that runs out while your Mac goes to sleep waits for it to wake up.
+
 ## 1.1.4
 
 **Ready for macOS 27.3:** Scrollio names its permission the way macOS 27.3 does and no

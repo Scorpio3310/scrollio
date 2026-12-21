@@ -31,7 +31,8 @@ glance, with the features, help and what is new.
 
 - ✅ **Smooth scrolling** – each click of the wheel glides out like a trackpad, in five feels from Direct to Float.
 - ✅ **Per-app settings** – an app follows your settings or has its own: scrolling (or left to macOS), buttons, the thumb wheel, gestures and a Shortcut Ring, with suggested shortcuts for 100 apps.
-- ✅ **Buttons and keys** – give a mouse button, or a key with modifiers, a shortcut (with a name and an icon if you like), a system action or an app to open.
+- ✅ **Buttons and keys** – give a mouse button (a click, a double click or a hold), or a key with modifiers, a shortcut (with a name and an icon if you like), a system action, an app or a web address to open, or one of your shortcuts from the Shortcuts app to run.
+- ✅ **Scroll and point with the mouse** – hold a button and the page follows your hand (Drag to Scroll), press it and move away to scroll on its own (Auto Scroll), or hold it to slow the pointer down (Precise Pointer).
 - ✅ **Mouse gestures** – hold a button and move the mouse to switch desktops, open Mission Control and more.
 - ✅ **Shortcut Ring** – a button or a key opens a ring of eight shortcuts around the pointer: hold and move, or press and click. Click a place in the ring's drawing to set it, or swap two.
 - ✅ **Thumb wheel actions** – the sideways wheel can scroll, zoom, switch tabs or desktops, go back and forward, or set the volume, each action with its own speed and direction; Switch Desktops can follow the wheel like a trackpad swipe.

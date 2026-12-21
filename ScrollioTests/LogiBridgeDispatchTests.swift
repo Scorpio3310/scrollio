@@ -33,6 +33,52 @@ final class LogiBridgeDispatchTests: XCTestCase {
         XCTAssertEqual(remainingRelease.released, [0x0056])
     }
 
+    // MARK: - Which mouse a Logitech action runs on
+
+    private let firstMouse = NSObject()
+    private let secondMouse = NSObject()
+
+    private func candidate(
+        _ mouse: NSObject, order: String, isReady: Bool = true, isBluetooth: Bool = true, slots: Set<UInt8>? = nil
+    ) -> LogiSessionManager.ActionCandidate {
+        return LogiSessionManager.ActionCandidate(
+            session: ObjectIdentifier(mouse), isReady: isReady, isBluetooth: isBluetooth, order: order,
+            hasMouse: { slots?.contains($0) ?? true }
+        )
+    }
+
+    /// The press of a Logitech button: that mouse and that slot, whatever else is connected
+    /// or was pressed since; nothing when it is gone, not another mouse.
+    func testAnActionOfAPressRunsOnThatMouseOrNowhere() throws {
+        let one = InputEventOrigin(session: ObjectIdentifier(firstMouse), slot: 0xFF)
+        let onReceiver = InputEventOrigin(session: ObjectIdentifier(secondMouse), slot: 2)
+        let candidates = [candidate(firstMouse, order: "A"), candidate(secondMouse, order: "B", isBluetooth: false, slots: [1, 2])]
+        let target = try XCTUnwrap(LogiSessionManager.actionTarget(pressed: onReceiver, last: one, candidates: candidates))
+        XCTAssertEqual(target.session, ObjectIdentifier(secondMouse))
+        XCTAssertEqual(target.slot, 2)
+        XCTAssertNil(LogiSessionManager.actionTarget(pressed: onReceiver, last: one, candidates: [candidates[0]]))
+        XCTAssertNil(LogiSessionManager.actionTarget(
+            pressed: onReceiver, last: one, candidates: [candidates[0], candidate(secondMouse, order: "B", slots: [1])]
+        ), "its slot is empty")
+    }
+
+    /// An action from a key, a gesture or the Shortcut Ring took the first session of a
+    /// dictionary: with two mice either of them, another one at every start.
+    func testAnActionFromElsewhereRunsOnTheMousePressedLastElseAlwaysOnTheSameOne() {
+        let one = candidate(firstMouse, order: "MX Anywhere 1"), two = candidate(secondMouse, order: "MX Master 2")
+        func target(last: InputEventOrigin?, _ candidates: [LogiSessionManager.ActionCandidate]) -> ObjectIdentifier? {
+            return LogiSessionManager.actionTarget(pressed: nil, last: last, candidates: candidates)?.session
+        }
+        let last = InputEventOrigin(session: ObjectIdentifier(secondMouse), slot: 0xFF)
+        XCTAssertEqual(target(last: last, [one, two]), ObjectIdentifier(secondMouse))
+        XCTAssertEqual(target(last: last, [one]), ObjectIdentifier(firstMouse), "that mouse is gone")
+        XCTAssertEqual(target(last: nil, [one, two]), ObjectIdentifier(firstMouse))
+        XCTAssertEqual(target(last: nil, [two, one]), ObjectIdentifier(firstMouse), "whatever the dictionary's order")
+        let unready = candidate(firstMouse, order: "MX Anywhere 1", isReady: false)
+        XCTAssertEqual(target(last: nil, [unready, two]), ObjectIdentifier(secondMouse), "one that is ready first")
+        XCTAssertNil(target(last: nil, []))
+    }
+
     func testFakeBridgeRecordsCalls() {
         let fake = FakeLogiExternalBridge()
         let event = InputEvent(

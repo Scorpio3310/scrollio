@@ -194,6 +194,9 @@ final class TestIsolationTests: XCTestCase {
             "Scrollio/Shortcut/ShortcutExecutor.swift",
             "Scrollio/Shortcut/SystemVolumeKeys.swift",
             "Scrollio/InputEvent/DockSwipeSynthesizer.swift",
+            // Drag to Scroll and Auto Scroll: PointerScrollEnvironment.system posts
+            // nothing under XCTest.
+            "Scrollio/PointerScroll/PointerScrollSystem.swift",
         ]),
         // The scroll frames. A test gives the scroll tap an observer
         // (ScrollCore.posterInputObserverForTests) or a poster of its own.
@@ -216,6 +219,12 @@ final class TestIsolationTests: XCTestCase {
         Effect(name: "listens to another app's accessibility notifications", pattern: #"AXObserverCreate\("#, allowed: [
             "Scrollio/InputEvent/DockViewWatch.swift",
         ]),
+        // The halves of Move & Resize press another app's menu item or move its window:
+        // WindowTiling.shared has no system under XCTest, and ShortcutExecutor.tileWindow
+        // does nothing.
+        Effect(name: "acts on another app through Accessibility", pattern: #"AXUIElementPerformAction\(|AXUIElementSetAttributeValue\("#, allowed: [
+            "Scrollio/Shortcut/WindowTiling.swift",
+        ]),
         // The pointer: MouseGesturePointerDriver.inert under XCTest.
         Effect(name: "moves or detaches the pointer", pattern: #"CGWarpMouseCursorPosition\(|CGAssociateMouseAndMouseCursorPosition\("#, allowed: [
             "Scrollio/InputEvent/MouseGesturePointerLock.swift",
@@ -224,6 +233,11 @@ final class TestIsolationTests: XCTestCase {
         Effect(name: "opens or writes a HID device", pattern: #"IOHIDManagerOpen\(|IOHIDDeviceOpen\(|IOHIDDeviceSetReport\("#, allowed: [
             "Scrollio/Logi/Core/LogiSessionManager.swift",
             "Scrollio/Logi/Core/LogiDeviceSession.swift",
+        ]),
+        // The IO registry's HID event services coming and going (Mouse › Mice): the shared
+        // MiceCenter has no source under XCTest, so nothing watches the registry.
+        Effect(name: "watches the IO registry", pattern: #"IOServiceAddMatchingNotification\("#, allowed: [
+            "Scrollio/Mice/HIDEventServiceRegistry.swift",
         ]),
         // Apps, files, scripts: ShortcutExecutor.opensTargets is off under XCTest; the
         // guide and the General pane open their links through closures the tests replace.
@@ -244,7 +258,13 @@ final class TestIsolationTests: XCTestCase {
         Effect(name: "opens the Emoji & Symbols viewer", pattern: #"orderFrontCharacterPalette\("#, allowed: [
             "Scrollio/Keys/ShortcutIconChooser.swift",
         ]),
-        Effect(name: "starts a process", pattern: #"posix_spawn\(|Process\(\)"#, allowed: ["Scrollio/Shortcut/ShortcutExecutor.swift"]),
+        // Scripts and shortcuts: ShortcutExecutor.opensTargets is off under XCTest. The
+        // list of "Run Shortcut" (`shortcuts list`): AppleShortcuts.toolLister starts
+        // nothing under XCTest.
+        Effect(name: "starts a process", pattern: #"posix_spawn\(|Process\(\)"#, allowed: [
+            "Scrollio/Shortcut/ShortcutExecutor.swift",
+            "Scrollio/Shortcut/AppleShortcuts.swift",
+        ]),
         // The login item: InertLoginItemService under XCTest.
         Effect(name: "registers a login item", pattern: #"SMAppService\.mainApp\.(register|unregister)\("#, allowed: ["Scrollio/Utils/LoginItem.swift"]),
         // The permission prompt: the guide asks through a closure the tests replace.

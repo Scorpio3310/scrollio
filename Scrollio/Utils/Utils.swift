@@ -227,7 +227,8 @@ public class Utils {
     class func extractRegexMatches(target: String = "", pattern: String) -> String {
         do {
             let regex = try NSRegularExpression(pattern: pattern, options: .caseInsensitive)
-            let range = NSRange(location: 0, length: target.count)
+            // UTF-16 units, not characters: see `removingRegexMatches`.
+            let range = NSRange(location: 0, length: target.utf16.count)
             let result = regex.firstMatch(in: target, options: [], range: range)
             if let validResult = result {
                 return NSString(string: target).substring(with: validResult.range) as String

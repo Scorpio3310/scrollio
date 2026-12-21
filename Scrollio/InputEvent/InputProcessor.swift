@@ -60,6 +60,24 @@ class InputProcessor: ModifierFlagsProviding {
         return !activeMouseGestures.isEmpty
     }
 
+    // MARK: - Drag to Scroll and Auto Scroll
+    //
+    // Both are held actions (`ResolvedAction.pointerScroll`): `hold` hands their press and
+    // release to `PointerScrollController`. What they need from here: the hand's movement
+    // (`handlePointerMovement`), the presses that end Auto Scroll or a glide
+    // (`pressDuringPointerScroll`) and Esc. Everyone else pays a comparison with nil per
+    // button or key event, and a look at an empty set.
+
+    /// The presses that ended Auto Scroll: their releases, and a key's repeats, go nowhere.
+    /// A new press of the same button or key, and `clearActiveBindings`, forget the entry.
+    private var pointerScrollEndingPresses: Set<TriggerKey> = []
+    /// The button or key that turned Auto Scroll on: pressed again, it ends it.
+    private var autoScrollTrigger: TriggerKey?
+    /// The button or key whose press holds the drag of Drag to Scroll. There is one drag for
+    /// all that are bound to it: a second one pressed meanwhile takes it over, and the
+    /// release of the first must not end it (`endsItsAction`).
+    private var dragScrollTrigger: TriggerKey?
+
     // MARK: - Shortcut Ring
     //
     // The ring's trigger is a binding like Gesture Navigation's: `process` hands its press
@@ -92,11 +110,22 @@ class InputProcessor: ModifierFlagsProviding {
     /// reader gets its result. (Unchanged while nothing keeps the pointer still.)
     func handlePointerMovement(deltaX: CGFloat, deltaY: CGFloat, location: CGPoint) {
         let ringIsHeld = hasHeldShortcutRing
-        guard pointerTrackedGestureCount > 0 || ringIsHeld else { return }
+        let pointerScroll = PointerScrollController.existing
+        let scrollsWithPointer = pointerScroll?.readsPointer ?? false
+        let pressReadsIt = hasPendingPressThatReadsMovement
+        guard pointerTrackedGestureCount > 0 || ringIsHeld || scrollsWithPointer || pressReadsIt else { return }
         let delta = MouseGesturePointerLock.shared.physicalDelta(CGPoint(x: deltaX, y: deltaY), at: location)
+        if pressReadsIt {
+            movePendingPresses(by: delta)
+        }
         handleMouseGestureMovement(deltaX: delta.x, deltaY: delta.y)
         if ringIsHeld {
             handleShortcutRingMovement(deltaX: delta.x, deltaY: delta.y, location: location)
+        }
+        if scrollsWithPointer, pointerScroll?.pointerMoved(by: delta, to: location) == true {
+            // The Drag to Scroll hold is a drag now, not a click: its button's click is not
+            // sent at the release (once per hold).
+            markScrollActionSessionsUsedForScroll()
         }
     }
 
@@ -157,8 +186,8 @@ class InputProcessor: ModifierFlagsProviding {
         return false
     }
 
-    /// The press of a button or key bound to the Shortcut Ring.
-    private func pressShortcutRingTrigger(_ event: InputEvent, key: TriggerKey) {
+    /// The press of a button or key bound to the Shortcut Ring. `isLate`: as in `run`.
+    private func pressShortcutRingTrigger(_ event: InputEvent, key: TriggerKey, isLate: Bool) {
         heldRingTriggers.insert(key)
         if let held = ringTrigger, held != key, ShortcutRingController.existing?.isHeld == true {
             // A second trigger while the first really holds a ring: its press, its repeats
@@ -170,7 +199,7 @@ class InputProcessor: ModifierFlagsProviding {
         // A view of the Dock that is opening with the hand goes back before the ring comes:
         // the ring's places may ask the Dock for a view themselves.
         takeBackSwipe(onlyTowardsAView: true, because: .ringOpened)
-        ShortcutRingController.shared.triggerPressed(by: event)
+        ShortcutRingController.shared.triggerPressed(by: event, isLate: isLate)
     }
 
     /// Held gesture buttons that read pointer movement, the only ones that need the motion
@@ -329,6 +358,10 @@ class InputProcessor: ModifierFlagsProviding {
         // is the ring's until it is up.
         if ShortcutRingController.existing?.needsKeys == true { return true }
         if heldRingTriggers.contains(where: { $0.type == .keyboard }) { return true }
+        // Esc ends Auto Scroll, whatever turned it on; and the key that ended it is
+        // Auto Scroll's until it is up.
+        if PointerScrollController.existing?.needsKeys == true { return true }
+        if pointerScrollEndingPresses.contains(where: { $0.type == .keyboard }) { return true }
         return ButtonUtils.shared.hasKeyboardTriggers
     }
 
@@ -442,11 +475,13 @@ class InputProcessor: ModifierFlagsProviding {
         guard !lost.isEmpty else { return }
         for key in lost {
             guard let session = activeBindings.removeValue(forKey: key) else { continue }
-            ShortcutExecutor.shared.execute(
-                action: session.action,
-                phase: .up,
-                mouseSessionID: session.mouseSessionID
-            )
+            if endsItsAction(session.action, releasedBy: key) {
+                ShortcutExecutor.shared.execute(
+                    action: session.action,
+                    phase: .up,
+                    mouseSessionID: session.mouseSessionID
+                )
+            }
             // A button-up that arrives after all belongs to the swallowed press.
             if key.type == .mouse {
                 swallowedTriggerPresses.insert(key)
@@ -460,6 +495,15 @@ class InputProcessor: ModifierFlagsProviding {
     /// 清空所有活跃绑定和虚拟修饰键状态 (ButtonCore disable 时调用, 防止状态残留)
     func clearActiveBindings() {
         assertMainThread()
+        // A press that waits to be a click, a double click or a hold runs nothing, and its
+        // timer goes.
+        cancelPendingPresses()
+        // Drag to Scroll and Auto Scroll end at once, without a glide, and let the pointer
+        // and their taps go; their bindings' releases below then find nothing to end.
+        PointerScrollController.existing?.stop()
+        pointerScrollEndingPresses.removeAll()
+        autoScrollTrigger = nil
+        dragScrollTrigger = nil
         for session in activeBindings.values where session.action.executionMode == .stateful {
             ShortcutExecutor.shared.execute(
                 action: session.action,
@@ -490,6 +534,8 @@ class InputProcessor: ModifierFlagsProviding {
         activeMouseGestures.removeAll()
         pointerTrackedGestureCount = 0
         MouseGesturePointerLock.shared.unlock()
+        // Released with its binding above; a hold that has none any more ends here too.
+        PrecisePointer.shared.releaseAll()
         activeModifierFlags = 0
         MouseInteractionSessionController.shared.clearAllSessions()
         MouseInteractionSessionController.shared.refreshMotionTapState()
@@ -534,41 +580,23 @@ class InputProcessor: ModifierFlagsProviding {
     /// - Returns: .consumed 表示事件已处理, .passthrough 表示未匹配
     func process(_ event: InputEvent, scope: ButtonBindingScope? = nil) -> InputResult {
         assertMainThread()
+        // A press of a button with a Double Click or Hold binding that still waits: what the
+        // time says first, then what this event says (`ButtonPressKinds.swift`).
+        if !pendingPresses.isEmpty, let result = processWithPendingPresses(event) {
+            return result
+        }
         if event.phase == .up {
             if event.type == .keyboard {
                 keyPressScopes.removeValue(forKey: TriggerKey(type: event.type, code: event.code))
             }
-            // Up 事件: 按 (type, code) 查表, 忽略 modifiers (用户可能已松开修饰键)
-            if releaseForShortcutRing(event) {
-                return .consumed
-            }
-            if releaseBindingPressedAfterAnAbandonedGesture(for: event) {
-                return .consumed
-            }
-            if releaseActiveMouseGesture(for: event) {
-                return .consumed
-            }
-            if releaseActiveBinding(for: event) {
-                return .consumed
-            }
-            if swallowedTriggerPresses.remove(TriggerKey(type: event.type, code: event.code)) != nil {
-                return .consumed
-            }
-            return .passthrough
+            return releasePress(event) ? .consumed : .passthrough
         }
 
         // Down 事件: 完整匹配 (type + code + modifiers + deviceFilter)
         let key = TriggerKey(type: event.type, code: event.code)
-        if pressForOpenShortcutRing(event, key: key) {
+        if pressBeforeItsBinding(event, key: key) {
             return .consumed
         }
-        // A gesture hold of this button that the watchdog abandoned lost its up. A new press
-        // ends it, whatever the press binds, so it cannot swallow this press's up.
-        if let stale = activeMouseGestures[key], stale.isAbandoned {
-            activeMouseGestures.removeValue(forKey: key)
-        }
-        // A trigger press of this button whose up never came: this press is a new one.
-        swallowedTriggerPresses.remove(key)
         // A held key repeats its keyDown. The press it repeats holds its action already: the
         // repeat is swallowed, not run as a new press (that released and pressed the action
         // again: repeated clicks instead of a drag, a flickering modifier). A plain key output
@@ -589,21 +617,108 @@ class InputProcessor: ModifierFlagsProviding {
         if event.type == .keyboard, !event.isAutoRepeat {
             keyPressScopes[key] = pressScope
         }
-        guard let binding = ButtonUtils.shared.getBestMatchingBinding(for: event, scope: pressScope) else {
-            // A Logitech button Scrollio keeps for another binding: the press no binding
-            // takes goes on as the button it is.
-            guard let action = Self.standardButton(forCaughtPressWithoutBinding: event) else {
-                return .passthrough
-            }
-            if let ring = ShortcutRingController.existing, ring.isOpen {
-                ring.cancel()
-            }
-            return hold(action, for: key, event: event)
+        // A button with a Double Click or Hold binding: the press waits until it is known
+        // what it is. Every other press goes on at once, by its Click bindings.
+        if event.type == .mouse, let kinds = pressKindBindings(for: event, scope: pressScope) {
+            beginPendingPress(event, scope: pressScope, kinds: kinds)
+            return .consumed
         }
+        guard let binding = ButtonUtils.shared.getBestMatchingBinding(for: event, scope: pressScope) else {
+            return pressWithoutBinding(event, key: key)
+        }
+        return run(binding, for: key, event: event, scope: pressScope)
+    }
+
+    /// What every press does before a binding is looked at: it may be the open ring's or
+    /// Auto Scroll's, and it makes an end of what an earlier press of the same button left.
+    /// - Returns: whether the press is taken.
+    private func pressBeforeItsBinding(_ event: InputEvent, key: TriggerKey) -> Bool {
+        if pressForOpenShortcutRing(event, key: key) {
+            return true
+        }
+        // A gesture hold of this button that the watchdog abandoned lost its up. A new press
+        // ends it, whatever the press binds, so it cannot swallow this press's up.
+        if let stale = activeMouseGestures[key], stale.isAbandoned {
+            activeMouseGestures.removeValue(forKey: key)
+        }
+        // A trigger press of this button whose up never came: this press is a new one.
+        swallowedTriggerPresses.remove(key)
+        return pressDuringPointerScroll(event, key: key)
+    }
+
+    /// The same for a press whose Logitech action the mouse's own session runs
+    /// (`LogiIntegrationBridge`), so that it never comes to `process`: another button's
+    /// waiting click runs first, Auto Scroll ends, a drag lets go, an open ring closes. (Its
+    /// release comes to `process` as any other.)
+    /// - Returns: whether the press is taken (it ended Auto Scroll): its action does not run.
+    func takesPressBeforeLogitechAction(_ event: InputEvent) -> Bool {
+        assertMainThread()
+        if !pendingPresses.isEmpty, let result = processWithPendingPresses(event) {
+            return result == .consumed
+        }
+        if pressBeforeItsBinding(event, key: TriggerKey(type: event.type, code: event.code)) {
+            return true
+        }
+        if let ring = ShortcutRingController.existing, ring.isOpen {
+            ring.cancel()
+        }
+        return false
+    }
+
+    /// The release of a button or key: it ends what its press started. Up 事件: 按 (type,
+    /// code) 查表, 忽略 modifiers (用户可能已松开修饰键).
+    /// - Returns: whether the release was Scrollio's (it goes nowhere).
+    private func releasePress(_ event: InputEvent) -> Bool {
+        if !pointerScrollEndingPresses.isEmpty,
+           pointerScrollEndingPresses.remove(TriggerKey(type: event.type, code: event.code)) != nil {
+            if event.type == .keyboard {
+                ButtonCore.shared.keyTap.refresh()
+            }
+            return true
+        }
+        if releaseForShortcutRing(event) {
+            return true
+        }
+        if releaseBindingPressedAfterAnAbandonedGesture(for: event) {
+            return true
+        }
+        if releaseActiveMouseGesture(for: event) {
+            return true
+        }
+        if releaseActiveBinding(for: event) {
+            return true
+        }
+        if swallowedTriggerPresses.remove(TriggerKey(type: event.type, code: event.code)) != nil {
+            return true
+        }
+        return false
+    }
+
+    /// A press no binding takes. A Logitech button Scrollio keeps for another binding: the
+    /// press goes on as the button it is.
+    private func pressWithoutBinding(_ event: InputEvent, key: TriggerKey) -> InputResult {
+        guard let action = Self.standardButton(forCaughtPressWithoutBinding: event) else {
+            return .passthrough
+        }
+        if let ring = ShortcutRingController.existing, ring.isOpen {
+            ring.cancel()
+        }
+        return hold(action, for: key, event: event)
+    }
+
+    /// The press of `binding`: the Shortcut Ring, Gesture Navigation, a trigger action (once)
+    /// or a held one (until the release). `replaysTap`: a scroll key or Drag to Scroll
+    /// released without a scroll sends the button's click (not for a Double Click or a
+    /// Hold: their button's click is its Click binding's). `isLate`: `event` is a press from
+    /// before, which waited until its kind was known: the pointer may have moved since.
+    private func run(
+        _ binding: ButtonBinding, for key: TriggerKey, event: InputEvent, scope pressScope: ButtonBindingScope,
+        replaysTap: Bool = true, isLate: Bool = false
+    ) -> InputResult {
         if binding.systemShortcutName == SystemShortcut.shortcutRing.identifier {
             // A key's repeat never opens or closes the ring: checked first.
             guard !event.isAutoRepeat else { return .consumed }
-            pressShortcutRingTrigger(event, key: key)
+            pressShortcutRingTrigger(event, key: key, isLate: isLate)
             return .consumed
         }
         // Any other binding that fires closes an open ring, which runs nothing.
@@ -628,20 +743,25 @@ class InputProcessor: ModifierFlagsProviding {
             // used to run it again and again; a key whose action posts that same key ran it
             // in a loop).
             guard !event.isAutoRepeat else { return .consumed }
-            ShortcutExecutor.shared.execute(action: action, phase: .down, inputModifiers: event.modifiers)
+            // (A Logitech action runs on the mouse that was pressed: its origin.)
+            ShortcutExecutor.shared.execute(
+                action: action, phase: .down, inputModifiers: event.modifiers, origin: event.origin
+            )
             if event.type == .mouse, case .cgEvent = event.source {
                 swallowedTriggerPresses.insert(key)
             }
             return .consumed
         }
-        return hold(action, for: key, event: event)
+        return hold(action, for: key, event: event, replaysTap: replaysTap)
     }
 
     /// The press of an action that is held until its button or key is up: down now, up at
     /// the release (`releaseActiveBinding`). An action the same button or key still holds
-    /// is let go first.
-    private func hold(_ action: ResolvedAction, for key: TriggerKey, event: InputEvent) -> InputResult {
-        if let existing = activeBindings.removeValue(forKey: key) {
+    /// is let go first. `replaysTap` as in `run`.
+    private func hold(
+        _ action: ResolvedAction, for key: TriggerKey, event: InputEvent, replaysTap: Bool = true
+    ) -> InputResult {
+        if let existing = activeBindings.removeValue(forKey: key), endsItsAction(existing.action, releasedBy: key) {
             ShortcutExecutor.shared.execute(
                 action: existing.action,
                 phase: .up,
@@ -651,15 +771,69 @@ class InputProcessor: ModifierFlagsProviding {
         }
 
         let executionResult = ShortcutExecutor.shared.execute(action: action, phase: .down, inputModifiers: event.modifiers)
+        if case .pointerScroll(kind: .auto) = action {
+            autoScrollTrigger = PointerScrollController.existing?.isAutoScrollOn == true ? key : nil
+        } else if case .pointerScroll(kind: .drag) = action {
+            dragScrollTrigger = key
+        }
         activeBindings[key] = ActiveBindingSession(
             action: action,
             mouseSessionID: executionResult.mouseSessionID,
-            scrollActionTapReplay: scrollActionTapReplay(for: action, event: event),
+            scrollActionTapReplay: replaysTap ? scrollActionTapReplay(for: action, event: event) : nil,
             physicalHold: Self.physicalHold(of: event)
         )
         suspectedLostReleases.remove(key)
         recomputeActiveModifierFlags()
         return .consumed
+    }
+
+    /// Whether the release of `key` is to end the action it holds: always, but for Drag to
+    /// Scroll, whose drag another button or key may have taken over since.
+    private func endsItsAction(_ action: ResolvedAction, releasedBy key: TriggerKey) -> Bool {
+        guard case .pointerScroll(kind: .drag) = action else { return true }
+        guard dragScrollTrigger == key else { return false }
+        dragScrollTrigger = nil
+        return true
+    }
+
+    /// A press while Auto Scroll is on or a Drag to Scroll is held or glides. Auto Scroll:
+    /// any mouse press ends it (that of its own button too), and so do Esc and its own key;
+    /// that press goes nowhere, nor does its release. A drag: a mouse press ends it and goes
+    /// on (held too: the way out when the release of its button was lost).
+    /// - Returns: whether the press is taken.
+    private func pressDuringPointerScroll(_ event: InputEvent, key: TriggerKey) -> Bool {
+        if !pointerScrollEndingPresses.isEmpty, pointerScrollEndingPresses.contains(key) {
+            if event.isAutoRepeat { return true }
+            // Its release never came: this press is a new one.
+            pointerScrollEndingPresses.remove(key)
+            if key.type == .keyboard {
+                ButtonCore.shared.keyTap.refresh()
+            }
+        }
+        guard let controller = PointerScrollController.existing, controller.isActive else { return false }
+        if controller.isAutoScrollOn, !event.isAutoRepeat {
+            let ending: AutoScrollSession.Ending?
+            if key == autoScrollTrigger {
+                ending = .sameTrigger
+            } else if event.type == .mouse {
+                ending = .click
+            } else if event.code == KeyCode.escape {
+                ending = .escape
+            } else {
+                ending = nil
+            }
+            if let ending {
+                // First: the keys tap stays while the key is Auto Scroll's.
+                pointerScrollEndingPresses.insert(key)
+                autoScrollTrigger = nil
+                controller.endAutoScroll(ending)
+                return true
+            }
+        }
+        if event.type == .mouse {
+            controller.otherButtonPressed()
+        }
+        return false
     }
 
     /// A plain key (not a modifier) as the action of a held keyboard trigger: each repeat of
@@ -717,6 +891,450 @@ class InputProcessor: ModifierFlagsProviding {
             return nil
         }
         return .mouseButton(kind: kind)
+    }
+
+    // MARK: - Click, Double Click and Hold
+    //
+    // A button with a Double Click or a Hold binding (`ButtonPressKinds.swift`): its press
+    // waits here until it is known what it is (`ButtonPressSequence`), and then runs as
+    // if it had just come: the Double Click binding at the second press, the Hold binding
+    // at the hold time, each held until its release; the Click binding (or the button's
+    // own click, sent again: the press was taken) held from the hold time when the button
+    // is still down, or as one press when it was let go. Every other button and key pays a
+    // look at an empty dictionary per event, and a press a look into a set.
+    //
+    // A Click that reads the hand (`clickReadsTheHand`: Gesture Navigation, Drag to Scroll
+    // …) reads it while the press waits: the pointer-movement tap runs, and the movement is
+    // added up in `travel`. What more than a click's movement means:
+    //
+    // - No Hold binding, or one that has no use for the movement: the press is its Click,
+    //   held, at once. A flick beside a Double Click or a Hold is a gesture or a drag; a
+    //   Hold wants a pointer that is nearly still.
+    // - A Hold binding that reads the hand too: the movement cannot tell the two apart, so
+    //   the time does, as for a pointer that rests. Let go before the hold time, the press
+    //   is its Click, at once: a press that moved is not the first of a double click.
+    //
+    // Either way the Click gets the movement so far (`handOver`), as if it had read the hand
+    // from the press on. A Click that has no use for the movement ("Copy", the Back button's
+    // own click) never looks at it: a press while the pointer moves is a click like any other.
+
+    /// A button of one mouse: two mice can have the same button, and a press of the second
+    /// mouse is not the second press of the first one's double click.
+    private struct PendingPressKey: Hashable {
+        let trigger: TriggerKey
+        /// Which mouse, for a press over HID++; nil for a press of the Mac's own.
+        let origin: InputEventOrigin?
+
+        init(_ event: InputEvent) {
+            trigger = TriggerKey(type: event.type, code: event.code)
+            origin = event.origin
+        }
+    }
+
+    /// A press whose kind is not known yet.
+    private struct PendingButtonPress {
+        var sequence: ButtonPressSequence
+        /// The first press as it came: where, with which modifier keys, of which mouse.
+        let down: InputEvent
+        /// Its release, while a second press may still come.
+        var release: InputEvent?
+        /// Whose bindings the press goes by, decided at its down, and its bindings then.
+        let scope: ButtonBindingScope
+        let doubleClick: ButtonBinding?
+        let hold: ButtonBinding?
+        /// The hand's movement since the press, measured as a gesture hold measures it; nil:
+        /// its Click has no use for it, and nobody looks.
+        var travel: MouseGestureRecognizer?
+        /// More than a click's movement makes the press its Click, held, before the hold time.
+        let movementDecides: Bool
+        /// It did: resolved on the main queue's next turn, or first thing at the next event.
+        var isDecidedByMovement = false
+        /// Fires at the sequence's deadline.
+        var timer: Timer?
+
+        /// The hand moved further than a click does.
+        var hasMoved: Bool {
+            guard let travel else { return false }
+            return !travel.shouldReplayClick
+        }
+
+        /// The first press is down and its Click reads the hand.
+        var readsMovement: Bool {
+            guard travel != nil, case .firstDown = sequence.phase else { return false }
+            return true
+        }
+
+        /// The movement of one motion event. In place, without an allocation.
+        /// - Returns: true once, when it decides the press (not after the hold time has come:
+        ///   the time decided, its timer is only late).
+        mutating func move(by delta: CGPoint, clock: () -> TimeInterval) -> Bool {
+            guard readsMovement else { return false }
+            _ = travel?.append(deltaX: delta.x, deltaY: delta.y)
+            guard movementDecides, !isDecidedByMovement, hasMoved,
+                  let deadline = sequence.deadline, clock() < deadline else { return false }
+            isDecidedByMovement = true
+            return true
+        }
+    }
+
+    /// The presses that wait, by button: rarely more than one.
+    private var pendingPresses: [PendingPressKey: PendingButtonPress] = [:]
+
+    /// A press waits whose Click reads the hand: the pointer-movement tap is needed.
+    var hasPendingPressThatReadsMovement: Bool {
+        return !pendingPresses.isEmpty && pendingPresses.values.contains { $0.readsMovement }
+    }
+
+    /// The clock of the presses that wait (monotonic seconds). Tests give their own.
+    private var pressClock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
+    /// The double-click time of System Settings, read at each press. Tests give their own.
+    private var pressDoubleClickInterval: () -> TimeInterval = { NSEvent.doubleClickInterval }
+    /// Sets the timer of a press that waits (the delay, what it does). Tests make timers
+    /// that only fire when they say so.
+    private var schedulePressTimer: (TimeInterval, @escaping () -> Void) -> Timer = { delay, fire in
+        CommonModesTimer.scheduled(withTimeInterval: delay, repeats: false) { _ in fire() }
+    }
+    /// One line per press that waited. Tests read it.
+    private var pressKindLog: (String) -> Void = { AppSystemLog.note($0) }
+
+    /// Whether this processor decides what a press of `event`'s button is: one of its
+    /// presses waits, or it has a Double Click or a Hold binding that runs in `scope`. The
+    /// Logitech probe (`LogiIntegrationBridge`) then leaves the press to `process`.
+    func pressWaitsForItsKind(_ event: InputEvent, scope: ButtonBindingScope) -> Bool {
+        if !pendingPresses.isEmpty, pendingPresses[PendingPressKey(event)] != nil {
+            return true
+        }
+        return pressKindBindings(for: event, scope: scope) != nil
+    }
+
+    /// The Double Click and Hold bindings a press of a mouse button goes by, when it has one
+    /// that runs; nil: the press goes by its Click bindings, at once. A binding of a kind
+    /// without an action ("Default", an app's own included) or with one this version does
+    /// not run is none.
+    private func pressKindBindings(
+        for event: InputEvent, scope: ButtonBindingScope
+    ) -> (doubleClick: ButtonBinding?, hold: ButtonBinding?)? {
+        guard event.type == .mouse, !event.isAutoRepeat else { return nil }
+        let found = ButtonUtils.shared.pressKindBindings(for: event, scope: scope)
+        guard found.doubleClick != nil || found.hold != nil else { return nil }
+        let doubleClick = found.doubleClick.flatMap { Self.runs($0) ? $0 : nil }
+        let hold = found.hold.flatMap { Self.runs($0) ? $0 : nil }
+        guard doubleClick != nil || hold != nil else { return nil }
+        return (doubleClick, hold)
+    }
+
+    private static func runs(_ binding: ButtonBinding) -> Bool {
+        let name = binding.systemShortcutName
+        guard !name.isEmpty else { return false }
+        if name == SystemShortcut.shortcutRing.identifier || name == SystemShortcut.mouseGestureNavigation.identifier {
+            return true
+        }
+        return ShortcutExecutor.shared.resolveAction(named: name, binding: binding) != nil
+    }
+
+    /// Whether `binding`'s action uses the hand's movement while its button is held.
+    private static func readsTheHand(_ binding: ButtonBinding) -> Bool {
+        let name = binding.systemShortcutName
+        if name == SystemShortcut.shortcutRing.identifier || name == SystemShortcut.mouseGestureNavigation.identifier {
+            return true
+        }
+        switch ShortcutExecutor.shared.resolveAction(named: name, binding: binding) {
+        case .pointerScroll?, .precisePointer?: return true
+        case .mouseButton(let kind)?: return drags(kind)
+        default: return false
+        }
+    }
+
+    /// A button that is dragged with. (Back and Forward are only ever clicked.)
+    private static func drags(_ kind: MouseButtonActionKind) -> Bool {
+        switch kind {
+        case .left, .right, .middle: return true
+        case .back, .forward: return false
+        }
+    }
+
+    /// Whether the Click of a press that waits reads the hand: its binding's action does, or,
+    /// without one, it is the middle button itself, which turns a view in a CAD program. The
+    /// latter only without a Hold binding: who gave holding the middle button an action wants
+    /// that one, not a drag, when the hand is not quite still.
+    private static func clickReadsTheHand(of down: InputEvent, scope: ButtonBindingScope, hasHold: Bool) -> Bool {
+        if let click = ButtonUtils.shared.getBestMatchingBinding(for: down, scope: scope), runs(click) {
+            return readsTheHand(click)
+        }
+        guard !hasHold, case .mouseButton(let kind)? = ownButton(of: down) else { return false }
+        return drags(kind)
+    }
+
+    private func beginPendingPress(
+        _ event: InputEvent, scope: ButtonBindingScope, kinds: (doubleClick: ButtonBinding?, hold: ButtonBinding?)
+    ) {
+        let key = PendingPressKey(event)
+        let readsTheHand = Self.clickReadsTheHand(of: event, scope: scope, hasHold: kinds.hold != nil)
+        pendingPresses[key] = PendingButtonPress(
+            sequence: ButtonPressSequence(
+                kinds: .init(doubleClick: kinds.doubleClick != nil, hold: kinds.hold != nil),
+                pressedAt: pressClock(), doubleClickInterval: pressDoubleClickInterval()
+            ),
+            down: event, release: nil, scope: scope, doubleClick: kinds.doubleClick, hold: kinds.hold,
+            travel: readsTheHand ? MouseGestureRecognizer() : nil,
+            movementDecides: kinds.hold.map { !Self.readsTheHand($0) } ?? true, timer: nil
+        )
+        armPendingPressTimer(key)
+        if readsTheHand {
+            MouseInteractionSessionController.shared.refreshMotionTapState()
+        }
+    }
+
+    /// The hand's movement of one motion event, for the presses that wait and whose Click
+    /// reads it. Only added up here, in place: what it decides runs on the main queue's next
+    /// turn, not inside the motion tap's callback.
+    private func movePendingPresses(by delta: CGPoint) {
+        guard delta != .zero else { return }
+        var index = pendingPresses.startIndex
+        while index != pendingPresses.endIndex {
+            if pendingPresses.values[index].move(by: delta, clock: pressClock) {
+                let key = pendingPresses.keys[index]
+                DispatchQueue.main.async { [weak self] in
+                    guard let self else { return }
+                    self.advancePendingPress(key, to: self.pressClock())
+                }
+            }
+            pendingPresses.formIndex(after: &index)
+        }
+    }
+
+    /// An event while some press waits; nil: the event goes on as any other.
+    private func processWithPendingPresses(_ event: InputEvent) -> InputResult? {
+        let now = pressClock()
+        advancePendingPresses(to: now)
+        let key = PendingPressKey(event)
+        if event.phase == .down {
+            // Another press: a click that waits for its second press runs first, so that the
+            // two keep their order.
+            settlePendingPresses(except: key)
+            guard var pending = pendingPresses[key] else { return nil }
+            guard let decision = pending.sequence.pressedAgain(at: now) else {
+                // A second down while the first is down (its release was lost): nothing new.
+                return .consumed
+            }
+            removePendingPress(key)
+            resolve(pending, decision, key: key, event: event)
+            return .consumed
+        }
+        guard var pending = pendingPresses[key] else { return nil }
+        guard case .firstDown = pending.sequence.phase else {
+            // An up while the press waits for its second one: its down was taken.
+            return .consumed
+        }
+        if event.isSyntheticRelease {
+            // The mouse went away while the button was down: nothing runs.
+            removePendingPress(key)
+            MouseInteractionSessionController.shared.refreshMotionTapState()
+            return .consumed
+        }
+        if let decision = pending.sequence.released(at: now, moved: pending.hasMoved) {
+            removePendingPress(key)
+            resolve(pending, decision, key: key, event: event)
+            return .consumed
+        }
+        pending.release = event
+        pendingPresses[key] = pending
+        armPendingPressTimer(key)
+        if pending.travel != nil {
+            // The movement between the two presses of a double click means nothing.
+            MouseInteractionSessionController.shared.refreshMotionTapState()
+        }
+        return .consumed
+    }
+
+    /// What the hand or the time decided by `now`, for every press that waits.
+    private func advancePendingPresses(to now: TimeInterval) {
+        for (key, pending) in pendingPresses
+        where pending.isDecidedByMovement || (pending.sequence.deadline ?? .infinity) <= now {
+            advancePendingPress(key, to: now)
+        }
+    }
+
+    private func advancePendingPress(_ key: PendingPressKey, to now: TimeInterval) {
+        guard var pending = pendingPresses[key],
+              let decision = pending.isDecidedByMovement ? pending.sequence.moved() : pending.sequence.advance(to: now)
+        else { return }
+        removePendingPress(key)
+        resolve(pending, decision, key: key, event: nil)
+    }
+
+    private func settlePendingPresses(except key: PendingPressKey) {
+        for other in pendingPresses.keys where other != key {
+            guard var pending = pendingPresses[other], let decision = pending.sequence.settle() else { continue }
+            removePendingPress(other)
+            resolve(pending, decision, key: other, event: nil)
+        }
+    }
+
+    private func armPendingPressTimer(_ key: PendingPressKey) {
+        guard var pending = pendingPresses[key], let deadline = pending.sequence.deadline else { return }
+        pending.timer?.invalidate()
+        pending.timer = schedulePressTimer(max(0, deadline - pressClock())) { [weak self] in
+            self?.pendingPressDeadlineCame(key)
+        }
+        pendingPresses[key] = pending
+    }
+
+    private func pendingPressDeadlineCame(_ key: PendingPressKey) {
+        assertMainThread()
+        guard pendingPresses[key] != nil else { return }
+        advancePendingPress(key, to: pressClock())
+        // (A timer a little early for the clock: once more.)
+        if pendingPresses[key] != nil {
+            armPendingPressTimer(key)
+        }
+    }
+
+    private func removePendingPress(_ key: PendingPressKey) {
+        pendingPresses.removeValue(forKey: key)?.timer?.invalidate()
+    }
+
+    private func cancelPendingPresses() {
+        for pending in pendingPresses.values {
+            pending.timer?.invalidate()
+        }
+        pendingPresses.removeAll()
+    }
+
+    /// Runs what the press turned out to be. `event`: the second press of a double click,
+    /// or the release that made it a click; nil when time or another press decided.
+    private func resolve(
+        _ pending: PendingButtonPress, _ decision: ButtonPressSequence.Decision, key pendingKey: PendingPressKey,
+        event: InputEvent?
+    ) {
+        let key = pendingKey.trigger
+        let outcome: PressKindOutcome
+        defer {
+            if pending.travel != nil {
+                MouseInteractionSessionController.shared.refreshMotionTapState()
+            }
+        }
+        switch decision {
+        case .doubleClick:
+            guard let binding = pending.doubleClick else { return }
+            _ = run(binding, for: key, event: event ?? pending.down, scope: pending.scope, replaysTap: false)
+            outcome = .doubleClick
+        case .hold:
+            guard let binding = pending.hold else { return }
+            _ = run(binding, for: key, event: pending.down, scope: pending.scope, replaysTap: false, isLate: true)
+            outcome = .hold
+        case .click(let isHeld):
+            outcome = runClick(of: pending, key: key, isHeld: isHeld, release: event ?? pending.release)
+        }
+        pressKindLog(Self.pressKindLine(outcome, code: key.code, appsOwn: pending.scope.isAppsOwn))
+    }
+
+    /// The press was a click: its Click binding, or the button's own click. Held: from now
+    /// until the release; else down and up now.
+    private func runClick(
+        of pending: PendingButtonPress, key: TriggerKey, isHeld: Bool, release: InputEvent?
+    ) -> PressKindOutcome {
+        let down = pending.down
+        if let binding = ButtonUtils.shared.getBestMatchingBinding(for: down, scope: pending.scope),
+           run(binding, for: key, event: down, scope: pending.scope, isLate: true) == .consumed {
+            if let travel = pending.travel, pending.hasMoved {
+                handOver(travel, to: key, isHeld: isHeld)
+            }
+            if !isHeld {
+                _ = releasePress(release ?? Self.release(of: down))
+            }
+            return .click(held: isHeld, ownClick: false, moved: pending.hasMoved)
+        }
+        if isHeld {
+            if let action = Self.ownButton(of: down) {
+                _ = hold(action, for: key, event: down, replaysTap: false)
+            }
+        } else if case .hidPP = down.source, let action = Self.ownButton(of: down) {
+            // A Logitech press: the standard button it is, as a press without a binding.
+            ShortcutExecutor.shared.executeOnePress(action)
+        } else if let context = ShortcutExecutor.shared.mouseTapReplayContext(for: down) {
+            // The click sent again where it was pressed, as a scroll key's tap is.
+            ShortcutExecutor.shared.replayMouseTap(context)
+        }
+        return .click(held: isHeld, ownClick: true, moved: pending.hasMoved)
+    }
+
+    /// The hand's movement of a press that waited, for the action it runs now: a gesture hold
+    /// and a drag go on as if they had read it from the press on. (The Shortcut Ring opens
+    /// where the pointer is by now, and Precise Pointer, Auto Scroll and a dragged button
+    /// begin there: nothing to hand on.) `isHeld`: the button is still down.
+    private func handOver(_ travel: MouseGestureRecognizer, to key: TriggerKey, isHeld: Bool) {
+        if let session = activeMouseGestures[key], session.movementSource == .pointer {
+            if interactiveGestureKey == key {
+                var movement = travel.displacement
+                let distance = hypot(movement.x, movement.y)
+                if !isHeld, distance > Self.longestLateSwipe {
+                    // Begun and let go in one moment, the swipe's speed is its whole way
+                    // over one frame: a long way would be a speed no hand has.
+                    let share = Self.longestLateSwipe / distance
+                    movement = CGPoint(x: movement.x * share, y: movement.y * share)
+                }
+                accumulateInteractiveMovement(movement)
+            } else if session.interactive == nil {
+                session.recognizer = travel
+                if let direction = travel.recognizedDirection {
+                    let action = session.settings.action(for: direction)
+                    playLockInHaptic(for: session, action: action)
+                    executeMouseGestureAction(action, part: .direction(direction), appsOwn: session.isAppsOwn)
+                }
+            }
+        } else if case .pointerScroll(kind: .drag)? = activeBindings[key]?.action,
+                  let controller = PointerScrollController.existing, controller.isDragging {
+            controller.dragStarted(after: travel.displacement)
+            // A drag, not a click: the button's click is not sent at the release.
+            markScrollActionSessionsUsedForScroll()
+        }
+    }
+
+    /// The most a "follow the hand" swipe gets of a press that was let go before it was
+    /// known what it is (points): three times what a direction takes, a quick flick.
+    private static let longestLateSwipe = MouseGestureRecognizer.defaultActivationDistance * 3
+
+    /// The button itself, as an action held from a press it took: a Logitech press as the
+    /// standard button it is (none for a control without one), a press of the Mac's own as
+    /// that button.
+    private static func ownButton(of down: InputEvent) -> ResolvedAction? {
+        guard case .cgEvent = down.source else {
+            return standardButton(forCaughtPressWithoutBinding: down)
+        }
+        if (2...4).contains(down.code), let kind = MouseButtonActionKind(buttonNumber: down.code) {
+            return .mouseButton(kind: kind)
+        }
+        return .customMouseButton(buttonNumber: down.code, modifiers: down.modifiers.rawValue & KeyCode.modifiersMask)
+    }
+
+    /// A release of `down`'s button, where none was kept.
+    private static func release(of down: InputEvent) -> InputEvent {
+        return InputEvent(
+            type: down.type, code: down.code, modifiers: down.modifiers, phase: .up, source: .hidPP, device: down.device,
+            origin: down.origin
+        )
+    }
+
+    enum PressKindOutcome: Equatable {
+        /// `moved`: the hand moved further than a click does, and the Click reads the hand.
+        case click(held: Bool, ownClick: Bool, moved: Bool = false)
+        case doubleClick
+        case hold
+    }
+
+    /// The line a press that waited leaves in the log: what it was and what ran. The
+    /// button by its number; never an action's keys or name.
+    static func pressKindLine(_ outcome: PressKindOutcome, code: UInt16, appsOwn: Bool) -> String {
+        let what: String
+        switch outcome {
+        case .doubleClick: what = "a double click"
+        case .hold: what = "a hold"
+        case .click(let held, let ownClick, let moved):
+            what = (moved ? "a click with a moving hand" : held ? "a click held past the hold time" : "a click")
+                + (ownClick ? ", the button's own click sent" : ", its Click binding ran")
+        }
+        return "Buttons: a press of button \(code) was \(what)" + (appsOwn ? ", by the app's own buttons" : "")
     }
 
     // MARK: - Mouse Gesture Navigation
@@ -938,6 +1556,8 @@ class InputProcessor: ModifierFlagsProviding {
         case .sentNothing(.retired): what = "sent nothing: \(action.logName) is retired"
         case .sentNothing(.switchedOffInSystemSettings):
             what = "sent nothing: \(action.logName) is switched off in System Settings"
+        case .sentNothing(.notOnThisMacOS):
+            what = "sent nothing: \(action.logName) needs a newer macOS"
         }
         return "Gestures: \(part.logName) \(what)" + (appsOwn ? ", the app in front has its own gestures" : "")
     }
@@ -1687,6 +2307,43 @@ class InputProcessor: ModifierFlagsProviding {
         mouseGestureFrontApplication = front ?? { .current() }
     }
 
+    /// The clock and the double-click time of the presses that wait, and timers that fire
+    /// only by `firePendingPressTimersForTests`; nil: the real ones again.
+    func setTestingPressKindTiming(clock: (() -> TimeInterval)?, doubleClickInterval: TimeInterval? = nil) {
+        if let clock {
+            pressClock = clock
+            pressDoubleClickInterval = { doubleClickInterval ?? 0.5 }
+            schedulePressTimer = { delay, fire in Timer(timeInterval: delay, repeats: false) { _ in fire() } }
+        } else {
+            pressClock = { ProcessInfo.processInfo.systemUptime }
+            pressDoubleClickInterval = { NSEvent.doubleClickInterval }
+            schedulePressTimer = { delay, fire in
+                CommonModesTimer.scheduled(withTimeInterval: delay, repeats: false) { _ in fire() }
+            }
+        }
+    }
+
+    /// Fires the timer of every press that waits, as the run loop would at its deadline.
+    func firePendingPressTimersForTests() {
+        for pending in pendingPresses.values {
+            pending.timer?.fire()
+        }
+    }
+
+    /// The presses that wait, and how many of their timers are set.
+    var pendingPressCount: Int {
+        return pendingPresses.count
+    }
+
+    var pendingPressTimers: [Timer] {
+        return pendingPresses.values.compactMap(\.timer)
+    }
+
+    /// nil writes to the system log again.
+    func setTestingPressKindLog(_ log: ((String) -> Void)?) {
+        pressKindLog = log ?? { AppSystemLog.note($0) }
+    }
+
     /// The hardware the watchdog of held actions asks; nil: none (no timer, no look).
     func setTestingHeldInputProbe(_ probe: HeldInputProbe?) {
         heldInputProbe = probe
@@ -1702,19 +2359,21 @@ class InputProcessor: ModifierFlagsProviding {
     private func releaseActiveBinding(for event: InputEvent) -> Bool {
         let key = TriggerKey(type: event.type, code: event.code)
         if let session = activeBindings.removeValue(forKey: key) {
-            release(session, with: event)
+            release(session, of: key, with: event)
             return true
         }
         return false
     }
 
-    private func release(_ session: ActiveBindingSession, with event: InputEvent) {
-        ShortcutExecutor.shared.execute(
-            action: session.action,
-            phase: .up,
-            mouseSessionID: session.mouseSessionID,
-            inputModifiers: event.modifiers
-        )
+    private func release(_ session: ActiveBindingSession, of key: TriggerKey, with event: InputEvent) {
+        if endsItsAction(session.action, releasedBy: key) {
+            ShortcutExecutor.shared.execute(
+                action: session.action,
+                phase: .up,
+                mouseSessionID: session.mouseSessionID,
+                inputModifiers: event.modifiers
+            )
+        }
         // A made-up release (the mouse went away mid-hold) is not a tap.
         if !event.isSyntheticRelease,
            let tapReplay = session.scrollActionTapReplay,
@@ -1752,7 +2411,8 @@ class InputProcessor: ModifierFlagsProviding {
         guard !releasedKeys.isEmpty else { return }
 
         for key in releasedKeys {
-            guard let session = activeBindings.removeValue(forKey: key) else { continue }
+            guard let session = activeBindings.removeValue(forKey: key),
+                  endsItsAction(session.action, releasedBy: key) else { continue }
             ShortcutExecutor.shared.execute(
                 action: session.action,
                 phase: .up,
@@ -1763,8 +2423,15 @@ class InputProcessor: ModifierFlagsProviding {
     }
 
     private func scrollActionTapReplay(for action: ResolvedAction, event: InputEvent) -> ScrollActionTapReplay? {
-        guard case .scrollAction = action,
-              let context = ShortcutExecutor.shared.mouseTapReplayContext(for: event) else {
+        // A scroll key, and Drag to Scroll: a hold without a scroll is the button's click.
+        // (Auto Scroll's click is its own.)
+        switch action {
+        case .scrollAction, .pointerScroll(kind: .drag):
+            break
+        default:
+            return nil
+        }
+        guard let context = ShortcutExecutor.shared.mouseTapReplayContext(for: event) else {
             return nil
         }
         return ScrollActionTapReplay(

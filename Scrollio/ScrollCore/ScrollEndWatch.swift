@@ -147,7 +147,8 @@ struct ScrollEndShellFacts: Equatable {
 
     /// For the scroll log: numbers only.
     var line: String {
-        func whole(_ value: Double?) -> String { return value.map { String(Int($0.rounded())) } ?? "?" }
+        // (Another app says these numbers: one no `Int` holds, or none at all, is "?".)
+        func whole(_ value: Double?) -> String { return value.flatMap { Int(exactly: $0.rounded()) }.map { String($0) } ?? "?" }
         var parts = ["\(passed) elements up" + (reachedTheWindow ? " to the window" : ", not to the window")]
         parts.append("children " + (children.map { String($0) } ?? "?"))
         parts.append("frame \(whole(width)) x \(whole(height))" + (windowWidth == nil ? "" : " in a window \(whole(windowWidth)) wide"))

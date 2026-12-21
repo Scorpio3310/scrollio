@@ -189,6 +189,22 @@ final class LogiBasicsSessionFixesTests: XCTestCase {
         XCTAssertEqual(LogiPendingActions.lifetime, 2)
     }
 
+    /// Two mice on one receiver, each pressed for its pointer speed: what one's action knows
+    /// (the DPI values of its mouse) and waits for is no other slot's. It was kept once for
+    /// the whole receiver, so the second mouse was stepped through the first one's list.
+    func testWhatAnActionKnowsAndWaitsForBelongsToItsSlot() {
+        var slots: [UInt8: LogiDeviceSession.PerSlotState] = [1: .init(), 2: .init()]
+        let pressed = Date(timeIntervalSince1970: 5_000)
+        slots[1]?.actions.dpiSteps = [400, 800, 1600]
+        slots[1]?.actions.dpiCycle = (featureIndex: 0x0E, direction: .up)
+        slots[1]?.actions.pending.arm(.dpiCurrent, now: pressed)
+
+        XCTAssertEqual(slots[2]?.actions.dpiSteps, [], "the second mouse's own list is read first")
+        XCTAssertNil(slots[2]?.actions.dpiCycle)
+        XCTAssertEqual(slots[2]?.actions.pending.take(.dpiCurrent, now: pressed), false, "an answer of the second mouse is not the first one's")
+        XCTAssertEqual(slots[1]?.actions.pending.take(.dpiCurrent, now: pressed), true)
+    }
+
     // MARK: - Increase / Decrease Pointer Speed
 
     /// An MX Master lists 200...8000 in steps of 50. One press used to move to the next

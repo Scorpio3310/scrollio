@@ -16,8 +16,9 @@
 //
 //  A label is written only when there is one, so an entry without one is written as
 //  before, and an older version reads the actions and ignores the labels. A missing
-//  action is the default one (as before); a label that cannot be read, or one on an action
-//  that takes none, is no label. Do not rename the keys.
+//  action is the default one (as before), and so is one that is no text; a label that
+//  cannot be read, or one on an action that takes none, is no label. Do not rename the
+//  keys.
 //
 //  What a direction may hold is what a place of the ring may run: a listed action of the
 //  Gestures pane, or a recorded key combination with or without modifiers (never a
@@ -174,14 +175,16 @@ struct GestureActions: Codable, Equatable {
         (.clickAction, .clickLabel, \.click),
     ]
 
-    /// A missing action is the default one; an action that is no text fails, as it
-    /// always did (the gesture settings are then the defaults). A label is read value by
-    /// value and never fails anything.
+    /// Read value by value: a missing action, or one that is no text, is the default one,
+    /// and a label that cannot be read is none. Neither fails the entry (it used to: one such
+    /// action put every gesture setting back to the defaults, and the next save stored
+    /// them). Only what is no object at all is no set of actions.
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         var actions = Self.default
         for key in Self.keys {
-            let action = try c.decodeIfPresent(String.self, forKey: key.action) ?? Self.default[keyPath: key.path].action
+            let stored = (try? c.decodeIfPresent(String.self, forKey: key.action)) ?? nil
+            let action = stored ?? Self.default[keyPath: key.path].action
             let label = (try? c.decodeIfPresent(ShortcutLabel.self, forKey: key.label)) ?? nil
             actions[keyPath: key.path] = GestureAction(action: action, label: label)
         }

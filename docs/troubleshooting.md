@@ -83,7 +83,10 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   stray ticks it held and dropped. A copy you built yourself with `scripts/install.sh`,
   and the debug build, follow it with a `thumb wheel trace:` line for a roll that runs
   an action (each event's gap in ms and its lines, 128 at most; the wheel is tuned from
-  it, and a released copy never writes it). Also at
+  it, and a released copy never writes it). Also one `drag to scroll:` line per use of
+  Drag to Scroll (how long it was held, how far the hand went, what was sent, the glide's
+  start speed and length, and why it ended) and one `auto scroll:` line per use of Auto
+  Scroll (held or clicked, how long, what was sent, its top speed, and what ended it). Also at
   most one line per reason every 3 seconds while wheel events are let through unsmoothed
   (trackpad events, a remote desktop, smoothing off for that event or that axis, no
   display link, a display link that sends no frames, no right to post events, a Step or
@@ -111,7 +114,10 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
 - `app`: Scrollio's own health: each start and stop with its cause (launch, sleep and
   wake, another user, Pause and a pause that ended by itself, Accessibility access lost
   or back, quit), event taps that
-  could not be created or that macOS turned off, restarts, a display link that runs and
+  could not be created or that macOS turned off (after a timeout with how long ago the
+  main thread last looked at the taps, which is the longest it can have stood still, and
+  how much it worked since: about as long, and it was Scrollio's own work; next to
+  nothing, and it waited for something, or the Mac gave it no turn), restarts, a display link that runs and
   sends no frames (at most one line every 10 seconds; the wheel then goes on unsmoothed
   until frames come again; after three new links in a row without a frame, one more line,
   and the menu bar and General say "Smooth scrolling is off: no display frames": quit and
@@ -119,13 +125,19 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   each start and wake, every 5 seconds while Scrollio runs and when the Accessibility
   list changes; without it nothing is smoothed and shortcuts may not reach apps; pause
   or quit Scrollio before you remove it from that list), settings that could not be
-  read or written, an app, a file or a script that could not be opened (never its name
-  or path), a held action whose release never came, a scroll key let go at a wheel turn
+  read or written, an app, a file or a script that could not be opened, an address that
+  could not be opened and a shortcut that failed or could not be listed (never its name,
+  path or address), a held action whose release never came, a scroll key let go at a wheel turn
   without its modifier (its release was not seen), each use of the Shortcut Ring ("opened
   by" a mouse button, a key or a button over HID++, and "the own ring of the app in
   front" when it was an app's own, never which app; "left open"; then "closed, nothing
   ran" or "closed, ran" with the shortcut's name, or for a key combination or an app
-  only what kind of thing it was), each action a gesture runs (`Gestures: up ran
+  only what kind of thing it was), each hold of Precise Pointer, at its release
+  (`Precise Pointer: held 2.4 s at 30%, the pointer moved 41 pt for 137 pt of the hand`;
+  from macOS 27 on also how often the distance of a warp of the pointer was taken out of
+  the movement that came after it, `… after 12 of 14 warp(s)`; never where the pointer
+  was; "the pointer movement event tap does not run" when the pointer kept its speed
+  because of it), each action a gesture runs (`Gestures: up ran
   missionControl`; "asked for" a Logitech action; "sent nothing" and why for an action
   that sent nothing, such as a Spaces action whose shortcut is off in System Settings;
   a key combination only as "a recorded key combination", never its
@@ -191,8 +203,8 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   shortcut that left modifier keys set (once), for "Trackpad-style scrolling (Experimental)" whether the wheel's hardware event is
   taken off what an app is sent (once: at launch when the switch is on, in the Scrolling
   pane or for an app; else at the first scroll after you switch it on), what Safari gets
-  and which form is under evaluation, and the updater: whether this copy updates itself, and one line per check
-  with what it found:
+  and which form is under evaluation, and the updater: whether this copy updates itself, one line per check
+  with what it found, and one when a version is downloaded and waits for Scrollio to quit:
 
   ```text
   Accent colour: the app's own (purple)

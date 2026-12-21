@@ -47,7 +47,10 @@
 //  app's icon that an app's own ring shows in its middle while nothing is lit (and the
 //  app's name, which VoiceOver hears in the ring's label): it is made as the faces are,
 //  one per app (`preparedAppMarks`), and a ring for which none is there yet has an empty
-//  middle. The general ring's middle is always empty.
+//  middle. The general ring's middle is always empty. An app that was updated, moved or
+//  deleted since has another icon or name: after a ring closed the apps and files it showed
+//  are looked at again, away from the main thread, and what changed is made anew for the
+//  next ring (`renewLater`).
 //
 //  Nothing is drawn and nothing is posted inside an event callback: the panel is shown on
 //  the next turn of the main queue, and so is the chosen action, after the panel is gone.
@@ -457,6 +460,10 @@ final class ShortcutRingController {
         /// The mark of the app stored at a path (its icon drawn, its name), with its look
         /// on disk. Only called while no ring is open.
         var makeAppMark: (String) -> ShortcutRingAppMark = { ShortcutRingAppMark.make(forPath: $0) }
+        /// Looks at the apps and files of these stamps again and says on the main queue, on
+        /// a later turn, which are outdated. Never on the main thread: one on a network
+        /// volume that went away can keep it waiting. By default none is (tests).
+        var findOutdated: ([ShortcutRingFileStamp], @escaping ([Bool]) -> Void) -> Void = { _, _ in }
         /// Runs a place's action.
         var run: (ShortcutRingPlace) -> Void
         /// Whether a ring may ask a mouse for pulses: Gestures › Haptic feedback, the one
@@ -507,6 +514,12 @@ final class ShortcutRingController {
                 )
             },
             makePlace: { ShortcutRingFace.place($0) },
+            findOutdated: { stamps, then in
+                DispatchQueue.global(qos: .utility).async {
+                    let outdated = stamps.map(\.isOutdated)
+                    DispatchQueue.main.async { then(outdated) }
+                }
+            },
             run: { ShortcutRingController.run($0) },
             allowsHaptics: { Options.shared.gesture.hapticFeedback },
             playHaptic: { cue, code in LogiCenter.shared.playGestureHaptic(cue, forScrollioCode: code) },
@@ -573,6 +586,9 @@ final class ShortcutRingController {
     /// `face` knows everything (an app's name and icon); false while it was made without
     /// a look on disk, for a ring that had to be shown before a whole face was there.
     private var faceIsComplete = false
+    /// The apps and files of the last ring are being looked at (`renewLater`): one look at
+    /// a time, however long the file system takes.
+    private var looksForOutdated = false
     /// The screen the ring opened on.
     private var screen = ShortcutRingScreen(frame: .zero, usable: .zero)
     /// The button to name when asking for a pulse: set for a trigger that arrived over
@@ -656,8 +672,10 @@ final class ShortcutRingController {
 
     // MARK: The trigger (InputProcessor)
 
-    /// The ring's trigger went down. Never a key's auto-repeat.
-    func triggerPressed(by event: InputEvent) {
+    /// The ring's trigger went down. Never a key's auto-repeat. `isLate`: the press came a
+    /// while ago and waited until its kind was known (a Hold, a Click beside a Double
+    /// Click): the ring opens where the pointer is now, not where it was then.
+    func triggerPressed(by event: InputEvent, isLate: Bool = false) {
         assertMainThread()
         if !session.isOpen {
             // In the middle of a drag the ring stays away.
@@ -690,7 +708,7 @@ final class ShortcutRingController {
             }
             openedBy = Self.kind(of: event)
         }
-        let pointer = Self.pointerLocation(of: event) ?? environment.pointerLocation()
+        let pointer = (isLate ? nil : Self.pointerLocation(of: event)) ?? environment.pointerLocation()
         if !session.isOpen {
             screen = environment.screen(pointer)
             pressPointer = pointer
@@ -911,20 +929,22 @@ final class ShortcutRingController {
                 completeFaceLater()
             } else {
                 completeAppMarkLater()
+                renewLater()
             }
         }
         followTheSession()
     }
 
     /// The face for a ring that is being shown now, without a look on disk: the one made
-    /// at a quiet moment if there is one for this ring, else names and plain symbols.
+    /// at a quiet moment if there is one for this ring (the newest: Settings may have made
+    /// one since the last ring), else names and plain symbols.
     private func faceForShowing() -> ShortcutRingFace {
-        if let face { return face }
         if let prepared = Self.preparedFace(for: ring) {
             face = prepared
             faceIsComplete = true
             return prepared
         }
+        if let face { return face }
         let quick = ShortcutRingFace(ring, looksOnDisk: false)
         face = quick
         faceIsComplete = !ring.opensSomething
@@ -961,6 +981,43 @@ final class ShortcutRingController {
             guard let self, !self.session.isOpen, Self.preparedAppMark(forPath: path) == nil else { return }
             Self.prepare(self.environment.makeAppMark(path), forAppAt: path)
         }
+    }
+
+    /// After a ring that was shown with its icons has closed: its apps and files are looked
+    /// at again, away from the main thread. The mark of the app whose own ring it was, if
+    /// that app was updated or moved since, and then the places whose app was updated,
+    /// moved or deleted are made anew as missing ones are, one per turn. The rest is kept.
+    /// A ring that opens meanwhile ends it; its own close asks again.
+    private func renewLater() {
+        guard !looksForOutdated else { return }
+        let wanted = ring
+        let path = ownerPath
+        let places = face?.places ?? []
+        let shown = places.indices.filter { places[$0].file != nil }
+        let mark = path.flatMap { Self.preparedAppMark(forPath: $0)?.file }
+        let stamps = shown.compactMap { places[$0].file } + [mark].compactMap { $0 }
+        guard !stamps.isEmpty else { return }
+        looksForOutdated = true
+        environment.findOutdated(stamps) { [weak self] outdated in
+            guard let self else { return }
+            self.looksForOutdated = false
+            let changed = zip(shown, outdated).filter { $0.1 }.map { $0.0 }
+            guard mark != nil, outdated.last == true, let path else {
+                return self.renew(changed, of: wanted)
+            }
+            self.environment.schedule { [weak self] in
+                guard let self, !self.session.isOpen else { return }
+                Self.prepare(self.environment.makeAppMark(path), forAppAt: path)
+                self.renew(changed, of: wanted)
+            }
+        }
+    }
+
+    /// Makes `places` of the face of `wanted`, the ring that closed last, anew.
+    private func renew(_ places: [Int], of wanted: ShortcutRingSettings) {
+        guard !places.isEmpty, !session.isOpen, ring == wanted, faceIsComplete, let face else { return }
+        faceIsComplete = false
+        completeFaceLater(ShortcutRingFace.InSteps(wanted, renewing: places, of: face))
     }
 
     private func placeWasLit(_ place: Int) {
@@ -1053,6 +1110,8 @@ final class ShortcutRingController {
             case .application: return "an app to open"
             case .file: return "a file to open"
             case .script: return "a script"
+            case .url: return "an address to open"
+            case .shortcut: return "a shortcut of the Shortcuts app"
             }
         }
     }

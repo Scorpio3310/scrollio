@@ -28,20 +28,28 @@ class ScrollCore: ScrollActionPort {
         didSet { ScrollPoster.shared.updateShifting(enable: toggleScroll) }
     }
     var blockSmooth = false
-    // 非修饰键热键的按下状态跟踪
-    // A key that counts as up is held by no modifier (`releaseModifierHoldKeys`).
-    var dashKeyHeld = false { didSet { if !dashKeyHeld { dashHold = .none } } }
-    var slowKeyHeld = false { didSet { if !slowKeyHeld { slowHold = .none } } }
-    var toggleKeyHeld = false { didSet { if !toggleKeyHeld { toggleHold = .none } } }
-    var blockKeyHeld = false { didSet { if !blockKeyHeld { blockHold = .none } } }
-    /// The modifier key (⌥, ⇧, ⌘ or ⌃) pressed on a keyboard that holds each of the four,
-    /// from that key's flagsChanged; `.none` while the key is up, or held by a button, a
-    /// plain key, fn or a press another program posted. A change forgets the flags at which
-    /// the keys were found down (`keysFoundDown`). Main thread.
-    private var dashHold = ModifierHold.none { didSet { keysFoundDown = nil } }
-    private var slowHold = ModifierHold.none { didSet { keysFoundDown = nil } }
-    private var toggleHold = ModifierHold.none { didSet { keysFoundDown = nil } }
-    private var blockHold = ModifierHold.none { didSet { keysFoundDown = nil } }
+    /// The presses of mice left to macOS that the scroll keys tap let through.
+    var gatePassedPresses = MouseGatePassedPresses()
+    // 热键的按下状态跟踪
+    // Which of the four is held: by a key or button that is down (`judgeHoldKeys`), or by a
+    // Logitech button (`handleScrollHotkey`).
+    var dashKeyHeld = false
+    var slowKeyHeld = false
+    var toggleKeyHeld = false
+    var blockKeyHeld = false
+    /// The keys and buttons of "While you hold a key" that are down, the Scrolling pane's and
+    /// those of every app with its own, as the hold-key tap saw their presses. One that the
+    /// app scrolled in last does not use is kept as well: the app the wheel turns over next
+    /// may (`judgeHoldKeys`). A change forgets the flags at which the keys were found down
+    /// (`keysFoundDown`). Main thread.
+    private var pressedHoldKeys: [PressedHoldKey] = [] {
+        didSet {
+            pressedModifiers = pressedHoldKeys.reduce(0) { $0 | $1.modifier.rawValue }
+            keysFoundDown = nil
+        }
+    }
+    /// The flags of the modifier keys among them that the wheel watches.
+    private var pressedModifiers: UInt64 = 0
     private var dashActionCount = 0
     private var slowActionCount = 0
     private var toggleActionCount = 0
@@ -61,6 +69,7 @@ class ScrollCore: ScrollActionPort {
 #endif
     // 例外应用数据
     var application: Application?
+    /// The app whose settings said what the keys that are down hold (`judgeHoldKeys`).
     var currentApplication: Application? // 用于区分按下热键及抬起时的作用目标
     // 拦截层
     var scrollEventInterceptor: Interceptor?
@@ -116,6 +125,19 @@ class ScrollCore: ScrollActionPort {
 #endif
             return Unmanaged.passUnretained(event)
         }
+        // A mouse left to macOS (Mouse › Mice): its wheel scrolls the way macOS does, not
+        // smoothed, not reversed, and no scroll action takes it. A turn of it still ends a
+        // glide of Drag to Scroll and Auto Scroll, as every wheel's does (below).
+        if MouseEventGate.isLeftToMacOS(event) {
+            ScrollSystemLog.notePassthrough(.mouseLeftToMacOS)
+            if PointerScrollController.isActive,
+               event.getDoubleValueField(.scrollWheelEventMomentumPhase) == 0,
+               event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1) != 0
+                || event.getDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2) != 0 {
+                PointerScrollController.shared.scrolled()
+            }
+            return Unmanaged.passUnretained(event)
+        }
         // 滚动事件
         let scrollEvent = ScrollEvent(with: event)
         let hasVerticalDelta = scrollEvent.Y.valid && scrollEvent.Y.usableValue != 0.0
@@ -124,6 +146,13 @@ class ScrollCore: ScrollActionPort {
             // 只有真实滚动才会取消 tap replay, 同时触发丢失 mouseUp 的轻量兜底释放。
             InputProcessor.shared.markScrollActionSessionsUsedForScroll()
             InputProcessor.shared.releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp()
+            // A turn of the wheel, or a finger on the trackpad (not a trackpad's own glide),
+            // ends a glide of Drag to Scroll and Auto Scroll. One comparison with nil while
+            // neither was ever used.
+            if PointerScrollController.isActive,
+               event.getDoubleValueField(.scrollWheelEventMomentumPhase) == 0 {
+                PointerScrollController.shared.scrolled()
+            }
         }
         // 不处理触控板
         // 无法区分黑苹果, 因为黑苹果的触控板驱动直接模拟鼠标输入
@@ -213,6 +242,12 @@ class ScrollCore: ScrollActionPort {
         let targetRunningApplication = ScrollUtils.shared.getRunningApplication(from: event)
         // 获取列表中应用程序的列外设置信息
         ScrollCore.shared.application = ScrollUtils.shared.getTargetApplication(from: targetRunningApplication)
+        // A key that is down holds what it does in this app: its own keys, or the Scrolling
+        // pane's. Two comparisons while a key is down, one while none is.
+        if !ScrollCore.shared.pressedHoldKeys.isEmpty,
+           ScrollCore.shared.application !== ScrollCore.shared.currentApplication {
+            ScrollCore.shared.judgeHoldKeys()
+        }
         // 平滑/翻转
         var enableSmooth = false,
             enableSmoothVertical = false,
@@ -262,8 +297,9 @@ class ScrollCore: ScrollActionPort {
             scrollEvent.Y.usableValue = -scrollEvent.Y.usableValue
         }
         // While the sideways wheel scrolls, its "Reverse direction" turns it around once more,
-        // after "Reverse wheel direction" (global or the app's): X is turned around once or not
-        // at all. (Two `reverseX` would not undo each other: each writes the negated original.)
+        // after "Reverse wheel direction" with "Reverse sideways scrolling too" (global or the
+        // app's: the horizontal flag): X is turned around once or not at all. (Two
+        // `reverseX` would not undo each other: each writes the negated original.)
         let flipsHorizontal = ScrollCore.flipsHorizontal(
             reverseRule: enableReverseHorizontal,
             swapsSideways: sideways && thumbWheel.swapsDirection
@@ -401,10 +437,11 @@ class ScrollCore: ScrollActionPort {
         return hasHorizontalDelta && !hasVerticalDelta && !remoteSmoothed && !shiftDown
     }
 
-    /// Whether X of a scrolling event is turned around: by "Reverse wheel direction" (global or
-    /// the app's), or by the thumb wheel's "Reverse direction" of Scroll Sideways for a sideways
-    /// event; both together cancel out. (A function's direction uses its own "Reverse
-    /// direction" only.)
+    /// Whether X of a scrolling event is turned around: by "Reverse wheel direction" with
+    /// "Reverse sideways scrolling too" (global or the app's: `reverseRule` is the main flag
+    /// and the horizontal one), or by the thumb wheel's "Reverse direction" of Scroll
+    /// Sideways for a sideways event; both together cancel out. (A function's direction uses
+    /// its own "Reverse direction" only.)
     static func flipsHorizontal(reverseRule: Bool, swapsSideways: Bool) -> Bool {
         return reverseRule != swapsSideways
     }
@@ -502,28 +539,95 @@ class ScrollCore: ScrollActionPort {
         blockSmooth = blockKeyHeld || blockActionCount > 0
     }
 
-    // MARK: - Hold keys whose release was lost
+    // MARK: - Hold keys that are down
 
-    /// A hold key that is a modifier key, as its press on a keyboard was seen.
-    struct ModifierHold {
-        static let none = ModifierHold(modifier: [], code: 0, since: 0)
-        /// Its flag (⌥, ⇧, ⌘ or ⌃); empty: no such key holds it.
+    /// A key or button of "While you hold a key" that is down, as its press was seen.
+    struct PressedHoldKey {
+        let key: ScrollHotkey
+        /// Its flag (⌥, ⇧, ⌘ or ⌃) when it is a modifier key pressed on a keyboard: the wheel
+        /// watches it (`releaseModifierHoldKeys`). Empty for a button, a plain key, a press
+        /// another program posted, and fn (whether macOS puts fn into a wheel event's flags
+        /// is not known here: if not, the wheel would let fn go at every turn).
         let modifier: CGEventFlags
-        /// Its key (so its side), which `isKeyDown` is asked about.
-        let code: UInt16
         /// When it went down (`ScrollPoster.monotonicNow()`), for the log line.
         let since: CFTimeInterval
+
+        init(_ key: ScrollHotkey, pressedOnAKeyboard: Bool) {
+            self.key = key
+            let mask = pressedOnAKeyboard && key.isModifierKey ? key.modifierMask : []
+            modifier = mask == .maskSecondaryFn ? [] : mask
+            since = ScrollPoster.monotonicNow()
+        }
     }
 
-    /// What holds a key after this flagsChanged of it: its modifier key while it is down and
-    /// was pressed on a keyboard; none for fn (whether macOS puts fn into a wheel event's
-    /// flags is not known here: if not, the wheel would let fn go at every turn).
-    static func modifierHold(_ hotkey: ScrollHotkey?, pressedOnAKeyboard: Bool) -> ModifierHold {
-        guard pressedOnAKeyboard, let hotkey = hotkey, hotkey.isModifierKey else { return .none }
-        let mask = hotkey.modifierMask
-        guard mask != .maskSecondaryFn else { return .none }
-        return ModifierHold(modifier: mask, code: hotkey.code, since: ScrollPoster.monotonicNow())
+    /// A key or button went down or up, as the hold-key tap saw it. Main thread.
+    /// A press counts when some setting has the key; whose setting it is, is asked when the
+    /// wheel turns (`judgeHoldKeys`), so no window and no app is looked up at a keystroke. A
+    /// release lets go of what its own press made, whichever app was scrolled in since.
+    private func holdKeyChanged(_ key: ScrollHotkey, isDown: Bool, posted: Bool) {
+        let index = pressedHoldKeys.firstIndex { $0.key == key }
+        if isDown {
+            guard Self.isHoldKeyOfASetting(key) else { return }
+            let pressed = PressedHoldKey(key, pressedOnAKeyboard: !posted)
+            if let index = index {
+                // (A key that repeats, or whose release was lost.)
+                pressedHoldKeys[index] = pressed
+            } else {
+                pressedHoldKeys.append(pressed)
+            }
+        } else if let index = index {
+            pressedHoldKeys.remove(at: index)
+        } else if !ScrollUtils.shared.optionsHaveHoldKey(key, application: application) {
+            return
+        }
+        judgeHoldKeys()
     }
+
+    /// Whether the Scrolling pane or an app with its own settings has this hold key.
+    private static func isHoldKeyOfASetting(_ key: ScrollHotkey) -> Bool {
+        if Options.shared.scroll.hasHoldKey(key) { return true }
+        let applications = Options.shared.application.applications
+        for index in 0..<applications.count {
+            if let application = applications.get(by: index), !application.inherit, application.scroll.hasHoldKey(key) {
+                return true
+            }
+        }
+        return false
+    }
+
+    /// Settles which of the four the keys that are down hold, by the settings of the app
+    /// scrolled in last (`application`): when a key goes down or up, and when the wheel turns
+    /// over an app with other settings than the last time. The keys were matched at their
+    /// press only, against the app scrolled in before: an app's own key did nothing at the
+    /// first hold after another app was scrolled, and that app's key worked in this one. What
+    /// a Logitech button holds stays held until its own release.
+    private func judgeHoldKeys() {
+        currentApplication = application
+        let utils = ScrollUtils.shared
+        dashKeyHeld = (dashKeyHeld && hidDashHeldCode != nil) || isDown(utils.optionsDashKey(application: application))
+        slowKeyHeld = (slowKeyHeld && hidSlowHeldCode != nil) || isDown(utils.optionsSlowKey(application: application))
+        toggleKeyHeld = (toggleKeyHeld && hidToggleHeldCode != nil) || isDown(utils.optionsToggleKey(application: application))
+        blockKeyHeld = (blockKeyHeld && hidBlockHeldCode != nil) || isDown(utils.optionsBlockKey(application: application))
+        refreshDashState()
+        refreshToggleState()
+        refreshBlockState()
+    }
+
+    private func isDown(_ key: ScrollHotkey?) -> Bool {
+        guard let key = key else { return false }
+        return pressedHoldKeys.contains { $0.key == key }
+    }
+
+    /// The hold-key tap was off: a release may have gone by unseen, so every key and button
+    /// whose press it saw counts as up. One still down holds again when it is pressed again.
+    /// (A Logitech button's release comes over HID++, not through the tap.)
+    private func releasePressedHoldKeys() {
+        guard !pressedHoldKeys.isEmpty else { return }
+        pressedHoldKeys.removeAll()
+        judgeHoldKeys()
+    }
+
+    // MARK: - Hold keys whose release was lost
 
     /// Whether a modifier key is down after its own flagsChanged. A key event from a keyboard
     /// carries a bit for each side of each modifier (IOLLEvent.h, NX_DEVICEL…/R…KEYMASK):
@@ -586,8 +690,7 @@ class ScrollCore: ScrollActionPort {
     /// while the wheel carries the held modifiers; the keyboard is asked at most once a
     /// second per flags value (`keysFoundDown`); nothing allocated unless a key is let go.
     func releaseModifierHoldKeys(notCarriedBy event: CGEvent) {
-        let held = dashHold.modifier.rawValue | slowHold.modifier.rawValue
-            | toggleHold.modifier.rawValue | blockHold.modifier.rawValue
+        let held = pressedModifiers
         guard held != 0 else { return }
         let flags = event.flags.rawValue
         guard flags & held != held,
@@ -596,47 +699,38 @@ class ScrollCore: ScrollActionPort {
         if let found = keysFoundDown, found.flags == flags, at &- found.at < ScrollCore.keysFoundDownFor {
             return
         }
-        if isUp(dashHold, flags: flags) {
-            let hold = dashHold
-            dashKeyHeld = false
-            refreshDashState()
-            noteLostRelease(of: "Scroll faster", hold)
+        var letGo = false
+        for index in pressedHoldKeys.indices.reversed() where isUp(pressedHoldKeys[index], flags: flags) {
+            noteLostRelease(of: pressedHoldKeys.remove(at: index))
+            letGo = true
         }
-        if isUp(slowHold, flags: flags) {
-            let hold = slowHold
-            slowKeyHeld = false
-            refreshDashState()
-            noteLostRelease(of: "Scroll slower", hold)
-        }
-        if isUp(toggleHold, flags: flags) {
-            let hold = toggleHold
-            toggleKeyHeld = false
-            refreshToggleState()
-            noteLostRelease(of: "Scroll sideways", hold)
-        }
-        if isUp(blockHold, flags: flags) {
-            let hold = blockHold
-            blockKeyHeld = false
-            refreshBlockState()
-            noteLostRelease(of: "Pause smoothing", hold)
-        }
+        if letGo { judgeHoldKeys() }
         // A key still held without its modifier in these flags was found down.
-        let stillHeld = dashHold.modifier.rawValue | slowHold.modifier.rawValue
-            | toggleHold.modifier.rawValue | blockHold.modifier.rawValue
-        if flags & stillHeld != stillHeld {
+        if flags & pressedModifiers != pressedModifiers {
             keysFoundDown = (flags, at)
         }
     }
 
-    /// Whether a hold is over at a wheel event with these flags: they lack its modifier and
-    /// the keyboard says its key is up.
-    private func isUp(_ hold: ModifierHold, flags: UInt64) -> Bool {
-        let modifier = hold.modifier.rawValue
-        return modifier != 0 && flags & modifier != modifier && !isKeyDown(hold.code)
+    /// Whether a key is up at a wheel event with these flags: they lack its modifier and the
+    /// keyboard says it is up.
+    private func isUp(_ pressed: PressedHoldKey, flags: UInt64) -> Bool {
+        let modifier = pressed.modifier.rawValue
+        return modifier != 0 && flags & modifier != modifier && !isKeyDown(pressed.key.code)
     }
 
-    private func noteLostRelease(of key: String, _ hold: ModifierHold) {
-        AppSystemLog.note(ScrollCore.lostReleaseLine(of: key, heldFor: ScrollPoster.monotonicNow() - hold.since))
+    /// One line for each of the four the key held (none for a key that held nothing in the
+    /// app scrolled in last).
+    private func noteLostRelease(of pressed: PressedHoldKey) {
+        let utils = ScrollUtils.shared
+        let held = ScrollPoster.monotonicNow() - pressed.since
+        func note(_ name: String, _ isHeld: Bool, _ key: ScrollHotkey?) {
+            guard isHeld, key == pressed.key else { return }
+            AppSystemLog.note(ScrollCore.lostReleaseLine(of: name, heldFor: held))
+        }
+        note("Scroll faster", dashKeyHeld, utils.optionsDashKey(application: currentApplication))
+        note("Scroll slower", slowKeyHeld, utils.optionsSlowKey(application: currentApplication))
+        note("Scroll sideways", toggleKeyHeld, utils.optionsToggleKey(application: currentApplication))
+        note("Pause smoothing", blockKeyHeld, utils.optionsBlockKey(application: currentApplication))
     }
 
     /// The line for a hold key let go at a wheel event: which one, that it was pressed on a
@@ -695,28 +789,24 @@ class ScrollCore: ScrollActionPort {
         if let h = dashHotkey, h.type == .mouse, h.code == code {
             dashKeyHeld = true
             hidDashHeldCode = code
-            dashHold = .none
             refreshDashState()
             matched = true
         }
         if let h = slowHotkey, h.type == .mouse, h.code == code {
             slowKeyHeld = true
             hidSlowHeldCode = code
-            slowHold = .none
             refreshDashState()
             matched = true
         }
         if let h = toggleHotkey, h.type == .mouse, h.code == code {
             toggleKeyHeld = true
             hidToggleHeldCode = code
-            toggleHold = .none
             refreshToggleState()
             matched = true
         }
         if let h = blockHotkey, h.type == .mouse, h.code == code {
             blockKeyHeld = true
             hidBlockHeldCode = code
-            blockHold = .none
             refreshBlockState()
             matched = true
         }
@@ -726,9 +816,32 @@ class ScrollCore: ScrollActionPort {
 
     // MARK: - 热键事件处理 (CGEventTap)
     let hotkeyEventCallBack: CGEventTapCallBack = { (proxy, type, event, refcon) in
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            EventTapDisableLog.note(.scrollKeys, type)
+            // As the scroll tap: restarted from here after a timeout, not at the keeper's
+            // next look. A release that falls into the time it is off is never seen: the
+            // restart lets the keys go (`onRestart`), and so does a tap that stays off.
+            let restarted = type == .tapDisabledByTimeout
+                && (ScrollCore.shared.hotkeyEventInterceptor?.restartUnlessThrottled() ?? false)
+            if !restarted {
+                ScrollCore.shared.releasePressedHoldKeys()
+            }
+            return nil
+        }
         // 跳过 Mos 合成事件, 避免 executeCustom 的 flagsChanged 误触发 dash/toggle/block
         if event.getIntegerValueField(.eventSourceUserData) == ScrollioEventMarker.syntheticCustom {
             return nil  // listenOnly tap 返回值无影响
+        }
+        // A press of a mouse left to macOS (Mouse › Mice) holds no scroll key, and its
+        // release lets go of none (another mouse may hold one with the same button). The
+        // release of a press taken before the mouse was left to macOS lets go below.
+        if type == .otherMouseDown, MouseEventGate.isLeftToMacOS(event) {
+            ScrollCore.shared.gatePassedPresses.notePassed(event.getIntegerValueField(.mouseEventButtonNumber))
+            return nil
+        }
+        if type == .otherMouseUp, MouseEventGate.isLeftToMacOS(event),
+           ScrollCore.shared.gatePassedPresses.takeRelease(event.getIntegerValueField(.mouseEventButtonNumber)) {
+            return nil
         }
         if type == .keyDown || type == .flagsChanged || type == .otherMouseDown,
            ScrollCore.shared.shouldDeferToScrollActionButtonBinding(event) {
@@ -742,83 +855,20 @@ class ScrollCore: ScrollActionPort {
 
         // 判断事件类型
         let isMouseEvent = (type == .otherMouseDown || type == .otherMouseUp)
-        let isKeyDown = (type == .keyDown || type == .otherMouseDown)
-        let isKeyUp = (type == .keyUp || type == .otherMouseUp)
         let isFlagsChanged = (type == .flagsChanged)
         // A press another program posted (source pid not 0) holds the key as in 1.1.0, but the
         // wheel does not watch it: the hardware's wheel events need not carry that modifier
         // (`releaseModifierHoldKeys`).
         let posted = event.getIntegerValueField(.eventSourceUnixProcessID) != 0
 
-        // 记录按键时的目标应用
-        if (event.isKeyDown || isKeyDown) && ScrollCore.shared.currentApplication == nil {
-            ScrollCore.shared.currentApplication = ScrollCore.shared.application
-        }
-
-        // 获取配置的热键
-        let dashHotkey = ScrollUtils.shared.optionsDashKey(application: ScrollCore.shared.application)
-        let slowHotkey = ScrollUtils.shared.optionsSlowKey(application: ScrollCore.shared.application)
-        let toggleHotkey = ScrollUtils.shared.optionsToggleKey(application: ScrollCore.shared.application)
-        let blockHotkey = ScrollUtils.shared.optionsBlockKey(application: ScrollCore.shared.application)
-
-        // 检测热键是否匹配并更新状态
-        func checkAndUpdateHotkey(_ hotkey: ScrollHotkey?, keyHeld: inout Bool) -> Bool? {
-            guard let hotkey = hotkey else { return nil }
-
-            if hotkey.isModifierKey {
-                // 修饰键：通过 flagsChanged 事件检测
-                if isFlagsChanged && keyCode == hotkey.code {
-                    return ScrollCore.isModifierKeyDown(hotkey, flags: event.flags)
-                }
-            } else if hotkey.matches(event, keyCode: keyCode, mouseButton: mouseButton, isMouseEvent: isMouseEvent) {
-                // 普通按键或鼠标按键
-                if isKeyDown { keyHeld = true }
-                if isKeyUp { keyHeld = false }
-                return keyHeld
-            }
-            return nil
-        }
-
-        // Dash
-        if let isPressed = checkAndUpdateHotkey(dashHotkey, keyHeld: &ScrollCore.shared.dashKeyHeld) {
-            ScrollCore.shared.dashKeyHeld = isPressed
-            ScrollCore.shared.dashHold = ScrollCore.modifierHold(dashHotkey, pressedOnAKeyboard: isPressed && !posted)
-            ScrollCore.shared.refreshDashState()
-        }
-        // Slow (no key unless the user recorded one: then this is one test of nil)
-        if let isPressed = checkAndUpdateHotkey(slowHotkey, keyHeld: &ScrollCore.shared.slowKeyHeld) {
-            ScrollCore.shared.slowKeyHeld = isPressed
-            ScrollCore.shared.slowHold = ScrollCore.modifierHold(slowHotkey, pressedOnAKeyboard: isPressed && !posted)
-            ScrollCore.shared.refreshDashState()
-        }
-        // Toggle
-        if let isPressed = checkAndUpdateHotkey(toggleHotkey, keyHeld: &ScrollCore.shared.toggleKeyHeld) {
-            ScrollCore.shared.toggleKeyHeld = isPressed
-            ScrollCore.shared.toggleHold = ScrollCore.modifierHold(toggleHotkey, pressedOnAKeyboard: isPressed && !posted)
-            ScrollCore.shared.refreshToggleState()
-        }
-        // Block
-        if let isPressed = checkAndUpdateHotkey(blockHotkey, keyHeld: &ScrollCore.shared.blockKeyHeld) {
-            ScrollCore.shared.blockKeyHeld = isPressed
-            ScrollCore.shared.blockHold = ScrollCore.modifierHold(blockHotkey, pressedOnAKeyboard: isPressed && !posted)
-            ScrollCore.shared.refreshBlockState()
-        }
-
-        // 处理抬起时焦点 App 变化
-        let isAppTargetChanged = ScrollCore.shared.currentApplication != ScrollCore.shared.application
-        let isAnyKeyUp = event.isKeyUp || isKeyUp
-        if isAppTargetChanged && isAnyKeyUp {
-            // 重置按键状态
-            ScrollCore.shared.dashKeyHeld = false
-            ScrollCore.shared.slowKeyHeld = false
-            ScrollCore.shared.toggleKeyHeld = false
-            ScrollCore.shared.blockKeyHeld = false
-            ScrollCore.shared.refreshDashState()
-            ScrollCore.shared.refreshToggleState()
-            ScrollCore.shared.refreshBlockState()
-            // 并更新记录器
-            ScrollCore.shared.currentApplication = nil
-        }
+        // 检测热键并更新状态
+        let key = isMouseEvent ? ScrollHotkey(type: .mouse, code: mouseButton) : ScrollHotkey(type: .keyboard, code: keyCode)
+        // 修饰键：通过 flagsChanged 事件检测; 普通按键或鼠标按键: 按下/抬起事件
+        guard key.isModifierKey == isFlagsChanged else { return nil }
+        let isDown = isFlagsChanged
+            ? ScrollCore.isModifierKeyDown(key, flags: event.flags)
+            : (type == .keyDown || type == .otherMouseDown)
+        ScrollCore.shared.holdKeyChanged(key, isDown: isDown, posted: posted)
         // 不返回原始事件
         return nil
     }
@@ -832,18 +882,32 @@ class ScrollCore: ScrollActionPort {
         return UInt16(UInt8(truncatingIfNeeded: value))
     }
 
+    /// A scroll key of Buttons on this button or key, whatever kind of press (Click, Double
+    /// Click or Hold) it is bound to: InputProcessor holds it.
     private func shouldDeferToScrollActionButtonBinding(_ event: CGEvent) -> Bool {
         let inputEvent = InputEvent(fromCGEvent: event)
         return ButtonUtils.shared.getBestMatchingBinding(
             for: inputEvent,
+            kind: nil,
             where: { ShortcutExecutor.isScrollActionIdentifier($0.systemShortcutName) }
         ) != nil
     }
     
     // MARK: - 鼠标事件处理
     let mouseLeftEventCallBack: CGEventTapCallBack = { (proxy, type, event, refcon) in
+        if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            // No click: the notice that the tap was turned off. After a timeout it is
+            // restarted from here, as the other two are.
+            EventTapDisableLog.note(.leftClick, type)
+            if type == .tapDisabledByTimeout {
+                ScrollCore.shared.mouseEventInterceptor?.restartUnlessThrottled()
+            }
+            return nil
+        }
         // 如果点击左键则停止滚动
         ScrollPoster.shared.stop(reason: .leftClick)
+        // And a glide of Drag to Scroll (Auto Scroll's clicks have a tap of their own).
+        PointerScrollController.existing?.leftClicked()
         return nil
     }
 
@@ -907,6 +971,9 @@ class ScrollCore: ScrollActionPort {
                 ScrollPoster.shared.stop(.TrackingEnd, reason: .tapRestarted)
             }
             hotkeyEventInterceptor = try makeInterceptor(hotkeyEventMask, hotkeyEventCallBack, .listenOnly)
+            hotkeyEventInterceptor?.onRestart = { [weak self] in
+                self?.releasePressedHoldKeys()
+            }
             mouseEventInterceptor = try makeInterceptor(mouseLeftEventMask, mouseLeftEventCallBack, .listenOnly)
             // 初始化滚动事件发送器
             ScrollPoster.shared.create()
@@ -966,6 +1033,7 @@ class ScrollCore: ScrollActionPort {
     /// or smoothing paused, until that key was pressed again. Held Scrollio scroll actions of
     /// button bindings are counted apart and released by ButtonCore.
     private func releaseHeldScrollKeys() {
+        pressedHoldKeys.removeAll()
         dashKeyHeld = false
         slowKeyHeld = false
         toggleKeyHeld = false

@@ -13,13 +13,17 @@
 //  - one of the listed keyboard shortcuts (`SystemShortcut`: Copy, Mission Control …),
 //    or the Back or the Forward click;
 //  - a recorded key combination ("custom::<key>:<modifiers>");
-//  - an app, a file or a script to open ("openTarget" with its payload).
+//  - an app, a file or a script to open, a web address to open or a shortcut of the
+//    Shortcuts app to run ("openTarget" with its payload, `OpenTargetPayload`).
 //
 //  Not in a place: the ring itself and Gesture Navigation, what only means something
-//  while held (the modifier keys, the scroll holds), the left, right and middle click
-//  (they would click where the hand ended up) and the Logitech actions (they belong to
-//  the mouse whose button was pressed). A place whose action is one of those, or a name
-//  this version does not know, shows as empty and runs nothing (`runs`).
+//  while held (the modifier keys, the scroll holds, Precise Pointer), Drag to Scroll and
+//  Auto Scroll (the mouse itself scrolls, from a press of their button or key), the left,
+//  right and middle click (they would click where the hand ended up) and the Logitech
+//  actions (they belong to the mouse whose button was pressed): the placeholder codes from
+//  `firstPlaceholderCode` up, but for the Back and Forward click. A place whose action is
+//  one of those, or a name this version does not know, shows as empty and runs nothing
+//  (`runs`).
 //  What opens the ring is not in here: it is an action of its own
 //  (`SystemShortcut.shortcutRing`), bound in Buttons like any other.
 //
@@ -148,7 +152,7 @@ struct ShortcutRingPlace: Codable, Equatable {
         case shortcut(SystemShortcut.Shortcut)
         /// A recorded key combination.
         case keyCombination(code: UInt16, modifiers: UInt64)
-        /// An app or a file to open, or a script to run.
+        /// An app, a file or an address to open, or a script or a shortcut to run.
         case open(OpenTargetPayload)
     }
 
@@ -163,12 +167,13 @@ struct ShortcutRingPlace: Codable, Equatable {
         SystemShortcut.mouseBackClick.identifier, SystemShortcut.mouseForwardClick.identifier,
     ]
 
-    /// The listed action a place with this name runs: a keyboard shortcut that is not
-    /// retired, or the Back or Forward click. Nil for everything else.
+    /// The listed action a place with this name runs: a keyboard shortcut (or a special key
+    /// of Media and Display, `SystemShortcut.systemKeyCode`) that is not retired and that
+    /// the running macOS has, or the Back or Forward click. Nil for everything else.
     static func shortcut(named action: String) -> SystemShortcut.Shortcut? {
         guard let shortcut = SystemShortcut.getShortcut(named: action),
               shortcut.code < firstPlaceholderCode || allowedClicks.contains(action),
-              !SystemShortcut.isRetired(action) else { return nil }
+              !SystemShortcut.isRetired(action), SystemShortcut.isOffered(action) else { return nil }
         return shortcut
     }
 
@@ -323,9 +328,10 @@ struct ShortcutRingSettings: Codable, Equatable {
     }
 
     /// A place opens an app or a file or runs a script: showing the ring as the Buttons
-    /// pane would takes a look on disk (the file, its name, its icon).
+    /// pane would takes a look on disk (the file, its name, its icon). An address and a
+    /// shortcut show their symbol and need none.
     var opensSomething: Bool {
-        return places.contains { $0.openTarget != nil }
+        return places.contains { $0.openTarget?.kind.isFile == true }
     }
 
     /// Exactly `placeCount` places: cut, or filled up with empty ones.

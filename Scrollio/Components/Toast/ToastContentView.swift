@@ -37,6 +37,8 @@ class ToastContentView: NSView {
     private var showsAccentIndicator: Bool = true
     private var dragStartScreenLocation: NSPoint?
     private var dragStartWindowOrigin: NSPoint?
+    /// The press has moved the pointer further than a click does: the toast follows it.
+    private var isDragging = false
 
     // MARK: - Initialization
 
@@ -290,14 +292,27 @@ class ToastContentView: NSView {
 
     // MARK: - Dragging
 
+    // A toast that is dragged stays where it is put, and so do the toasts after it
+    // (`ToastManager.saveAnchor`). A click without a drag stores nothing: it used to pin
+    // every later toast to that spot of that display, with no way back in a release build.
+    // A double-click puts the toasts back to their usual place (`onDoubleClick`).
+
+    /// The toast's manager: it knows where a dragged toast snaps to, and stores its place.
+    weak var manager: ToastManager?
+    /// A double-click on the toast, without a drag.
+    var onDoubleClick: (() -> Void)?
+    /// Where the pointer is on the screen. Tests replace it.
+    var pointerLocation: () -> NSPoint = { NSEvent.mouseLocation }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         return true
     }
 
     override func mouseDown(with event: NSEvent) {
         guard let window = window else { return }
-        dragStartScreenLocation = NSEvent.mouseLocation
+        dragStartScreenLocation = pointerLocation()
         dragStartWindowOrigin = window.frame.origin
+        isDragging = false
     }
 
     override func mouseDragged(with event: NSEvent) {
@@ -307,7 +322,9 @@ class ToastContentView: NSView {
             return
         }
 
-        let currentLocation = NSEvent.mouseLocation
+        let currentLocation = pointerLocation()
+        guard isDragging || ToastLayout.isDrag(from: dragStartScreenLocation, to: currentLocation) else { return }
+        isDragging = true
         let deltaX = currentLocation.x - dragStartScreenLocation.x
         let deltaY = currentLocation.y - dragStartScreenLocation.y
         let targetOrigin = NSPoint(
@@ -315,9 +332,9 @@ class ToastContentView: NSView {
             y: dragStartWindowOrigin.y + deltaY
         )
 
-        if let panel = window as? NSPanel {
+        if let panel = window as? NSPanel, let manager {
             window.setFrameOrigin(
-                ToastManager.shared.snappedOrigin(for: panel, proposedOrigin: targetOrigin)
+                manager.snappedOrigin(for: panel, proposedOrigin: targetOrigin)
             )
         } else {
             window.setFrameOrigin(targetOrigin)
@@ -325,8 +342,14 @@ class ToastContentView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        if let panel = window as? NSPanel {
-            ToastManager.shared.saveAnchor(for: panel)
+        if isDragging {
+            // (Dragged and snapped back to where it was: it was put nowhere else.)
+            if let panel = window as? NSPanel, let start = dragStartWindowOrigin,
+               ToastLayout.isDrag(from: start, to: panel.frame.origin) {
+                manager?.saveAnchor(for: panel)
+            }
+        } else if event.clickCount == 2 {
+            onDoubleClick?()
         }
         clearDragState()
     }
@@ -334,5 +357,6 @@ class ToastContentView: NSView {
     private func clearDragState() {
         dragStartScreenLocation = nil
         dragStartWindowOrigin = nil
+        isDragging = false
     }
 }

@@ -92,6 +92,51 @@ final class ScrollPosterStateTests: XCTestCase {
         XCTAssertEqual(result.x, 0.0, accuracy: 1e-10)
     }
 
+    /// What the filter still holds of a sideways scroll that is over (it halves with every
+    /// few frames and never reaches 0) is no sideways distance: the wheel goes sideways.
+    func testShift_whenShifting_aTraceOfX_swapsToX() {
+        sut.updateShifting(enable: true)
+        for trace in [1e-4, -1e-9, 5e-324] {
+            let result = sut.shift(with: (y: -10.0, x: trace))
+            XCTAssertEqual(result.y, 0.0, "\(trace)")
+            XCTAssertEqual(result.x, -10.0, accuracy: 1e-3, "\(trace)")
+        }
+    }
+
+    /// The thumb wheel, then the main wheel with "Scroll sideways" held, while the first
+    /// still glides and long after: nothing goes up and down. (All of the main wheel's
+    /// distance did, until the scroll had run out: the sideways one never came to 0.)
+    func testShift_theMainWheelAfterTheThumbWheel_goesSideways() {
+        let duration = OPTIONS_SCROLL_DEFAULT.generateDurationTransition(with: 3.69)
+        let dt = 1.0 / 60.0
+        for wait in [1, 6, 18, 60, 120] {
+            let poster = ScrollPoster()
+            var sum = (y: 0.0, x: 0.0)
+            var frame = 0
+            func turn(y: Double, x: Double) {
+                poster.applyInputForTests(ScrollPosterInput(y: y, x: x, notch: 200, duration: duration), at: Double(frame) * dt)
+            }
+            func frames(_ count: Int) {
+                for _ in 0..<count {
+                    let step = poster.shift(with: poster.advanceForTests(frameInterval: dt))
+                    sum.y += step.y
+                    sum.x += step.x
+                    frame += 1
+                }
+            }
+            turn(y: 0, x: 200)
+            frames(wait)
+            poster.updateShifting(enable: true)
+            for _ in 0..<5 {
+                turn(y: 200, x: 0)
+                frames(6)
+            }
+            frames(300)
+            XCTAssertEqual(sum.y, 0, "\(wait) frames later")
+            XCTAssertEqual(sum.x, 1200, accuracy: 0.01, "\(wait) frames later: all six turns")
+        }
+    }
+
     // MARK: - updateShifting: 切换
 
     func testUpdateShifting_togglesShiftBehavior() {

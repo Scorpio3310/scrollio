@@ -11,12 +11,48 @@
 //  app's own software id is such an answer: a ping answer is function 1, and other HID++
 //  clients (Logi Options+) and the receiver slot pings (0x0A) use other software ids.
 //  A HID++ error that refuses one of these requests fails the oldest one the same way;
-//  a timeout fails only its own request. The session owns the timers and sends.
+//  a timeout fails only its own request. A request refused as "busy", and a lost one that
+//  asked for it, stays here and is sent again a few times (`LogiRequestRetries`) before it
+//  fails. The session owns the timers and sends.
 //
 //  Main thread only, like the session.
 //
 
 import Foundation
+
+/// How often one request of a discovery (getFeature, GetControlInfo) was sent again, and
+/// whether it may be sent once more.
+///
+/// "Busy" says nothing about the device: the receiver was passing a message on to another
+/// one (a keyboard on the same receiver, another program's request) and takes one at a time.
+/// One "busy", or one answer lost on the way, used to count as "the device does not have
+/// this": the mouse went without its Logitech buttons until it connected again.
+struct LogiRequestRetries: Equatable {
+
+    /// How often a request that was refused as "busy" is sent again, and how long after the
+    /// refusal: as the slot pings (`LogiDeviceSession.slotPingErrorStep`).
+    static let busyLimit = 3
+    static let busyDelay: TimeInterval = 0.25
+    /// How often a request whose answer did not come is sent again. Its timeout was the wait.
+    static let lostLimit = 1
+
+    private(set) var afterBusy = 0
+    private(set) var afterNoAnswer = 0
+
+    /// The request was refused as "busy": true when it is to be sent again.
+    mutating func askAgainAfterBusy() -> Bool {
+        guard afterBusy < Self.busyLimit else { return false }
+        afterBusy += 1
+        return true
+    }
+
+    /// The request got no answer in its time: true when it is to be sent again.
+    mutating func askAgainAfterNoAnswer() -> Bool {
+        guard afterNoAnswer < Self.lostLimit else { return false }
+        afterNoAnswer += 1
+        return true
+    }
+}
 
 struct LogiFeatureDiscoveryQueue {
 
@@ -31,6 +67,12 @@ struct LogiFeatureDiscoveryQueue {
         /// The feature index, or nil when the device does not have the feature, refused
         /// the request or did not answer.
         let completion: Completion
+        /// Whether a lost answer is asked for again (`holdUnanswered`).
+        let asksAgainWhenLost: Bool
+        fileprivate(set) var retries = LogiRequestRetries()
+        /// False from the moment it is held until it was sent again (`sentAgain`): no answer
+        /// and no error belongs to it meanwhile.
+        fileprivate(set) var isOut = true
     }
 
     /// The software id in the low nibble of byte 3 of this app's requests.
@@ -48,10 +90,18 @@ struct LogiFeatureDiscoveryQueue {
 
     /// Adds a request that was just sent. Returns its token.
     @discardableResult
-    mutating func append(deviceIndex: UInt8, featureId: UInt16, completion: @escaping Completion) -> Int {
+    mutating func append(
+        deviceIndex: UInt8,
+        featureId: UInt16,
+        asksAgainWhenLost: Bool = false,
+        completion: @escaping Completion
+    ) -> Int {
         let token = nextToken
         nextToken += 1
-        entries.append(Entry(token: token, deviceIndex: deviceIndex, featureId: featureId, completion: completion))
+        entries.append(Entry(
+            token: token, deviceIndex: deviceIndex, featureId: featureId, completion: completion,
+            asksAgainWhenLost: asksAgainWhenLost
+        ))
         return token
     }
 
@@ -99,6 +149,42 @@ struct LogiFeatureDiscoveryQueue {
         return removeOldest(deviceIndex: deviceIndex)
     }
 
+    // MARK: Sending a request again
+    //
+    // A held request stays in the queue (`isEmpty` is false: the discovery is still under
+    // way), and goes to its end when it is sent again: the answers come in the order of the
+    // sends.
+
+    /// Holds the request a "busy" refuses (the one `takeRefused` would take), to be sent
+    /// again after `LogiRequestRetries.busyDelay`. nil when the error names no request of
+    /// this app, or when that request was sent often enough: then it failed (`takeRefused`).
+    mutating func holdRefused(deviceIndex: UInt8, originalFeatureIndex: UInt8, originalFunctionByte: UInt8) -> Entry? {
+        guard Self.errorRefusesGetFeature(
+            originalFeatureIndex: originalFeatureIndex,
+            originalFunctionByte: originalFunctionByte,
+            softwareId: softwareId
+        ), let i = oldestIndex(deviceIndex: deviceIndex), entries[i].retries.askAgainAfterBusy() else { return nil }
+        entries[i].isOut = false
+        return entries[i]
+    }
+
+    /// A timeout: holds that request, to be sent again. nil when it does not ask for that or
+    /// was sent often enough: then it failed (`remove(token:)`).
+    mutating func holdUnanswered(token: Int) -> Entry? {
+        guard let i = entries.firstIndex(where: { $0.token == token }), entries[i].asksAgainWhenLost,
+              entries[i].retries.askAgainAfterNoAnswer() else { return nil }
+        entries[i].isOut = false
+        return entries[i]
+    }
+
+    /// A held request goes out again now. nil when it is not waited for any more.
+    mutating func sentAgain(token: Int) -> Entry? {
+        guard var entry = remove(token: token) else { return nil }
+        entry.isOut = true
+        entries.append(entry)
+        return entry
+    }
+
     /// A timeout: removes only that request, if it still waits.
     mutating func remove(token: Int) -> Entry? {
         guard let i = entries.firstIndex(where: { $0.token == token }) else { return nil }
@@ -114,7 +200,11 @@ struct LogiFeatureDiscoveryQueue {
     }
 
     private mutating func removeOldest(deviceIndex: UInt8) -> Entry? {
-        guard let i = entries.firstIndex(where: { $0.deviceIndex == deviceIndex }) else { return nil }
+        guard let i = oldestIndex(deviceIndex: deviceIndex) else { return nil }
         return entries.remove(at: i)
+    }
+
+    private func oldestIndex(deviceIndex: UInt8) -> Int? {
+        return entries.firstIndex { $0.isOut && $0.deviceIndex == deviceIndex }
     }
 }

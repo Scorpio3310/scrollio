@@ -386,6 +386,46 @@ final class ScrollClassicPathTests: XCTestCase {
         XCTAssertEqual(output.reduce(0, +), scrolledBefore - notch, accuracy: 1e-6)
     }
 
+    /// The main wheel and the thumb wheel (or a tilt) turned together: each glides as it does
+    /// alone, frame for frame, and a wheel turned back is still turned back after a tick of
+    /// the other one. An event without a value on an axis counted as that axis turned back:
+    /// it dropped the rest of its glide, and ten clicks with a tick of the thumb wheel every
+    /// 100 ms went a third of their way.
+    func testATurnOfTheOtherWheel_leavesThisWheelsGlideAlone() {
+        typealias Turn = (frame: Int, y: Double, x: Double)
+        let trans = OPTIONS_SCROLL_DEFAULT.generateDurationTransition(with: 4.35)
+        let notch = 33.6 * 2.7
+        let dt = 1.0 / 60.0
+        func scroll(_ turns: [Turn]) -> (y: [Double], x: [Double]) {
+            let poster = ScrollPoster()
+            var output = (y: [Double](), x: [Double]())
+            for frame in 0..<400 {
+                for turn in turns where turn.frame == frame {
+                    let input = ScrollPosterInput(y: turn.y, x: turn.x, notch: notch, duration: trans)
+                    poster.applyInputForTests(input, at: Double(frame) * dt)
+                }
+                let step = poster.advanceForTests(frameInterval: dt)
+                output.y.append(step.y)
+                output.x.append(step.x)
+            }
+            return output
+        }
+        let clicks: [Turn] = (0..<10).map { (frame: $0 * 4, y: -notch, x: 0) }
+        let back: [Turn] = [(frame: 60, y: notch, x: 0), (frame: 64, y: notch, x: 0)]
+        let ticks: [Turn] = (0..<8).map { (frame: 3 + $0 * 6, y: 0, x: notch) } + [(frame: 62, y: 0, x: -notch)]
+
+        let mainWheel = scroll(clicks + back)
+        let thumbWheel = scroll(ticks)
+        let both = scroll(clicks + back + ticks)
+
+        XCTAssertEqual(both.y, mainWheel.y, "the page's glide")
+        XCTAssertEqual(both.x, thumbWheel.x, "the sideways one")
+        XCTAssertGreaterThan(both.y.max() ?? 0, 0, "and it did turn back")
+        XCTAssertLessThan(both.x.min() ?? 0, 0)
+        // Ten clicks go as far as ten clicks do.
+        XCTAssertEqual(scroll(clicks + ticks).y.reduce(0, +), scroll(clicks).y.reduce(0, +), accuracy: 1e-6)
+    }
+
     // MARK: Frame rate
 
     /// The motion takes the same time at 60 and 120 Hz, so the stop comes at the same time.
@@ -2949,10 +2989,14 @@ final class ScrollGlideFollowerTests: XCTestCase {
     /// outside the allowed ones is not opened even when asked directly.
     func testTheLookRunsOffTheMainThreadAndAnswersOnTheMainQueue() throws {
         let utils = ScrollUtils()
-        // Every look into a bundle says which thread it runs on.
+        let finderApp = URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")
+        let electron = try app("Editor.app", files: ["Contents/Frameworks/Electron Framework.framework/Resources/resources.pak"])
+        // Every look into a bundle says which thread it runs on. Only this test's two count:
+        // on a busy Mac a look that another test asked for can still run now.
         let lock = NSLock()
         var looksOnTheMainThread: [Bool] = []
-        ScrollUtils.lookThreadObserverForTests = { onMain in
+        ScrollUtils.lookThreadObserverForTests = { bundle, onMain in
+            guard bundle == finderApp || bundle == electron else { return }
             lock.lock()
             looksOnTheMainThread.append(onMain)
             lock.unlock()
@@ -2962,13 +3006,12 @@ final class ScrollGlideFollowerTests: XCTestCase {
         // made inside the scroll tap's callback).
         var returned = false
         let finder = expectation(description: "the Finder was looked into")
-        utils.inspectBundle(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app")) { isChromium in
+        utils.inspectBundle(finderApp) { isChromium in
             XCTAssertTrue(Thread.isMainThread)
             XCTAssertTrue(returned, "the answer comes after the call has returned")
             XCTAssertFalse(isChromium, "the Finder is AppKit")
             finder.fulfill()
         }
-        let electron = try app("Editor.app", files: ["Contents/Frameworks/Electron Framework.framework/Resources/resources.pak"])
         let outside = expectation(description: "answered without a look")
         utils.inspectBundle(electron) { isChromium in
             XCTAssertTrue(returned)

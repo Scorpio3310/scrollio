@@ -32,12 +32,20 @@ struct MouseDeviceSource {
     /// "Send Again": the mice are read again and given what differs (LogiCenter writes only
     /// values the user set, only while managed, only where the fresh read differs).
     var sendAgain: () -> Void = {}
+    /// The names of Logitech's own apps that run now (Logi Options+, …): the line under the
+    /// card. Reads only.
+    var otherApps: () -> [String] = { [] }
+    /// Looks again which of them run (the pane appears: an agent that started meanwhile
+    /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
+    var lookForOtherApps: () -> Void = {}
 
     static let live = MouseDeviceSource(
         deviceStates: { LogiCenter.shared.mouseDeviceStates() },
         refresh: { LogiCenter.shared.refreshMouseStates() },
         playHapticSample: { LogiCenter.shared.playHapticSample() },
-        sendAgain: { LogiCenter.shared.sendMouseSettingsAgain() }
+        sendAgain: { LogiCenter.shared.sendMouseSettingsAgain() },
+        otherApps: { LogiCenter.shared.otherLogitechAppNames() },
+        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() }
     )
 }
 

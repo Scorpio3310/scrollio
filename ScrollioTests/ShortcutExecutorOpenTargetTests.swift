@@ -537,7 +537,7 @@ final class ShortcutExecutorFixesTests: XCTestCase {
     func testEveryLogitechActionReachesTheMouse() {
         let executor = ShortcutExecutor()
         var performed: [String] = []
-        executor.logiActionPerformer = { performed.append($0) }
+        executor.logiActionPerformer = { name, _ in performed.append(name) }
         let identifiers = SystemShortcut.logiActionsCategory.shortcuts.map(\.identifier)
         XCTAssertEqual(identifiers.count, 7)
         for identifier in identifiers {
@@ -549,6 +549,91 @@ final class ShortcutExecutorFixesTests: XCTestCase {
             executor.execute(action: action, phase: .up)
         }
         XCTAssertEqual(performed, identifiers, "each once, at the press")
+    }
+
+    // MARK: Keys and modifier keys that a button holds
+
+    /// An executor that posts into `flags`: the modifiers of each event, in order.
+    private final class HeldKeys {
+        let executor = ShortcutExecutor()
+        var flags: [CGEventFlags] = []
+        /// The modifier keys a hand holds.
+        var hand: CGEventFlags = []
+
+        init() {
+            executor.post = { [unowned self] event in
+                self.flags.append(event.flags.intersection([.maskShift, .maskControl, .maskAlternate, .maskCommand]))
+            }
+            executor.modifierKeysDown = { [unowned self] in self.hand.rawValue }
+        }
+
+        func down(_ code: UInt16, _ modifiers: CGEventFlags = []) {
+            executor.execute(action: .customKey(code: code, modifiers: modifiers.rawValue), phase: .down)
+        }
+
+        func up(_ code: UInt16, _ modifiers: CGEventFlags = []) {
+            executor.execute(action: .customKey(code: code, modifiers: modifiers.rawValue), phase: .up)
+        }
+    }
+
+    /// Recorded keys that a button holds went up with their own modifiers, and the system
+    /// went on reporting ⌥⌘ as pressed after the button was let go. The key up carries what
+    /// is really held: by a hand since before the press, and by other buttons.
+    func testTheKeyUpOfKeysAButtonHeldLeavesNoModifierPressed() {
+        let keys: CGEventFlags = [.maskAlternate, .maskCommand]
+        let held = HeldKeys()
+        held.down(40, keys)
+        held.up(40, keys)
+        XCTAssertEqual(held.flags, [keys, []])
+
+        // ⌃ and the button, ⌃ still down when the button is let go.
+        held.flags = []
+        held.hand = .maskControl
+        held.down(40, keys)
+        held.up(40, keys)
+        XCTAssertEqual(held.flags, [keys, .maskControl])
+
+        // ⌃ let go before the button.
+        held.flags = []
+        held.down(40, keys)
+        held.hand = []
+        held.up(40, keys)
+        XCTAssertEqual(held.flags, [keys, []])
+
+        // Another button holds ⇧.
+        held.flags = []
+        held.down(KeyCode.shiftL)
+        held.down(40, keys)
+        held.up(40, keys)
+        held.up(KeyCode.shiftL)
+        XCTAssertEqual(held.flags, [.maskShift, keys, .maskShift, []])
+    }
+
+    /// ⌘Tab keeps its ⌘ on the key up, recorded as it does listed: the app switcher needs it.
+    func testARecordedCommandTabKeepsItsModifierOnTheKeyUp() {
+        let held = HeldKeys()
+        held.down(48, .maskCommand)
+        held.up(48, .maskCommand)
+        XCTAssertEqual(held.flags, [.maskCommand, .maskCommand])
+    }
+
+    /// Two buttons hold a modifier key each: letting go of one cleared both, and the second
+    /// one's press had already taken the first one's away.
+    func testLettingGoOfOneModifierButtonKeepsTheOthers() {
+        let held = HeldKeys()
+        held.down(KeyCode.shiftL)
+        held.down(KeyCode.commandL)
+        held.up(KeyCode.shiftL)
+        held.up(KeyCode.commandL)
+        XCTAssertEqual(held.flags, [.maskShift, [.maskShift, .maskCommand], .maskCommand, []])
+
+        // The same modifier on two buttons: held until both are up.
+        held.flags = []
+        held.down(KeyCode.shiftL)
+        held.down(KeyCode.shiftL)
+        held.up(KeyCode.shiftL)
+        held.up(KeyCode.shiftL)
+        XCTAssertEqual(held.flags, [.maskShift, .maskShift, .maskShift, []])
     }
 
     // MARK: "Shut Down…"
@@ -863,5 +948,28 @@ final class ShortcutExecutorFixesTests: XCTestCase {
         XCTAssertTrue(secondaryTexts.contains(NSLocalizedString("open-target-empty-secondary", comment: "")))
         XCTAssertTrue(secondaryTexts.contains("/Applications/Safari.app"))
         XCTAssertFalse(labels(in: slot).contains { $0.textColor == NSColor.tertiaryLabelColor })
+    }
+
+    /// The "x" is there only with a file: without one it was transparent, and still took the
+    /// clicks and the keyboard.
+    func testTheFileSlotsClearButtonIsThereOnlyWithAFile() throws {
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 320, height: 76))
+        let slot = FileSlotView(frame: host.bounds)
+        host.addSubview(slot)
+        host.layoutSubtreeIfNeeded()
+        func clearButton(in view: NSView) -> NSButton? {
+            return view.subviews.lazy.compactMap { ($0 as? NSButton) ?? clearButton(in: $0) }.first
+        }
+        let clear = try XCTUnwrap(clearButton(in: slot))
+        let middle = clear.convert(NSPoint(x: clear.bounds.midX, y: clear.bounds.midY), to: host)
+        XCTAssertTrue(host.bounds.contains(middle), "it was laid out")
+        XCTAssertFalse(slot.hitTest(middle) === clear)
+        XCTAssertFalse(clear.canBecomeKeyView)
+
+        slot.setState(.filled(FileSlotView.FilledContent(icon: nil, title: "Safari", subtitle: "/Applications/Safari.app")), animated: false)
+        XCTAssertTrue(slot.hitTest(middle) === clear)
+
+        slot.setState(.empty, animated: false)
+        XCTAssertFalse(slot.hitTest(middle) === clear)
     }
 }

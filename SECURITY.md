@@ -22,13 +22,16 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 
 - With Accessibility access, scroll and mouse button events pass through Scrollio while
   it runs and is not paused. It changes scroll events, takes the buttons and keys you
-  gave an action, and posts the events those actions make.
+  gave an action, and posts the events those actions make. The four halves of Move &
+  Resize also press the menu item of the app in front, or set the place and size of its
+  window, through the same access ([docs/privacy.md](docs/privacy.md) says what they
+  read).
 - Key presses pass through Scrollio only while a key is bound to an action (in Buttons,
   or among an app's own buttons under Apps: then in every app, not only in that one, and
   until a key that started an action is up), while a button you hold stands for a
-  modifier, while a Shortcut Ring is open (Esc closes it), or while you record a key in
-  Settings. Otherwise it only listens to them, for the keys under Scrolling › While you
-  hold a key, and cannot delay them. It keeps no record of what you type.
+  modifier, while a Shortcut Ring is open (Esc closes it), while Auto Scroll is on (Esc
+  ends it), or while you record a key in Settings. Otherwise it only listens to them,
+  for the keys under Scrolling › While you hold a key, and cannot delay them. It keeps no record of what you type.
 - A released copy updates itself with [Sparkle](https://sparkle-project.org), and that
   is its only use of the network: it asks GitHub for the file `appcast.xml` of the
   newest release (once a day if the user allowed it, and on "Check for Updates…") and
@@ -55,6 +58,11 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   are in no public header (that Mission Control, an app's windows or the desktop is
   shown, and that the view was left); where they are not posted, Scrollio goes by what
   it opened itself and by a click.
+- Two values are read that no public header names. While a mouse is left to macOS (Mouse
+  › Mice), Scrollio reads from each wheel event and from each press and release of an
+  extra button which device sent it (field 87 of the event); where macOS does not fill it
+  in, Scrollio takes the event as any other mouse's. And before a half of Move & Resize
+  sets a window's place, it asks whether that window is in full screen (`AXFullScreen`).
 
 ## How an update is trusted
 
@@ -88,11 +96,14 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 ## What to know before you rely on it
 
 - **A script a button runs is a program of its own.** A button or key, or a place of the
-  Shortcut Ring, can open an app or a file, or run a script. Scrollio starts the script so that macOS judges it by itself:
+  Shortcut Ring, can open an app, a file or a web address, or run a script or a shortcut
+  of the Shortcuts app. Scrollio starts the script so that macOS judges it by itself:
   it has none of Scrollio's permissions, not its Accessibility access either, and macOS
   asks for the script's own when it needs one. On a macOS without the function for this,
   the script runs as Scrollio's child, with Scrollio's permissions, and the `app` log
-  says so.
+  says so. A shortcut is run the same way, by its name, with the Shortcuts app's tool
+  (`/usr/bin/shortcuts run -- <name>`); what the shortcut may do is the Shortcuts app's
+  to ask. An address is handed to the app macOS has for it, as a link you click is.
 - **Scrollio's settings are an ordinary preferences file**
   (`~/Library/Preferences/com.nikklemenc.Scrollio.plist`). Any program that runs as you
   can change it, and with it what a button or a place of the Shortcut Ring opens or
@@ -107,7 +118,8 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   on in a ring left open.)
 - **A settings file can give a button a script.** General › Settings file › Import…
   takes a JSON file that can hold everything the panes can set: buttons and keys that
-  open an app or a file or run a script, that press any key combination, that run a
+  open an app, a file or a web address or run a script or a shortcut of the Shortcuts
+  app, that press any key combination, that run a
   system action such as Move to Trash, or that run a Logitech action; places of the
   Shortcut Ring that do the first three; gesture directions that press any key
   combination or run a system or a Logitech action; and all of these once more for each
@@ -123,8 +135,9 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
     and place of the Shortcut Ring whose action is not the default one, an app's own
     with the app's name. For an action
     (of a button, a key or a place of the ring) that opens or runs something it
-    also lists the whole path and the arguments, and for an app the identifier by which
-    macOS would find it when nothing is at the path. Characters that draw nothing, are
+    also lists the whole path and the arguments (the whole address, the shortcut's
+    name), and for an app the identifier by which macOS would find it when nothing is
+    at the path. Characters that draw nothing, are
     blank or turn the text around are written out, and a run of them is one short
     mark, so that no part of a path or an argument is out of sight. Letters that look
     like other letters are not told apart: read a path, do not glance at it. Unless the

@@ -31,10 +31,10 @@
 //  - "inherit" true: "Use the general gestures" is on; the set is kept for later and not
 //    used (as an app's "scroll" is kept while its "inherit" is on). Missing or unreadable:
 //    true.
-//  - The actions are read as the general ones are: a missing one is the default action, a
-//    label that cannot be read is no label. "invertHorizontal" missing or unreadable: off.
-//    A "gestures" that cannot be read (no object, an action that is no text) is no set:
-//    the entry reads as one without "gestures".
+//  - The actions are read as the general ones are: a missing one, or one that is no text,
+//    is the default action, a label that cannot be read is no label. "invertHorizontal"
+//    missing or unreadable: off. A "gestures" that is no object is no set: the entry reads
+//    as one without "gestures".
 //  - "mode", "trackingSpeed", "freezePointer", "deviceTracking" and "hapticFeedback" are
 //    written once the set has them: a set the switch makes copies them from the general
 //    gestures, as it copies the actions. A set from before they were an app's has none,

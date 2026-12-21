@@ -2014,7 +2014,7 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertTrue(world.scroll.reverseHorizontal)
         XCTAssertFalse(row.isOn)
 
-        // Either axis reversed counts as on; on turns everything on.
+        // Either axis reversed counts as on; with neither on, on turns everything on.
         world.scroll.reverse = true
         world.scroll.reverseVertical = false
         step.refresh()
@@ -2026,6 +2026,25 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertTrue(row.toggle.sendAction(row.toggle.action, to: row.toggle.target))
         XCTAssertTrue(world.scroll.reverse && world.scroll.reverseVertical && world.scroll.reverseHorizontal)
         XCTAssertEqual(try stored(), others, "nothing but the direction changed")
+    }
+
+    /// The guide has no sideways switch: its own leaves Scrolling's "Reverse sideways
+    /// scrolling too" as it is, off and on again.
+    func testTheFeelStepsSwitchLeavesTheSidewaysSwitchAsScrollingHasIt() throws {
+        let controller = makeFeelController()
+        let step = controller.feelStep
+        let row = try XCTUnwrap(step.reverseRow)
+        world.scroll.reversesSideways = false
+        step.refresh()
+        XCTAssertTrue(row.isOn, "the wheel is still reversed up and down")
+
+        for on in [false, true] {
+            row.toggle.state = on ? .on : .off
+            XCTAssertTrue(row.toggle.sendAction(row.toggle.action, to: row.toggle.target))
+            XCTAssertEqual(world.scroll.reverse, on)
+            XCTAssertTrue(world.scroll.reverseVertical)
+            XCTAssertFalse(world.scroll.reverseHorizontal, "on \(on): Scrolling's sideways switch, kept")
+        }
     }
 
     /// The engine reads `Options.shared.scroll` at every wheel event: the switch writes there,

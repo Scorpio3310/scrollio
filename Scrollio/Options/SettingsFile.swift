@@ -39,7 +39,8 @@
 //  each checked for its type; a name the list does not have is ignored. What is JSON in
 //  the preferences is decoded by the same decoders as at launch, with their tolerance
 //  (one bad value falls back, one unreadable entry of a list does not take the list with
-//  it), and what goes into the store afterwards is what those decoders understood, written
+//  it; an app under a path longer than any path on a Mac counts as unreadable), and what
+//  goes into the store afterwards is what those decoders understood, written
 //  by the app's own encoders: an entry or a name this version cannot read is left out,
 //  not kept for a later version. The same goes for an action: a button or key whose
 //  action this version does not run is left out, and a gesture direction or a place of
@@ -50,8 +51,9 @@
 //  preferences take any number, but a file can come from anywhere, and a dead zone of
 //  1e300 is a wheel that does nothing in a setting no pane shows. What a file can make the app do is therefore exactly
 //  what `Contents` holds, and the sheet shown before the import is drawn from it
-//  (`launchActions`: every app, file and script a button, a key or a place of the
-//  Shortcut Ring would open or run). An app's own Shortcut Ring, stored inside the app's
+//  (`launchActions`: every app, file, address, script and shortcut of the Shortcuts app
+//  a button, a key or a place of the Shortcut Ring would open or run). An app's own
+//  Shortcut Ring, stored inside the app's
 //  entry, is checked and shown as the general ring is (`applicationRing`,
 //  `applicationRings`), and so are an app's own gestures (`applicationGestures`) and its
 //  own thumb wheel (`applicationThumbWheels`).
@@ -63,7 +65,7 @@
 //  under their keys, and then everything is read again exactly as at launch
 //  (`Options.reloadFromStore`), so the launch's clean-up runs too, and the observers of
 //  the imported groups are told as after a change made by hand. Importing runs nothing:
-//  nothing in this file can open an app or start a script.
+//  nothing in this file can open an app or an address, or start a script or a shortcut.
 //
 //  Before an import the current settings are written to a backup with the code of an
 //  export (`SettingsFileCenter.importSettings`, `SettingsBackups`).
@@ -173,6 +175,8 @@ enum SettingsFile {
         // Logitech: the wheel and the basics
         Key(name: OptionItem.MouseWheel.Settings, group: .logiWheel, kind: .logiWheel),
         Key(name: OptionItem.MouseBasics.Settings, group: .logiMouse, kind: .logiMouse),
+        // Mouse › Precise Pointer
+        Key(name: OptionItem.Pointer.PreciseSpeed, group: .pointer, kind: .number),
         // General: "Show in menu bar" (stored as its opposite)
         Key(name: OptionItem.General.HideStatusItem, group: .general, kind: .bool),
     ]
@@ -213,6 +217,7 @@ enum SettingsFile {
         LeftOut("durationForOtherTrackpadState", "retired scroll setting, removed at launch"),
         LeftOut("scrollTuning", "retired scroll settings, removed at launch"),
         LeftOut("logitechFeatureCache", "a cache of what a mouse model supports, read again from the mouse"),
+        LeftOut(MiceCenter.storeKey, "the mice of this Mac: which of them are left to macOS (Mouse › Mice)"),
         // (A prefix, and not the key's whole name: the boundary lint reads every name that
         // begins with these four letters and a capital as a type of Scrollio/Logi.)
         LeftOut("Logi", prefix: true, "a developer's trace switch that the debug build reads and nothing writes"),
@@ -241,8 +246,8 @@ enum SettingsFile {
         var exported: Date?
     }
 
-    /// An action that opens an app or a file, or runs a script, when its button or key is
-    /// pressed. The sheet before an import lists each one.
+    /// An action that opens an app, a file or an address, or runs a script or a shortcut,
+    /// when its button or key is pressed. The sheet before an import lists each one.
     struct LaunchAction: Equatable {
         let trigger: RecordedEvent
         let target: OpenTargetPayload
@@ -274,7 +279,8 @@ enum SettingsFile {
         var hidesMenuBarIcon: Bool?
         /// The switches of Scrolling, by their key.
         var scrollSwitches: [String: Bool] = [:]
-        /// The numbers of Scrolling, by their key.
+        /// The numbers of Scrolling, by their key (and Precise Pointer's speed, the one
+        /// number of another group, `OptionItem.Pointer.PreciseSpeed`).
         var scrollNumbers: [String: Double] = [:]
         /// The hold keys of Scrolling, by their key. A key not in here is "none".
         var scrollHotkeys: [String: ScrollHotkey] = [:]
@@ -337,10 +343,11 @@ enum SettingsFile {
             }
         }
 
-        /// Every action of the file that opens an app or a file, or runs a script: of the
-        /// buttons and keys, switched on or off, of each app's own buttons, of the
-        /// places of the Shortcut Ring, and of the places of each app's own ring (one
-        /// that is kept for later too: a switch on the app's page brings it into use).
+        /// Every action of the file that opens an app, a file or an address, or runs a
+        /// script or a shortcut: of the buttons and keys, switched on or off, of each app's
+        /// own buttons, of the places of the Shortcut Ring, and of the places of each app's
+        /// own ring (one that is kept for later too: a switch on the app's page brings it
+        /// into use).
         var launchActions: [LaunchAction] {
             var actions: [LaunchAction] = allBindings.compactMap { entry in
                 entry.binding.openTarget.map {
@@ -520,7 +527,9 @@ enum SettingsFile {
             var applications: [Application] = []
             for entry in entries {
                 var counts = EntryCounts()
-                guard let application: Application = decoded(applicationEntry(entry, counts: &counts)) else { continue }
+                // An app under a path no file can have is an entry that cannot be read.
+                guard let application: Application = decoded(applicationEntry(entry, counts: &counts)),
+                      StoredPathLinks.canBeAPath(application.path) else { continue }
                 applications.append(application)
                 contents.correctedValues += counts.corrected
                 contents.unreadableEntries += counts.unreadable
@@ -574,6 +583,8 @@ enum SettingsFile {
         case OptionItem.Scroll.Speed: return ScrollSliderSetting.speed.range
         case OptionItem.Scroll.Duration: return ScrollSliderSetting.glideTime.range
         case OptionItem.Scroll.DeadZone: return deadZoneRange
+        // Not of Scrolling, but a number with a range all the same (Mouse › Precise Pointer).
+        case OptionItem.Pointer.PreciseSpeed: return PrecisePointerSpeed.range
         default: return nil
         }
     }

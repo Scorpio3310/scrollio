@@ -35,7 +35,9 @@
 //  In a copy that updates itself (UpdateCenter) "Check for Updates…" follows "Settings…";
 //  while a found update waits for an answer, "Update to Scrollio 1.1.0…" stands at the top
 //  (under the title, when there is one) instead, which brings the updater's window to the
-//  front. Both are there without the access too: an update may be what is needed.
+//  front; while one is downloaded and waits for the quit, "Restart to Update to Scrollio
+//  1.1.0…" stands there. All are there without the access too: an update may be what is
+//  needed.
 //
 //  The icon is dimmed while the event handling does not run: paused, the access is missing,
 //  or the access is there but an event tap could not be created or stays off because its
@@ -441,6 +443,9 @@ enum StatusMenu {
         case check(enabled: Bool)
         /// "Update to Scrollio 1.1.0…": a found update waits for the user's answer.
         case waiting(version: String)
+        /// "Restart to Update to Scrollio 1.1.0…": it is downloaded and installed when
+        /// Scrollio quits.
+        case ready(version: String)
     }
 
     /// The updater's state as the menu shows it.
@@ -448,6 +453,9 @@ enum StatusMenu {
         guard status.isAvailable else { return .none }
         if let version = status.waitingVersion {
             return .waiting(version: version)
+        }
+        if let version = status.readyVersion {
+            return .ready(version: version)
         }
         return .check(enabled: status.canCheck)
     }
@@ -530,6 +538,7 @@ enum StatusMenu {
         case allowAccess
         case checkForUpdates(enabled: Bool)
         case updateWaiting(version: String)
+        case updateReady(version: String)
         case quit
     }
 
@@ -537,10 +546,11 @@ enum StatusMenu {
     static let batteryTag = 7_301
 
     /// The groups, top to bottom: the title and its action (only while Scrollio does not
-    /// work) | a waiting update | the batteries | the app in front and Pause | Settings and
-    /// the check for updates | the diagnostics | Quit. While there is a title, Pause stands
-    /// under it, in the title's group, and the app in front's group holds only "Settings
-    /// for …" (smoothing is in effect nowhere then). "Pause For" always follows Pause.
+    /// work) | a waiting or downloaded update | the batteries | the app in front and Pause |
+    /// Settings and the check for updates | the diagnostics | Quit. While there is a title,
+    /// Pause stands under it, in the title's group, and the app in front's group holds only
+    /// "Settings for …" (smoothing is in effect nowhere then). "Pause For" always follows
+    /// Pause.
     static func items(for state: State) -> [Item] {
         var waiting: [Item] = []
         var check: [Item] = []
@@ -548,6 +558,7 @@ enum StatusMenu {
         case .none: break
         case .check(let enabled): check = [.checkForUpdates(enabled: enabled)]
         case .waiting(let version): waiting = [.updateWaiting(version: version), .separator]
+        case .ready(let version): waiting = [.updateReady(version: version), .separator]
         }
         guard state.hasAccess else {
             return [.title(.needsAccess), .allowAccess, .separator] + waiting
@@ -709,6 +720,10 @@ enum StatusMenu {
             let update = action("status-menu-update-waiting", #selector(StatusMenuActions.checkForUpdatesClicked(_:)))
             update.title = String(format: NSLocalizedString("status-menu-update-waiting", comment: ""), version)
             return update
+        case .updateReady(let version):
+            let update = action("status-menu-update-ready", #selector(StatusMenuActions.checkForUpdatesClicked(_:)))
+            update.title = String(format: NSLocalizedString("status-menu-update-ready", comment: ""), version)
+            return update
         case .quit:
             return action("main-menu-quit", #selector(StatusMenuActions.quitClicked(_:)), shortcut: "q")
         }
@@ -855,8 +870,9 @@ final class StatusMenuActions: NSObject {
     }
     var showDiagnostics: () -> Void = { LogiCenter.shared.showDebugPanel() }
     var showTestToasts: () -> Void = { Toast.showTestPanel() }
-    /// "Check for Updates…", and "Update to Scrollio …" (the same call brings a waiting
-    /// update's window to the front).
+    /// "Check for Updates…", "Update to Scrollio …" (the same call brings a waiting
+    /// update's window to the front) and "Restart to Update to Scrollio …" (it opens the
+    /// window of the downloaded one).
     var checkForUpdates: () -> Void = { UpdateCenter.shared.checkForUpdates() }
     var quit: () -> Void = { NSApp.terminate(nil) }
 

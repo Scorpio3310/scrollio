@@ -2,7 +2,8 @@
 //  ActionDisplayResolver.swift
 //  Mos
 //  What the action pull-down of a button shows for a binding: a symbol and a name, as the
-//  pull-downs of the Gestures pane, an app's icon and name, or a keyboard shortcut as text.
+//  pull-downs of the Gestures pane, an app's icon and name, a web address or a shortcut of
+//  the Shortcuts app with its symbol, or a keyboard shortcut as text.
 //  A keyboard shortcut the user gave a label (`ShortcutLabel`) shows its icon and its
 //  name, and its keys after them in grey (`detail`).
 //
@@ -155,6 +156,11 @@ struct ActionDisplayResolver {
     }
 
     private func openTargetPresentation(for payload: OpenTargetPayload) -> ActionPresentation {
+        // An address ("example.com/docs") or a shortcut (its name), with a symbol: nothing
+        // on disk is looked at, and no favicon (Scrollio makes no network request).
+        if !payload.kind.isFile {
+            return ActionPresentation(kind: .openTarget, title: payload.plainName, symbolName: payload.symbolName)
+        }
         let workspace = NSWorkspace.shared
         // What a press opens: the stored path first (ShortcutExecutor.applicationURL).
         let resolvedURL = ShortcutExecutor.applicationURL(

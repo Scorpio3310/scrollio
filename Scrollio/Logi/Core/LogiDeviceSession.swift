@@ -48,11 +48,13 @@ struct LogiButtonStateTracker {
 ///
 /// - **Buttons** (SetControlReporting, feature 0x1B04). A button is diverted for a binding
 ///   and while a button is being recorded, and every button Scrollio diverted is given back
-///   when Scrollio pauses or quits. The writes come from a usage pass (`applyUsage`: the
-///   bindings, or the recording set), from the gesture controller for the raw XY bit of a
-///   button that is diverted anyway, and from `teardown`. `LogiDivertLedger` keeps what is
-///   believed diverted, per slot. The left and the right button are never diverted. On a
-///   receiver only a slot that is a mouse is written to (`slotIsMouse`).
+///   when Scrollio pauses or quits, and when the mouse is left to macOS in Mouse › Mice
+///   (`retire`; such a device gets no session after that). The writes come from a usage
+///   pass (`applyUsage`: the bindings, or the recording set), from the gesture controller
+///   for the raw XY bit of a button that is diverted anyway, and from `teardown`.
+///   `LogiDivertLedger` keeps what is believed diverted, per slot. The left and the right
+///   button are never diverted. On a receiver only a slot that is a mouse is written to
+///   (`slotIsMouse`).
 /// - **Settings** (wheel mode, SmartShift sensitivity, wheel force, pointer speed, haptics,
 ///   press force). Only `LogiWheelController` and `LogiMouseBasicsController` write them,
 ///   and only when "Let Scrollio manage this mouse" is on, the user set that value, and the
@@ -64,6 +66,9 @@ struct LogiButtonStateTracker {
 ///   action runs; the ring asks for the same two cues, for a button that arrived over
 ///   HID++), and switching the haptics on for it after a fresh read of their state, unless
 ///   the user switched them off (`LogiGestureController`).
+/// - **A sample pulse** when the user lets go of the haptic strength slider in the Mouse
+///   pane (`playHapticSample`, `LogiMouseBasicsController.playSample`), whatever the switch
+///   says. It changes no setting, and is skipped while the haptics are off on the mouse.
 /// - **The diagnostics window** writes in Debug builds only (`diagnosticsMayWrite`).
 ///
 /// One write goes to a receiver itself, not to a mouse: before its slots are pinged, the
@@ -145,6 +150,9 @@ class LogiDeviceSession {
     /// is not discovered again each time the device wakes up and reconnects. Kept until the
     /// session ends or the slot is targeted by hand in the diagnostics window.
     private var receiverNonMouseSlots: Set<UInt8> = []
+    /// The mouse the cursor rested on disconnected: another mouse of the receiver takes its
+    /// place as soon as no discovery runs (`followAnotherMouse`).
+    private var cursorLostItsMouse = false
 
     // MARK: - Receiver Enumeration State
     private(set) var receiverPairedDevices: [ReceiverPairedDevice] = []
@@ -193,7 +201,6 @@ class LogiDeviceSession {
     private var controlInfoQueryTimer: Timer?
     private var reportingQueryTimer: Timer?
     private static let reprogQueryTimeout: TimeInterval = 1.0
-    private static let bleControlInfoRetryLimit = 1
 
     // MARK: - Per-Slot State (按 slot 拆分, 支持接收器多设备并行接管)
     // 接收器一个 HID++ 接口转发 6 个 slot 的设备 (report[1]=deviceIndex 区分). 每个 slot
@@ -209,7 +216,9 @@ class LogiDeviceSession {
         var reprogControlCount: Int = 0
         var reprogQueryIndex: Int = 0
         var reportingQueryIndex: Int = 0      // GetControlReporting 逐按键查询进度
-        var controlInfoRetryCounts: [Int: Int] = [:]
+        var controlInfoRetryCounts: [Int: LogiRequestRetries] = [:]
+        /// The Logitech button actions of this slot's mouse, between their reads and their write.
+        var actions = LogiSlotActions()
         // 按键按下/抬起状态跟踪: 必须按 slot 独立, 否则同型号两只鼠标 (CID 相同) 的
         // 交错报文会互相污染 press/release delta.
         var buttonStateTracker = LogiButtonStateTracker()
@@ -255,9 +264,13 @@ class LogiDeviceSession {
         get { slotStates[deviceIndex]?.reportingQueryIndex ?? 0 }
         set { slotStates[deviceIndex, default: PerSlotState()].reportingQueryIndex = newValue }
     }
-    private var controlInfoRetryCounts: [Int: Int] {
+    private var controlInfoRetryCounts: [Int: LogiRequestRetries] {
         get { slotStates[deviceIndex]?.controlInfoRetryCounts ?? [:] }
         set { slotStates[deviceIndex, default: PerSlotState()].controlInfoRetryCounts = newValue }
+    }
+    private var slotActions: LogiSlotActions {
+        get { slotStates[deviceIndex]?.actions ?? LogiSlotActions() }
+        set { slotStates[deviceIndex, default: PerSlotState()].actions = newValue }
     }
 
     /// 握手终态: receiver 枚举完成 / direct 设备 discovery 走到终点(成功或失败).
@@ -481,6 +494,8 @@ class LogiDeviceSession {
 
     // HID++ 1.0 error codes (Logitech's HID++ 1.0 specification for receivers, 2.11)
     static let hidpp10ErrorBusy: UInt8 = 0x07
+    /// HID++ 2.0: the device itself is busy.
+    static let hidpp20ErrorBusy: UInt8 = 0x08
 
     /// Byte 3 of the slot ping: function 1 (ping) with the software id 0x0A. An error that
     /// answers the ping names it with this byte.
@@ -535,6 +550,8 @@ class LogiDeviceSession {
 
     deinit {
         removeInputReportCallback()
+        // Let go of already (`retire`): its write queue closes the device.
+        if retired { return }
         let device = hidDevice
         let opened = deviceOpened
         let buffer = reportBufferPtr
@@ -558,6 +575,9 @@ class LogiDeviceSession {
 
     /// Set by `teardown(deviceGone: true)`: `deinit` then does not wait for the write queue.
     private var tornDownWithDeviceGone = false
+    /// Set by `retire`: the device is closed and the buffer freed by the write queue, and
+    /// `deinit` does nothing more.
+    private var retired = false
 
     /// 是否为 HID++ 候选接口
     var isHIDPPCandidate: Bool {
@@ -1078,7 +1098,8 @@ class LogiDeviceSession {
             productId: deviceInfo.productId,
             name: deviceInfo.name,
             transport: LogiTransportIdentity(connectionMode),
-            cid: cid
+            cid: cid,
+            device: LogiOwnershipKey.Device(session: ObjectIdentifier(self), slot: deviceIndex)
         )
     }
 
@@ -1414,7 +1435,9 @@ class LogiDeviceSession {
     ///   is gone can block for seconds: nothing is queued and nothing is waited for. The
     ///   event taps run during a removal, so a wait here would hold up the input of the
     ///   whole system.
-    func teardown(deviceGone: Bool = false) {
+    /// - Parameter waitsForWrites: false while the event taps run (`retire`): the requests
+    ///   that give the buttons back are queued and go out on their own.
+    func teardown(deviceGone: Bool = false, waitsForWrites: Bool = true) {
         LogiDebugPanel.log("[\(deviceInfo.name)] Teardown\(deviceGone ? " (device removed)" : "")")
         tornDownWithDeviceGone = deviceGone
         pendingInitialTargetSelection = false
@@ -1434,6 +1457,7 @@ class LogiDeviceSession {
         receiverSweptSlots.removeAll()
         receiverOptionalProbedSlots.removeAll()
         receiverNonMouseSlots.removeAll()
+        cursorLostItsMouse = false
         receiverTakeoverDebounce.values.forEach { $0.cancel() }
         receiverTakeoverDebounce.removeAll()
         dropAllWheelControllers()
@@ -1445,7 +1469,6 @@ class LogiDeviceSession {
         reportingQueryTimer = nil
         cancelControlCountWait()
         deviceNameReads.removeAll()
-        pendingActions.cancelAll()
         cancelDivertReassertion()
         cancelBLEStandardUndivertGuard()
         // Every slot with state, not only the one the cursor is on: on a receiver with two
@@ -1467,6 +1490,7 @@ class LogiDeviceSession {
                 }
             }
             controlInfoRetryCounts.removeAll()
+            slotActions = LogiSlotActions()
             divertLedger = LogiDivertLedger()
             discoveredControls.removeAll()
         }
@@ -1478,12 +1502,38 @@ class LogiDeviceSession {
         // No report may reach this session any more: the callback holds it unretained, and
         // a session that was torn down is never used again.
         removeInputReportCallback()
-        guard !deviceGone else { return }
+        guard !deviceGone, waitsForWrites else { return }
         // The requests above that give the mouse its buttons back are queued: wait for them
         // here, before the device is closed or the app exits. On this path (Pause, Quit,
         // sleep: LogiSessionManager.stop) the event taps are off by now (AppRunController
         // stops them first), so waiting holds up nobody's input.
         drainWrites(reason: "teardown", timeout: Self.writeDrainTimeoutAtTeardown)
+    }
+
+    /// Lets go of a device that stays connected, while the event taps run: the mouse was
+    /// left to macOS (Mouse › Mice). Every button Scrollio diverted is given back as at
+    /// `teardown`, but nothing is waited for; once those requests went out the device is
+    /// closed, the buffer freed, and `completion` runs on the main thread. The session is
+    /// not used again.
+    func retire(completion: @escaping () -> Void) {
+        teardown(waitsForWrites: false)
+        retired = true
+        let device = hidDevice
+        let opened = deviceOpened
+        let buffer = reportBufferPtr
+        deviceOpened = false
+        reportBufferPtr = nil
+        reportWriter.afterQueued {
+            if opened { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+            buffer?.deallocate()
+            completion()
+        }
+    }
+
+    /// Waits for the requests of a session that was let go (`retire`) to go out, at most
+    /// as long as a teardown: Scrollio pauses or quits, and its event taps are off.
+    func waitForRetirement() {
+        drainWrites(reason: "retire", timeout: Self.writeDrainTimeoutAtTeardown)
     }
 
     /// The slots teardown visits: every slot it has state for, every slot it took over, and
@@ -1752,18 +1802,91 @@ class LogiDeviceSession {
     }
 
     private func discoverFeature(featureId: UInt16, completion: @escaping (UInt8?) -> Void) {
-        let params: [UInt8] = [UInt8(featureId >> 8), UInt8(featureId & 0xFF)]
-        sendRequest(featureIndex: 0x00, functionId: 0, params: params)
-        let token = pendingDiscovery.append(deviceIndex: deviceIndex, featureId: featureId, completion: completion)
+        sendGetFeature(featureId)
+        let token = pendingDiscovery.append(
+            deviceIndex: deviceIndex,
+            featureId: featureId,
+            asksAgainWhenLost: Self.lostLookUpIsSentAgain(featureId: featureId, connectionMode: connectionMode),
+            completion: completion
+        )
+        startDiscoveryTimeout(token: token)
+    }
 
-        // Its own timeout: a request that is never answered fails alone, the others wait on.
+    private func sendGetFeature(_ featureId: UInt16) {
+        sendRequest(featureIndex: 0x00, functionId: 0, params: [UInt8(featureId >> 8), UInt8(featureId & 0xFF)])
+    }
+
+    /// Whether a getFeature that got no answer is sent once more. Only the look-up of the
+    /// buttons feature on a receiver: without it the slot is given up until its mouse
+    /// connects again. (Over Bluetooth a check of the saved feature table that fails ends in
+    /// a fresh look-up.) The optional features do without: about twenty are asked for one
+    /// after the other, each with a wait of 5 s, before the mouse's settings are read.
+    static func lostLookUpIsSentAgain(featureId: UInt16, connectionMode: ConnectionMode) -> Bool {
+        return connectionMode == .receiver && featureId == featureReprogV4
+    }
+
+    /// Its own timeout: a request that is never answered fails alone, the others wait on.
+    private func startDiscoveryTimeout(token: Int) {
         discoveryTimers[token] = Timer.scheduledTimer(withTimeInterval: Self.discoveryTimeout, repeats: false) { [weak self] _ in
             guard let self = self else { return }
             self.discoveryTimers[token] = nil
+            if let entry = self.pendingDiscovery.holdUnanswered(token: token) {
+                self.featureDiscoveryTimedOut = true
+                self.noteFeatureLookUpAgain(entry, reason: "no answer")
+                self.sendFeatureLookUpAgain(token: token)
+                return
+            }
             guard let entry = self.pendingDiscovery.remove(token: token) else { return }
             LogiDebugPanel.log("[\(self.deviceInfo.name)] Feature discovery timed out for \(String(format: "0x%04X", entry.featureId))")
             self.featureDiscoveryTimedOut = true
             entry.completion(nil)
+        }
+    }
+
+    /// A HID++ error (1.0 of the receiver, 2.0 of the device) that may refuse a getFeature of
+    /// this app: only the oldest request to that device is meant. Refused as "busy" it is
+    /// sent again a moment later (`LogiRequestRetries`); refused for good it fails.
+    private func featureLookUpWasRefused(deviceIndex: UInt8, originalFeatureIndex: UInt8, originalFunctionByte: UInt8, isBusy: Bool) {
+        if isBusy, let entry = pendingDiscovery.holdRefused(
+            deviceIndex: deviceIndex, originalFeatureIndex: originalFeatureIndex, originalFunctionByte: originalFunctionByte
+        ) {
+            noteFeatureLookUpAgain(entry, reason: "busy")
+            let token = entry.token
+            discoveryTimers[token]?.invalidate()
+            discoveryTimers[token] = Timer.scheduledTimer(withTimeInterval: LogiRequestRetries.busyDelay, repeats: false) { [weak self] _ in
+                self?.discoveryTimers[token] = nil
+                self?.sendFeatureLookUpAgain(token: token)
+            }
+            return
+        }
+        guard let entry = pendingDiscovery.takeRefused(
+            deviceIndex: deviceIndex, originalFeatureIndex: originalFeatureIndex, originalFunctionByte: originalFunctionByte
+        ) else { return }
+        finishDiscovery(entry, featureIndex: nil)
+    }
+
+    /// Sends a held getFeature once more, to the device it was for (the cursor may be on
+    /// another slot by now). One for a slot that disconnected meanwhile fails instead.
+    private func sendFeatureLookUpAgain(token: Int) {
+        guard let entry = pendingDiscovery.sentAgain(token: token) else { return }
+        guard hasMouse(onSlot: entry.deviceIndex) else {
+            _ = pendingDiscovery.remove(token: token)
+            entry.completion(nil)
+            return
+        }
+        forEachSlot([entry.deviceIndex]) {
+            sendGetFeature(entry.featureId)
+        }
+        startDiscoveryTimeout(token: token)
+    }
+
+    /// The buttons feature gets a line in the system log: on its look-up depends whether the
+    /// mouse's Logitech buttons work at all.
+    private func noteFeatureLookUpAgain(_ entry: LogiFeatureDiscoveryQueue.Entry, reason: String) {
+        let message = "Feature \(String(format: "0x%04X", entry.featureId)): \(reason), asking again"
+        LogiDebugPanel.log(device: deviceInfo.name, type: .warning, message: message)
+        if entry.featureId == Self.featureReprogV4 {
+            LogiSystemLog.note("\(logTag(slot: entry.deviceIndex)) \(message)")
         }
     }
 
@@ -1806,24 +1929,39 @@ class LogiDeviceSession {
         case endDiscovery
     }
 
-    static func controlCountFailureStep(attempt: Int) -> ControlCountFailureStep {
-        return attempt < controlCountAttempts ? .sendAgain(attempt: attempt + 1) : .endDiscovery
+    /// A refusal as "busy" is no answer of the mouse: it is asked as often as a slot is
+    /// pinged then.
+    static func controlCountFailureStep(attempt: Int, isBusy: Bool = false) -> ControlCountFailureStep {
+        let limit = isBusy ? slotPingAttemptLimit : controlCountAttempts
+        return attempt < limit ? .sendAgain(attempt: attempt + 1) : .endDiscovery
     }
 
-    /// GetControlCount was not answered in time, or the mouse refused it. Sent once more;
+    /// GetControlCount was not answered in time, or the mouse refused it. Sent once more
+    /// (after a refusal as "busy" a moment later, and more than once);
     /// then the discovery ends like "no buttons feature": the session is no longer
     /// "initializing" (the Buttons pane stops saying "Checking buttons…") and a receiver
     /// goes on to its next slot. It used to wait for the answer for the whole connection.
-    private func controlCountDidFail(slot: UInt8, reason: String) {
+    private func controlCountDidFail(slot: UInt8, reason: String, isBusy: Bool = false) {
         guard let pending = pendingControlCount, pending.slot == slot else { return }
         cancelControlCountWait()
         // A slot is discovered with the cursor on it. If the cursor is elsewhere, that
         // discovery was replaced (a slot picked in the diagnostics window): nothing to end.
         guard deviceIndex == slot else { return }
-        if case .sendAgain(let attempt) = Self.controlCountFailureStep(attempt: pending.attempt),
+        if case .sendAgain(let attempt) = Self.controlCountFailureStep(attempt: pending.attempt, isBusy: isBusy),
            let idx = featureIndex[Self.featureReprogV4] {
             LogiDebugPanel.log(device: deviceInfo.name, type: .warning, message: "GetControlCount: \(reason), asking again")
-            sendGetControlCount(featureIndex: idx, attempt: attempt)
+            guard isBusy else {
+                sendGetControlCount(featureIndex: idx, attempt: attempt)
+                return
+            }
+            // Still waited for (the discovery goes on), only sent a moment later.
+            pendingControlCount = (slot, attempt)
+            controlCountTimer = Timer.scheduledTimer(withTimeInterval: LogiRequestRetries.busyDelay, repeats: false) { [weak self] _ in
+                guard let self = self else { return }
+                self.cancelControlCountWait()
+                guard self.deviceIndex == slot else { return }
+                self.sendGetControlCount(featureIndex: idx, attempt: attempt)
+            }
             return
         }
         let message = "GetControlCount: \(reason); this connection goes on without the mouse's Logitech buttons (they work as plain buttons) until it reconnects"
@@ -1841,18 +1979,31 @@ class LogiDeviceSession {
         scheduleControlInfoTimeout(index: index)
     }
 
+    /// Whether a GetControlInfo without an answer is sent again: once, over Bluetooth and on
+    /// a receiver, but not to a slot whose device disconnected. Pure.
+    static func lostControlInfoIsAskedAgain(
+        connectionMode: ConnectionMode, deviceIndex: UInt8, pairedDevices: [ReceiverPairedDevice],
+        retries: inout LogiRequestRetries
+    ) -> Bool {
+        return receiverTargetIsConnected(connectionMode: connectionMode, deviceIndex: deviceIndex, pairedDevices: pairedDevices)
+            && retries.askAgainAfterNoAnswer()
+    }
+
     private func scheduleControlInfoTimeout(index: Int) {
         controlInfoQueryTimer?.invalidate()
         controlInfoQueryTimer = Timer.scheduledTimer(withTimeInterval: Self.reprogQueryTimeout, repeats: false) { [weak self] _ in
             guard let self = self else { return }
-            let retryCount = self.controlInfoRetryCounts[index] ?? 0
-            if Self.shouldRetryControlInfoTimeout(
-                connectionMode: self.connectionMode,
-                retryCount: retryCount
+            // Asked once more, on a receiver too: a control that is skipped is missing until
+            // the mouse connects again, and a mouse whose left or right click was skipped is
+            // taken for another device (`slotIsMouse`). Not to a slot that disconnected.
+            var retries = self.controlInfoRetryCounts[index] ?? LogiRequestRetries()
+            if Self.lostControlInfoIsAskedAgain(
+                connectionMode: self.connectionMode, deviceIndex: self.deviceIndex,
+                pairedDevices: self.receiverPairedDevices, retries: &retries
             ), let idx = self.featureIndex[Self.featureReprogV4] {
-                self.controlInfoRetryCounts[index] = retryCount + 1
+                self.controlInfoRetryCounts[index] = retries
                 LogiDebugPanel.log(
-                    "[\(self.deviceInfo.name)] GetControlInfo[\(index)] timed out, retrying (\(retryCount + 1)/\(Self.bleControlInfoRetryLimit))"
+                    "[\(self.deviceInfo.name)] GetControlInfo[\(index)] timed out, retrying (\(retries.afterNoAnswer)/\(LogiRequestRetries.lostLimit))"
                 )
                 self.sendGetControlInfo(featureIndex: idx, index: index)
                 return
@@ -1867,6 +2018,26 @@ class LogiDeviceSession {
             )
             self.advanceControlInfoQuery()
         }
+    }
+
+    /// GetControlInfo was refused as "busy": the same control is asked for again a moment
+    /// later. False when it was asked often enough, or is not waited for.
+    private func controlInfoIsAskedAgainAfterBusy() -> Bool {
+        let index = reprogQueryIndex
+        var retries = controlInfoRetryCounts[index] ?? LogiRequestRetries()
+        guard controlInfoQueryTimer != nil, !reprogInitComplete, retries.askAgainAfterBusy() else { return false }
+        controlInfoRetryCounts[index] = retries
+        LogiDebugPanel.log("[\(deviceInfo.name)] GetControlInfo[\(index)] refused as busy, asking again (\(retries.afterBusy)/\(LogiRequestRetries.busyLimit))")
+        controlInfoQueryTimer?.invalidate()
+        controlInfoQueryTimer = Timer.scheduledTimer(withTimeInterval: LogiRequestRetries.busyDelay, repeats: false) { [weak self] _ in
+            guard let self = self else { return }
+            guard let idx = self.featureIndex[Self.featureReprogV4] else {
+                self.advanceControlInfoQuery()
+                return
+            }
+            self.sendGetControlInfo(featureIndex: idx, index: index)
+        }
+        return true
     }
 
     /// 推进 controlInfo 查询 (正常响应 / 错误 / 超时 都调此方法)
@@ -2179,6 +2350,7 @@ class LogiDeviceSession {
         reprogControlCount = 0
         reprogQueryIndex = 0
         reportingQueryIndex = 0
+        slotActions = LogiSlotActions()
         releaseAllActiveButtonState(reason: "target slot changed")
         lastApplied.removeAll()
         divertedCIDs.removeAll()
@@ -2212,14 +2384,16 @@ class LogiDeviceSession {
             && controlInfoQueryTimer == nil && reportingQueryTimer == nil
         if idle && !receiverOptionalProbedSlots.contains(slot) {
             receiverOptionalProbedSlots.insert(slot)
-            resetOptionalProbeState()
-            resetHapticDiscoveryState()
-            resetScrollForceDiscoveryState()
-            resetForceSensingState()
-            probeOptionalFeatures()
+            probeOptionalFeaturesAfresh()
         }
         LogiDebugPanel.log("[\(deviceInfo.name)] Inspecting slot \(slot) (cached, no REPROG rediscover)")
         NotificationCenter.default.post(name: LogiSessionManager.sessionChangedNotification, object: nil)
+    }
+
+    /// No discovery, look-up or re-read runs: the cursor may be moved.
+    private var receiverDiscoveryIsIdle: Bool {
+        return !receiverSweepActive && pendingDiscovery.isEmpty && pendingControlCount == nil
+            && controlInfoQueryTimer == nil && reportingQueryTimer == nil
     }
 
     /// The diagnostics window was closed. If it left the cursor on a device that is not a
@@ -2227,14 +2401,12 @@ class LogiDeviceSession {
     /// the cursor (the re-read of the buttons' state, an action a gesture runs) is about
     /// the mouse. Nothing is sent.
     func endSlotInspection() {
-        let idle = !receiverSweepActive && pendingDiscovery.isEmpty && pendingControlCount == nil
-            && controlInfoQueryTimer == nil && reportingQueryTimer == nil
         guard connectionMode == .receiver,
               let slot = Self.cursorAfterInspection(
                   cursor: deviceIndex,
                   cursorIsMouse: slotIsMouse(deviceIndex),
                   mouseSlots: receiverManagedSlots.sorted().filter { slotLooksLikeMouse($0) },
-                  idle: idle
+                  idle: receiverDiscoveryIsIdle
               ) else { return }
         deviceIndex = slot
         LogiDebugPanel.log("[\(deviceInfo.name)] Diagnostics closed: cursor back on the mouse in slot \(slot)")
@@ -2245,6 +2417,46 @@ class LogiDeviceSession {
     /// never in the middle of a discovery (a slot is discovered with the cursor on it).
     static func cursorAfterInspection(cursor: UInt8, cursorIsMouse: Bool, mouseSlots: [UInt8], idle: Bool) -> UInt8? {
         guard idle, !cursorIsMouse, let mouse = mouseSlots.min(), mouse != cursor else { return nil }
+        return mouse
+    }
+
+    // MARK: - The cursor's mouse disconnects
+
+    /// The mouse the cursor rested on disconnected: the cursor goes to another mouse of this
+    /// receiver. Only the cursor's mouse has its settings, battery and haptics read (and its
+    /// values written while it is managed), and the re-read of the buttons' state is the
+    /// cursor's; with the cursor left on the empty slot the mouse that was still in use had
+    /// none of that until it connected again.
+    ///
+    /// Asked for at the disconnect and at the end of every discovery (a slot is discovered
+    /// with the cursor on it). On the next turn of the main queue: a report of another slot
+    /// can have the cursor for the moment (`handleInputReport`).
+    private func followAnotherMouseSoon() {
+        guard cursorLostItsMouse else { return }
+        DispatchQueue.main.async { [weak self] in self?.followAnotherMouse() }
+    }
+
+    private func followAnotherMouse() {
+        // Slots that wait for their discovery, or for the first choice of slots: the end of
+        // that sweep chooses the cursor.
+        guard cursorLostItsMouse, receiverDiscoveryIsIdle, pendingDivertSlots.isEmpty,
+              Self.receiverTakeoverMayStart(
+                  enumPhase: receiverEnumPhase, awaitingFirstSelection: pendingInitialTargetSelection
+              ) else { return }
+        cursorLostItsMouse = false
+        guard let slot = Self.cursorAfterDisconnect(
+            cursor: deviceIndex,
+            cursorIsConnected: currentReceiverTargetIsConnected,
+            mouseSlots: receiverManagedSlots.filter { slotLooksLikeMouse($0) }
+        ) else { return }
+        LogiSystemLog.note("\(logTag(slot: deviceIndex)) Gone: the mouse in slot \(slot) takes its place (settings, battery, haptics)")
+        inspectSlot(slot)
+    }
+
+    /// Where the cursor goes when its mouse disconnected: to the lowest slot with a mouse
+    /// Scrollio has. nil: it stays (no other mouse, or its own is back).
+    static func cursorAfterDisconnect(cursor: UInt8, cursorIsConnected: Bool, mouseSlots: Set<UInt8>) -> UInt8? {
+        guard !cursorIsConnected, let mouse = mouseSlots.min(), mouse != cursor else { return nil }
         return mouse
     }
 
@@ -2475,19 +2687,27 @@ class LogiDeviceSession {
         if report.count > 4, pendingControlCount?.slot == devIdx,
            let reprogIdx = slotStates[devIdx]?.featureIndex[Self.featureReprogV4],
            report[3] == reprogIdx, report[4] == Self.hidppSoftwareId {
-            controlCountDidFail(slot: devIdx, reason: "HID++ 1.0 error \(errorName)")
+            controlCountDidFail(slot: devIdx, reason: "HID++ 1.0 error \(errorName)", isBusy: errorCode == Self.hidpp10ErrorBusy)
+        }
+
+        // GetControlInfo of this app, for the slot being discovered, met a busy receiver:
+        // asked again. (Any other refusal is left to the timeout.)
+        if report.count > 4, errorCode == Self.hidpp10ErrorBusy, devIdx == deviceIndex,
+           let reprogIdx = featureIndex[Self.featureReprogV4],
+           report[3] == reprogIdx, report[4] == 1 << 4 | Self.hidppSoftwareId {
+            _ = controlInfoIsAskedAgainAfterBusy()
         }
 
         // A getFeature of this app refused for this slot (e.g. the device is out of range):
-        // only the oldest request to that slot fails. Errors for other requests (the slot
+        // only the oldest request to that slot is meant. Errors for other requests (the slot
         // pings, the receiver's own registers at 0xFF) leave the discoveries alone.
-        if report.count > 4,
-           let entry = pendingDiscovery.takeRefused(
-               deviceIndex: devIdx,
-               originalFeatureIndex: report[3],
-               originalFunctionByte: report[4]
-           ) {
-            finishDiscovery(entry, featureIndex: nil)
+        if report.count > 4 {
+            featureLookUpWasRefused(
+                deviceIndex: devIdx,
+                originalFeatureIndex: report[3],
+                originalFunctionByte: report[4],
+                isBusy: errorCode == Self.hidpp10ErrorBusy
+            )
         }
     }
 
@@ -2640,6 +2860,7 @@ class LogiDeviceSession {
         reprogQueryIndex = 0
         reportingQueryIndex = 0
         controlInfoRetryCounts.removeAll()
+        slotActions = LogiSlotActions()  // another mouse may be paired into the slot by now
         setDiscoveryInFlight(true)
         let selected = receiverPairedDevices.first(where: { $0.slot == slot })
         let tag = "[\(deviceInfo.name):slot\(slot)]"
@@ -2713,8 +2934,17 @@ class LogiDeviceSession {
         return cursor
     }
 
+    /// Whether the end of a sweep asks the cursor's mouse for its optional features although
+    /// the probe ran before: the mouse the cursor was on disconnected during the sweep of
+    /// another slot, and the mouse that takes its place was never asked. (A slot that was
+    /// swept is `receiverSweepRebuildSlot`'s.)
+    static func receiverSweepProbesCursor(cursor: UInt8, sweptSlots: Set<UInt8>, probedSlots: Set<UInt8>, probeAlreadyRan: Bool) -> Bool {
+        return probeAlreadyRan && !sweptSlots.contains(cursor) && !probedSlots.contains(cursor)
+    }
+
     private func finishReceiverSweep() {
         receiverSweepActive = false
+        cursorLostItsMouse = false  // the cursor is chosen anew here
         // 巡检游标: 优先落到真正的鼠标(据发现的控件判定, 键盘无 Left/Right); 无鼠标回退预选 slot.
         // 修类型不可知接收器上"游标回退到键盘, 面板默认显示键盘"的问题.
         let mouseSlot = receiverManagedSlots.sorted().first(where: { slotLooksLikeMouse($0) })
@@ -2729,8 +2959,16 @@ class LogiDeviceSession {
         // when the user picks it in the diagnostics window (inspectSlot).
         let cursorIsMouse = slotIsMouse(deviceIndex)
         if cursorIsMouse {
+            let probesAfresh = Self.receiverSweepProbesCursor(
+                cursor: deviceIndex, sweptSlots: sweptSlots,
+                probedSlots: receiverOptionalProbedSlots, probeAlreadyRan: probeAlreadyRan
+            )
             receiverOptionalProbedSlots.insert(deviceIndex)  // 巡检游标那台已探, inspectSlot 不重探
-            probeOptionalFeatures()
+            if probesAfresh {
+                probeOptionalFeaturesAfresh()
+            } else {
+                probeOptionalFeatures()
+            }
         }
         if cursorIsMouse, let slot = Self.receiverSweepRebuildSlot(
             cursor: deviceIndex, sweptSlots: sweptSlots, probeAlreadyRan: probeAlreadyRan
@@ -2951,6 +3189,10 @@ class LogiDeviceSession {
         dropGestureController(slot: slot)
         dropMouseBasicsController(slot: slot)
         LogiDebugPanel.log("[\(deviceInfo.name)] Slot \(slot) disconnected; released takeover state (managed=\(receiverManagedSlots.sorted()))")
+        if slot == deviceIndex {
+            cursorLostItsMouse = true
+            followAnotherMouseSoon()
+        }
     }
 
     /// 某 divert 候选 slot(重新)连接: 入接管队列并尝试排空.
@@ -2974,6 +3216,7 @@ class LogiDeviceSession {
     /// 不能只靠 receiverSweepActive, 否则"入队时正好有非 sweep 发现在飞"的 slot 会被永久搁置
     /// (真机复现: mx4 重连时被 queued 后从未 discovery, 拇指键退回原生鼠标键).
     private func pumpPendingDivertQueue() {
+        followAnotherMouseSoon()
         guard !receiverSweepActive, !pendingDivertSlots.isEmpty else { return }
         // Held until the first choice of slots was made: it discovers every connected slot
         // itself (a slot queued here is connected, so it is among them).
@@ -3247,12 +3490,8 @@ class LogiDeviceSession {
 
     // MARK: - Logi Action Execution
 
-    private var pendingDPICycle: (featureIndex: UInt8, direction: Direction)? = nil
-    private var pendingDPIListQuery: (featureIndex: UInt8, direction: Direction)? = nil
-    private var dpiSteps: [UInt16] = []  // 从设备查询, 不硬编码 (LogiPointerSpeedProtocol.parseDPIList)
-    /// The button actions that read before they write, and until when each may still run
-    /// (LogiPendingActions): an answer that comes later than that runs nothing.
-    private var pendingActions = LogiPendingActions()
+    // What an action knows and waits for between its reads and its write is the slot's
+    // (`slotActions`, LogiSlotActions): its answers arrive with the cursor on that slot.
 
     /// SmartShift 切换 (free-spin <-> ratchet, 保留阈值与 torque).
     /// 走滚轮控制器: 0x2111 (MX Master 4 只有它) 读 fn1 写 fn2, 0x2110 读 fn0 写 fn1.
@@ -3290,21 +3529,21 @@ class LogiDeviceSession {
     }
 
     private func cycleDPI(featureIndex: UInt8, direction: Direction) {
-        if dpiSteps.isEmpty {
+        if slotActions.dpiSteps.isEmpty {
             // 先查询设备支持的 DPI 列表
             // getSensorDpiList: function 1, param sensorIdx=0
             // 响应: byte[4]=sensorIdx, byte[5-6]=dpiStep, byte[7-8]=dpi1, byte[9-10]=dpi2, ...
             // 如果 dpiStep > 0: 范围模式 (min~max, 步进 dpiStep)
             // 如果 dpiStep == 0: 列表中的每个值都是一个档位
             sendRequest(featureIndex: featureIndex, functionId: 1, params: [0x00])
-            pendingDPIListQuery = (featureIndex, direction)
-            pendingActions.arm(.dpiList, now: Date())
+            slotActions.dpiListQuery = (featureIndex, direction)
+            slotActions.pending.arm(.dpiList, now: Date())
         } else {
             // 已有 DPI 列表, 直接查询当前值并切换
             // getSensorDpi: function 2, param sensorIdx=0
             sendRequest(featureIndex: featureIndex, functionId: 2, params: [0x00])
-            pendingDPICycle = (featureIndex, direction)
-            pendingActions.arm(.dpiCurrent, now: Date())
+            slotActions.dpiCycle = (featureIndex, direction)
+            slotActions.pending.arm(.dpiCurrent, now: Date())
         }
     }
 
@@ -3355,7 +3594,7 @@ class LogiDeviceSession {
     /// 指针速度循环 (0.5x → 1x → 1.5x → 2x → 0.5x)
     private func executePointerSpeedCycle() {
         if let idx = featureIndex[Self.featurePointerSpeed] {
-            pendingActions.arm(.pointerSpeed, now: Date())
+            slotActions.pending.arm(.pointerSpeed, now: Date())
             sendRequest(featureIndex: idx, functionId: 0, params: [])  // getPointerSpeed
         } else {
             discoverFeature(featureId: Self.featurePointerSpeed) { [weak self] idx in
@@ -3364,7 +3603,7 @@ class LogiDeviceSession {
                     return
                 }
                 self.featureIndex[Self.featurePointerSpeed] = idx
-                self.pendingActions.arm(.pointerSpeed, now: Date())
+                self.slotActions.pending.arm(.pointerSpeed, now: Date())
                 self.sendRequest(featureIndex: idx, functionId: 0, params: [])
             }
         }
@@ -3513,6 +3752,16 @@ class LogiDeviceSession {
     private func resetOptionalProbeState() {
         optionalProbeSent = false
         optionalProbeIndex = 0
+    }
+
+    /// The optional features of the slot the cursor just came to: another device, so nothing
+    /// of the last one's is kept.
+    private func probeOptionalFeaturesAfresh() {
+        resetOptionalProbeState()
+        resetHapticDiscoveryState()
+        resetScrollForceDiscoveryState()
+        resetForceSensingState()
+        probeOptionalFeatures()
     }
 
     /// 查询 capabilities (fn0) + 当前状态 (fn1); 响应在 handleInputReport 解析后发通知
@@ -3811,14 +4060,18 @@ class LogiDeviceSession {
                 self.pumpPendingDivertQueue()
                 return
             }
-            self.discoverFeature(featureId: Self.featureSmartShift) { [weak self] idx in
-                guard let self = self else { return }
-                if let idx = idx {
-                    self.recordWheelFeatureIndex(Self.featureSmartShift, index: idx, slot: slot)
+            // To the same slot: after a refusal or a timeout the cursor is where it rests,
+            // which need not be the slot this look-up is for (a toggle from a second mouse).
+            self.forEachSlot([slot]) {
+                self.discoverFeature(featureId: Self.featureSmartShift) { [weak self] idx in
+                    guard let self = self else { return }
+                    if let idx = idx {
+                        self.recordWheelFeatureIndex(Self.featureSmartShift, index: idx, slot: slot)
+                    }
+                    self.resolveWheelController(slot: slot)
+                    completion()
+                    self.pumpPendingDivertQueue()
                 }
-                self.resolveWheelController(slot: slot)
-                completion()
-                self.pumpPendingDivertQueue()
             }
         }
     }
@@ -4510,13 +4763,6 @@ class LogiDeviceSession {
         return cid != 0 && known.contains(cid)
     }
 
-    private static func shouldRetryControlInfoTimeout(
-        connectionMode: ConnectionMode,
-        retryCount: Int
-    ) -> Bool {
-        return connectionMode == .bleDirect && retryCount < bleControlInfoRetryLimit
-    }
-
     private static func isIRootPingResponse(_ report: UnsafeBufferPointer<UInt8>) -> Bool {
         guard report.count >= 4 else { return false }
         let featureIdx = report[2]
@@ -4583,16 +4829,6 @@ class LogiDeviceSession {
         flagsByte: UInt8
     ) -> [UInt8] {
         return controlReportingParams(connectionMode: connectionMode, cid: cid, flagsByte: flagsByte)
-    }
-
-    internal static func shouldRetryControlInfoTimeoutForTests(
-        connectionMode: ConnectionMode,
-        retryCount: Int
-    ) -> Bool {
-        return shouldRetryControlInfoTimeout(
-            connectionMode: connectionMode,
-            retryCount: retryCount
-        )
     }
 
     internal static func isIRootPingResponseForTests(_ bytes: [UInt8]) -> Bool {
@@ -4889,17 +5125,17 @@ class LogiDeviceSession {
                 dropFeatureIndexCache(errorCode: errorCode, featureIndex: originalFeatureIdx)
             }
 
-            // Only an error for a getFeature of this app (IRoot fn0, own software id) fails a
+            // Only an error for a getFeature of this app (IRoot fn0, own software id) concerns a
             // discovery, and only the oldest one waiting for this device: answers and errors
             // come in request order. Errors for other features (a refused wheel SetState), a
             // ping or another client's request leave the discoveries alone.
-            if report.count > 4,
-               let entry = pendingDiscovery.takeRefused(
-                   deviceIndex: report[1],
-                   originalFeatureIndex: originalFeatureIdx,
-                   originalFunctionByte: report[4]
-               ) {
-                finishDiscovery(entry, featureIndex: nil)
+            if report.count > 4 {
+                featureLookUpWasRefused(
+                    deviceIndex: report[1],
+                    originalFeatureIndex: originalFeatureIdx,
+                    originalFunctionByte: report[4],
+                    isBusy: errorCode == Self.hidpp20ErrorBusy
+                )
             }
 
             // 滚轮 feature (0x2110/0x2111) 的错误交给该 slot 的滚轮控制器
@@ -4917,8 +5153,9 @@ class LogiDeviceSession {
                originalFeatureIdx == reprogIdx {
                 switch originalFuncId {
                 case 0 where pendingControlCount?.slot == deviceIndex && isOwnErrorRequest && scopedSlotRestore == nil:  // GetControlCount
-                    controlCountDidFail(slot: deviceIndex, reason: String(format: "error 0x%02X", errorCode))
+                    controlCountDidFail(slot: deviceIndex, reason: String(format: "error 0x%02X", errorCode), isBusy: errorCode == Self.hidpp20ErrorBusy)
                 case 1 where !reprogInitComplete:  // GetControlInfo
+                    if isOwnErrorRequest, errorCode == Self.hidpp20ErrorBusy, controlInfoIsAskedAgainAfterBusy() { break }
                     LogiDebugPanel.log("[\(deviceInfo.name)] GetControlInfo[\(reprogQueryIndex)] returned error, skipping")
                     advanceControlInfoQuery()
                 case 2 where reportingQueryTimer != nil:  // GetControlReporting
@@ -5125,36 +5362,36 @@ class LogiDeviceSession {
         }
 
         // DPI list response (getSensorDpiList, function 1)
-        if isOwnResponse, let listQuery = pendingDPIListQuery, featureIdx == listQuery.featureIndex && functionId == 1 {
-            pendingDPIListQuery = nil
-            guard pendingActions.take(.dpiList, now: Date()) else {
+        if isOwnResponse, let listQuery = slotActions.dpiListQuery, featureIdx == listQuery.featureIndex && functionId == 1 {
+            slotActions.dpiListQuery = nil
+            guard slotActions.pending.take(.dpiList, now: Date()) else {
                 LogiDebugPanel.log("[\(deviceInfo.name)] DPI list arrived too late for the button press; DPI cycle skipped")
                 return
             }
             // Same parser as the pointer speed setting: ranges with a step, plain lists and a
             // mix of both (the inline parser here handled only one range or one plain list).
             if let list = LogiPointerSpeedProtocol.parseDPIList(Array(report)) {
-                dpiSteps = list.values.compactMap { UInt16(exactly: $0) }
+                slotActions.dpiSteps = list.values.compactMap { UInt16(exactly: $0) }
                 LogiDebugPanel.log("[\(deviceInfo.name)] DPI list: \(LogiPointerSpeedProtocol.describe(list))")
             } else {
-                dpiSteps.removeAll()
+                slotActions.dpiSteps.removeAll()
                 LogiDebugPanel.log("[\(deviceInfo.name)] DPI list unreadable; DPI cycle skipped")
                 return
             }
 
             // 继续: 查询当前 DPI 并执行切换
             sendRequest(featureIndex: listQuery.featureIndex, functionId: 2, params: [0x00])
-            pendingDPICycle = (listQuery.featureIndex, listQuery.direction)
-            pendingActions.arm(.dpiCurrent, now: Date())
+            slotActions.dpiCycle = (listQuery.featureIndex, listQuery.direction)
+            slotActions.pending.arm(.dpiCurrent, now: Date())
             return
         }
 
         // DPI response (pending cycle)
-        if isOwnResponse, let dpiInfo = pendingDPICycle, featureIdx == dpiInfo.featureIndex && functionId == 2 {
-            pendingDPICycle = nil
+        if isOwnResponse, let dpiInfo = slotActions.dpiCycle, featureIdx == dpiInfo.featureIndex && functionId == 2 {
+            slotActions.dpiCycle = nil
             // An answer that comes long after the press (the mouse did not answer then, and
             // now another read of the DPI is answered) must not change the pointer speed.
-            guard pendingActions.take(.dpiCurrent, now: Date()) else {
+            guard slotActions.pending.take(.dpiCurrent, now: Date()) else {
                 LogiDebugPanel.log("[\(deviceInfo.name)] DPI arrived too late for the button press; DPI cycle skipped")
                 return
             }
@@ -5169,7 +5406,7 @@ class LogiDeviceSession {
             // the mouse's list: an MX Master lists 200...8000 in steps of 50, and one press
             // from 1600 to 1650 cannot be felt.
             let target = LogiPointerSpeedProtocol.cycleTarget(
-                from: Int(curDPI), up: dpiInfo.direction == .up, choices: dpiSteps.map(Int.init)
+                from: Int(curDPI), up: dpiInfo.direction == .up, choices: slotActions.dpiSteps.map(Int.init)
             )
             let newDPI = target.flatMap { UInt16(exactly: $0) } ?? curDPI
 
@@ -5188,7 +5425,7 @@ class LogiDeviceSession {
 
         // PointerSpeed response
         if let speedIdx = featureIndex[Self.featurePointerSpeed], featureIdx == speedIdx {
-            if functionId == 0 && isOwnResponse && pendingActions.take(.pointerSpeed, now: Date()) {  // getPointerSpeed (fn0) 响应
+            if functionId == 0 && isOwnResponse && slotActions.pending.take(.pointerSpeed, now: Date()) {  // getPointerSpeed (fn0) 响应
                 let currentHi = report[4]
                 let currentLo = report[5]
                 let currentSpeed = (UInt16(currentHi) << 8) | UInt16(currentLo)
@@ -5806,7 +6043,9 @@ class LogiDeviceSession {
             source: .hidPP,
             device: deviceInfo,
             tracksMovementOnDevice: tracksMovementOnDevice,
-            isSyntheticRelease: isSyntheticRelease
+            isSyntheticRelease: isSyntheticRelease,
+            // The mouse it was pressed on: a Logitech action of the button is for that one.
+            origin: InputEventOrigin(session: ObjectIdentifier(self), slot: deviceIndex)
         )
         if isDown {
             // Haptic cues for this hold go to this device (and this receiver slot) only.
@@ -5858,9 +6097,23 @@ class LogiDeviceSession {
         }
     }
 
+    /// Whether a mouse is there on `slot`: always over Bluetooth, on a receiver while the
+    /// slot is connected.
+    func hasMouse(onSlot slot: UInt8) -> Bool {
+        return Self.receiverTargetIsConnected(connectionMode: connectionMode, deviceIndex: slot, pairedDevices: receiverPairedDevices)
+    }
+
+    /// `executeLogiAction(_:)` on one mouse of this session, wherever the receiver's cursor is
+    /// by now: a press that waited for its kind (Double Click, Hold), or an action that comes
+    /// from outside this mouse's own buttons (`LogiSessionManager`).
+    func executeLogiAction(_ name: String, slot: UInt8) {
+        guard hasMouse(onSlot: slot) else { return }
+        forEachSlot([slot]) { executeLogiAction(name) }
+    }
+
     /// 在当前 session 上执行 Logi 动作
-    /// Also the entry point for an action that comes from outside this mouse's own buttons
-    /// (`LogiSessionManager.executeLogiAction(named:)`).
+    /// On the slot the cursor is on: the pressed one while a button report is handled. Its
+    /// later steps follow the slot their answers come from.
     func executeLogiAction(_ name: String) {
         guard let action = LogiButtonAction(name: name) else {
             // Unknown, or one of the actions that were removed: the binding does nothing.
