@@ -87,12 +87,19 @@ when it reaches its end.
   bar under the pointer to find a page's end; the app knows its own end.
 
 A few details of what is sent. The touch lets go shortly after the last click (50 to 150
-thousandths of a second, by how fast the wheel turns), at the speed from which macOS's
-glide ends where the wheel asked the page to go (one click short at most, when the wheel
-stops just after the touch let go). While the wheel keeps turning
-the touch still lets go now and then and takes hold again, so a page at its end bounces
-instead of being held stretched. Every event has a time and a line count of its own, and
-none carries the wheel's hardware event (with that on a glide, a web view would replace
+thousandths of a second, by how fast the wheel turns), or after 1,500 to 2,200 pixels under
+a wheel that keeps turning, at the speed from which macOS's glide ends where the wheel asked
+the page to go (one click short at most, when the wheel stops just after the touch let go).
+When the wheel turns on while the page glides, the next touch takes hold of it, as long as
+the push of the wheel has not gone 1,500 pixels: as far as a flick of the fingers goes. Past
+that (a free-spinning wheel gets there in a fifth of a second and turns on for a second or
+more) the rest goes out as plain scrolling, at the wheel's speed: in the middle of a page
+that looks the same, and a page at its end stays there instead of bouncing again and again.
+A new push begins with a touch again: when the wheel turns back, or after a pause. A pause
+is an interval of more than a fifth of a second, or one of more than 110 thousandths that is
+also twice as long as the one before: a free wheel that runs down makes longer and longer
+intervals, and is one push all the same. Every event has a time and a line count of its own,
+and none carries the wheel's hardware event (with that on a glide, a web view would replace
 the glide by one of its own; taking it off works from macOS 27 on).
 
 What stays as it is with the switch off:
@@ -116,14 +123,17 @@ Its limits:
   from a trackpad's scroll. Turn it off for such an app under Apps.
 - An app keeps a touch and its glide on the view they began on. At the end of an inner
   view (a chat, a text box) the page around it takes over with the next touch, not at
-  once. When the pointer has moved more than 30 points, the next click begins a new touch
-  where it is.
+  once, or with the plain rest of a long push. When the pointer has moved more than 30
+  points, the scroll goes on where it is: the same push in plain events, the next one with a
+  touch.
 - A scroll is either up-down or sideways: turning the other wheel while a scroll still
   glides ends that scroll at once, and what it had left is dropped. Pressing or letting
   go of "Scroll sideways" during a glide ends it too. A sideways list does not bounce.
 - A device whose turns go both ways at once (a trackball, a wheel that tilts as it
   turns) keeps the kind of scroll it began with until the other direction leads two to
   one.
+- A page that comes to its end in the plain rest of a long push stops there without a
+  bounce.
 - When something ends a scroll in the middle (a click, a finger on the trackpad, the
   wheel going on over another app, Pause), Scrollio sends what a trackpad sends when two
   fingers tap it: that stops an app that would glide on by itself.

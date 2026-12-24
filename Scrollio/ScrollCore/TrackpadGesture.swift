@@ -11,8 +11,8 @@ import Foundation
 ///
 /// Read from AppKit 27.3 (its momentum calculator) and measured there, in scroll views of a
 /// window on a screen: at 200 to 6,400 px/s a list glided within 5% of these numbers. AppKit
-/// runs this glide by itself, from the speed of the touch, and looks at nothing that is sent
-/// after "ended". So a wheel scroll can only end where it should when the touch lets go at
+/// runs this glide by itself, from the speed of the touch: of what is sent after "ended" only
+/// "momentum ended" (or a new touch) stops it. So a wheel scroll can only end where it should when the touch lets go at
 /// the speed whose glide is what is left.
 enum TrackpadGlide {
 
@@ -73,10 +73,17 @@ enum TrackpadGlide {
 ///   it lets go (`TrackpadGlide.steadySpeed`). Then both kinds of app go the same way and
 ///   stop at the same place, where the wheel asked them to.
 /// - It lets go shortly after the last click of the wheel (`liftDelay`).
-/// - While the wheel goes on turning it lets go too, after `longestTouch` px, and takes hold
-///   again when the glide has slowed down: a page at its end is not held stretched for as
-///   long as a wheel spins.
-/// - A click during a glide takes hold of the page again, at the speed it has.
+/// - While the wheel goes on turning it lets go too, after `longestTouch`: a page at its end is
+///   not held stretched for as long as a wheel spins.
+/// - When the glide has become slower than a wheel that still turns, the page is taken hold of
+///   again, at the speed it has: by another touch as long as the push of the wheel is short,
+///   and once it has gone as far as a flick of the fingers goes (`wayOfAFlick`) by plain events
+///   (`isPlain`), at the wheel's speed and out by the same glide. A page in its middle shows no
+///   difference; a page at its end stays there. (Every 200 to 400 ms of a spinning wheel used
+///   to be a touch: up to 26 bounces in a row at a page's end, where a trackpad makes one.)
+/// - A click after a pause is a new push, and begins with a touch again. (One that follows soon
+///   says "may begin" first: `speedMemory`.) A wheel that runs down makes longer and longer
+///   intervals, and an uneven hand long and short ones: neither is a pause (`isPause`).
 ///
 /// Pure arithmetic: no clock, no lock, no event. The caller gives the time and passes on what
 /// `emit` gets.
@@ -89,19 +96,24 @@ struct TrackpadGesture {
     static let longestLiftDelay = 0.150
     /// A wheel that turns on: the touch waits this many times the last interval for the next click.
     static let liftDelayPerInterval = 1.4
-    /// Clicks further apart than this are a gesture each (s).
+    /// Clicks further apart than this do not add up to a speed of the wheel (s).
     static let longestIntervalInATouch = 0.110
+    /// A push of the wheel is over after a longer interval than that when it is also this many
+    /// times the one before, or longer than the second in any case (s).
+    static let pause = (timesTheIntervalBefore: 2.0, atMost: 0.2)
     /// How fast the speed follows a click up (time constant, s). Down it follows at once.
     static let riseTime = 0.010
     /// The frames that move the page before a touch may let go: an app needs a few to read a speed.
     static let leastTouchFrames = 3
-    /// While the wheel turns on, a touch lets go after this distance (px): the first at a
-    /// speed a hand turns a wheel with, the second at `topSpeed` (a wheel that spins freely).
-    static let longestTouch = (steady: 1500.0, fast: 500.0)
-    /// It takes hold again when the glide is slower than this share of what the wheel asks for.
-    static let regrabShare = (steady: 0.8, fast: 0.6)
-    /// Up to this speed (px/s) the first of the two counts; from there it goes over into the second.
-    static let steadySpeed = 3_000.0
+    /// While the wheel turns on, a touch lets go after the first distance (px) when an app has
+    /// read `readShare` of its speed by then (it glides from what it has read: a wheel that
+    /// spins up quickly lost a third of its speed in one frame), and after the second in any case.
+    static let longestTouch = (read: 1_500.0, any: 2_200.0)
+    static let readShare = 0.9
+    /// A push of the wheel goes this far in touches and their glides (px), then on in plain events.
+    static let wayOfAFlick = 1_500.0
+    /// The scroll goes on when the glide is slower than this share of what the wheel asks for.
+    static let goOnShare = 0.9
     /// The wheel's turn in a gap between two frames (a display that stalls) is made up for, up to this long (s).
     static let longestGapMadeUp = 0.5
     /// No faster than this (px/s): a hard flick on a trackpad reaches 13,000.
@@ -113,22 +125,21 @@ struct TrackpadGesture {
     static let quietRest = 0.2
     /// AppKit's share of the newest frame in the speed of a touch.
     static let newestFrameShare = 0.2
+    /// AppKit forgets the speed it has read when no event came for this long (s; 0.2, and a
+    /// frame or two to be sure).
+    static let speedMemory = 0.25
 
     /// What may be left out at a scroll's end instead of taking hold once more: this share of
     /// it, and one click of the wheel at most.
     static let shareLetBe = 0.1
 
-    private static func between(_ value: (steady: Double, fast: Double), at speed: Double) -> Double {
-        let share = min(1, max(0, (speed - steadySpeed) / (topSpeed - steadySpeed)))
-        return value.steady + (value.fast - value.steady) * share
-    }
 
     // MARK: State
 
     enum State: Equatable {
         /// Nothing is open for the app.
         case idle
-        /// The next frame that moves the page is a "began".
+        /// The next frame that moves the page is a "began" (or the first of a plain part).
         case opening
         case touch
         case glide
@@ -160,8 +171,14 @@ struct TrackpadGesture {
     private var clickInGlide = false
     /// The wheel turned back: what is open is closed with the next frame.
     private var closesFirst = false
+    /// The push goes on after its glide: what is sent carries no phases, and the app has nothing
+    /// open. Stays set when the scroll has ended (until `reset`): what it ended with.
+    private(set) var isPlain = false
+    /// Where the page was at the last push of the wheel: at the last click after a pause.
+    private var pushedFrom = 0.0
     // The wheel.
     private var lastInputAt = -Double.infinity
+    private var lastInterval = 0.0
     private var liftDelay = TrackpadGesture.shortestLiftDelay
     private var inputs = InputSpeed()
     /// One click's distance.
@@ -174,7 +191,7 @@ struct TrackpadGesture {
     private var lineCarry = ScrollPixelCarry()
 
     /// Whether the app has a gesture open that it waits for the end of.
-    var isOpen: Bool { return state == .touch || state == .glide }
+    var isOpen: Bool { return !isPlain && (state == .touch || state == .glide) }
     /// Where the glide that runs comes to rest by itself.
     private var glideEnd: Double { return glideFrom.position + TrackpadGlide.distance(speed: glideFrom.speed) }
     /// What is still to go (px).
@@ -187,8 +204,9 @@ struct TrackpadGesture {
         guard y != 0, y.isFinite, x.isFinite else { return }
         let direction = y > 0 ? 1.0 : -1.0
         if state == .idle || direction != sign {
+            // (The first click that way is a new push, which ends a plain part: below.)
             closesFirst = isOpen
-            if !isOpen { open(at: 0) }
+            if !closesFirst { open(at: 0) }
             sign = direction
             target = 0; position = 0; sent = 0; speed = 0
             sideTarget = 0; sidePosition = 0; sideSent = 0
@@ -199,6 +217,17 @@ struct TrackpadGesture {
         liftDelay = interval > 0 && interval <= Self.longestIntervalInATouch
             ? min(Self.longestLiftDelay, max(Self.shortestLiftDelay, interval * Self.liftDelayPerInterval))
             : Self.shortestLiftDelay
+        let isPause = interval > Self.longestIntervalInATouch
+            && (interval > Self.pause.timesTheIntervalBefore * lastInterval || interval > Self.pause.atMost)
+        lastInterval = interval
+        if isPause {
+            pushedFrom = position
+            // A plain part ends with its push. (One that glides out does when it is taken hold of.)
+            if isPlain && state != .glide {
+                isPlain = false
+                open(at: speed)
+            }
+        }
         lastInputAt = max(now, lastInputAt)
         let distance = min(abs(y), TrackpadGlide.distance(speed: Self.topSpeed))
         inputs.add(distance: abs(y), at: now)
@@ -230,7 +259,7 @@ struct TrackpadGesture {
         guard state != .idle else { return true }
         if closesFirst {
             closesFirst = false
-            if state == .touch { send(.ended, emit) } else if state == .glide { send(.momentumEnded, emit) }
+            sendEnd(stops: false, emit)
             open(at: 0)
         }
         // A touch the display stalled in: an app would read its speed over the gap, next to
@@ -257,12 +286,15 @@ struct TrackpadGesture {
                 }
             }
             if wheelAsksForMore {
-                let goal = min(Self.topSpeed, TrackpadGlide.steadySpeed(distance: target - reached, touch: liftDelay))
-                if takesHoldNow || current < goal * Self.between(Self.regrabShare, at: goal) {
+                // As fast as the hold that begins now would have to be: until the touch lets go, not
+                // for all of `liftDelay`, or the page speeds up when that has passed.
+                let hold = max(Double(Self.leastTouchFrames) * interval, lastInputAt + liftDelay - clock)
+                let goal = min(Self.topSpeed, TrackpadGlide.steadySpeed(distance: target - reached, touch: hold))
+                if takesHoldNow || current < goal * Self.goOnShare {
                     // After a stall: an app that glides by itself went on in it, a browser did not.
                     if stalled { move(to: reached); sendMove(.momentumChanged, emit) }
                     send(.momentumEnded, emit)
-                    open(at: current)
+                    takeHold(at: current)
                 }
             }
             if state == .glide {
@@ -274,14 +306,14 @@ struct TrackpadGesture {
                     state = .idle
                     return true
                 }
-                open(at: 0)
+                takeHold(at: 0)
                 return false
             }
         }
         return touchFrame(interval: ScrollMotion.clampedFrameInterval(interval), before: before, emit)
     }
 
-    /// The touch: at a steady speed until it lets go.
+    /// The touch, or the plain part that goes on like one: at a steady speed until it lets go.
     private mutating func touchFrame(interval: Double, before: Double, _ emit: (ScrollOutgoingFrame) -> Void) -> Bool {
         let rest = target - position
         let liftsAt = lastInputAt + liftDelay
@@ -301,7 +333,8 @@ struct TrackpadGesture {
             // in any case. (Frames that came late do not count as time the touch has had.)
             let latest = max(liftsAt, openedAt, steadySince) + Self.shortestLiftDelay
             let isDue = !wheelTurns && (glide >= rest - speed * interval / 2 || clock >= latest)
-            if isDue || (wheelTurns && touched >= Self.between(Self.longestTouch, at: speed)) {
+            let isLong = touched >= (speedRead >= Self.readShare * speed ? Self.longestTouch.read : Self.longestTouch.any)
+            if isDue || (wheelTurns && !isPlain && isLong) {
                 // It lets go: the app glides from the speed it has read, from where the last frame was.
                 glideFrom = (time: before, position: position, speed: speedRead)
                 wheelAsksForMore = wheelTurns
@@ -329,7 +362,7 @@ struct TrackpadGesture {
         }
         // Too little left for a glide (a scroll of a few pixels): the touch rests, then ends.
         guard !wheelTurns, target - position < 1 else { return false }
-        guard state == .touch else {
+        guard state == .touch, !isPlain else {
             state = .idle
             return true
         }
@@ -340,31 +373,51 @@ struct TrackpadGesture {
     }
 
     /// The wheel goes on over another place of the same app: what is open is closed at its own
-    /// place, an app that would glide on there by itself is stopped, and the next frame begins
-    /// a gesture at the new place, at the speed this one had, with the way that is left.
+    /// place, and the push goes on at the new one without phases, at the speed it had, with the
+    /// way that is left. (Not by a touch: a hand that moves the pointer while the wheel spins
+    /// would make one every `gesturePointerSlack` points, and each is a bounce at a page's end.)
     mutating func leavePlace(emit: (ScrollOutgoingFrame) -> Void) {
         guard isOpen else { return }
-        let speed = closesFirst ? 0 : state == .glide
-            ? TrackpadGlide.speed(from: glideFrom.speed, after: clock - glideFrom.time) : self.speed
-        send(state == .touch ? .ended : .momentumEnded, emit)
-        send(.mayBegin, emit)
-        send(.cancelled, emit)
-        closesFirst = false
+        let speed = state == .glide ? TrackpadGlide.speed(from: glideFrom.speed, after: clock - glideFrom.time) : self.speed
+        if closesFirst {
+            // The wheel had just turned back: its new way begins at the new place, with a touch.
+            closesFirst = false
+            sendEnd(stops: true, emit)
+            open(at: 0)
+            return
+        }
+        if state == .touch {
+            // An app glides by itself after "ended"; the end of the glide stops it. (Not the
+            // tap: with plain events after it a web view stays stretched.)
+            send(.ended, emit)
+            sendMove(.momentumBegan, emit)
+        }
+        send(.momentumEnded, emit)
+        isPlain = true
         open(at: speed)
     }
 
     /// Closes what the app has open: the scroll was ended from outside (a click, a finger on
     /// the trackpad, another app, Pause). `stops`: an app that glides by itself is stopped as
-    /// by two fingers that touch the trackpad and leave it again.
-    mutating func close(stops: Bool, now: Double, emit: (ScrollOutgoingFrame) -> Void) {
-        let wasOpen = isOpen
+    /// by two fingers that touch the trackpad and leave it again. `endsPlainPart`: an "ended"
+    /// after a plain part, also one that has run out (Chrome waits for it).
+    mutating func close(stops: Bool, endsPlainPart: Bool = false, now: Double, emit: (ScrollOutgoingFrame) -> Void) {
         clock = max(clock, now)
-        if state == .touch { send(.ended, emit) } else if state == .glide { send(.momentumEnded, emit) }
-        if wasOpen && stops {
-            send(.mayBegin, emit)
-            send(.cancelled, emit)
+        if isOpen {
+            sendEnd(stops: stops, emit)
+        } else if isPlain && endsPlainPart {
+            isPlain = false
+            send(.ended, emit)
         }
         reset()
+    }
+
+    /// The end of what is open, and the two events of a tap by two fingers when it `stops` the page.
+    private mutating func sendEnd(stops: Bool, _ emit: (ScrollOutgoingFrame) -> Void) {
+        send(state == .touch ? .ended : .momentumEnded, emit)
+        guard stops else { return }
+        send(.mayBegin, emit)
+        send(.cancelled, emit)
     }
 
     /// Nothing open, nothing left. The last time stays: times never go back from one scroll to the next.
@@ -372,6 +425,13 @@ struct TrackpadGesture {
         let stamp = lastStamp
         self = TrackpadGesture()
         lastStamp = stamp
+    }
+
+    /// The page is taken hold of again: by a touch, or without phases when this push of the
+    /// wheel has gone its way in touches.
+    private mutating func takeHold(at speed: Double) {
+        isPlain = position - pushedFrom >= Self.wayOfAFlick
+        open(at: speed)
     }
 
     private mutating func open(at speed: Double) {
@@ -417,8 +477,12 @@ struct TrackpadGesture {
     private mutating func sendMove(_ kind: Kind, _ emit: (ScrollOutgoingFrame) -> Void) -> Double? {
         let whole = (position + 1e-6).rounded(.down)
         let side = sidePosition.rounded(.towardZero)
-        let y = max(whole - sent, kind == .momentumBegan ? 1 : 0), x = side - sideSent
+        let y = max(whole - sent, kind == .momentumBegan && !isPlain ? 1 : 0), x = side - sideSent
         guard y != 0 || x != 0 else { return nil }
+        // AppKit reads the speed of a touch on from the events before it, those of the last touch
+        // or of a plain part: the page then glided up to 1,400 px short, or as much too far. Two
+        // fingers that come down first make it begin anew.
+        if kind == .began, !isPlain, clock - Double(lastStamp) / 1_000_000_000 < Self.speedMemory { send(.mayBegin, emit) }
         sent += y
         sideSent = side
         send(kind, y: sign * y, x: x, emit)
@@ -426,7 +490,9 @@ struct TrackpadGesture {
     }
 
     private mutating func send(_ kind: Kind, y: Double = 0, x: Double = 0, _ emit: (ScrollOutgoingFrame) -> Void) {
-        let phases = kind.phases
+        // A plain part has nothing to open or to close.
+        if isPlain && y == 0 && x == 0 { return }
+        let phases = isPlain ? (scroll: 0, momentum: 0) : kind.phases
         var frame = ScrollOutgoingFrame(y: y, x: x, scrollPhase: phases.scroll, momentumPhase: phases.momentum)
         frame.isTrackpadStyle = true
         let lines = lineCarry.take((y: y / ScrollOutgoingFrame.pixelsPerLine, x: x / ScrollOutgoingFrame.pixelsPerLine))

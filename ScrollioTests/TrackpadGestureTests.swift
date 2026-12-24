@@ -10,22 +10,30 @@ import XCTest
 @testable import Scrollio_Debug
 
 /// Whether the phases an app gets make whole gestures: "began, changed …, ended", then
-/// "momentum began, momentum changed …, momentum ended" or nothing, and after a gesture that
-/// was closed from outside the two events of a two-finger tap.
+/// "momentum began, momentum changed …, momentum ended" or nothing, then plain events while
+/// the same push of the wheel goes on, and after a gesture that was closed from outside the
+/// two events of a two-finger tap. A "may begin" can come right before a "began".
 enum TrackpadGestureGrammar {
+
+    /// The name of a frame's phase; "plain" for one that says it has none.
+    static func name(_ frame: ScrollOutgoingFrame) -> String {
+        if frame.scrollPhase == 0 && frame.momentumPhase == 0 { return "plain" }
+        return ScrollClassicRig.phaseName(scroll: frame.scrollPhase ?? -1, momentum: frame.momentumPhase ?? -1)
+    }
 
     /// What is wrong with the row of phase names (`ScrollClassicRig.phaseName`); nil: nothing.
     static func broken(_ names: [String]) -> String? {
         let follows: [String: Set<String>] = [
-            "": ["began"],
+            "": ["began", "mayBegin"],
             "began": ["changed", "ended"],
             "changed": ["changed", "ended"],
             "ended": ["momentumBegan", "began", "mayBegin"],
             "momentumBegan": ["momentumChanged", "momentumEnded"],
             "momentumChanged": ["momentumChanged", "momentumEnded"],
-            "momentumEnded": ["began", "mayBegin"],
-            "mayBegin": ["cancelled"],
-            "cancelled": ["began"],
+            "momentumEnded": ["began", "mayBegin", "plain"],
+            "plain": ["plain", "began", "mayBegin"],
+            "mayBegin": ["cancelled", "began"],
+            "cancelled": ["began", "mayBegin"],
         ]
         var last = ""
         for (index, name) in names.enumerated() {
@@ -34,7 +42,7 @@ enum TrackpadGestureGrammar {
             }
             last = name
         }
-        return ["", "ended", "momentumEnded", "cancelled"].contains(last) ? nil : "the last event is \"\(last)\""
+        return ["", "ended", "momentumEnded", "cancelled", "plain"].contains(last) ? nil : "the last event is \"\(last)\""
     }
 }
 
@@ -52,11 +60,18 @@ private struct NativePage {
     mutating func take(_ frame: ScrollOutgoingFrame) {
         let time = Double(frame.timestamp ?? 0) / 1e9
         settle(at: time)
-        switch ScrollClassicRig.phaseName(scroll: frame.scrollPhase ?? -1, momentum: frame.momentumPhase ?? -1) {
+        switch TrackpadGestureGrammar.name(frame) {
         case "began":
             glide = nil
-            speed = 0
-            moves = 1
+            // It reads its speed on from the last events that moved it, unless two fingers came
+            // down in between ("may begin") or 0.2 s have passed (measured on macOS 27.3).
+            if moves == 0 || time - lastTime > 0.2 {
+                speed = 0
+                moves = 1
+            } else {
+                speed += 0.2 * (frame.y / (time - lastTime) - speed)
+                moves += 1
+            }
             position += frame.y
             lastTime = time
         case "changed":
@@ -69,10 +84,23 @@ private struct NativePage {
             glide = time - lastTime < 0.15 ? (position, speed, time) : nil
         case "mayBegin":
             glide = nil
+            moves = 0
+        case "plain":
+            // An event without phases moves the page by its distance and stops its own glide.
+            glide = nil
+            position += frame.y
+            speed += 0.2 * (frame.y / max(time - lastTime, 0.001) - speed)
+            moves += 1
+            lastTime = time
+        case "momentumEnded":
+            // Of the glide's events the one it does look at: it stops where it is.
+            glide = nil
         default:
             break
         }
     }
+
+    var isGliding: Bool { return glide != nil }
 
     /// Where the page is at `time`.
     mutating func settle(at time: Double) {
@@ -140,7 +168,7 @@ private final class GestureRig {
     }
 
     var names: [String] {
-        return frames.map { ScrollClassicRig.phaseName(scroll: $0.frame.scrollPhase ?? -1, momentum: $0.frame.momentumPhase ?? -1) }
+        return frames.map { TrackpadGestureGrammar.name($0.frame) }
     }
     func count(_ name: String) -> Int { return names.filter { $0 == name }.count }
 }
@@ -165,7 +193,31 @@ private enum Wheel {
     static let spin: [(Double, Double)] = (0..<150).map { (min(600, 80 + Double($0) * 20), Double($0) * 0.01) }
     /// Down, down, up in mid-scroll, down again.
     static let turns: [(Double, Double)] = [(100, 0), (100, 0.08), (-100, 0.16), (-100, 0.24), (100, 0.6)]
-    static let all = named + [("a free spin", spin), ("turns back", turns)]
+    /// One real push of a wheel that spins freely (an MX Master over Bluetooth, macOS 27.3):
+    /// ms and macOS's points of every event, made px as Scrollio does at Speed 6.
+    private static let realTurns: [(Int, Int)] = [
+        (0, 1), (8, 14), (15, 62), (23, 84), (38, 106), (46, 122), (54, 132), (61, 138), (75, 299), (83, 155), (90,
+        160), (99, 163), (107, 163), (115, 163), (122, 160), (130, 163), (138, 163), (148, 163), (156, 163), (167,
+        326), (175, 163), (182, 163), (189, 163), (197, 163), (204, 163), (212, 163), (221, 161), (229, 163), (241,
+        326), (250, 163), (257, 161), (263, 163), (271, 161), (280, 163), (289, 160), (300, 324), (308, 161), (315,
+        163), (323, 161), (331, 163), (338, 163), (346, 163), (354, 163), (362, 161), (371, 163), (383, 323), (390,
+        161), (398, 161), (405, 163), (413, 161), (421, 163), (429, 161), (438, 163), (446, 160), (459, 323), (466,
+        161), (473, 163), (480, 161), (488, 163), (496, 161), (504, 163), (512, 161), (520, 163), (533, 322), (540,
+        161), (548, 161), (556, 163), (563, 161), (571, 161), (579, 161), (587, 163), (595, 160), (608, 323), (616,
+        161), (623, 160), (631, 163), (638, 161), (646, 160), (654, 161), (662, 161), (671, 161), (683, 322), (690,
+        161), (698, 161), (707, 160), (715, 160), (722, 160), (730, 160), (738, 160), (745, 160), (754, 160), (762,
+        160), (775, 322), (782, 161), (790, 161), (797, 161), (804, 161), (812, 161), (820, 161), (829, 161), (837,
+        161), (849, 322), (855, 161), (863, 161), (870, 161), (878, 161), (885, 161), (893, 161), (908, 319), (923,
+        322), (931, 158), (938, 161), (945, 158), (958, 161), (961, 161), (975, 318), (983, 161), (990, 161), (998,
+        160), (1005, 161), (1013, 161), (1020, 161), (1028, 158), (1036, 160), (1044, 158), (1058, 318), (1066, 161),
+        (1073, 158), (1082, 160), (1088, 161), (1096, 158), (1103, 161), (1111, 158), (1119, 158), (1133, 306), (1141,
+        147), (1149, 145)
+    ]
+    static let realSpin: [(Double, Double)] = realTurns.map { turn in
+        let distance: Double = max(33.6, Double(turn.1)) * 6
+        return (distance, Double(turn.0) / 1_000)
+    }
+    static let all = named + [("a free spin", spin), ("a real free spin", realSpin), ("turns back", turns)]
 }
 
 // MARK: - The glide's law
@@ -297,17 +349,200 @@ final class TrackpadGestureTests: XCTestCase {
     /// A touch does not last as long as the wheel turns: a page at its end would be held
     /// stretched, and pulled further, for all that time. It lets go after `longestTouch`.
     func testATouchLetsGoWhileTheWheelStillTurns() {
-        for (wheel, longest) in [(Wheel.row(60, every: 0.04, 160), TrackpadGesture.longestTouch.steady), (Wheel.spin, 1_100.0)] {
+        for wheel in [Wheel.row(60, every: 0.04, 160), Wheel.spin, Wheel.realSpin] {
             for hz in [60.0, 120] {
                 let rig = run(wheel, hz: hz)
-                XCTAssertGreaterThan(rig.count("began"), 1, "it takes hold again")
+                XCTAssertEqual(rig.count("ended"), 1, "it lets go once")
                 var touch = 0.0, furthest = 0.0
                 for (name, item) in zip(rig.names, rig.frames) {
                     if name == "began" { touch = 0 }
                     if name == "began" || name == "changed" { touch += item.frame.y }
                     furthest = max(furthest, touch)
                 }
-                XCTAssertLessThan(furthest, longest + TrackpadGesture.topSpeed / hz + 1, "at \(Int(hz)) Hz")
+                XCTAssertLessThan(furthest, TrackpadGesture.longestTouch.any + TrackpadGesture.topSpeed / hz + 1, "at \(Int(hz)) Hz")
+            }
+        }
+    }
+
+    /// One push of the wheel is one touch and one glide for the app, however long the wheel
+    /// turns on: every "began" at a page's end is another bounce. (A wheel that spun for seven
+    /// seconds at the top of a list bounced it 26 times.) A click after a pause, and the wheel
+    /// turned back, are a push each.
+    /// (A push that is still short takes hold again by a touch: the next test.)
+    func testOnePushOfTheWheelIsOneTouch() {
+        let flick = Wheel.row(6, every: 0.03, 211.7)
+        func later(_ wheel: [(Double, Double)], _ time: Double, _ sign: Double = 1) -> [(Double, Double)] { return wheel.map { ($0.0 * sign, $0.1 + time) } }
+        let cases: [(String, [(Double, Double)], Int)] = [
+            ("a real free spin", Wheel.realSpin, 1), ("a free spin", Wheel.spin, 1),
+            ("clicks 20 ms apart", Wheel.row(120, every: 0.02, 211.7), 1),
+            ("two spins, 0.3 s between", Wheel.realSpin + later(Wheel.realSpin, 1.45), 2),
+            ("three flicks, 0.25 s between", flick + later(flick, 0.4) + later(flick, 0.8), 3),
+            ("a spin up, one down, one up", Wheel.realSpin + later(Wheel.realSpin, 1.2, -1) + later(Wheel.realSpin, 2.4), 3),
+        ]
+        for hz in [60.0, 120, 144] {
+            for (name, wheel, pushes) in cases {
+                for offset in [0, 0.0021, 0.0057] {
+                    let rig = run(wheel, hz: hz, offset: offset)
+                    XCTAssertEqual(rig.count("began"), pushes, "\(name) at \(Int(hz)) Hz, \(offset)")
+                    XCTAssertNil(TrackpadGestureGrammar.broken(rig.names), "\(name) at \(Int(hz)) Hz")
+                }
+            }
+        }
+    }
+
+    /// The first click of a push lets go before a second one that is more than 50 ms away, and
+    /// the page then has hardly moved: that push is not over for the app. A few clicks by hand
+    /// stay touches, or a page's end would not give way to them.
+    func testAShortPushStaysInTouches() {
+        for hz in [60.0, 120, 144] {
+            for interval in stride(from: 0.04, to: 0.11, by: 0.005) {
+                for offset in [0, 0.0021, 0.0057] {
+                    let label = "\(Int(interval * 1_000)) ms apart at \(Int(hz)) Hz, \(offset)"
+                    let few = run(Wheel.row(5, every: interval, 211.7), hz: hz, offset: offset)
+                    XCTAssertEqual(few.count("plain"), 0, label)
+                    XCTAssertLessThanOrEqual(few.count("began"), 2, label)
+                    let many = run(Wheel.row(40, every: interval, 211.7), hz: hz, offset: offset)
+                    XCTAssertLessThanOrEqual(many.count("began"), 2, label)
+                    let way = zip(many.names, many.frames).prefix { $0.0 != "plain" }.reduce(0) { $0 + $1.1.frame.y }
+                    XCTAssertGreaterThanOrEqual(way, TrackpadGesture.wayOfAFlick - 1, label)
+                }
+            }
+        }
+    }
+
+    /// The wheel is pushed again while the plain part of the push before still runs, also when
+    /// the display stalls meanwhile: that push begins with a touch.
+    func testANewPushEndsThePlainPart() {
+        let first = Wheel.row(20, every: 0.05, 211.7), spin = Wheel.row(60, every: 0.012, 211.7)
+        let last = first.last?.1 ?? 0
+        for hz in [60.0, 120] {
+            for pause in [0.115, 0.13, 0.16] {
+                for stalls in [false, true] {
+                    let wheel = first + spin.map { ($0.0, $0.1 + last + pause) }
+                    let rig = GestureRig(hz: hz)
+                    if stalls { rig.stall = (last - 0.05, last + pause + 0.05) }
+                    for (distance, time) in wheel { rig.wheel(distance, at: time) }
+                    rig.finish(from: wheel.last?.1 ?? 0)
+                    let label = "\(pause) s between at \(Int(hz)) Hz, stalls: \(stalls)"
+                    let before = zip(rig.names, rig.frames).filter { $0.1.at < last - 0.05 }
+                    let after = zip(rig.names, rig.frames).filter { $0.1.at >= last + pause }
+                    XCTAssertEqual(before.last?.0, "plain", label)
+                    let touch = after.drop { $0.0 != "began" }
+                    XCTAssertLessThan(touch.first?.1.at ?? .infinity, last + pause + 0.1, label)
+                    XCTAssertGreaterThan(touch.prefix { $0.0 != "plain" }.reduce(0) { $0 + $1.1.frame.y }, 1_000, label)
+                    XCTAssertNil(TrackpadGestureGrammar.broken(rig.names), label)
+                }
+            }
+        }
+    }
+
+    /// A free wheel that runs down makes longer and longer intervals, and an uneven hand long
+    /// and short ones: no pause, so no touch for each of them. (A page at its end bounced on
+    /// for as long as the wheel turned.) An interval of more than 0.2 s is one in any case.
+    func testAWheelThatRunsDownIsOnePush() {
+        var runningDown: [(Double, Double)] = [], time = 0.0, interval = 0.008
+        while interval < TrackpadGesture.pause.atMost {
+            runningDown.append((211.7, time))
+            interval *= 1.06
+            time += interval
+        }
+        let uneven = (0..<40).map { (211.7, Double($0) * 0.1 + ($0 % 2 == 0 ? 0 : 0.03)) }
+        // (Until it has gone a flick's way each of those clicks is still a touch.)
+        let clicksOfAFlick = Int(TrackpadGesture.wayOfAFlick / 211.7) + 2
+        for hz in [60.0, 120] {
+            XCTAssertEqual(run(runningDown, hz: hz).count("began"), 1, "at \(Int(hz)) Hz")
+            XCTAssertLessThanOrEqual(run(uneven, hz: hz).count("began"), clicksOfAFlick, "at \(Int(hz)) Hz")
+            let later = run(runningDown + [(211.7, time - interval + 0.21)], hz: hz)
+            XCTAssertEqual(later.count("began"), 2, "at \(Int(hz)) Hz")
+        }
+    }
+
+    /// A click that comes just after the touch let go: the page takes it up at once. It used to
+    /// slow down for as long as the next touch may last, and then speeded up, up to 190 ms
+    /// after the wheel had stopped.
+    func testALateClickDoesNotSpeedThePageUpAfterTheWheelStopped() {
+        for hz in [60.0, 120, 144] {
+            for count in [3, 5] {
+                for every in [0.02, 0.05, 0.065] {
+                    for late in stride(from: 0.06, to: 0.111, by: 0.01) {
+                        let last = Double(count - 1) * every + late
+                        let rig = run(Wheel.row(count, every: every, 211.7) + [(211.7, last)], hz: hz)
+                        let steps = rig.frames.filter { $0.at > last + 0.1 }.map(\.frame.y).filter { $0 > 0 }
+                        var least = Double.infinity, gain = 0.0
+                        for step in steps { least = min(least, step); gain = max(gain, step - least) }
+                        XCTAssertLessThan(gain * hz, 300, "\(count) clicks \(every) s apart, one \(late) s later, at \(Int(hz)) Hz")
+                    }
+                }
+            }
+        }
+    }
+
+    /// The wheel turns back and the pointer is elsewhere before the next frame: the old place
+    /// is stopped, and the new way begins with a touch where the pointer is.
+    func testLeavingThePlaceJustAfterTheWheelTurnedBack() {
+        for moveAt in [0.05, 0.3] {
+            let rig = GestureRig(hz: 120)
+            for (distance, time) in Wheel.row(5, every: 0.01, 200) { rig.wheel(distance, at: time) }
+            rig.run(until: moveAt)
+            let state = rig.gesture.state, count = rig.frames.count
+            rig.wheel(-100, at: moveAt)
+            rig.gesture.leavePlace { rig.take($0, at: rig.start + moveAt) }
+            XCTAssertEqual(Array(rig.names.dropFirst(count)), [state == .touch ? "ended" : "momentumEnded", "mayBegin", "cancelled"])
+            XCTAssertFalse(rig.native.isGliding)
+            rig.finish(from: moveAt)
+            XCTAssertNil(TrackpadGestureGrammar.broken(rig.names))
+            XCTAssertEqual(rig.count("began"), 2)
+            XCTAssertEqual(rig.count("plain"), 0)
+            XCTAssertEqual(rig.frames.dropFirst(count).reduce(0) { $0 + $1.frame.y }, -100, accuracy: 6)
+        }
+    }
+
+    /// A wheel that turns evenly for long moves the page evenly in the plain part: it does not
+    /// let go and take hold in turns, as it had to when each hold was a touch.
+    func testThePlainPartIsEven() throws {
+        for hz in [60.0, 120] {
+            for interval in [0.0077, 0.02, 0.04] {
+                let count = Int(3 / interval)
+                let rig = run(Wheel.row(count, every: interval, 211.7), hz: hz)
+                let steps = zip(rig.names, rig.frames).filter { $0 == "plain" && $1.at > 1 && $1.at < Double(count - 1) * interval }.map(\.1.frame.y)
+                XCTAssertGreaterThan(steps.count, Int(1.8 * hz), "\(interval) s apart at \(Int(hz)) Hz")
+                let least = steps.min() ?? 0, most = steps.max() ?? .infinity
+                XCTAssertGreaterThan(least, 0.88 * most - 2, "\(interval) s apart at \(Int(hz)) Hz: \(least) to \(most) px a frame")
+            }
+        }
+    }
+
+    /// A touch within 0.25 s of the events before it says "may begin" first, or AppKit reads its
+    /// speed on from them and glides too short or too far; one after a rest does not.
+    func testATouchSoonAfterAnotherBeginsAnew() {
+        let flick = Wheel.row(5, every: 0.02, 211.7)
+        for (gap, soon) in [(0.13, true), (0.2, true), (3.0, false)] {
+            let rig = run(flick + flick.map { ($0.0, $0.1 + 0.08 + gap) }, hz: 120)
+            XCTAssertEqual(rig.count("began"), 2)
+            XCTAssertEqual(rig.count("mayBegin"), soon ? 1 : 0, "\(gap) s between")
+        }
+        let turned = run(Wheel.realSpin + flick.map { (-$0.0, $0.1 + 1.2) }, hz: 120)
+        XCTAssertEqual(turned.count("mayBegin"), 1)
+    }
+
+    /// Where the plain events take over from the glide the page neither jumps nor stops, in
+    /// both kinds of app, and they glide out by themselves.
+    func testThePlainPartGoesOnAtTheSameSpeed() throws {
+        for hz in [60.0, 120] {
+            for (name, wheel) in [("a real free spin", Wheel.realSpin), ("clicks 40 ms apart", Wheel.row(50, every: 0.04, 160))] {
+                let rig = run(wheel, hz: hz), names = rig.names
+                let from = try XCTUnwrap(names.firstIndex(of: "plain"), name)
+                let glide = try XCTUnwrap(names[..<from].lastIndex { $0 == "momentumChanged" || $0 == "momentumBegan" }, name)
+                let before = rig.frames[glide].frame.y, first = rig.frames[from].frame.y
+                XCTAssertGreaterThanOrEqual(first, before * 0.9, "\(name) at \(Int(hz)) Hz")
+                XCTAssertLessThan(first, before * 1.35, "\(name) at \(Int(hz)) Hz")
+                // The glide begins at the speed of the touch: the app had time to read it.
+                let lift = try XCTUnwrap(names.firstIndex(of: "momentumBegan"), name)
+                XCTAssertGreaterThan(rig.frames[lift].frame.y, 0.8 * rig.frames[lift - 2].frame.y, "\(name) at \(Int(hz)) Hz")
+                let steps = rig.frames[from...].map(\.frame.y), peak = steps.max() ?? 0
+                for (a, b) in zip(steps, steps.dropFirst()) { XCTAssertGreaterThan(b, a - 0.2 * peak - 1, "\(name): it slows down frame by frame") }
+                XCTAssertLessThan(steps.last ?? 99, 3, "\(name): it glides out")
+                XCTAssertEqual(rig.native.position, rig.web, accuracy: 0.02 * rig.web + 6, name)
             }
         }
     }
@@ -327,6 +562,9 @@ final class TrackpadGestureTests: XCTestCase {
                         for (name, frame) in zip(rig.names, rig.frames) where name.hasPrefix("began") {
                             XCTAssertLessThan(frame.at, last + 0.17, label)
                         }
+                        // Without phases it would be the same nudge.
+                        let late = rig.frames.filter { $0.at > last + 0.17 && $0.frame.y != 0 }.map(\.frame.y)
+                        for (a, b) in zip(late, late.dropFirst()) { XCTAssertLessThan(b, 1.15 * a + 3, label) }
                         // (Beyond this speed the page is slower than the wheel: `topSpeed`.)
                         guard distance / interval < 9_000 else { continue }
                         let asked = Double(count) * distance
@@ -590,8 +828,8 @@ final class TrackpadGestureTests: XCTestCase {
         }
     }
 
-    /// The pointer went to another place of the app in mid-scroll: the gesture ends there,
-    /// and one begins with the next frame, going on with the way that is left.
+    /// The pointer went to another place of the app in mid-scroll: the gesture ends there, and
+    /// the way that is left goes on at the new place.
     func testLeavingThePlaceGoesOnWithTheWayThatIsLeft() {
         for hz in [60.0, 120] {
             for moveAt in [0.03, 0.12, 0.2, 0.3] {
@@ -600,15 +838,20 @@ final class TrackpadGestureTests: XCTestCase {
                 rig.run(until: moveAt)
                 XCTAssertTrue(rig.gesture.isOpen)
                 let count = rig.frames.count
+                let ends = rig.gesture.state == .touch ? ["ended", "momentumBegan", "momentumEnded"] : ["momentumEnded"]
                 rig.gesture.leavePlace { rig.take($0, at: rig.start + moveAt) }
-                XCTAssertEqual(rig.frames.count, count + 3)
-                XCTAssertFalse(rig.gesture.isOpen, "the next frame begins")
+                XCTAssertEqual(Array(rig.names.dropFirst(count)), ends)
+                XCTAssertFalse(rig.native.isGliding, "the old place does not glide on by itself")
+                XCTAssertFalse(rig.gesture.isOpen, "nothing is open at the old place")
                 rig.gesture.leavePlace { _ in XCTFail("nothing is open: nothing to leave") }
                 rig.wheel(100, at: moveAt)
                 rig.finish(from: moveAt)
                 let label = "after \(Int(moveAt * 1000)) ms at \(Int(hz)) Hz"
                 XCTAssertNil(TrackpadGestureGrammar.broken(rig.names), label)
-                XCTAssertEqual(rig.names[count + 3], "began", label)
+                // The same push goes on in plain events; a click after a pause is a touch of its own.
+                let isNewPush = moveAt - 0.02 > TrackpadGesture.longestIntervalInATouch
+                XCTAssertEqual(rig.names[count + ends.count], isNewPush ? "mayBegin" : "plain", label)
+                XCTAssertEqual(rig.count("began"), isNewPush ? 2 : 1, label)
                 XCTAssertEqual(rig.web, 700, accuracy: 70, label)
             }
         }
@@ -645,7 +888,7 @@ final class TrackpadGestureTests: XCTestCase {
         XCTAssertEqual(gesture.state, .idle)
         var names: [String] = [], stamps: [UInt64] = []
         let emit: (ScrollOutgoingFrame) -> Void = {
-            names.append(ScrollClassicRig.phaseName(scroll: $0.scrollPhase ?? -1, momentum: $0.momentumPhase ?? -1))
+            names.append(TrackpadGestureGrammar.name($0))
             stamps.append($0.timestamp ?? 0)
         }
         gesture.input(y: 1e300, x: 1e300, notch: 1e300, at: 10)
@@ -669,7 +912,7 @@ final class TrackpadStyleScrollTests: XCTestCase {
     private func names(_ rig: ScrollClassicRig, for target: pid_t? = nil) -> [String] {
         return zip(rig.recorded, rig.targets).compactMap { item, pid in
             guard target == nil || pid == target else { return nil }
-            return ScrollClassicRig.phaseName(scroll: item.frame.scrollPhase ?? -1, momentum: item.frame.momentumPhase ?? -1)
+            return TrackpadGestureGrammar.name(item.frame)
         }
     }
 
@@ -726,6 +969,19 @@ final class TrackpadStyleScrollTests: XCTestCase {
         }
     }
 
+    /// A long spin through the poster: one scroll with one touch in the log, and nothing is
+    /// left open at its end. (What a stop in the plain part sends to Chrome:
+    /// `testAStopInThePlainPartOfASpin`.)
+    func testALongSpinIsOneGestureAndEndsAsPlainScrolling() {
+        let rig = ScrollClassicRig(duration: 3.69, rate: 120, trackpadStyle: true)
+        for (distance, time) in Wheel.realSpin { rig.input(distance, notch: click, at: time, targetPID: 100) }
+        rig.run(until: 5)
+        XCTAssertEqual(rig.sessions.map(\.touches), [1])
+        XCTAssertEqual(names(rig).filter { $0 == "began" }.count, 1)
+        XCTAssertEqual(Array(names(rig).suffix(2)), ["plain", "plain"])
+        XCTAssertNil(TrackpadGestureGrammar.broken(names(rig)))
+    }
+
     /// A finger on the trackpad ends the wheel's glide: whole, and with the tap (an AppKit app
     /// would glide on by itself against the finger).
     func testAFingerOnTheTrackpadEndsTheGlide() {
@@ -759,19 +1015,37 @@ final class TrackpadStyleScrollTests: XCTestCase {
     }
 
     /// The pointer moves within the app: near by the gesture goes on, farther away it ends at
-    /// its own place and another begins (an app keeps a gesture where it began).
+    /// its own place (an app keeps a gesture where it began). The same push goes on without
+    /// phases then, a new one with a touch.
     func testAnotherPlaceOfTheAppGetsAGestureOfItsOwn() {
-        for (distance, gestures) in [(Double(ScrollPoster.gesturePointerSlack) - 2, 1), (Double(ScrollPoster.gesturePointerSlack) + 2, 2)] {
+        let near = Double(ScrollPoster.gesturePointerSlack) - 2, far = Double(ScrollPoster.gesturePointerSlack) + 2
+        for (distance, second, gestures, plain) in [(near, 0.045, 1, false), (far, 0.045, 1, true), (near, 0.2, 2, false), (far, 0.2, 2, false)] {
             let rig = ScrollClassicRig(duration: 3.69, trackpadStyle: true)
             let from = CGPoint(x: 400, y: 300)
             rig.input(click, notch: click, at: 0, place: from, targetPID: 100)
-            rig.input(click, notch: click, at: 0.045, place: CGPoint(x: from.x + distance, y: from.y), targetPID: 100)
+            rig.input(click, notch: click, at: second, place: CGPoint(x: from.x + distance, y: from.y), targetPID: 100)
             rig.run(until: 3)
             XCTAssertEqual(names(rig).filter { $0 == "began" }.count, gestures, "\(distance) points away")
+            XCTAssertEqual(names(rig).contains("plain"), plain, "\(distance) points away, \(second) s later")
             XCTAssertEqual(names(rig).filter { $0 == "mayBegin" }.count, gestures - 1)
             XCTAssertNil(TrackpadGestureGrammar.broken(names(rig)))
             XCTAssertEqual(rig.sessions.count, 1, "one scroll all the same")
             XCTAssertEqual(rig.postedY, 2 * click, accuracy: 45)
+        }
+    }
+
+    /// A hand that spins the wheel moves the pointer: the spin stays one touch. (Every 30 points
+    /// used to begin another, and each bounces a page that is at its end.)
+    func testAPointerThatMovesDuringASpinMakesNoTouches() {
+        for speed in [0.0, 100, 400, 2_000] {
+            let rig = ScrollClassicRig(duration: 3.69, rate: 120, trackpadStyle: true)
+            for (distance, time) in Wheel.realSpin {
+                rig.input(distance, notch: click, at: time, place: CGPoint(x: 400 + speed * time, y: 300), targetPID: 100)
+            }
+            rig.run(until: 5)
+            XCTAssertEqual(names(rig).filter { $0 == "began" }.count, 1, "\(speed) points a second")
+            XCTAssertNil(TrackpadGestureGrammar.broken(names(rig)))
+            XCTAssertGreaterThan(rig.postedY, 15_000)
         }
     }
 

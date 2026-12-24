@@ -17,8 +17,8 @@ end, in browsers and in Mac apps alike.
 
 - **Trackpad-style scrolling is built anew, and out of Experimental into Beta.** Turn it
   on in Scrolling › Advanced: a page glides the way it does under two fingers, and bounces
-  when it reaches its end. Maps, Find My, Calendar, iPhone Mirroring, Blender and Godot
-  are left as they are.
+  when it reaches its end. (A page that a long spin of a free wheel takes there just stops.)
+  Maps, Find My, Calendar, iPhone Mirroring, Blender and Godot are left as they are.
 - **One switch for all apps.** "In browsers" and "In Mac apps" are gone. If you had only
   one of them on, look at the switch once: it now stands for both. An app can still have
   its own, under Apps.

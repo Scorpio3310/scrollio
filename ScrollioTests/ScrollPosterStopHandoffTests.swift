@@ -1533,7 +1533,7 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             lock.lock()
             let all = posted
             lock.unlock()
-            XCTAssertEqual(all, [1, 4, 128, 8, 1, 4, 128, 8], "two whole touches, each ended by a click: its tap follows")
+            XCTAssertEqual(all, [1, 4, 128, 8, 128, 1, 4, 128, 8], "two whole touches, each ended by a click: its tap follows (the second comes soon: \"may begin\" first)")
         }
     }
 
@@ -1589,6 +1589,52 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
         lock.lock()
         XCTAssertEqual(phases.last, 4, "Chrome's \"ended\" went out, in its turn")
         lock.unlock()
+    }
+
+    /// A long spin that is stopped in its plain part, or has run out in it: Chrome gets the
+    /// "ended" that a scroll without phases always ends with there, another app gets nothing
+    /// more. Stopped in the touch, both get the end of a gesture and the tap, and Chrome no
+    /// second "ended". The times of all of it go forward.
+    func testAStopInThePlainPartOfASpin() throws {
+        try withSettings(switchOn: true) {
+            for isChrome in [false, true] {
+                for (frames, more, closing) in [(60, 0, isChrome ? [4.0] : []), (60, 240, isChrome ? [4] : []), (3, 0, [4, 128, 8])] {
+                    let context = ScrollDispatchContext()
+                    let poster = ScrollPoster(phases: ScrollPhase(), dispatchContext: context)
+                    poster.isEventTargetingChrome = { _ in isChrome }
+                    poster.isLeftAWheel = { _ in false }
+                    poster.hardwareRecordComesOff = { true }
+                    var now = ScrollPoster.monotonicNow()
+                    poster.inputClockForTests = { now }
+                    _ = FakeDisplay(for: poster)
+                    var phases: [Double] = []
+                    var times: [UInt64] = []
+                    let lock = NSLock()
+                    context.postObserverForTests = { event, _ in
+                        lock.lock()
+                        phases.append(event.getDoubleValueField(.scrollWheelEventScrollPhase))
+                        times.append(event.timestamp)
+                        lock.unlock()
+                    }
+                    for frame in 0..<(frames + more) {
+                        if frame < frames { XCTAssertTrue(poster.smooth(event: try wheelEvent(), input: input())) }
+                        now += 1.0 / 60.0
+                        poster.displayLinkCallbackForTests(frameInterval: 1.0 / 60.0, now: now)
+                    }
+                    context.waitForPostQueueForTests()
+                    lock.lock()
+                    let count = phases.count
+                    lock.unlock()
+                    poster.stop(reason: .leftClick)
+                    context.waitForPostQueueForTests()
+                    lock.lock()
+                    XCTAssertEqual(phases.filter { $0 == 1 }.count, 1, "one touch")
+                    XCTAssertEqual(Array(phases.dropFirst(count)), closing, "Chrome \(isChrome), after \(frames) + \(more) frames")
+                    XCTAssertTrue(zip(times.dropFirst(), times).allSatisfy { $0 > $1 }, "Chrome \(isChrome), after \(frames) + \(more) frames")
+                    lock.unlock()
+                }
+            }
+        }
     }
 
     // MARK: - Frames that open or close a gesture are not dropped by a stop
@@ -2271,9 +2317,10 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
 
     /// Nothing falls between that "ended" and the "began" that follows. A display frame tries
     /// to run at the moment the far wheel event is being stored: it has to wait until that
-    /// event is stored, and then begins the new touch. The
-    /// "ended" and the rest of the wheel event used to be two stretches under the lock: a
-    /// frame that ran between them found no touch to belong to, and its distance was lost.
+    /// event is stored, and then begins the new touch (the 0.2 s it waits make it a new push:
+    /// the same push would go on without phases). The "ended" and the rest of the wheel event
+    /// used to be two stretches under the lock: a frame that ran between them found no touch
+    /// to belong to, and its distance was lost.
     func testTheRealPath_noDisplayFrameFallsBetweenATouchsEndedAndTheNextBegan() throws {
         try withSettings(switchOn: true) {
             let context = ScrollDispatchContext()
@@ -2281,11 +2328,12 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             poster.isLeftAWheel = { _ in false }
             poster.hardwareRecordComesOff = { true }
             _ = FakeDisplay(for: poster)
-            var posted: [(scroll: Double, x: CGFloat, y: Int64)] = []
+            var posted: [(scroll: Double, momentum: Double, x: CGFloat, y: Int64)] = []
             let lock = NSLock()
             context.postObserverForTests = { event, _ in
                 lock.lock()
-                posted.append((event.getDoubleValueField(.scrollWheelEventScrollPhase), event.location.x,
+                posted.append((event.getDoubleValueField(.scrollWheelEventScrollPhase),
+                               event.getDoubleValueField(.scrollWheelEventMomentumPhase), event.location.x,
                                event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1)))
                 lock.unlock()
             }
@@ -2324,11 +2372,12 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             lock.unlock()
             let ended = try XCTUnwrap(all.firstIndex { $0.scroll == 4 })
             XCTAssertEqual(all[ended].x, 400, "the touch ended at its own place")
-            XCTAssertEqual(all.dropFirst(ended + 1).prefix(2).map(\.scroll), [128, 8], "the tap after the forced end")
+            XCTAssertEqual(all.dropFirst(ended + 1).prefix(2).map(\.scroll), [0, 0])
+            XCTAssertEqual(all.dropFirst(ended + 1).prefix(2).map(\.momentum), [1, 3], "a glide that ends at once: the app does not glide on by itself")
             XCTAssertTrue(all.dropFirst(ended + 1).prefix(2).allSatisfy { $0.x == 400 }, "at the touch's own place")
             // The frame that waited begins the touch at the new place.
             let after = Array(all.dropFirst(ended + 3))
-            XCTAssertEqual(after.map(\.scroll), [1])
+            XCTAssertEqual(after.map(\.scroll), [128, 1])
             XCTAssertTrue(after.allSatisfy { $0.x == 900 })
             XCTAssertGreaterThan(after.reduce(0) { $0 + $1.y }, 0, "its distance went out")
             context.waitForPostQueueForTests()

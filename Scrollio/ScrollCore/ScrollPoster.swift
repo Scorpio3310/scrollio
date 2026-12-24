@@ -37,13 +37,13 @@ struct ScrollOutgoingFrame: Equatable {
     var scrollPhase: Double? = nil
     var momentumPhase: Double? = nil
     /// Event timestamp (`ScrollEventClock.uptimeNanoseconds`); nil keeps the copied wheel event's.
-    /// Given on every frame that carries phases ("Trackpad-style scrolling"): apps take the
-    /// speed of a gesture from the time between its events (`TrackpadGesture.advanceClock`).
+    /// Given on every frame of "Trackpad-style scrolling": apps take the speed of a gesture
+    /// from the time between its events (`TrackpadGesture.advanceClock`).
     var timestamp: UInt64? = nil
-    /// A frame of "Trackpad-style scrolling": it carries phases and is written as a
-    /// trackpad's event, with a time, line deltas and a scroll count of its own. (The one
-    /// frame with a phase that is not: the "ended" Chrome gets at a stop with the switch off,
-    /// written as it always was.)
+    /// A frame of "Trackpad-style scrolling": it carries phases (0 and 0 in a gesture's plain
+    /// part, `TrackpadGesture.isPlain`) and is written as a trackpad's event, with a time, line
+    /// deltas and a scroll count of its own. (The one frame with a phase that is not: the
+    /// "ended" Chrome gets at a stop with the switch off, written as it always was.)
     var isTrackpadStyle = false
     /// The frame's own line deltas (whole lines: a tenth of the pixels, the fraction carried
     /// on to the next frame). Written on a trackpad-style frame only.
@@ -51,8 +51,8 @@ struct ScrollOutgoingFrame: Equatable {
     var lineX: Int64 = 0
 
     /// Whether the frame opens or closes a gesture for the app: "began", "ended", "momentum
-    /// began", "momentum ended", and the two after a forced end ("may begin", "cancelled":
-    /// `TrackpadGesture.close`). Never a frame without phases.
+    /// began", "momentum ended", "may begin" (before a touch that follows soon, and after a
+    /// forced end) and "cancelled" (`TrackpadGesture.close`). Never a frame without phases.
     var opensOrClosesGesture: Bool {
         return scrollPhase == 1.0 || scrollPhase == 4.0 || scrollPhase == 128.0 || scrollPhase == 8.0
             || momentumPhase == 1.0 || momentumPhase == 3.0
@@ -208,8 +208,8 @@ class ScrollPoster {
     /// The gestures of the scroll that runs. It outlives the scroll: its times never go back.
     private var gesture = TrackpadGesture()
     /// Where the pointer was at the last wheel event, and at the "began" of the gesture that is
-    /// open (global points). An app keeps a gesture on the scroller that got its "began", so a
-    /// wheel that goes on over another pane has to begin one there.
+    /// open (global points). An app keeps a gesture on the scroller that got its "began", so
+    /// that one is closed when the wheel goes on over another pane (`leaveGesturePlaceLocked`).
     private var inputPlace: CGPoint?
     private var gesturePlace: CGPoint?
     /// A hand that turns the wheel moves the pointer by a few points at most: up to this far
@@ -507,8 +507,8 @@ extension ScrollPoster {
 
     /// The wheel goes on more than `gesturePointerSlack` from where the open gesture began, in
     /// the same process (another pane, another window; for another process the scroll was ended
-    /// already): that gesture is closed at its own place, and the next frame begins one here
-    /// that takes the motion on. Caller holds stateLock.
+    /// already): that gesture is closed at its own place, and the motion goes on here
+    /// (`TrackpadGesture.leavePlace`). Caller holds stateLock.
     private func leaveGesturePlaceLocked(unlessAt place: CGPoint) {
         guard gesture.isOpen, let began = gesturePlace,
               hypot(place.x - began.x, place.y - began.y) > Self.gesturePointerSlack else { return }
@@ -1121,8 +1121,11 @@ extension ScrollPoster {
         let queuedBefore = queuedFrames
         if enableSimTrackpad {
             // What the app has of the gesture is closed, and an app that would glide on by
-            // itself is stopped. (A scroll that glided out has nothing open.)
-            gesture.close(stops: true, now: inputClock()) { postGesture($0) }
+            // itself is stopped. (A scroll that glided out has nothing open.) A gesture's plain
+            // part gets the "ended" of the branch below, in Chrome only.
+            let endsPlainPart = gesture.isPlain
+                && dispatchContext.preparePostingSnapshot().map { isEventTargetingChrome($0.event) } == true
+            gesture.close(stops: true, endsPlainPart: endsPlainPart, now: inputClock()) { postGesture($0) }
         } else {
             // Chrome only, from Mos ("only [4, 0] lets Chrome recover"): after frames without
             // phases Chrome stays in its scroll until an "ended" arrives, so one is posted at
