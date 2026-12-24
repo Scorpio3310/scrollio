@@ -79,6 +79,10 @@ these rules anywhere.
   Scrollio's repository. The original project (<https://github.com/Caldis/Mos>) is a
   separate repository: never push to it, and never open issues or pull requests there
   about Scrollio.
+- Commit messages, tags, pull requests and release notes name no coding agent: no
+  `Co-Authored-By: Claude`, no "Generated with" line, whatever a tool adds by itself
+  (GitHub lists a co-author as a contributor). The original project's commits stay as they
+  are.
 
 ## Commands
 

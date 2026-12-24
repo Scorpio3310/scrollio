@@ -102,7 +102,8 @@ Then publish the GitHub release for that tag with **both** files of `build/relea
 installed copies ask for `releases/latest/download/appcast.xml`: a newest release
 without that file means their check fails, and no copy learns of the version.
 `Scrollio-<version>-notes.md` is the text for the release, with every paragraph on one
-line: GitHub would show the line ends of the changelog as line breaks.
+line: GitHub would show the line ends of the changelog as line breaks. The release's title
+puts the version first: `v1.2.1 - Per-app settings survive app updates`.
 
 - **Before the tag.** Give the version its part in [CHANGELOG.md](../CHANGELOG.md)
   (`## 1.0.1`; what stands under `## Unreleased` becomes that part) and commit it: the

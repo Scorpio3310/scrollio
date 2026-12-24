@@ -8,30 +8,22 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.2.2
 
-**The wheel can move a page like a trackpad:** pages glide out and bounce softly at their
-end, in browsers and in Mac apps alike.
+**Your mouse wheel can scroll like a trackpad:** pages glide on and bounce softly at
+their end.
 
 ### New
 
-- **Trackpad-style scrolling is built anew, and out of Experimental into Beta.** Turn it
-  on in Scrolling › Advanced: a page glides the way it does under two fingers, and bounces
-  when it reaches its end. (A page that a long spin of a free wheel takes there just stops.)
-  Maps, Find My, Calendar, iPhone Mirroring, Blender and Godot are left as they are.
-- **One switch for all apps.** "In browsers" and "In Mac apps" are gone. If you had only
-  one of them on, look at the switch once: it now stands for both. An app can still have
-  its own, under Apps.
-- **The glide is macOS's own.** Speed and Smallest step set how far a page goes, as
-  always; Feel and Glide time then count for sideways scrolling only.
-- **It needs macOS 27 or later.** On an earlier macOS the switch is dimmed, and the wheel
-  scrolls as with it off.
-- **Scrollio no longer looks for an app's scroll bar** to find a page's end.
+- **Trackpad-style scrolling is rebuilt (Beta).** Turn it on in Scrolling › Advanced. It
+  works in browsers and in most Mac apps, and needs macOS 27 or later.
+- **One switch instead of two.** "In browsers" and "In Mac apps" are now one. If you used
+  only one of them, check that the switch is the way you want it.
 
 ### Fixed
 
-- **A page glides on when the pointer leaves it.** With Trackpad-style scrolling a list
-  used to stop as soon as you moved the pointer off it.
+- **A page glides on when the pointer leaves it.** With Trackpad-style scrolling it used
+  to stop.
 
 ## 1.2.1
 
