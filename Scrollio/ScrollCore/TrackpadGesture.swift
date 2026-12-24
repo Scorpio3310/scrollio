@@ -117,9 +117,6 @@ struct TrackpadGesture {
     /// What may be left out at a scroll's end instead of taking hold once more: this share of
     /// it, and one click of the wheel at most.
     static let shareLetBe = 0.1
-    /// A touch lets go only this soon after a frame that moved the page (s): AppKit takes one
-    /// that has rested longer for a touch without speed.
-    static let longestRestBeforeLift = 0.1
 
     private static func between(_ value: (steady: Double, fast: Double), at speed: Double) -> Double {
         let share = min(1, max(0, (speed - steadySpeed) / (topSpeed - steadySpeed)))
@@ -212,12 +209,14 @@ struct TrackpadGesture {
         target += distance
         sideTarget += x
         // The lead: a wheel that spins on does not pile up a way that the page would still go
-        // after it stopped. A click never makes the way shorter than it was without it, and in
-        // a glide it counts in full. (What the wheel turned while no frame came is no lead.)
+        // after it stopped. A click never makes the way shorter than it was without it, and one
+        // after a pause, or the first in a glide, counts in full: the wheel's speed is not known
+        // again before the click after it. (What the wheel turned while no frame came is no lead.)
         let wheel = min(inputs.speed, Self.topSpeed)
         let unseen = clock > 0 ? min(Self.longestGapMadeUp, max(0, now - clock)) : 0
         let lead = max(2 * self.notch, distance, Self.leadShare * (TrackpadGlide.distance(speed: wheel) + wheel * liftDelay)) + wheel * unseen
-        target = min(target, max(position + lead, glides ? glideEnd + distance : 0, before))
+        target = min(target, max(position + lead, glides ? glideEnd + distance : 0,
+                                 interval > Self.longestIntervalInATouch ? before + distance : before))
         if state == .glide { wheelAsksForMore = true; clickInGlide = true }
     }
 
@@ -260,6 +259,8 @@ struct TrackpadGesture {
             if wheelAsksForMore {
                 let goal = min(Self.topSpeed, TrackpadGlide.steadySpeed(distance: target - reached, touch: liftDelay))
                 if takesHoldNow || current < goal * Self.between(Self.regrabShare, at: goal) {
+                    // After a stall: an app that glides by itself went on in it, a browser did not.
+                    if stalled { move(to: reached); sendMove(.momentumChanged, emit) }
                     send(.momentumEnded, emit)
                     open(at: current)
                 }
@@ -294,7 +295,7 @@ struct TrackpadGesture {
         } else {
             speed = goal
         }
-        if state == .touch && touchFrames >= Self.leastTouchFrames && rest >= 1 && clock - lastMoveAt < Self.longestRestBeforeLift {
+        if state == .touch && touchFrames >= Self.leastTouchFrames && rest >= 1 {
             let glide = TrackpadGlide.distance(speed: speedRead)
             // Now, when one more frame of the touch would leave it farther off; and not much later
             // in any case. (Frames that came late do not count as time the touch has had.)
@@ -476,7 +477,7 @@ struct TrackpadGesture {
             return time > 0 ? (steps.0 + steps.1 + steps.2) / time : 0
         }
         mutating func add(distance: Double, at now: Double) {
-            if let last = last, now - last < 0.25 {
+            if let last = last, now - last <= TrackpadGesture.longestIntervalInATouch {
                 steps = (steps.1, steps.2, distance)
                 times = (times.1, times.2, max(now - last, 0.0025))
             } else {

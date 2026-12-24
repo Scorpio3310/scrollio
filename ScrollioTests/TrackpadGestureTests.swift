@@ -364,7 +364,7 @@ final class TrackpadGestureTests: XCTestCase {
         rig.run(until: 0.7)
         let after = rig.frames.dropFirst(before).filter { $0.frame.y != 0 }.map(\.frame.y)
         XCTAssertGreaterThan(after.count, 20)
-        XCTAssertGreaterThanOrEqual(after.min() ?? 0, last * 0.6, "\(after)")
+        XCTAssertGreaterThanOrEqual(after.min() ?? 0, last * 0.8, "\(after)")
         rig.finish(from: 0.75)
         XCTAssertEqual(rig.web, 1_200, accuracy: 60)
         XCTAssertEqual(rig.native.position, 1_200, accuracy: 60)
@@ -406,19 +406,80 @@ final class TrackpadGestureTests: XCTestCase {
                         ("one click, a stall", Wheel.row(1, every: 1, distance), 0.025),
                         ("ten clicks, a stall", Wheel.row(10, every: 0.04, distance), 0.2),
                         ("ten clicks, a stall after the last", Wheel.row(10, every: 0.04, distance), 0.37),
+                        ("thirty small clicks, a stall", Wheel.row(30, every: 0.02, distance / 6), 0.2),
                     ] {
                         let rig = GestureRig(hz: hz)
                         rig.stall = (from, from + length)
                         for (y, time) in clicks { rig.wheel(y, at: time) }
                         rig.finish(from: clicks.last?.1 ?? 0)
-                        let asked = Double(clicks.count) * distance
+                        let asked = clicks.reduce(0) { $0 + $1.0 }
                         let label = "\(name) of \(Int(length * 1_000)) ms, \(distance) px, at \(Int(hz)) Hz"
-                        XCTAssertEqual(rig.web, asked, accuracy: 0.16 * asked, label)
+                        // One click is three frames of a 60 Hz display: there a late one costs more. So
+                        // does a quarter of a second without any.
+                        let share = clicks.count == 1 || length >= 0.25 ? 0.1 : 0.05
+                        XCTAssertEqual(rig.web, asked, accuracy: share * asked + 4, label)
                         XCTAssertEqual(rig.native.position, rig.web, accuracy: 0.02 * asked + 3, label)
                         XCTAssertNil(TrackpadGestureGrammar.broken(rig.names), label)
                     }
                 }
             }
+        }
+    }
+
+    /// The way people scroll a long page: one flick of the wheel after the other, the next one
+    /// into the glide of the last. Every click counts. (The pause between two flicks was taken
+    /// into the wheel's speed, and the first clicks of the next one were cut off: up to a sixth
+    /// of the way was lost.)
+    func testFlicksInARowCountInFull() {
+        for hz in [60.0, 120] {
+            for (count, interval, distance) in [(5, 0.04, 211.7), (10, 0.025, 211.7), (8, 0.016, 211.7), (10, 0.016, 100.0), (14, 0.012, 33.6)] {
+                for pause in [0.12, 0.16, 0.2, 0.24, 0.3, 0.4, 0.6] {
+                    var clicks: [(Double, Double)] = []
+                    for _ in 0..<5 {
+                        let from = clicks.isEmpty ? 0 : clicks[clicks.count - 1].1 + pause
+                        clicks += Wheel.row(count, every: interval, distance).map { ($0.0, from + $0.1) }
+                    }
+                    let rig = run(clicks, hz: hz)
+                    let asked = Double(clicks.count) * distance
+                    let label = "5 flicks of \(count) clicks of \(distance), \(interval) s apart, \(pause) s between, at \(Int(hz)) Hz"
+                    XCTAssertEqual(rig.web, asked, accuracy: 0.03 * asked + 6, label)
+                    XCTAssertEqual(rig.native.position, rig.web, accuracy: 0.02 * asked + 6, label)
+                }
+            }
+        }
+    }
+
+    /// The display stalls in a glide while the wheel turns: an app that glides by itself went
+    /// on in that time, and the touch that takes hold begins where it is, not where the last
+    /// frame was (that way was sent twice: 24% too far).
+    func testAStallInAGlideIsNotSentTwice() {
+        for hz in [60.0, 120] {
+            for length in [0.06, 0.1, 0.25] {
+                for from in stride(from: 0.2, through: 1.0, by: 0.02) {
+                    let rig = GestureRig(hz: hz)
+                    rig.stall = (from, from + length)
+                    let clicks = Wheel.row(24, every: 0.025, 211.7)
+                    for (y, time) in clicks { rig.wheel(y, at: time) }
+                    rig.finish(from: 0.6)
+                    let label = "a stall of \(length) s at \(from) s, at \(Int(hz)) Hz"
+                    XCTAssertEqual(rig.web, 24 * 211.7, accuracy: 0.09 * 24 * 211.7, label)
+                    XCTAssertEqual(rig.native.position, rig.web, accuracy: 0.07 * 24 * 211.7, label)
+                }
+            }
+        }
+    }
+
+    /// A wheel that spun fast and goes on slowly does not play out a way it piled up: from the
+    /// fast turning's end the page goes the glide of a hard flick and the slow clicks, no more.
+    func testAFastSpinPilesUpNoMoreThanItsLead() {
+        for hz in [60.0, 120] {
+            let fast = Wheel.row(250, every: 0.008, 211.7)
+            let slow = Wheel.row(40, every: 0.05, 33.6).map { ($0.0, 2.04 + $0.1) }
+            let rig = run(fast + slow, hz: hz)
+            let after = rig.frames.filter { $0.at > 2.05 }.reduce(0) { $0 + $1.frame.y }
+            let most = TrackpadGesture.leadShare * (TrackpadGlide.distance(speed: TrackpadGesture.topSpeed) + TrackpadGesture.topSpeed * TrackpadGesture.shortestLiftDelay)
+            XCTAssertLessThanOrEqual(after, most + 40 * 33.6, "at \(Int(hz)) Hz")
+            XCTAssertGreaterThan(after, 40 * 33.6, "at \(Int(hz)) Hz")
         }
     }
 
