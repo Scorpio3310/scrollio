@@ -8,12 +8,13 @@
 //  non-key window. The appearance is set on the window, so every pane
 //  gets it through the window's materials, as on screen (the parent, not the pane: a pane
 //  given its appearance directly misses the vibrancy of the material above it). The window
-//  is never shown.
+//  is not shown, but for the README's pictures: those are whole windows with their
+//  sidebar, photographed on the screen (`RenderShots.photograph`).
 //
 //  Off screen the behind-window materials draw nothing, so the window colour stands in
 //  for them, and vibrant text would not be blended by the window server (the panes draw
 //  without vibrancy, see PreferencesBackgroundView; the sidebar, a glass material with
-//  vibrant names, draws almost nothing, so it is never written). The app is not active,
+//  vibrant names, draws almost nothing, so it is written only in those photographs). The app is not active,
 //  so `RenderWindow` answers AppKit's `hasKeyAppearance`: the controls of a key window draw
 //  in the accent colour, as in the front window of the active app.
 //
@@ -1417,9 +1418,10 @@ final class PreferencesWindowRenderTests: XCTestCase {
         key: Bool = true,
         windowHeight: CGFloat? = nil,
         titled: TitledCut? = nil,
+        wholeWindow: Bool = false,
         then change: @escaping (PreferencesButtonsViewController) -> Void = { _ in }
     ) throws {
-        try renderPane(PANEL_IDENTIFIER.buttons, name: name, key: key, windowHeight: windowHeight, titled: titled, prepare: { preferences in
+        try renderPane(PANEL_IDENTIFIER.buttons, name: name, key: key, windowHeight: windowHeight, titled: titled, wholeWindow: wholeWindow, prepare: { preferences in
             guard let buttons = preferences.controller(for: PANEL_IDENTIFIER.buttons) as? PreferencesButtonsViewController else { return }
             buttons.deviceSource = source
             buttons.scrollHoldKeys = { scrollKeys }
@@ -2440,14 +2442,15 @@ final class PreferencesWindowRenderTests: XCTestCase {
 
     // MARK: - README
 
-    /// The pictures of the README (`readme-<pane>-<appearance>.png`, copied by hand to
-    /// `assets/readme/`): Scrolling at its defaults; Buttons with an MX Master 4, a few
-    /// buttons and keys set up, the thumb panel free and the gesture button's row selected;
-    /// Gestures with an MX Master 4; the Mouse pane of an MX Master 4 that Scrollio manages,
-    /// down to its scroll wheel; Shortcut Ring with an MX Master 4 whose thumb panel opens
-    /// the default ring (`readme-ring`); Safari's own Shortcut Ring on its page, its
-    /// suggested shortcuts round its icon (`readme-app`, cut below the drawing). Each is the
-    /// window's column under the pane's title, cut below a box of the pane.
+    /// The windows of the README's pictures (`readme-<pane>-<appearance>.png`), which
+    /// `assets/readme/make.sh` frames and cuts: Scrolling at its defaults, and in a taller
+    /// window with the thumb wheel switching desktops (`readme-thumb-wheel`); Buttons with
+    /// an MX Master 4, a few buttons and keys set up, the thumb panel free and the gesture
+    /// button's row selected; Gestures with an MX Master 4; the Mouse pane of an MX Master 4
+    /// that Scrollio manages; Shortcut Ring with an MX Master 4 whose thumb panel opens the
+    /// default ring (`readme-ring`); Safari's own Shortcut Ring on its page, its suggested
+    /// shortcuts round its icon (`readme-app`). Each is the whole window with its shadow,
+    /// shown for a moment (`RenderShots.photograph`).
     /// Numbers follow the region of the test run: for "6.3×" rather than "6,3×", give the
     /// test plan's configuration the options `"language": "en", "region": "US"` while you
     /// render (xcodebuild's `-testRegion` does not reach a scheme with test plans), then:
@@ -2456,10 +2459,16 @@ final class PreferencesWindowRenderTests: XCTestCase {
     func testRenderReadmePictures() throws {
         Options.shared.scroll = OPTIONS_SCROLL_DEFAULT()
         Options.shared.thumbWheel = .default
-        try renderPane(PANEL_IDENTIFIER.scrolling, name: "readme-scrolling", titled: TitledCut(boxes: 1), prepare: { preferences in
+        try renderPane(PANEL_IDENTIFIER.scrolling, name: "readme-scrolling", wholeWindow: true, prepare: { preferences in
             (preferences.controller(for: PANEL_IDENTIFIER.scrolling) as? PreferencesScrollingViewController)?
                 .uiStateDefaults = self.uiDefaults(advanced: false)
         })
+        Options.shared.thumbWheel = ThumbWheelSettings(function: .desktops, followsWheel: true)
+        try renderPane(PANEL_IDENTIFIER.scrolling, name: "readme-thumb-wheel", windowHeight: 860, wholeWindow: true, prepare: { preferences in
+            (preferences.controller(for: PANEL_IDENTIFIER.scrolling) as? PreferencesScrollingViewController)?
+                .uiStateDefaults = self.uiDefaults(advanced: false)
+        })
+        Options.shared.thumbWheel = .default
 
         let mxMaster4 = ButtonsDeviceSource(captureStatus: { _ in .normal }, deviceName: { "MX Master 4" }, isBusy: { false }, refresh: {}, warnBluetoothButton: { _ in })
         let controlOption = UInt(CGEventFlags.maskControl.rawValue | CGEventFlags.maskAlternate.rawValue)
@@ -2473,7 +2482,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ),
             binding(7, SystemShortcut.paste.identifier),
         ]
-        try renderButtons(name: "readme-buttons", source: mxMaster4, titled: TitledCut(boxes: 1)) { buttons in
+        try renderButtons(name: "readme-buttons", source: mxMaster4, wholeWindow: true) { buttons in
             buttons.list.select(self.rowID(buttons, binding: 0))
         }
 
@@ -2482,7 +2491,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         gesture.deviceTracking = true
         Options.shared.gesture = gesture
         Options.shared.logiMouse = LogiMouseSettings()
-        try renderPane(GesturesPreferencesViewController.tabIdentifier, name: "readme-gestures", titled: TitledCut(boxes: 2), replacement: {
+        try renderPane(GesturesPreferencesViewController.tabIdentifier, name: "readme-gestures", wholeWindow: true, replacement: {
             let gestures = GesturesPreferencesViewController(isInteractiveAvailable: { true })
             gestures.deviceSource = MouseGestureDeviceSource(support: { MouseGestureDeviceSupport(deviceTracking: true, haptics: true) }, refresh: {})
             gestures.bindingSummary = {
@@ -2504,7 +2513,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         Options.shared.logiMouse = .default
         Options.shared.logiWheel = LogiWheelSettings(managedByScrollio: true)
         let master4 = MouseDeviceFixtures.mxMaster4(dpi: 1600, hapticsOn: true, strength: 60, pressForce: 5167)
-        try renderMouse([master4], name: "readme-mouse", titled: TitledCut(boxes: 3))
+        try renderMouse([master4], name: "readme-mouse", wholeWindow: true)
 
         let stored = Options.shared.application.applications
         let savedRing = Options.shared.ring
@@ -2524,7 +2533,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let opensRing = [binding(LogiCenter.shared.scrollioCode(for: .thumbPanel), SystemShortcut.shortcutRing.identifier)]
         Options.shared.buttons.binding = opensRing
         ButtonUtils.shared.invalidateCache()
-        try renderPane(RingPreferencesViewController.tabIdentifier, name: "readme-ring", titled: TitledCut(boxes: 1), replacement: {
+        try renderPane(RingPreferencesViewController.tabIdentifier, name: "readme-ring", wholeWindow: true, replacement: {
             let ring = RingPreferencesViewController()
             ring.bindingSummary = { ShortcutRingBindingSummary(bindings: opensRing) }
             return ring
@@ -2544,8 +2553,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         ShortcutRingSuggestions.layout = { .us }
         Options.shared.application.applications = EnhanceArray<Application>(withArray: [safari], matchKey: "path")
         let defaults = uiDefaults(advanced: false)
-        try renderPane(PANEL_IDENTIFIER.application, name: "readme-app",
-                       titled: TitledCut(boxes: 3, margin: 12, alsoBoxes: [ShortcutRingPreviewView.self]), prepare: { preferences in
+        try renderPane(PANEL_IDENTIFIER.application, name: "readme-app", wholeWindow: true, prepare: { preferences in
             (preferences.controller(for: PANEL_IDENTIFIER.application) as? PreferencesApplicationViewController)?
                 .uiStateDefaults = defaults
         }, afterLoad: { controller in
@@ -3164,9 +3172,9 @@ final class PreferencesWindowRenderTests: XCTestCase {
     }
 
     private func renderMouse(
-        _ devices: [LogiMouseDeviceState], name: String, windowHeight: CGFloat? = nil, lit: MousePart? = nil, titled: TitledCut? = nil
+        _ devices: [LogiMouseDeviceState], name: String, windowHeight: CGFloat? = nil, lit: MousePart? = nil, titled: TitledCut? = nil, wholeWindow: Bool = false
     ) throws {
-        try renderPane(MousePreferencesViewController.tabIdentifier, name: name, windowHeight: windowHeight, titled: titled, prepare: { preferences in
+        try renderPane(MousePreferencesViewController.tabIdentifier, name: name, windowHeight: windowHeight, titled: titled, wholeWindow: wholeWindow, prepare: { preferences in
             guard let mouse = preferences.controller(for: MousePreferencesViewController.tabIdentifier)
                 as? MousePreferencesViewController else { return }
             mouse.deviceSource = MouseDeviceSource(deviceStates: { devices }, refresh: {})
@@ -3182,7 +3190,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
     }
 
     /// The Preferences window as the app makes it, in `appearance`; key unless `key` is
-    /// false. Never shown.
+    /// false. Shown only by `RenderShots.photograph`.
     private func makeWindow(
         appearance: NSAppearance.Name,
         key: Bool = true,
@@ -3223,6 +3231,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         key: Bool = true,
         windowHeight: CGFloat? = nil,
         titled: TitledCut? = nil,
+        wholeWindow: Bool = false,
         prepare: @escaping (PreferencesSplitViewController) -> Void = { _ in },
         replacement: (() -> NSViewController)? = nil,
         afterLoad: @escaping (NSViewController) -> Void = { _ in }
@@ -3237,6 +3246,12 @@ final class PreferencesWindowRenderTests: XCTestCase {
             afterLoad(controller)
             let content = try XCTUnwrap(window.contentView)
             content.layoutSubtreeIfNeeded()
+            if wholeWindow {
+                window.setContentSize(NSSize(width: content.frame.width, height: windowHeight ?? PreferencesWindowLayout.defaultContentHeight))
+                content.layoutSubtreeIfNeeded()
+                try RenderShots.photograph(window, to: directory.appendingPathComponent("\(name)-\(suffix).png"))
+                continue
+            }
             let top = preferences.host.view.safeAreaInsets.top
             let paneHeight = max(controller.view.frame.height, controller.view.fittingSize.height)
             let height = windowHeight ?? max(PreferencesWindowLayout.defaultContentHeight, ceil(paneHeight + top))
@@ -3337,22 +3352,19 @@ private final class RenderWindow: NSWindow {
 
 /// How a picture with the pane's title is cut from the window's frame: the pane's column
 /// from the top of the window (the title bar's strip, with the title) down to `margin`
-/// below the `boxes`-th box of the pane counted from the top (a rounded box or a list, or
-/// a view of one of the `alsoBoxes` classes), or to the bottom of the column when nil.
+/// below the `boxes`-th box of the pane counted from the top (a rounded box or a list), or
+/// to the bottom of the column when nil.
 /// The line at the column's leading edge (the sidebar's border) is left out.
 private struct TitledCut {
     var boxes: Int?
     var margin: CGFloat = 20
-    /// Views that count as boxes too (the drawing of an app's own ring stands on its page
-    /// by itself).
-    var alsoBoxes: [AnyClass] = []
 
     func rect(column scroll: NSScrollView, pane: NSView, in frameView: NSView) -> NSRect {
         let column = scroll.convert(scroll.bounds, to: frameView)
         let flipped = frameView.isFlipped
         var bottom = flipped ? column.maxY : column.minY
         if let boxes, boxes > 0 {
-            let frames = Self.boxes(in: pane, also: alsoBoxes).map { $0.convert($0.bounds, to: frameView) }
+            let frames = Self.boxes(in: pane).map { $0.convert($0.bounds, to: frameView) }
             let fromTop = flipped ? frames.sorted { $0.minY < $1.minY } : frames.sorted { $0.maxY > $1.maxY }
             if fromTop.count >= boxes {
                 let box = fromTop[boxes - 1]
@@ -3365,11 +3377,11 @@ private struct TitledCut {
     }
 
     /// The pane's boxes, the outermost only.
-    private static func boxes(in view: NSView, also: [AnyClass]) -> [NSView] {
-        if view is PreferencesGroupBox || view is PreferencesListBox || also.contains(where: { view.isKind(of: $0) }) {
+    private static func boxes(in view: NSView) -> [NSView] {
+        if view is PreferencesGroupBox || view is PreferencesListBox {
             return [view]
         }
-        return view.subviews.flatMap { boxes(in: $0, also: also) }
+        return view.subviews.flatMap { boxes(in: $0) }
     }
 }
 

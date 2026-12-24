@@ -137,7 +137,8 @@ final class TestDefaultsTests: XCTestCase {
 }
 
 /// The one switch of the render tests. They draw panes, the Welcome Guide and the two
-/// demos off screen and write PNG files for a look at them; they only run when asked to:
+/// demos off screen and write PNG files for a look at them (the windows of the README's
+/// pictures are shown for a moment: `photograph`); they only run when asked to:
 ///
 ///     TEST_RUNNER_SCROLLIO_SHOTS_DIR=<folder> xcodebuild … test -only-testing:ScrollioTests/<Class>
 ///
@@ -164,6 +165,44 @@ enum RenderShots {
         }
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         return directory
+    }
+
+    /// Shows a window for a moment, over a plain backdrop of its own (the sidebar's glass
+    /// lets through what is behind it), and writes what the window server draws of it, at 2x
+    /// with its shadow: the materials, the sidebar and the title bar too, which draw nothing
+    /// off screen. The test host is not activated, so the app in use keeps the keyboard.
+    static func photograph(_ window: NSWindow, to url: URL) throws {
+        guard let screen = NSScreen.screens.first(where: { $0.backingScaleFactor == 2 }) else {
+            throw XCTSkip("the pictures of whole windows need a Retina display that is awake")
+        }
+        // A process may capture its own windows without any permission. The SDK no longer
+        // offers the function to Swift, so it is looked up by name.
+        typealias Capture = @convention(c) (CGRect, UInt32, UInt32, UInt32) -> Unmanaged<CGImage>?
+        let anywhere = UnsafeMutableRawPointer(bitPattern: -2) // RTLD_DEFAULT
+        let capture = unsafeBitCast(try XCTUnwrap(dlsym(anywhere, "CGWindowListCreateImage")), to: Capture.self)
+
+        window.setFrameOrigin(NSPoint(x: screen.visibleFrame.midX - window.frame.width / 2,
+                                      y: screen.visibleFrame.midY - window.frame.height / 2))
+        let dark = window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let backdrop = NSWindow(contentRect: window.frame.insetBy(dx: -60, dy: -60), styleMask: .borderless, backing: .buffered, defer: false)
+        backdrop.isReleasedWhenClosed = false
+        backdrop.backgroundColor = dark
+            ? NSColor(srgbRed: 0.10, green: 0.08, blue: 0.16, alpha: 1)
+            : NSColor(srgbRed: 0.93, green: 0.91, blue: 0.98, alpha: 1)
+        for shown in [backdrop, window] {
+            shown.level = .floating
+            shown.orderFrontRegardless()
+        }
+        defer {
+            window.orderOut(nil)
+            backdrop.orderOut(nil)
+        }
+        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.8))
+
+        let includingWindow: UInt32 = 1 << 3, bestResolution: UInt32 = 1 << 3
+        let image = try XCTUnwrap(capture(.null, includingWindow, UInt32(window.windowNumber), bestResolution)).takeRetainedValue()
+        let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
+        try png.write(to: url)
     }
 }
 

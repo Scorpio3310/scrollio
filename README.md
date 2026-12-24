@@ -1,147 +1,100 @@
+<div align="center">
+
+<img src="assets/readme/app-icon.png" alt="Scrollio's icon: a white mouse on a purple tile" width="140" height="140">
+
 # Scrollio
-
-![Licence: CC BY-NC 4.0](https://img.shields.io/badge/licence-CC%20BY--NC%204.0-lightgrey.svg)
-![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-blue.svg)
-![Swift 5](https://img.shields.io/badge/Swift-5-orange.svg)
-
-<img src="assets/readme/app-icon.png" alt="Scrollio's icon: a white mouse on a purple tile" width="128" height="128">
 
 **Smooth scrolling and shortcuts for any mouse.**
 
-Scrollio is a menu bar app for macOS. It makes a mouse's scroll wheel glide like a
-trackpad, lets mouse buttons and keys run actions, and adds mouse gestures, the Shortcut
-Ring (eight shortcuts around the pointer) and settings for the sideways (thumb) wheel;
-an app can have its own of each. It can also manage the settings of Logitech MX mice.
+A menu bar app for macOS. The wheel glides, buttons get a job, and an app can have its own settings.
 
-It is based on [Mos](https://github.com/Caldis/Mos) by Caldis, may be used only for
-non-commercial purposes, and is not affiliated with Apple or Logitech. See
-[Licence and credits](#-licence-and-credits).
+<a href="https://github.com/Scorpio3310/scrollio/releases/latest"><img src="https://img.shields.io/badge/Download-Scrollio%20for%20Mac-6B4FC4?style=for-the-badge&logo=apple&logoColor=white" alt="Download Scrollio for Mac"></a>
 
-Download the latest disk image from the
-[Releases page](https://github.com/Scorpio3310/scrollio/releases); what is in it, and how
-to check it, is under [Download and first launch](#-download-and-first-launch). Or
-[build it from source](docs/development.md#build-from-source).
+![Latest version](https://img.shields.io/github/v/release/Scorpio3310/scrollio?label=version&color=6B4FC4) ![macOS 14 or later](https://img.shields.io/badge/macOS-14%2B-black?logo=apple) ![Licence: CC BY-NC 4.0](https://img.shields.io/badge/licence-CC%20BY--NC%204.0-lightgrey)
 
-The website, [scrollio.klemenc.dev](https://scrollio.klemenc.dev/), shows Scrollio at a
-glance, with the features, help and what is new.
+[Why Scrollio](#why-scrollio) · [Install](#install) · [Features](#features) · [Privacy](#permissions-and-privacy) · [Documentation](#documentation) · [Licence and credits](#licence-and-credits) · [Website](https://scrollio.klemenc.dev/)
+
+</div>
 
 ---
 
-## ✨ Features
-
-- ✅ **Smooth scrolling** – each click of the wheel glides out like a trackpad, in five feels from Direct to Float.
-- ✅ **Per-app settings** – an app follows your settings or has its own: scrolling (or left to macOS), buttons, the thumb wheel, gestures and a Shortcut Ring, with suggested shortcuts for 100 apps.
-- ✅ **Buttons and keys** – give a mouse button (a click, a double click or a hold), or a key with modifiers, a shortcut (with a name and an icon if you like), a system action, an app or a web address to open, or one of your shortcuts from the Shortcuts app to run.
-- ✅ **Scroll and point with the mouse** – hold a button and the page follows your hand (Drag to Scroll), press it and move away to scroll on its own (Auto Scroll), or hold it to slow the pointer down (Precise Pointer).
-- ✅ **Mouse gestures** – hold a button and move the mouse to switch desktops, open Mission Control and more.
-- ✅ **Shortcut Ring** – a button or a key opens a ring of eight shortcuts around the pointer: hold and move, or press and click. Click a place in the ring's drawing to set it, or swap two.
-- ✅ **Thumb wheel actions** – the sideways wheel can scroll, zoom, switch tabs or desktops, go back and forward, or set the volume, each action with its own speed and direction; Switch Desktops can follow the wheel like a trackpad swipe.
-- ✅ **Logitech MX settings** – battery, pointer speed, wheel mode and haptics of a Logitech MX mouse.
-- ✅ **Menu bar item** – battery, Pause (also for 15 minutes or an hour), and for the app in front smoothing on or off and its settings; the icon can be hidden.
-- ✅ **Settings in a file** – export all your settings to one file and import them on another Mac; an import shows first what the file holds and keeps your settings from before.
-- ✅ **Updates itself** – a released Scrollio asks GitHub once a day for a newer version, if you allow it, and installs only what carries the author's signature.
-- ✅ **No tracking** – no analytics, no crash reporter. The update check is the only network request, and you can switch it off.
-
----
-
-## 📸 Screenshots
-
-<picture>
+<p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/scrolling-dark.png">
-  <img src="assets/readme/scrolling-light.png" width="520" alt="The Scrolling pane: a drawing of a mouse and a moving preview of a page, smooth scrolling on, the Smooth feel chosen, the speed at 6.5× and Reverse wheel direction on">
-</picture>
+  <img src="assets/readme/scrolling-light.png" alt="Scrollio's settings on Scrolling: a drawing of a mouse and a moving preview of a page, smooth scrolling on, the Smooth feel chosen and the speed at 6.5×" width="840">
+</picture></p>
+
+## Why Scrollio
+
+A mouse wheel moves a page in steps. Scrollio makes it glide, and puts your shortcuts under the hand that is already on the mouse. It works with any mouse.
 
 <table>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/buttons-dark.png">
-        <img src="assets/readme/buttons-light.png" width="400" alt="The Buttons pane with an MX Master 4: a drawing of the mouse with the gesture button lit, and the mouse's buttons in the order they sit, each with its action or with Default and what the button does by itself; the free thumb panel reads Good for the Shortcut Ring">
-      </picture>
-      <p><b>Buttons</b>: an MX Master 4's buttons in the order they sit on the mouse.</p>
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/mouse-dark.png">
-        <img src="assets/readme/mouse-light.png" width="400" alt="The Mouse pane with an MX Master 4: the mouse and its battery, Let Scrollio manage this mouse, pointer speed in DPI, and the scroll wheel's mode, SmartShift sensitivity and click firmness">
-      </picture>
-      <p><b>Mouse</b>: the settings of a Logitech MX mouse.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/gestures-dark.png">
-        <img src="assets/readme/gestures-light.png" width="400" alt="The Gestures pane with an MX Master 4: the mouse moving left with its gesture button lit, a moving preview of the desktops, the button to hold chosen from a menu, the mode, and an action for each direction">
-      </picture>
-      <p><b>Gestures</b>: an action for each direction.</p>
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/welcome-guide-dark.png">
-        <img src="assets/readme/welcome-guide-light.png" width="400" alt="The Welcome Guide: choose how scrolling feels, from Direct to Float">
-      </picture>
-      <p><b>Welcome Guide</b>: choose how scrolling feels.</p>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/ring-dark.png">
-        <img src="assets/readme/ring-light.png" width="400" alt="The Shortcut Ring pane with an MX Master 4: the mouse with its thumb panel lit, the default ring of eight shortcuts, the thumb panel as the button that opens it, and Freeze pointer while the ring is held">
-      </picture>
-      <p><b>Shortcut Ring</b>: eight shortcuts around the pointer.</p>
-    </td>
-    <td width="50%" valign="top">
-      <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="assets/readme/app-dark.png">
-        <img src="assets/readme/app-light.png" width="400" alt="Safari's page in Apps, on its Shortcut Ring: Own: ring, Use settings from Shortcut Ring off, and Safari's own ring around its icon with the suggested New Tab, Reload, Forward, Next Tab, Close Tab, Previous Tab, Back and Reopen Closed Tab">
-      </picture>
-      <p><b>Safari › Shortcut Ring</b>: Safari's own ring, with its suggested shortcuts.</p>
-    </td>
-  </tr>
+<tr>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-buttons-dark.png">
+  <img src="assets/readme/tile-buttons-light.png" alt="The buttons of an MX Master 4 in the order they sit on the mouse, each with its action; the gesture button is chosen" width="400">
+</picture><br><b>A job for every button</b><br>A click, a double click and a hold can each do something else: a shortcut, a system action, an app or a web page to open.</td>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-gestures-dark.png">
+  <img src="assets/readme/tile-gestures-light.png" alt="Gestures: the mouse moves left with its gesture button held, and the desktops slide" width="400">
+</picture><br><b>Mouse gestures</b><br>Hold a button and move the mouse to switch desktops, open Mission Control and more.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-ring-dark.png">
+  <img src="assets/readme/tile-ring-light.png" alt="The Shortcut Ring: eight shortcuts in a circle, opened with the thumb panel of an MX Master 4" width="400">
+</picture><br><b>Shortcut Ring</b><br>Eight shortcuts around the pointer. Hold and move towards one, or press and click.</td>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-app-dark.png">
+  <img src="assets/readme/tile-app-light.png" alt="Safari's page in Apps, with its own Scrolling, Buttons, Gestures and Shortcut Ring" width="400">
+</picture><br><b>Each app its own way</b><br>An app can have its own scrolling, buttons, gestures and ring. Scrollio suggests rings for 100 apps.</td>
+</tr>
+<tr>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-thumb-wheel-dark.png">
+  <img src="assets/readme/tile-thumb-wheel-light.png" alt="The thumb wheel's settings: it switches desktops and follows the wheel" width="400">
+</picture><br><b>A thumb wheel that does more</b><br>Scroll sideways, zoom, switch tabs or desktops, go back and forward, or set the volume.</td>
+<td valign="top" width="50%"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-mouse-dark.png">
+  <img src="assets/readme/tile-mouse-light.png" alt="The Mouse settings: an MX Master 4, connected, its battery at 75%" width="400">
+</picture><br><b>Logitech MX settings</b><br>Battery, pointer speed, wheel mode and haptics of an MX mouse, in the same window.</td>
+</tr>
 </table>
 
----
+Signed and notarized by Apple, and it updates itself. No account, no analytics. Scrollio is based on [Mos](https://github.com/Caldis/Mos) by Caldis and is for non-commercial use ([Licence and credits](#licence-and-credits)).
 
-## 💻 Requirements
+<a name="-download-and-first-launch"></a>
 
-- macOS 14 or later.
-- Any mouse for scrolling, buttons, gestures and the Shortcut Ring. The Mouse pane's
-  settings, the button list in mouse order and the mouse drawings are for Logitech MX
-  mice (the drawings: MX Master 4, MX Master 3 and 3S, MX Anywhere 3 and 3S, MX
-  Vertical; any other mouse is drawn as a plain one).
+## Install
 
----
+Download `Scrollio-<version>.dmg` from the [Releases page](https://github.com/Scorpio3310/scrollio/releases/latest), open it and drag **Scrollio** to Applications. To build it yourself, see [Build from source](docs/development.md#build-from-source).
 
-## 📥 Download and first launch
+It needs:
 
-Get the latest `Scrollio-<version>.dmg` from the
-[Releases page](https://github.com/Scorpio3310/scrollio/releases). (The other way to get
-Scrollio is to [build it from source](docs/development.md#build-from-source).) Later versions arrive as
-[updates](docs/features.md#updates); only 1.0.0 has to be replaced by hand.
+- A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.
+- Any mouse. Battery, pointer speed, wheel mode and haptics are for Logitech MX mice.
 
-A release is one disk image, `Scrollio-<version>.dmg`, for Apple silicon and Intel
-Macs. The app in it and the image itself are signed with the author's Developer ID
-(team `8C592KLVN6`) and notarized by Apple. A download from anywhere else, or one signed
-by anyone else, is not an official build.
+### First launch
 
-1. Open the disk image and drag Scrollio to the Applications folder. Open it from there,
-   not from the disk image: opened from the image, Scrollio asks to be moved first.
-2. macOS asks once whether to open an app that was downloaded from the internet.
-3. The Welcome Guide opens. "Open Accessibility Settings" takes you to System Settings ›
-   Privacy & Security › Accessibility: turn on Scrollio in the list. On macOS 27.3 and
-   later the list is called System & App Protection Override: click + below it, choose
-   Scrollio and click "Override System Protections" (not "Choose Apps"), confirm macOS's
-   warnings and enter your password. Until you do, Scrollio changes no scroll, button or
-   key event.
-4. Choose how scrolling feels, and whether Scrollio opens at login. It then runs in the
-   menu bar; click its icon for Settings, Pause and Quit.
+1. Open Scrollio from Applications. macOS asks once whether to open an app from the internet.
+2. The Welcome Guide opens. **Open Accessibility Settings** takes you to the right list in System Settings: turn on Scrollio there.
+3. Choose how scrolling feels, and whether Scrollio opens at login. From then on it is in the menu bar.
 
-If Mos is running, Scrollio quits it once Accessibility access is there, and says so
-(see [Menu bar](docs/features.md#menu-bar)). To go back to Mos, pause or quit Scrollio.
+> [!NOTE]
+> On macOS 27.3 and later the list is called **System & App Protection Override**. Click **+** below it, choose Scrollio and click **Override System Protections** (not "Choose Apps"), confirm macOS's warnings and enter your password.
 
-To check a download before you open it:
+Until Scrollio has this access, it changes no scroll, button or key event. If Mos, the app Scrollio is based on, is running, Scrollio quits it once the access is there, and says so ([Menu bar](docs/features.md#menu-bar)).
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/welcome-guide-dark.png">
+  <img src="assets/readme/welcome-guide-light.png" alt="The Welcome Guide: choose how scrolling feels, from Direct to Float" width="700">
+</picture></p>
+
+<details>
+<summary><b>Check a download before you open it</b></summary>
+
+<br>
+
+A release is signed with the author's Developer ID (team `8C592KLVN6`) and notarized by Apple. A download from anywhere else, or one signed by anyone else, is not an official build.
 
 ```bash
 # the same sum as in the release notes
@@ -159,49 +112,78 @@ spctl -a -vv /Applications/Scrollio.app
 codesign -dv --verbose=2 /Applications/Scrollio.app 2>&1 | grep -E "Authority|TeamIdentifier"
 ```
 
----
+Later versions arrive as [updates](docs/features.md#updates). Only 1.0.0 has to be replaced by hand.
 
-## 📚 More
+</details>
 
-Settings are in one window with a sidebar: Scrolling, Buttons, Gestures, Shortcut Ring,
-Mouse, Apps and General (⌘1 to ⌘7, in the View menu). On the first launch a Welcome Guide leads through Accessibility access, the feel
-of scrolling and the menu bar icon. The details are in `docs/`:
+## Features
 
-- [Smooth scrolling](docs/scrolling.md): the feels, per-app settings, the keys that change
-  a scroll, and Trackpad-style scrolling (Beta): what it does and its limits.
-- [Buttons, gestures, the Shortcut Ring, the thumb wheel and the rest](docs/features.md):
-  actions for buttons and keys, mouse gestures, the Shortcut Ring, the thumb wheel, an
-  app's own buttons, gestures and ring, Logitech MX mice, the menu bar, the Settings
-  window, the settings file and updates.
-- [Permissions and privacy](docs/privacy.md): what Scrollio asks macOS for and why, and
-  what it reads, keeps and sends.
-- [Uninstalling and diagnostics](docs/troubleshooting.md): removing Scrollio completely,
-  and reading its log when something is wrong.
-- [Building and releasing](docs/development.md): building from source, the project's
-  layout and how a release is made.
-- [CHANGELOG.md](CHANGELOG.md): what changed in each version.
-- [scrollio.klemenc.dev](https://scrollio.klemenc.dev/): the website, with the features
-  at a glance, help, what is new and the privacy policy.
+### Smooth scrolling
 
----
+Five feels, from Direct to Float, set how long a page glides on, and Speed sets how far one click moves it. Hold a key to scroll faster, slower or sideways. The wheel can go the other way without turning the trackpad round.
 
-## 🔐 Permissions and privacy, in short
+**Trackpad-style scrolling (Beta)** goes further: pages glide the way they do under two fingers and bounce softly at their end. [What it does, and its limits](docs/scrolling.md#trackpad-style-scrolling-beta).
 
-- Scrollio needs **Accessibility** access (on macOS 27.3 and later: **System & App
-  Protection Override**, for all apps): without it macOS lets no app read or change what
-  a mouse does. It asks for nothing else. macOS 27.3 warns that it can't protect your data
-  from an app allowed this way, and shows in the menu bar that Scrollio is accessing the
-  keyboard and mouse: [what that means](docs/privacy.md#macos-273-and-later).
-- **No tracking**: no analytics, no crash reporter, no account. The only network request
-  is the update check of a released copy, once a day if you allow it; it sends none of
-  your settings or data.
+### Buttons and keys
+
+Give a mouse button, or a key with modifiers, a shortcut, a system action, an app or a web address to open, or one of your shortcuts from the Shortcuts app. **Drag to Scroll** moves the page with your hand, **Auto Scroll** scrolls on its own, and **Precise Pointer** slows the pointer down while you hold it. [More on buttons](docs/features.md#buttons-and-keys).
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/buttons-dark.png">
+  <img src="assets/readme/buttons-light.png" alt="Buttons with an MX Master 4: a drawing of the mouse with the gesture button lit, and the mouse's buttons in the order they sit, each with its action or with Default and what the button does by itself" width="840">
+</picture></p>
+
+### Gestures and the Shortcut Ring
+
+[A gesture](docs/features.md#mouse-gestures) is a button you hold while you move the mouse: each direction has an action, and the desktops can follow your hand. [The ring](docs/features.md#shortcut-ring) opens around the pointer with a button or a key, and you choose its eight shortcuts.
+
+### Settings for each app
+
+An app follows your settings or has its own: scrolling (or left to macOS), buttons, the thumb wheel, gestures and a Shortcut Ring. For 100 apps Scrollio suggests a ring with their own shortcuts.
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/app-dark.png">
+  <img src="assets/readme/app-light.png" alt="Safari's page in Apps, on its Shortcut Ring: Safari's own ring around its icon, with suggested shortcuts such as New Tab, Reload, Back and Forward" width="840">
+</picture></p>
+
+### Logitech MX mice
+
+See the battery, and set the pointer speed, the wheel's mode and the haptics. Scrollio changes nothing on the mouse until you turn on **Let Scrollio manage this mouse**. The drawings show your model: MX Master 4, MX Master 3 and 3S, MX Anywhere 3 and 3S or MX Vertical, and a plain mouse for any other. [More on MX mice](docs/features.md#logitech-mx-mice).
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/mouse-dark.png">
+  <img src="assets/readme/mouse-light.png" alt="The Mouse settings with an MX Master 4: the mouse and its battery, Let Scrollio manage this mouse, pointer speed in DPI, and the scroll wheel's mode, SmartShift sensitivity and click firmness" width="840">
+</picture></p>
+
+### In the menu bar
+
+The menu shows the battery, pauses Scrollio (also for 15 minutes or an hour) and turns smoothing on or off for the app you are in. Your settings [fit in one file](docs/features.md#settings-file) that you can import on another Mac.
+
+## Permissions and privacy
+
+- **Accessibility** access is the one permission Scrollio asks for: without it macOS lets no app read or change what a mouse does. On macOS 27.3 and later it is called System & App Protection Override. macOS then warns that it can't protect your data from an app allowed this way, and shows in the menu bar that Scrollio is accessing the keyboard and mouse: [what that means](docs/privacy.md#macos-273-and-later).
+- **No tracking**: no analytics, no crash reporter, no account. The only network request is the update check, once a day if you allow it. It sends none of your settings or data.
 
 The whole of it: [Permissions and privacy](docs/privacy.md).
 
+## Documentation
 
----
+| Document | What is in it |
+| --- | --- |
+| [Smooth scrolling](docs/scrolling.md) | The feels, the keys that change a scroll, Trackpad-style scrolling |
+| [Features in detail](docs/features.md) | Buttons, gestures, the ring, the thumb wheel, MX mice, the menu bar, updates |
+| [Permissions and privacy](docs/privacy.md) | What Scrollio asks macOS for, and what it reads, keeps and sends |
+| [Uninstalling and diagnostics](docs/troubleshooting.md) | Removing Scrollio completely, and reading its log |
+| [Building and releasing](docs/development.md) | Building from source, and how a release is made |
+| [Changelog](CHANGELOG.md) | What changed in each version |
 
-## 📄 Licence and credits
+## Contributing and security
+
+Scrollio is one person's project. Issues are welcome; pull requests are read, but may wait, and not every one will be merged: [CONTRIBUTING.md](CONTRIBUTING.md). A security problem is reported privately, not in an issue: [SECURITY.md](SECURITY.md).
+
+<a name="-licence-and-credits"></a>
+
+## Licence and credits
 
 Scrollio is a modified version of **[Mos](https://github.com/Caldis/Mos)** by **Caldis**
 and its contributors.
@@ -231,10 +213,6 @@ for commercial purposes.
 
 Caldis and the contributors to Mos do not endorse Scrollio and are not responsible for
 it. Scrollio comes with no warranty.
-
-Scrollio is not affiliated with or endorsed by Apple or Logitech. Apple, Mac and macOS
-are trademarks of Apple Inc.; Logitech, MX Master, Logi Options+ and the other Logitech
-product names used here are trademarks of Logitech.
 
 ### Acknowledgements
 
@@ -279,8 +257,8 @@ and of the disk image.
 
 ---
 
-## 🤝 Contributing and security
+## Not affiliated
 
-Scrollio is one person's project. Issues are welcome; pull requests are read, but may
-wait, and not every one will be merged: [CONTRIBUTING.md](CONTRIBUTING.md). A security
-problem is reported privately, not in an issue: [SECURITY.md](SECURITY.md).
+Scrollio is not affiliated with or endorsed by Apple or Logitech. Apple, Mac and macOS
+are trademarks of Apple Inc.; Logitech, MX Master, Logi Options+ and the other Logitech
+product names used here are trademarks of Logitech.

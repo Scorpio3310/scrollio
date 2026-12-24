@@ -525,7 +525,7 @@ RELEASE_NOTES="$DERIVED/${APP_NAME}-${VERSION}-notes.md"
     echo "$SHA"
     echo '```'
     echo
-    echo "How to install it and how to check the download: see [Download and first launch](https://github.com/Scorpio3310/scrollio#-download-and-first-launch) in the README."
+    echo "How to install it and how to check the download: see [Install](https://github.com/Scorpio3310/scrollio#install) in the README."
 } > "$WORK/notes.md"
 rm -f "$NOTES"
 

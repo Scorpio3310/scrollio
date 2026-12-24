@@ -174,6 +174,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 
 ## Checking a download
 
-A release is signed by team `8C592KLVN6` and notarized. The README, under "Download and
-first launch", has the commands that show it. An update that Scrollio installs itself is
-checked as described above; nothing has to be compared by hand.
+A release is signed by team `8C592KLVN6` and notarized. The README, under
+"Install" ("Check a download before you open it"), has the commands that show it. An
+update that Scrollio installs itself is checked as described above; nothing has to be
+compared by hand.

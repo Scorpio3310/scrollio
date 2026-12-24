@@ -161,7 +161,8 @@ scripts/update-key.sh          # shows whether the update key in the keychain is
   `update-key.sh`, `dmg/` with the disk image's picture and window layout, and the
   boundary lint), `CHANGELOG.md`,
   `tools/` (hand-run HID++ probes and a toast harness; read `tools/README.md` before
-  running a probe), `assets/readme/` (the README's pictures, made by the render tests),
+  running a probe), `assets/readme/` (the README's pictures: the render tests photograph
+  the windows, `make.sh` there frames and cuts them),
   and the documents a visitor reads first: `README.md` (kept short: what Scrollio is, how
   to get it, licence and credits) with the details it links to in `docs/`, `LICENSE`, `SECURITY.md`,
   `CONTRIBUTING.md`. They describe the app as it is: a change that makes one of their

@@ -2745,6 +2745,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
         configure: (GuideWorld) -> Void = { _ in },
         flow: WelcomeGuideFlow = .full,
         finished: Bool = false,
+        wholeWindow: Bool = false,
         prepare: (IntroductionViewController, GuideWorld) -> Void
     ) throws {
         for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
@@ -2765,6 +2766,10 @@ final class WelcomeGuideRenderTests: XCTestCase {
             prepare(controller, world)
             let content = try XCTUnwrap(window.contentView)
             content.layoutSubtreeIfNeeded()
+            if wholeWindow {
+                try RenderShots.photograph(window, to: directory.appendingPathComponent("\(name)-\(suffix).png"))
+                continue
+            }
             let frameView = content.superview ?? content
             frameView.layoutSubtreeIfNeeded()
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
@@ -3004,15 +3009,15 @@ final class WelcomeGuideRenderTests: XCTestCase {
         }
     }
 
-    /// The README's picture (`readme-welcome-guide-<appearance>.png`, copied by hand to
-    /// `assets/readme/`): the feel step with an MX Master 4, Smooth chosen. Rendered with
-    /// the README's other pictures (`PreferencesWindowRenderTests.testRenderReadmePictures`).
+    /// The README's picture of the guide (`readme-welcome-guide-<appearance>.png`): the
+    /// whole window at the feel step with an MX Master 4, Smooth chosen. Rendered with the
+    /// README's other pictures (`PreferencesWindowRenderTests.testRenderReadmePictures`).
     func testRenderReadmePicture() throws {
         try render("readme-welcome-guide", configure: {
             $0.accessGranted = true
             $0.run = .running
             $0.mouse = .mxMaster4
-        }) { controller, _ in
+        }, wholeWindow: true) { controller, _ in
             self.toStep(.feel, in: controller)
             controller.feelStep.choose(.smooth)
             controller.feelStep.artwork.show(time: 0.75)
