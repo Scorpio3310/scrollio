@@ -243,7 +243,8 @@ class StatusItemManager: NSMenu, NSMenuDelegate {
         return AppSmoothing.App(
             name: running.localizedName ?? Utils.getApplicationName(fromPath: bundle ?? program),
             bundlePath: bundle,
-            executablePath: program
+            executablePath: program,
+            bundleID: running.bundleIdentifier
         )
     }
 }

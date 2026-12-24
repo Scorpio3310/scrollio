@@ -403,20 +403,20 @@ enum ShortcutRingSuggestions {
         return KeyboardLayoutLayers.idInUse()
     }
 
-    /// The suggestion for the app of `application`'s entry, if it has one.
+    /// The suggestion for the app of `application`'s entry, if it has one: by the identifier
+    /// the entry remembers, else by the one of the app at its path.
     static func suggestion(for application: Application, in catalog: Catalog = shipped) -> ShortcutRingSuggestion? {
-        guard let identifier = bundleIdentifierOfApplication(application.path) else { return nil }
-        return catalog.suggestion(forBundleIdentifier: identifier)
+        guard let identifier = application.bundleID ?? bundleIdentifierOfApplication(application.path) else { return nil }
+        for id in ApplicationIdentity.runningIDs(of: identifier) {
+            if let suggestion = catalog.suggestion(forBundleIdentifier: id) { return suggestion }
+        }
+        return nil
     }
 
     /// The bundle's identifier from its Info.plist, read now (Launch Services and
     /// `Bundle` keep what they read once). Nil for a program outside a bundle.
     static func bundleIdentifier(ofApplicationAt path: String) -> String? {
-        var bundlePath = path
-        if let range = path.range(of: ".app/Contents/", options: .backwards) {
-            bundlePath = String(path[..<path.index(range.lowerBound, offsetBy: 4)])
-        }
-        guard bundlePath.hasSuffix(".app") else { return nil }
+        guard let bundlePath = ApplicationIdentity.bundlePath(ofStoredPath: path) else { return nil }
         let info = URL(fileURLWithPath: bundlePath).appendingPathComponent("Contents/Info.plist")
         guard let plist = NSDictionary(contentsOf: info),
               let identifier = plist["CFBundleIdentifier"] as? String, !identifier.isEmpty else { return nil }

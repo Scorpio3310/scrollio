@@ -693,6 +693,8 @@ final class PreferencesApplicationTests: XCTestCase {
         let calculator = application(Self.calculator, inherit: false)
         calculator.scroll.speed = 2.5
         calculator.displayName = "Numbers"
+        // As the entry chosen in Finder knows it (`ApplicationIdentity`).
+        calculator.bundleID = "com.apple.calculator"
         let textEdit = application(Self.textEdit, inherit: true)
         Options.shared.application.applications = Self.makeStore([calculator, textEdit])
         let before = try storedObject()

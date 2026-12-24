@@ -227,7 +227,7 @@ final class TriggerAppChip: NSImageView {
     var path: String? {
         didSet {
             guard path != oldValue else { return }
-            image = path.map { Utils.getApplicationIcon(fromPath: $0) }
+            image = path.map { Utils.getApplicationIcon(fromPath: ApplicationLocation.current(ofStoredPath: $0)) }
             isHidden = path == nil
         }
     }

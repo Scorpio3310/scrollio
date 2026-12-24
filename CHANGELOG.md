@@ -8,6 +8,22 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Settings for one app stay with it:** an app that moves to a new folder with every
+update, such as Autodesk Fusion, keeps its scrolling, buttons, gestures and ring.
+
+### Fixed
+
+- **Apps that move with an update keep their settings.** Scrollio now recognizes an app
+  on your list wherever an update puts it. If an app's settings were lost before and do
+  not come back by themselves, add it once more under Apps and remove the old entry.
+- **Smooth Scrolling in …** in the menu no longer adds such an app a second time.
+- **Autodesk Fusion chosen in Finder** works too. What Finder shows only starts the real
+  app, so the settings never reached it.
+- **A second copy of an app** with the same file name, such as another Unity version, uses
+  the settings of the one on your list. For its own, add it with "Choose in Finder…".
+
 ## 1.2.0
 
 **More from every button:** a click, a double click and a hold of one button can each

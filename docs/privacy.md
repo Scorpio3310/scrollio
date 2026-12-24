@@ -112,7 +112,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
   log goes to the macOS system log on the Mac (see [Diagnostics](troubleshooting.md#diagnostics)).
 - A [settings file](features.md#settings-file) is written only where you save it, and the settings
   from before an import only into Scrollio's folder in Application Support; neither is
-  sent anywhere. Such a file holds the paths of the apps on your list and of the apps,
+  sent anywhere. Such a file holds the paths and the identifiers of the apps on your list
+  and the paths of the apps,
   files and scripts your buttons and the Shortcut Ring's places open (a path usually
   contains your account name), the web addresses they open and the names of the
   shortcuts they run, and the names you gave key combinations: look at a file before you
@@ -183,6 +184,14 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
   - for the four halves of Move & Resize, the keys of the menu items of the app in front,
     or the place and size of its window (see [Permissions](#permissions));
   - the running apps, with their names and icons, to offer them in the Apps pane;
+  - the place and the bundle identifier of the apps that run when Scrollio starts, and of
+    each app that starts or comes to the front, to find its settings under Apps after an
+    update moved it. For an app you choose in Finder, and for one on your list whose
+    identifier is not known yet, it is read from the app itself (at the start and after an
+    import only in the Applications folders, /System and your Library's Application
+    Support, never through a link). Only the identifiers of apps on your list are kept, with their settings.
+    When nothing is left where such an app was, Scrollio asks macOS where the app with
+    that identifier is, for its name and icon in the settings and in the Shortcut Ring;
   - whether Logi Options+, Logitech Options or Logitech G HUB runs, while Scrollio runs
     (not while it is paused): the bundle identifiers of the running apps,
     and the names of your own processes (only the name and the owner of each), for their

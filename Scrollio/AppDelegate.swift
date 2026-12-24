@@ -297,6 +297,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // A Logitech mouse left to macOS (Mouse › Mice) gets no session.
         MiceCenter.shared.connectToLogitech()
         Self.connectParts()
+        // The apps on the list are known by their identifiers too (an update may move them).
+        ApplicationIdentityWatch.shared.start()
         LogiUsageBootstrap.installOptionsObservers()
         // One more re-read of the Logitech buttons after a re-read that wrote a divert again.
         LogiUsageBootstrap.installReadAgainObserver()

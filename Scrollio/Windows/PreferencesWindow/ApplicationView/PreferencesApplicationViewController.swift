@@ -28,8 +28,11 @@
 //  app is on the list.
 //
 //  The pane edits Options.shared.application: the allowlist switch and the list of apps.
-//  What is stored and how is unchanged: running apps are stored by their program's path,
-//  apps chosen in Finder by their bundle's, as before.
+//  Running apps are stored by their program's path, apps chosen in Finder by their bundle's,
+//  as before; both with the app's identifier, by which an app that an update put into
+//  another folder is still the one on the list (ApplicationIdentity): "+" shows it ticked,
+//  and the menu bar's items open its page. "Choose in Finder…" adds the very app chosen, so
+//  a second copy of an app can have settings of its own.
 //
 //  Created by Caldis on 2017/1/29.
 //  Copyright © 2017年 Caldis. All rights reserved.
@@ -284,6 +287,50 @@ class PreferencesApplicationViewController: NSViewController {
         return nil
     }
 
+    /// The entry a running app that "+" offers goes by, if any: under one of its paths, else
+    /// by its identifier, as the scroll engine finds it.
+    static func listedApplication(for candidate: ApplicationCandidate) -> Application? {
+        if let application = existingApplication(forPaths: candidate.knownPaths + [candidate.path]) {
+            return application
+        }
+        let stored = Options.shared.application.applications
+        for path in candidate.knownPaths {
+            if let application = stored.get(byBundleID: candidate.bundleIdentifier, ofAppAt: path) {
+                return application
+            }
+        }
+        return nil
+    }
+
+    /// The entry that stands for an app chosen in Finder although it is stored under another
+    /// path: the app was moved (nothing is left at the stored path), or one of the two only
+    /// starts the app that runs (`ApplicationIdentity.launchers`). Nil for a second copy of
+    /// an app whose first is still there: it gets an entry of its own.
+    static func applicationListedElsewhere(bundlePath: String, bundleID: String?) -> Application? {
+        guard let bundleID = ApplicationIdentity.bundleIDToStore(bundleID, forStoredPath: bundlePath) else { return nil }
+        for id in ApplicationIdentity.runningIDs(of: bundleID) {
+            guard let application = Options.shared.application.applications.get(byBundleID: id, ofAppAt: bundlePath) else { continue }
+            if ApplicationIdentity.isLauncher(bundleID) || ApplicationIdentity.isLauncher(application.bundleID)
+                || !ApplicationLocation.isAtStoredPath(application.path) {
+                return application
+            }
+        }
+        return nil
+    }
+
+    /// The entry the list finds for `application`'s app by its identifier, itself left out:
+    /// another copy of it, or the app added anew under another path.
+    private static func otherEntry(ofAppOf application: Application) -> Application? {
+        guard let bundleID = application.bundleID else { return nil }
+        let bundle = ApplicationIdentity.bundlePath(ofStoredPath: application.path)
+        for id in ApplicationIdentity.runningIDs(of: bundleID) {
+            if let other = Options.shared.application.applications.get(byBundleID: id, ofAppAt: bundle), other !== application {
+                return other
+            }
+        }
+        return nil
+    }
+
     // MARK: - Refresh
 
     func syncViewWithOptions() {
@@ -362,7 +409,7 @@ class PreferencesApplicationViewController: NSViewController {
         row.explanationLabel.cell?.wraps = false
         row.explanationLabel.lineBreakMode = .byTruncatingTail
         row.explanationLabel.maximumNumberOfLines = 1
-        row.toolTip = ApplicationDetailViewController.toolTip(name: name, summary: summary, path: application.path)
+        row.toolTip = ApplicationDetailViewController.toolTip(name: name, summary: summary, path: application.currentPath)
         row.onChevronClick = { [weak self] in self?.openApplication(withID: id) }
         // A mark per kind of settings the app has of its own; a click opens that part.
         row.showMarks(ApplicationPagePart.ownSettings(of: application))
@@ -477,7 +524,7 @@ class PreferencesApplicationViewController: NSViewController {
             if let identifier = candidate.bundleIdentifier, ringSuggestions.suggestion(forBundleIdentifier: identifier) != nil {
                 item.badge = NSMenuItemBadge(string: text("apps-add-suggested-ring"))
             }
-            if Self.existingApplication(forPaths: candidate.knownPaths + [candidate.path]) != nil {
+            if Self.listedApplication(for: candidate) != nil {
                 item.isEnabled = false
                 item.state = .on
             }
@@ -495,7 +542,10 @@ class PreferencesApplicationViewController: NSViewController {
 
     @objc func addRunningApplication(_ sender: NSMenuItem) {
         guard let candidate = sender.representedObject as? ApplicationCandidate else { return }
-        addApplication(path: candidate.path, knownPaths: candidate.knownPaths)
+        addApplication(
+            path: candidate.path, knownPaths: candidate.knownPaths,
+            bundleID: candidate.bundleIdentifier, listed: Self.listedApplication(for: candidate)
+        )
     }
 
     @objc func chooseInFinderClick(_ sender: Any?) {
@@ -524,12 +574,19 @@ class PreferencesApplicationViewController: NSViewController {
         var existing: Application?
         for url in urls {
             let bundle = url.path
-            let program = Bundle(url: url)?.executablePath
-            let (application, isNew) = insertApplication(path: bundle, knownPaths: [bundle, program].compactMap { $0 })
+            let chosen = Bundle(url: url)
+            let program = chosen?.executablePath
+            let bundleID = chosen?.bundleIdentifier
+            let (application, isNew) = insertApplication(
+                path: bundle, knownPaths: [bundle, program].compactMap { $0 }, bundleID: bundleID,
+                listed: Self.applicationListedElsewhere(bundlePath: bundle, bundleID: bundleID)
+            )
             if isNew {
                 added = application
-            } else if existing == nil {
-                existing = application
+            } else {
+                // (An entry from before that has no identifier yet gets it here too.)
+                ApplicationIdentity.remember([.init(bundlePath: bundle, executablePath: program, bundleID: bundleID)])
+                existing = existing ?? application
             }
         }
         reloadRows()
@@ -544,10 +601,11 @@ class PreferencesApplicationViewController: NSViewController {
     }
 
     /// Adds the app stored as `path` and opens its page, where its settings are; an app the
-    /// list holds already (under any of `knownPaths`) is selected and blinks instead.
+    /// list holds already (under any of `knownPaths`, or `listed`) is selected and blinks
+    /// instead.
     @discardableResult
-    func addApplication(path: String, knownPaths: [String]) -> Application {
-        let (application, isNew) = insertApplication(path: path, knownPaths: knownPaths)
+    func addApplication(path: String, knownPaths: [String], bundleID: String? = nil, listed: Application? = nil) -> Application {
+        let (application, isNew) = insertApplication(path: path, knownPaths: knownPaths, bundleID: bundleID, listed: listed)
         reloadRows()
         if let id = rowID(for: application) {
             if isNew {
@@ -565,18 +623,25 @@ class PreferencesApplicationViewController: NSViewController {
     @objc func addOfferedApplication(_ sender: Any?) {
         guard let app = offeredApplication, let path = app.pathToStore else { return }
         offeredApplication = nil
-        let (application, _) = insertApplication(path: path, knownPaths: [app.bundlePath, app.executablePath].compactMap { $0 })
+        let (application, _) = insertApplication(
+            path: path, knownPaths: [app.bundlePath, app.executablePath].compactMap { $0 },
+            bundleID: app.bundleID, listed: Self.listedApplication(for: app)
+        )
         reloadRows()
         if let id = rowID(for: application) {
             openApplication(withID: id)
         }
     }
 
-    private func insertApplication(path: String, knownPaths: [String]) -> (Application, isNew: Bool) {
-        if let existing = Self.existingApplication(forPaths: knownPaths + [path]) {
+    /// `listed`: the entry the list has for the app under another path.
+    private func insertApplication(
+        path: String, knownPaths: [String], bundleID: String?, listed: Application?
+    ) -> (Application, isNew: Bool) {
+        if let existing = Self.existingApplication(forPaths: knownPaths + [path]) ?? listed {
             return (existing, false)
         }
         let application = Application(path: path)
+        application.bundleID = ApplicationIdentity.bundleIDToStore(bundleID, forStoredPath: path)
         Options.shared.application.applications.append(application)
         return (application, true)
     }
@@ -601,8 +666,10 @@ class PreferencesApplicationViewController: NSViewController {
         Options.shared.application.applications.remove(at: position)
         reloadRows()
         guard let undo else { return }
+        // (With another copy of the app on the list, only the app's own path tells it apart.)
+        let hasCopy = Self.otherEntry(ofAppOf: application) != nil
         undo.registerUndo(withTarget: self) { [weak undo] controller in
-            controller.restoreApplication(application, at: position, undoManager: undo)
+            controller.restoreApplication(application, at: position, hasCopy: hasCopy, undoManager: undo)
         }
         undo.setActionName(text("apps-undo-remove"))
     }
@@ -621,16 +688,15 @@ class PreferencesApplicationViewController: NSViewController {
     /// and the list has the keyboard; Apps comes forward while another pane shows. Redo
     /// removes it again, in sight too.
     ///
-    /// The app may be on the list again (added anew after the removal): then no second
-    /// entry is made for it. The removed entry's settings go onto the entry that is there,
-    /// which stays where it is, and Redo gives that entry back the settings it had.
-    func restoreApplication(_ application: Application, at position: Int) {
-        restoreApplication(application, at: position, undoManager: undoTarget)
-    }
-
-    private func restoreApplication(_ application: Application, at position: Int, undoManager undo: UndoManager?) {
+    /// The app may be on the list again (added anew after the removal, also from the folder
+    /// an update put it into): then no second entry is made for it. The removed entry's
+    /// settings go onto the entry that is there, which stays where it is, and Redo gives
+    /// that entry back the settings it had. `hasCopy`: a copy of the app with an entry of
+    /// its own was on the list when this one was removed; its settings are never touched.
+    private func restoreApplication(_ application: Application, at position: Int, hasCopy: Bool, undoManager undo: UndoManager?) {
         if index(of: application) == nil {
-            if let existing = Self.existingApplication(forPaths: Self.knownPaths(forStoredPath: application.path)) {
+            if let existing = Self.existingApplication(forPaths: Self.knownPaths(forStoredPath: application.path))
+                ?? (hasCopy ? nil : Self.otherEntry(ofAppOf: application)) {
                 comeForward(showing: existing)
                 apply(ApplicationSettings(of: application), to: existing, undoManager: undo)
                 return
@@ -741,8 +807,8 @@ class PreferencesApplicationViewController: NSViewController {
 
     // MARK: - From the menu bar
 
-    /// The entry the menu bar's items use for `app` (by its bundle's path, then by its
-    /// program's, as the scroll engine finds it), if the list has one.
+    /// The entry the menu bar's items use for `app` (by its bundle's path, by its program's,
+    /// else by its identifier, as the scroll engine finds it), if the list has one.
     static func listedApplication(for app: AppSmoothing.App) -> Application? {
         return AppSmoothing.entry(for: app, in: Options.shared.application.applications)
     }

@@ -5,7 +5,8 @@
 //  it that the status-bar menu offers ("Smooth Scrolling in Safari").
 //
 //  The engine (ScrollCore with ScrollUtils.getTargetApplication) looks the app up on the
-//  per-app list by its bundle's path, then by its program's path:
+//  per-app list by its bundle's path, by its program's path, else by its identifier
+//  (ApplicationIdentity):
 //  - on the list, "Use settings from Scrolling" on: the Scrolling settings, global switch
 //    included;
 //  - on the list with its own settings: those alone; the global "Smooth scrolling" does not
@@ -31,6 +32,7 @@ enum AppSmoothing {
         let name: String
         let bundlePath: String?
         let executablePath: String?
+        var bundleID: String? = nil
 
         /// What is stored for it when it is added: the program's path, as "+" stores a running
         /// app (the bundle's when the program's is not known).
@@ -88,9 +90,10 @@ enum AppSmoothing {
         }
     }
 
-    /// The entry the engine uses for `app`: by the bundle's path, then by the program's.
+    /// The entry the engine uses for `app`: by the bundle's path, by the program's, else by
+    /// its identifier.
     static func entry(for app: App, in list: EnhanceArray<Application>) -> Application? {
-        return list.get(by: app.bundlePath) ?? list.get(by: app.executablePath)
+        return list.entry(bundlePath: app.bundlePath, executablePath: app.executablePath, bundleID: app.bundleID)
     }
 
     static func rule(of entry: Application?) -> Rule {
@@ -115,7 +118,7 @@ enum AppSmoothing {
         switch change {
         case .addWithSmoothingOff:
             guard let path = app.pathToStore else { return nil }
-            addWithSmoothingOff(path: path, list: list, scrolling: scrolling)
+            addWithSmoothingOff(path: path, bundleID: app.bundleID, list: list, scrolling: scrolling)
         case .ownSettingsWithSmoothingOff:
             guard let entry = entry(for: app, in: list.applications) else { return nil }
             entry.setUsesScrollingSettings(false, scrolling: scrolling)
@@ -131,10 +134,13 @@ enum AppSmoothing {
     /// an app that is left to macOS for its smoothing. The wheel's direction stays as the
     /// Scrolling settings have it.
     @discardableResult
-    static func addWithSmoothingOff(path: String, list: OPTIONS_APPLICATION_DEFAULT, scrolling: OPTIONS_SCROLL_DEFAULT) -> Application {
+    static func addWithSmoothingOff(
+        path: String, bundleID: String? = nil, list: OPTIONS_APPLICATION_DEFAULT, scrolling: OPTIONS_SCROLL_DEFAULT
+    ) -> Application {
         // A new entry uses the Scrolling settings and its own are those of a new entry,
         // as after "+"; then the same steps as for an app already on the list.
         let added = Application(path: path)
+        added.bundleID = ApplicationIdentity.bundleIDToStore(bundleID, forStoredPath: path)
         added.setUsesScrollingSettings(false, scrolling: scrolling)
         added.scroll.smooth = false
         list.applications.append(added)

@@ -169,7 +169,7 @@ final class ApplicationDetailViewController: NSViewController {
         headerRow = ApplicationDetailHeaderRow(
             name: application.getName(),
             summary: ApplicationPagePart.summary(of: application),
-            path: application.path,
+            path: application.currentPath,
             icon: application.getIcon(),
             button: reveal
         )
@@ -493,7 +493,7 @@ final class ApplicationDetailViewController: NSViewController {
         guard isViewLoaded else { return }
         let summary = ApplicationPagePart.summary(of: application)
         headerRow.explanation = summary
-        headerRow.toolTip = Self.toolTip(name: application.getName(), summary: summary, path: application.path)
+        headerRow.toolTip = Self.toolTip(name: application.getName(), summary: summary, path: application.currentPath)
         headerRow.explanationLabel.toolTip = headerRow.toolTip
         for (index, part) in parts.enumerated() {
             let own = part.hasOwnSettings(application)
@@ -601,9 +601,10 @@ final class ApplicationDetailViewController: NSViewController {
 
     // MARK: - Actions
 
-    /// "Show in Finder": the app's bundle (or its program, outside a bundle), selected.
+    /// "Show in Finder": the app's bundle (or its program, outside a bundle), selected,
+    /// where the app is now.
     @objc func showInFinderClick(_ sender: NSButton) {
-        revealInFinder(URL(fileURLWithPath: Self.bundlePath(for: application.path)))
+        revealInFinder(URL(fileURLWithPath: Self.bundlePath(for: application.currentPath)))
     }
 
     /// Esc, when a control of the page passes it on as a command.
@@ -620,10 +621,7 @@ final class ApplicationDetailViewController: NSViewController {
     /// The app bundle of an app stored as `path` (not the program inside it that running
     /// apps are stored by); `path` itself outside a bundle.
     static func bundlePath(for path: String) -> String {
-        if let range = path.range(of: ".app/Contents/", options: .backwards) {
-            return String(path[..<path.index(range.lowerBound, offsetBy: 4)])
-        }
-        return path
+        return ApplicationIdentity.bundlePath(ofStoredPath: path) ?? path
     }
 
     /// Where the app is, for its tooltip: the app bundle, with `~` for the home folder.

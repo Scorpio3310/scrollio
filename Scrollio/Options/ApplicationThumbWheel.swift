@@ -288,7 +288,7 @@ enum ThumbWheelChoice {
 
     /// What the app in front has of its own (`Application.ownThumbWheel`); nil: nothing, the
     /// general settings. The app's entry is found as the buttons, the ring and the gestures
-    /// find it (`ApplicationButtons.entry`: by the bundle's path, then by the program's): no
+    /// find it (`ApplicationButtons.entry`: by its paths, else by its identifier): no
     /// app in front, Scrollio itself (its settings are in front: the wheel does what Buttons
     /// and Scrolling say, so they can be tried there), an app not on the list and one with
     /// nothing of its own get the general settings.

@@ -209,6 +209,11 @@ final class ReleaseReadinessTests: XCTestCase {
     /// between two unreleased states, which nobody with the last release ever saw), in the
     /// window's own words (AGENTS.md, "Words in the interface").
     func testTheNewestPartOfTheChangelogKeepsTheReleasedForm() throws {
+        // A heading that is damaged (a stray character before "##") would hide its part from
+        // this test, from the update window and from the release notes.
+        for line in try text("CHANGELOG.md").components(separatedBy: "\n") where line.contains("## ") {
+            XCTAssertTrue(line.hasPrefix("## ") || line.hasPrefix("### ") || line.contains("`## Unreleased`"), "a damaged heading: \(line)")
+        }
         let parts = try text("CHANGELOG.md").components(separatedBy: "\n## ")
         let newest = try XCTUnwrap(parts.dropFirst().first, "CHANGELOG.md has no version part")
         let headings = newest.components(separatedBy: "\n").filter { $0.hasPrefix("### ") }

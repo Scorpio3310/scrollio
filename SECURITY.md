@@ -137,7 +137,9 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
     (of a button, a key or a place of the ring) that opens or runs something it
     also lists the whole path and the arguments (the whole address, the shortcut's
     name), and for an app the identifier by which macOS would find it when nothing is
-    at the path. Characters that draw nothing, are
+    at the path. An app of the list may carry an identifier too, by which it is found
+    after it moved: it counts only for an app whose file has the name the sheet shows,
+    so a file cannot say "Notes" for buttons that run in Safari. Characters that draw nothing, are
     blank or turn the text around are written out, and a run of them is one short
     mark, so that no part of a path or an argument is out of sight. Letters that look
     like other letters are not told apart: read a path, do not glance at it. Unless the

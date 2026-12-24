@@ -451,11 +451,21 @@ enum SettingsFile {
     }
 
     /// Whether two files hold the same settings, whoever wrote them and when: their
-    /// "settings" are equal as JSON. False when either is no file with settings.
+    /// "settings" are equal as JSON, but for the identifiers of the apps on the list, which
+    /// Scrollio learns by itself (`ApplicationIdentity`) and nobody sets. False when either
+    /// is no file with settings.
     static func holdSameSettings(_ first: Data, _ second: Data) -> Bool {
         func settings(_ data: Data) -> NSDictionary? {
             let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
-            return root?[Field.settings] as? NSDictionary
+            guard var settings = root?[Field.settings] as? [String: Any] else { return nil }
+            if let applications = settings[OptionItem.Application.Applications] as? [Any] {
+                settings[OptionItem.Application.Applications] = applications.map { entry -> Any in
+                    guard var application = entry as? [String: Any] else { return entry }
+                    application["bundleID"] = nil
+                    return application
+                }
+            }
+            return settings as NSDictionary
         }
         guard let one = settings(first), let other = settings(second) else { return false }
         return one == other
@@ -858,6 +868,13 @@ enum SettingsFile {
     static func apply(_ contents: Contents, to options: Options) -> Bool {
         assertMainThread()
         guard options.writesToDefaults else { return false }
+        // An app the list holds under the very same path keeps the identifier it is known by
+        // when the file has none for it (a file of version 1.2.0 or before): when an update
+        // moved the app, nothing runs at that path any more that could teach it again.
+        for application in contents.applications ?? [] where application.bundleID == nil {
+            guard let known = options.application.applications.get(by: application.path), known.path == application.path else { continue }
+            application.bundleID = known.bundleID
+        }
         // Every new value is made first: a group's keys are only removed once all of its
         // values, and all the others', are there to be written.
         guard let values = storeValues(of: contents, managedByScrollio: options.logiMouseManaged) else { return false }
@@ -875,6 +892,7 @@ enum SettingsFile {
             defaults.set(value, forKey: name)
         }
         options.reloadFromStore(notifying: OptionsGroup.allCases.filter(contents.groups.contains))
+        ApplicationIdentity.readMissing(options: options)
         return true
     }
 

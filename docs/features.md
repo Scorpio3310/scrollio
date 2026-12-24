@@ -197,6 +197,11 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
   Ring; for an app's own ring any change under Apps, or "Smooth Scrolling in …" in the
   menu bar menu; or an import). A settings file with them leaves those actions out when
   it is imported there.
+- Going back to version 1.2.0 or before: those know an app on the list only by its place.
+  They read the list as it is and drop the identifiers the first time they save it (a
+  change under Apps, "Smooth Scrolling in …" in the menu bar menu, or Export…, Import…
+  and Restore…). Back in this version, each app's identifier is learned again while the
+  app is at its stored place.
 - A drawing of the mouse lights the button each row is about. The MX Master 4, the MX
   Master 3 and 3S, the MX Anywhere 3 and 3S and the MX Vertical each have a drawing of
   their own, from above and from their thumb side, where the side buttons are (on an MX
@@ -287,6 +292,20 @@ Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
   macOS in "Scrolling in Figma" on its Scrolling part. The line goes by how the app
   really scrolls: with Same as Scrolling, by the Scrolling settings. While the page is
   open a choice there only fades the line out or in, so nothing under it moves.
+- An app on the list is known by where it is on the disk, or else by its identifier
+  together with its file name. So an app keeps its settings when
+  you move it, or when it puts every update into a new folder, as Autodesk Fusion does
+  (`~/Library/Application Support/Autodesk/webdeploy/production/…`), and "+" and the menu
+  bar menu show it as the one on the list. The place comes first: two copies of an app
+  that are both on the list each keep their own settings. A copy that is not on the list
+  gets the settings of the one that is when both have the same identifier and the same
+  file name (two Unity editors, both `Unity.app`; not Xcode and Xcode-beta); to give it
+  its own, add that copy with "+" › "Choose in Finder…". For an app you added in version
+  1.2.0 or before, Scrollio learns the identifier from the app at its old place: at the
+  start, when that is in an Applications folder or in your Library's Application Support,
+  else when the app runs from there. If nothing is left there, add the app once more and
+  remove the old entry. What Finder shows of Autodesk Fusion (`~/Applications/Autodesk Fusion.app`) only
+  starts the real app; chosen there, it stands for the real one.
 - The buttons at the bottom of an app's parts are named by what they do, while the panes
   keep "Reset to Defaults": "Remove All Buttons" under an app's Buttons part removes all
   of the app's own buttons and its own thumb wheel action at once (every button does
@@ -948,7 +967,7 @@ move to another Mac, to keep a copy, or to pass a setup on.
   (and of each app's own gestures and ring) whose action is not the default one, and
   each app's own thumb wheel action; an app's own gestures in use with only the default
   actions, or with “Invert left and right” on, have a line too. What is an app's own is named with the app (by its file,
-  where it runs). A recorded keyboard
+  where it runs; an app that moved is found only under that same file name). A recorded keyboard
   shortcut that the file gives a name is listed by its keys, with the name after them. For buttons, keys and places of a ring that open an app, a file or
   a web address, or run a script or a shortcut of the Shortcuts app, a box of its own
   lists each one's whole path and arguments, whole address or shortcut's name. Read those lists when the file is not

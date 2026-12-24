@@ -207,6 +207,7 @@ struct ShortcutRingChoice: Equatable {
         var executablePath: String?
         /// Scrollio itself (its Settings are in front): always the general ring.
         var isScrollio = false
+        var bundleID: String? = nil
 
         /// The app in front now. Read when the ring's trigger goes down, inside the event
         /// callback: what `NSWorkspace` and the running app already hold, as the scroll
@@ -218,7 +219,8 @@ struct ShortcutRingChoice: Equatable {
             return FrontApp(
                 bundlePath: application.bundleURL?.path,
                 executablePath: application.executableURL?.path,
-                isScrollio: application.processIdentifier == ProcessInfo.processInfo.processIdentifier
+                isScrollio: application.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+                bundleID: application.bundleIdentifier
             )
         }
     }
@@ -229,14 +231,17 @@ struct ShortcutRingChoice: Equatable {
 
     /// Pure: the app in front, the per-app list and the general ring give the ring.
     /// The app's entry is found as the scroll engine finds it
-    /// (`ScrollUtils.getTargetApplication`): by the bundle's path, then by the program's.
+    /// (`ScrollUtils.getTargetApplication`): by the bundle's path, by the program's, else
+    /// by its identifier.
     /// No app in front, Scrollio itself, an app that is not on the list and one that uses
     /// the general ring all get the general ring.
     static func make(
         front: FrontApp?, applications: EnhanceArray<Application>, general: ShortcutRingSettings
     ) -> ShortcutRingChoice {
         guard let front, !front.isScrollio,
-              let entry = applications.get(by: front.bundlePath) ?? applications.get(by: front.executablePath),
+              let entry = applications.entry(
+                  bundlePath: front.bundlePath, executablePath: front.executablePath, bundleID: front.bundleID
+              ),
               entry.ownRingPlaces != nil else { return .general(general) }
         return ShortcutRingChoice(ring: entry.ringThatOpens(general: general), isAppsOwn: true, appPath: entry.path)
     }

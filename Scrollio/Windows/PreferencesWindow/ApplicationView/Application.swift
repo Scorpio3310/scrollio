@@ -8,10 +8,15 @@
 
 import Cocoa
 
-class Application: Codable, Equatable {
+class Application: Codable, Equatable, BundleIdentified {
     
     // 基础
     var path: String // executablePath or bundlePath
+    // The app's bundle identifier, by which it is also found when an update put it into
+    // another folder (`ApplicationIdentity.swift`). Nil: not known yet, or a program outside
+    // a bundle; nothing is stored for it then, so an entry from before stays as it was. It
+    // tells nobody of a change: `ApplicationIdentity.remember` does, once for all of them.
+    var bundleID: String?
     // 配置: 名称
     var displayName: String? = "" {
         didSet { Options.shared.markChanged(.application) }
@@ -59,6 +64,8 @@ class Application: Codable, Equatable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         // 基础
         path = try container.decodeIfPresent(String.self, forKey: .path) ?? ""
+        // One that cannot be read is none: the app is then known by its path.
+        bundleID = ApplicationIdentity.readable((try? container.decodeIfPresent(String.self, forKey: .bundleID)) ?? nil)
         // 名称
         displayName = try container.decodeIfPresent(String.self, forKey: .displayName) ?? ""
         // 继承
@@ -96,13 +103,18 @@ class Application: Codable, Equatable {
 extension Application {
     // 基本信息
     func getIcon() -> NSImage {
-        return Utils.getApplicationIcon(fromPath: path)
+        return Utils.getApplicationIcon(fromPath: currentPath)
     }
     func getName() -> String {
         if let name = displayName, name.count > 0 {
             return name
         }
-        return Utils.getApplicationName(fromPath: path)
+        return Utils.getApplicationName(fromPath: currentPath)
+    }
+    /// Where the app is now (`ApplicationLocation`): the stored path, or where an update
+    /// put it. Looks on disk.
+    var currentPath: String {
+        return ApplicationLocation.current(ofStoredPath: path, bundleID: bundleID)
     }
     // 配置
     func getStep() -> Double {

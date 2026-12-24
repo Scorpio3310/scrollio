@@ -302,9 +302,12 @@ enum SettingsFileText {
     }
 
     /// An app by its file's name ("Notes" for /Applications/Notes.app), the whole path
-    /// when there is none.
+    /// when there is none. For a program inside an app (as running apps are stored) the
+    /// app's: an entry with an identifier also counts for an app of that name elsewhere
+    /// (`ApplicationIdentity`), so the sheet must not name the program instead.
     static func fileName(ofApplicationAt path: String) -> String {
-        let file = ((path as NSString).lastPathComponent as NSString).deletingPathExtension
+        let shown = ApplicationIdentity.bundlePath(ofStoredPath: path) ?? path
+        let file = ((shown as NSString).lastPathComponent as NSString).deletingPathExtension
         return visible(file.isEmpty ? path : file)
     }
 

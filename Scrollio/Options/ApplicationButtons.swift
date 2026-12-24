@@ -117,14 +117,15 @@ enum ApplicationButtons {
     }
 
     /// The entry of the app in front, found as the Shortcut Ring and the scroll engine find
-    /// it: by the bundle's path, then by the program's. Nil without an app in front, for
+    /// it: by the bundle's path, by the program's, else by its identifier
+    /// (`ApplicationIdentity`). Nil without an app in front, for
     /// Scrollio itself (its settings are in front: every button does what Buttons says, so
     /// they can be tried there) and for an app not on the list.
     static func entry(
         front: ShortcutRingChoice.FrontApp?, applications: EnhanceArray<Application>
     ) -> Application? {
         guard let front, !front.isScrollio else { return nil }
-        return applications.get(by: front.bundlePath) ?? applications.get(by: front.executablePath)
+        return applications.entry(bundlePath: front.bundlePath, executablePath: front.executablePath, bundleID: front.bundleID)
     }
 
     /// What a press of exactly `trigger` does in an app without buttons of its own: the

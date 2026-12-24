@@ -228,7 +228,7 @@ struct MouseGestureChoice: Equatable {
 
     /// Pure: the app in front, the per-app list and the general settings give the settings
     /// of the hold. The app's entry is found as the ring and an app's buttons find it
-    /// (`ApplicationButtons.entry`: by the bundle's path, then by the program's). No app in
+    /// (`ApplicationButtons.entry`: by its paths, else by its identifier). No app in
     /// front, Scrollio itself, an app that is not on the list and one that uses the general
     /// gestures all get the general settings.
     static func make(

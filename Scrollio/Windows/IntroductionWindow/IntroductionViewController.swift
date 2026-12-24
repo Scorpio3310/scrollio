@@ -778,11 +778,12 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     }
 
     /// Scrollio's own window as the scroll engine sees it: looked up on the per-app list by
-    /// the bundle's path, then by the program's.
+    /// the bundle's path, by the program's, else by its identifier.
     static func liveTryAreaState() -> WelcomeGuideTryArea {
         let scrollio = AppSmoothing.App(
             name: Bundle.main.bundleURL.deletingPathExtension().lastPathComponent,
-            bundlePath: Bundle.main.bundlePath, executablePath: Bundle.main.executablePath
+            bundlePath: Bundle.main.bundlePath, executablePath: Bundle.main.executablePath,
+            bundleID: Bundle.main.bundleIdentifier
         )
         let list = Options.shared.application
         return WelcomeGuideTryArea.state(

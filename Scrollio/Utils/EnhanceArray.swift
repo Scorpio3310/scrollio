@@ -8,6 +8,13 @@
 
 import Foundation
 
+/// An item that is an app: besides its key, its path, it is found by the app's bundle
+/// identifier and file name (`EnhanceArray.get(byBundleID:ofAppAt:)`).
+protocol BundleIdentified {
+    var path: String { get }
+    var bundleID: String? { get }
+}
+
 class EnhanceArray<T:Codable> {
 
     private var array: [T]! {
@@ -23,6 +30,12 @@ class EnhanceArray<T:Codable> {
     /// it. Read from disk when the array changes, never at a lookup (the scroll path looks
     /// an app up for every wheel event). What is stored stays as it is.
     private var dictionaryOfResolvedPaths = [String: Int]()
+    /// The apps that have a bundle identifier, by it: how a bundle's path ends ("/Autodesk
+    /// Fusion.app") and where the app is in the array, in the array's order; those that only
+    /// start an app (`ApplicationIdentity.launchers`) come before all others. Of two items
+    /// under one path only the one `get(by:)` finds is here, so that every reader goes by
+    /// the same one.
+    private var dictionaryOfBundleIDs = [String: [(ending: String, index: Int)]]()
     private var dictionaryKey: String!
     private var observer = {()}
 
@@ -58,6 +71,14 @@ extension EnhanceArray {
         }
         guard !dictionaryOfResolvedPaths.isEmpty, let index = dictionaryOfResolvedPaths[validKey] else { return nil }
         return array[index]
+    }
+    /// The app with the identifier `bundleID` whose bundle has the file name of the one at
+    /// `bundlePath`; of several the last. Nil for a program outside a bundle and for an app
+    /// without an identifier. The identifier is read only while an item has one.
+    func get(byBundleID bundleID: @autoclosure () -> String?, ofAppAt bundlePath: String?) -> T? {
+        guard !dictionaryOfBundleIDs.isEmpty, let bundlePath, let bundleID = bundleID(),
+              let known = dictionaryOfBundleIDs[bundleID]?.last(where: { bundlePath.hasSuffix($0.ending) }) else { return nil }
+        return array[known.index]
     }
     public func get(by index: Int?) -> T? {
         guard let validIndex = index else { return nil }
@@ -135,8 +156,20 @@ extension EnhanceArray {
                 }
             }
         }
+        var nextBundleIDs = [String: [(ending: String, index: Int)]]()
+        for launchers in [true, false] {
+            for (index, item) in array.enumerated() {
+                guard let app = item as? BundleIdentified, let bundleID = app.bundleID, nextDic[app.path] == index,
+                      ApplicationIdentity.isLauncher(bundleID) == launchers,
+                      let file = ApplicationIdentity.bundleFileName(ofStoredPath: app.path) else { continue }
+                for id in ApplicationIdentity.runningIDs(of: bundleID) {
+                    nextBundleIDs[id, default: []].append((ending: "/" + file, index: index))
+                }
+            }
+        }
         dictionary = nextDic
         dictionaryOfResolvedPaths = nextResolved
+        dictionaryOfBundleIDs = nextBundleIDs
     }
 }
 
@@ -181,6 +214,16 @@ enum StoredPathLinks {
             current = next
         }
         return forms
+    }
+
+    /// Whether a part of `path` is a symbolic link. Only the links themselves are read.
+    static func holdsLink(_ path: String) -> Bool {
+        var prefix = ""
+        for part in path.split(separator: "/") {
+            prefix += "/" + part
+            if (try? FileManager.default.destinationOfSymbolicLink(atPath: prefix)) != nil { return true }
+        }
+        return false
     }
 
     /// `path` with its first symbolic link replaced by what the link points to; nil when

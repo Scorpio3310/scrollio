@@ -256,9 +256,10 @@ struct ShortcutRingFileStamp: Equatable {
     }
 
     /// The app at `path`: its bundle (an update puts another in its place) and its
-    /// Info.plist (one that is updated in place gets a new one).
-    init(appAt path: String) {
-        self.init(paths: Self.watched([path]), isApp: true)
+    /// Info.plist (one that is updated in place gets a new one). An app that is not at its
+    /// stored path is shown from `shown`, where an update put it: both places count.
+    init(appAt path: String, shownFrom shown: String? = nil) {
+        self.init(paths: Self.watched([path] + [shown].compactMap { $0 }.filter { $0 != path }), isApp: true)
     }
 
     /// What `target` opens. An app that is not at its stored path is shown from where macOS
@@ -309,13 +310,15 @@ struct ShortcutRingAppMark {
     var file: ShortcutRingFileStamp?
 
     /// The mark of the app stored at `path` (an app's bundle, or its program), with its
-    /// look on disk: the icon by `NSWorkspace.icon(forFile:)`, drawn now.
+    /// look on disk: the icon by `NSWorkspace.icon(forFile:)`, drawn now, from where the app
+    /// is (`ApplicationLocation`).
     static func make(forPath path: String) -> ShortcutRingAppMark {
-        let file = ShortcutRingFileStamp(appAt: path)
-        let icon = Utils.getApplicationIcon(fromPath: path)
+        let shown = ApplicationLocation.current(ofStoredPath: path)
+        let file = ShortcutRingFileStamp(appAt: path, shownFrom: shown)
+        let icon = Utils.getApplicationIcon(fromPath: shown)
         return ShortcutRingAppMark(
             icon: ShortcutRingFace.drawnIcon(icon, side: ShortcutRingArtwork.appIconSide),
-            name: Utils.getApplicationName(fromPath: path), file: file
+            name: Utils.getApplicationName(fromPath: shown), file: file
         )
     }
 
