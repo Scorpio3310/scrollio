@@ -432,6 +432,41 @@ final class ReleaseReadinessTests: XCTestCase {
         XCTAssertTrue(script.contains("write_appcast \"$WORK/appcast.xml\" \"$VERSION\" \"$BUILT_BUILD\""))
     }
 
+    /// GitHub shows a line end inside a paragraph as a line break: the text for the release
+    /// has each paragraph and list item on one line, and changes nothing else. (The notes of
+    /// 1.0.1 to 1.2.1 stood in a narrow column there until they were corrected by hand.)
+    func testTheTextForGitHubHasEachParagraphOnOneLine() throws {
+        func joined(_ text: String) throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-c", "set -euo pipefail; . \"$1\"; printf '%s' \"$2\" | one_line_paragraphs",
+                                 "bash", Self.root.appendingPathComponent("scripts/release-lib.sh").path, text]
+            let pipe = Pipe()
+            process.standardOutput = pipe
+            try process.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            process.waitUntilExit()
+            XCTAssertEqual(process.terminationStatus, 0)
+            return String(decoding: data, as: UTF8.self)
+        }
+        XCTAssertEqual(try joined("**Sum:** goes\non here.\n\n### Fixed\n\n- **One** ⌥ goes\n  on here\n  and here.\n- Two.\n  - Nested goes\n    on.\n1. Three\n   goes on.\n"),
+                       "**Sum:** goes on here.\n\n### Fixed\n\n- **One** ⌥ goes on here and here.\n- Two.\n  - Nested goes on.\n1. Three goes on.\n")
+        let untouched = "Meant to break  \nhere.\n\n```\none\n  two\n\n- three\n```\n\n| a | b |\n| - | - |\n| 1 | 2 |\n"
+        XCTAssertEqual(try joined(untouched), untouched)
+
+        // Every part of the changelog keeps its words, and no line of a paragraph is left alone.
+        let changelog = try text("CHANGELOG.md")
+        let oneLine = try joined(changelog)
+        XCTAssertEqual(oneLine.split(whereSeparator: \.isWhitespace), changelog.split(whereSeparator: \.isWhitespace))
+        let lines = oneLine.components(separatedBy: "\n")
+        for (line, next) in zip(lines, lines.dropFirst()) where !line.isEmpty && !next.isEmpty {
+            XCTAssertTrue(next.trimmingCharacters(in: .whitespaces).hasPrefix("- "), "still broken: \(line.suffix(40)) / \(next.prefix(40))")
+        }
+
+        let script = try text("scripts/release.sh")
+        XCTAssertTrue(script.contains("one_line_paragraphs < \"$NOTES\""), "release.sh writes the GitHub text with it")
+    }
+
     /// The functions of scripts/release-lib.sh that only write text, run for real: the
     /// changelog part of a version, the three-part macOS version, and the appcast.
     func testTheReleaseLibraryWritesTheChangelogPartAndTheAppcast() throws {

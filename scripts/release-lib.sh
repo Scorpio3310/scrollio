@@ -36,6 +36,26 @@ changelog_section() {
     ' "$REPO/CHANGELOG.md"
 }
 
+# Markdown from the standard input with every paragraph and list item on one line.
+# CHANGELOG.md is wrapped by hand, and a GitHub release shows each of those line ends as
+# a line break. Left as they are: empty lines, headings, code blocks, tables, HTML, and a
+# line that ends in two spaces (a line break that was meant).
+one_line_paragraphs() {
+    awk '
+        function flush() { if (open) print text; open = 0 }
+        /^[[:space:]]*```/ { flush(); print; fence = !fence; next }
+        fence { print; next }
+        /^[[:space:]]*$/ || /^[[:space:]]*(#+ |[|<])/ { flush(); print; next }
+        /^[[:space:]]*([-*+]|[0-9]+[.)]) / || /^[[:space:]]*>/ { flush() }
+        {
+            if (open) { sub(/^[[:space:]]+/, ""); text = text " " $0 } else { text = $0; open = 1 }
+            if (text ~ /  $/) { flush(); next }
+            sub(/[[:space:]]+$/, "", text)
+        }
+        END { flush() }
+    '
+}
+
 # Writes the appcast: one item, the version being released. The installed copies compare
 # its build number (sparkle:version, the app's CFBundleVersion) with their own.
 #   write_appcast <file> <version> <build> <minimum macOS> <EdDSA signature> <bytes> <notes file>

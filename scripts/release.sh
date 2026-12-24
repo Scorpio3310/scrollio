@@ -507,13 +507,14 @@ ED_SIGNATURE="$("$SPARKLE_BIN/sign_update" --account "$KEY_ACCOUNT" -p "$UNFINIS
 APPCAST="$DERIVED/appcast.xml"
 write_appcast "$WORK/appcast.xml" "$VERSION" "$BUILT_BUILD" "$MINIMUM_SYSTEM" "$ED_SIGNATURE" "$(stat -f %z "$UNFINISHED_DMG")" "$NOTES"
 
-# The text for the GitHub release: what is new, and the sum the README tells a reader to
+# The text for the GitHub release: what is new (each paragraph on one line, for GitHub
+# breaks the text where the changelog does), and the sum the README tells a reader to
 # compare a download with.
 SHA="$(shasum -a 256 "$UNFINISHED_DMG" | cut -d' ' -f1)"
 RELEASE_NOTES="$DERIVED/${APP_NAME}-${VERSION}-notes.md"
 {
     if [ -s "$NOTES" ]; then
-        cat "$NOTES"
+        one_line_paragraphs < "$NOTES"
         echo
     fi
     echo "One disk image for Apple silicon and Intel Macs, signed with the author's Developer ID (team \`${TEAM}\`) and notarized by Apple."
