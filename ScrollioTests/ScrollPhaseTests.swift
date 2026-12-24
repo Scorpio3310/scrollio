@@ -165,38 +165,6 @@ final class ScrollPhaseTests: XCTestCase {
         XCTAssertNil(plan.target)
     }
 
-    // MARK: - onMomentumFinish
-
-    func testMomentumFinish_fromMomentumOngoing() {
-        sut.apply(phase: .MomentumOngoing)
-        let plan = sut.onMomentumFinish()
-        XCTAssertNotNil(plan.target)
-        XCTAssertEqual(plan.target?.0, .MomentumEnd)
-        XCTAssertEqual(plan.target?.1, .Idle)
-    }
-
-    func testMomentumFinish_fromMomentumBegin() {
-        sut.apply(phase: .MomentumBegin)
-        let plan = sut.onMomentumFinish()
-        XCTAssertNotNil(plan.target)
-        XCTAssertEqual(plan.target?.0, .MomentumEnd)
-        XCTAssertEqual(plan.target?.1, .Idle)
-    }
-
-    func testMomentumFinish_fromTracking_producesTrackingEnd() {
-        sut.apply(phase: .TrackingOngoing)
-        let plan = sut.onMomentumFinish()
-        XCTAssertNotNil(plan.target)
-        XCTAssertEqual(plan.target?.0, .TrackingEnd)
-        XCTAssertEqual(plan.target?.1, .Idle)
-    }
-
-    func testMomentumFinish_fromIdle_noPlan() {
-        let plan = sut.onMomentumFinish()
-        XCTAssertNil(plan.target)
-        XCTAssertTrue(plan.queue.isEmpty)
-    }
-
     // MARK: - didDeliverFrame (autoAdvance)
 
     func testDidDeliverFrame_appliesAutoAdvance() {
@@ -299,15 +267,6 @@ final class ScrollPhaseTests: XCTestCase {
         XCTAssertEqual(sut.phase, .MomentumBegin)
         sut.didDeliverFrame()
         XCTAssertEqual(sut.phase, .MomentumOngoing)
-
-        // MomentumFinish
-        let planMF = sut.onMomentumFinish()
-        if let target = planMF.target {
-            sut.apply(phase: target.0, autoAdvance: target.1)
-        }
-        XCTAssertEqual(sut.phase, .MomentumEnd)
-        sut.didDeliverFrame()
-        XCTAssertEqual(sut.phase, .Idle)
     }
 
     // MARK: - 完整流程测试: 惯性中断
@@ -333,133 +292,5 @@ final class ScrollPhaseTests: XCTestCase {
         XCTAssertEqual(sut.phase, .TrackingBegin)
         sut.didDeliverFrame()
         XCTAssertEqual(sut.phase, .TrackingOngoing)
-    }
-
-    // MARK: - A stop after the touch has ended
-
-    /// In TrackingEnd the touch's "ended" has gone out: a stop then sends nothing more. It
-    /// used to plan a second "ended" ("began, ended, ended" for the app).
-    func testMomentumFinish_fromTrackingEnd_sendsNothing() {
-        sut.apply(phase: .TrackingEnd)
-        let plan = sut.onMomentumFinish()
-        XCTAssertNil(plan.target)
-        XCTAssertTrue(plan.queue.isEmpty)
-        // While the touch lasts, a stop still ends it.
-        sut.apply(phase: .TrackingBegin, autoAdvance: .TrackingOngoing)
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .TrackingEnd)
-    }
-
-    /// A glide of which nothing went out is not ended, in both forms of trackpad-style
-    /// events (`holdsWaitingMomentumBegan`); with it off the phases run as they always did.
-    func testMomentumFinish_whileMomentumBeganWaits() {
-        sut.holdsWaitingMomentumBegan = true
-        sut.apply(phase: .MomentumBegin, autoAdvance: .MomentumOngoing)
-        XCTAssertTrue(sut.momentumBeganIsWaiting)
-        XCTAssertNil(sut.onMomentumFinish().target, "no \"momentum ended\" without its \"began\"")
-        XCTAssertNil(sut.onMomentumOngoing().target, "\"momentum began\" waits for the frame that carries it")
-        sut.didDeliverFrame()
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .MomentumEnd)
-
-        sut.holdsWaitingMomentumBegan = false
-        sut.apply(phase: .MomentumBegin, autoAdvance: .MomentumOngoing)
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .MomentumEnd)
-        XCTAssertEqual(sut.onMomentumOngoing().target?.0, .MomentumOngoing)
-    }
-
-    // MARK: - With trackpad-style events (the mode whose phases reach an app)
-    //
-    // The tests above run the machine as it runs with the switch off: its phases reach no app
-    // then, they only time the end of a scroll. With the switch on (`holdsWaitingMomentumBegan`)
-    // the same calls have to keep what an app gets whole.
-
-    /// A whole scroll with a glide: "momentum began" stays until the frame that carries it has
-    /// gone out, however many frames post nothing before that.
-    func testFullFlow_withTrackpadStyle_momentumBeganWaitsForItsFrame() {
-        sut.holdsWaitingMomentumBegan = true
-        let begin = sut.onManualInputDetected(isSeparated: true)
-        XCTAssertTrue(begin.beginsTouch)
-        sut.apply(phase: begin.queue[0].0, autoAdvance: begin.queue[0].1)
-        sut.didDeliverFrame()
-        XCTAssertEqual(sut.phase, .TrackingOngoing)
-        XCTAssertEqual(sut.onManualInputEnded().target?.0, .TrackingEnd)
-        sut.apply(phase: .TrackingEnd)
-
-        let start = sut.onMomentumStart()
-        XCTAssertEqual(start.target?.0, .MomentumBegin)
-        sut.apply(phase: .MomentumBegin, autoAdvance: .MomentumOngoing)
-        // Frames that come to no whole pixel: nothing is posted, the phase stays.
-        for _ in 0..<5 {
-            XCTAssertNil(sut.onMomentumOngoing().target)
-            XCTAssertNil(sut.onMomentumStart().target)
-            XCTAssertEqual(sut.phase, .MomentumBegin)
-        }
-        // The frame that carries it goes out; from then on the glide runs and can be ended.
-        sut.didDeliverFrame()
-        XCTAssertEqual(sut.phase, .MomentumOngoing)
-        XCTAssertFalse(sut.momentumBeganIsWaiting)
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .MomentumEnd)
-    }
-
-    /// A wheel event while "momentum began" still waits: the glide is taken back (the app has
-    /// the touch and its "ended", nothing of a glide), and the new touch begins without a
-    /// "momentum ended" in between.
-    func testDropWaitingMomentumBegan_takesBackAGlideOfWhichNothingWentOut() {
-        sut.holdsWaitingMomentumBegan = true
-        sut.apply(phase: .MomentumBegin, autoAdvance: .MomentumOngoing)
-        XCTAssertTrue(sut.momentumBeganIsWaiting)
-
-        sut.dropWaitingMomentumBegan()
-
-        XCTAssertEqual(sut.phase, .TrackingEnd)
-        let next = sut.onManualInputDetected(isSeparated: true)
-        XCTAssertEqual(next.queue.map { $0.0 }, [.TrackingBegin], "\"began\" alone, no \"momentum ended\"")
-
-        // A glide that has begun for the app is not taken back: it is ended.
-        sut.apply(phase: .MomentumBegin, autoAdvance: .MomentumOngoing)
-        sut.didDeliverFrame()
-        sut.dropWaitingMomentumBegan()
-        XCTAssertEqual(sut.phase, .MomentumOngoing)
-        XCTAssertEqual(sut.onManualInputDetected(isSeparated: true).queue.map { $0.0 }, [.MomentumEnd, .TrackingBegin])
-    }
-
-    /// As a flick "began" waits for the first frame that moves the page. While it waits the
-    /// app has nothing of the touch: a wheel event goes on with it, and nothing is ended.
-    func testWaitingBegan_takesWheelEventsAndIsNotEnded() {
-        sut.holdsWaitingBegan = true
-        sut.apply(phase: .TrackingBegin, autoAdvance: .TrackingOngoing)
-        XCTAssertTrue(sut.beganIsWaiting)
-
-        for separated in [true, false] {
-            let plan = sut.onManualInputDetected(isSeparated: separated)
-            XCTAssertTrue(plan.queue.isEmpty && plan.target == nil, "the touch that waits takes the wheel event")
-            XCTAssertFalse(plan.beginsTouch)
-            XCTAssertTrue(sut.beganIsWaiting)
-        }
-        let lifted = sut.onManualInputEnded()
-        XCTAssertTrue(lifted.queue.isEmpty && lifted.target == nil, "no \"ended\" for a touch the app never got")
-        XCTAssertTrue(sut.beganIsWaiting, "a frame that still comes carries \"began\"")
-
-        let stopped = sut.onMomentumFinish()
-        XCTAssertTrue(stopped.queue.isEmpty && stopped.target == nil, "nor at a stop")
-        XCTAssertEqual(sut.phase, .Idle)
-
-        // Once its frame has gone out the touch is the app's: it is ended as always.
-        sut.apply(phase: .TrackingBegin, autoAdvance: .TrackingOngoing)
-        sut.didDeliverFrame()
-        XCTAssertFalse(sut.beganIsWaiting)
-        XCTAssertEqual(sut.phase, .TrackingOngoing)
-        XCTAssertEqual(sut.onManualInputEnded().target?.0, .TrackingEnd)
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .TrackingEnd)
-    }
-
-    /// Without the flick's rule (every other form, and the switch off) the machine is what
-    /// it was: a wheel event in that state moves it on, and a stop ends the touch.
-    func testWithoutTheFlicksRule_theMachineIsWhatItWas() {
-        XCTAssertFalse(sut.holdsWaitingBegan)
-        sut.apply(phase: .TrackingBegin, autoAdvance: .TrackingOngoing)
-        XCTAssertEqual(sut.onManualInputDetected(isSeparated: false).target?.0, .TrackingOngoing)
-        XCTAssertEqual(sut.onManualInputDetected(isSeparated: true).queue.map { $0.0 }, [.TrackingBegin])
-        XCTAssertEqual(sut.onManualInputEnded().target?.0, .TrackingEnd)
-        XCTAssertEqual(sut.onMomentumFinish().target?.0, .TrackingEnd)
     }
 }

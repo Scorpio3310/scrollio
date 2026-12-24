@@ -3,7 +3,7 @@
 //  Scrollio
 //
 //  The hardware record of a scroll event, and taking it off the frames of
-//  "Trackpad-style scrolling (Experimental)".
+//  "Trackpad-style scrolling".
 //
 
 import Cocoa
@@ -27,23 +27,24 @@ import Cocoa
 ///
 /// It is used only when a self-test has passed (`check`): attach a record to an event,
 /// read it back, take it off a copy, read nil there and the record still on the original.
-/// Where a function is missing or a step fails, frames keep the record as they always did
-/// and the `app` log says so once.
+/// Where a function is missing or a step fails, no gestures are sent at all: every scroll
+/// goes out as with the switch off (`ScrollPoster.configSnapshot`), and the `app` log says
+/// so once.
 ///
 /// The self-test runs once, the first time somebody asks whether the record comes off
 /// (`comesOff`), and never for a user who has "Trackpad-style scrolling" off: nobody asks
 /// then, at launch or at a wheel event. It is asked at launch when the switch is on in the
 /// Scrolling pane or in some app's own settings (`ScrollPoster.trackpadStyleIsOnSomewhere`),
-/// and otherwise by the first wheel event whose frames would carry phases (the switch was
+/// and otherwise by the first wheel event that would go out as a gesture (the switch was
 /// turned on in this run): about 30 microseconds, once. So a macOS on which the private
-/// call misbehaves reaches only a user who has the Experimental switch on, and he can still start the app
+/// call misbehaves reaches only a user who has the switch on, and they can still start the app
 /// and switch it off. The `app` log line is written when the self-test runs.
 ///
 /// The self-test passes NULL to a private function in this process. That was run on macOS
 /// 27.2 only; whether macOS 14, 15 and 26 accept NULL there is not known, and a crash in the
 /// self-test would be a crash at every launch. So on a macOS older than `testedFromMacOS` it
-/// is not tried at all: frames keep the record there, and the log says so. (One constant, to
-/// be lowered when the probe has run on such a Mac.)
+/// is not tried at all: there are no gestures there, the switch is dimmed and says so. (One
+/// constant, to be lowered when the probe has run on such a Mac.)
 enum ScrollHardwareRecord {
 
     /// `SLEventSetIOHIDEvent(event, record)`: attaches a record, or with NULL takes it off.
@@ -73,6 +74,9 @@ enum ScrollHardwareRecord {
 
     /// The first macOS on which taking a record off with NULL was run (27.2).
     static let testedFromMacOS = 27
+    /// Whether it is tried on this Mac at all. Where it is not, "Trackpad-style scrolling"
+    /// sends nothing, and its switch says so.
+    static let isTriedHere = ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= testedFromMacOS
 
     static let symbols: [(library: String, name: String)] = [
         ("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", "SLEventSetIOHIDEvent"),
@@ -159,8 +163,8 @@ enum ScrollHardwareRecord {
     }()
 
     /// Whether frames go out without the record. The first call runs the self-test. Asked
-    /// only where "Trackpad-style scrolling" is on: at launch, or by a wheel event whose
-    /// frames would carry phases. Main thread.
+    /// only where "Trackpad-style scrolling" is on: at launch, or by a wheel event that would
+    /// go out as a gesture. Main thread.
     static var comesOff: Bool {
 #if DEBUG
         timesAskedForTests += 1
@@ -203,10 +207,10 @@ enum ScrollHardwareRecord {
 
     /// The line for the `app` log, and whether it reports a problem.
     static func launchLine(_ outcome: Outcome) -> (text: String, isProblem: Bool) {
-        let kept = "the frames of Trackpad-style scrolling keep the wheel event's hardware record, as before"
+        let kept = "scrolls go out as with the switch off"
         switch outcome {
         case .comesOff:
-            return ("Trackpad-style scrolling: the wheel event's hardware record is taken off every frame that carries phases (self-test passed)", false)
+            return ("Trackpad-style scrolling: the wheel event's hardware record is taken off every event of a gesture (self-test passed)", false)
         case .notTried(let macOS):
             return ("Trackpad-style scrolling: taking the hardware record off a frame was only run on macOS \(testedFromMacOS) and later; on macOS \(macOS) it is not tried, and \(kept)", false)
         case .missing(let name):
@@ -214,19 +218,6 @@ enum ScrollHardwareRecord {
         case .failed(let step):
             return ("Trackpad-style scrolling: the self-test for taking the hardware record off a frame failed (\(step)); \(kept)", true)
         }
-    }
-
-    /// The line for the `app` log at launch about Safari and the DuckDuckGo browser.
-    /// `outcome`: what the self-test found, nil when it has not run (the switch is off
-    /// everywhere: nothing asks for it at launch).
-    static func webKitLine(_ outcome: Outcome?) -> String {
-        let what: String
-        switch outcome {
-        case .some(.comesOff): what = "the flick, without the hardware record"
-        case .some: what = "no phases, as with the switch off: the hardware record does not come off a frame here"
-        case .none: what = "the flick where the hardware record comes off a frame, no phases where it does not (asked at the first scroll with the switch on)"
-        }
-        return "Trackpad-style scrolling, Safari and DuckDuckGo: \(what)"
     }
 
     /// Balances a +1 reference (`CGEventCopyIOHIDEvent`, `IOHIDEventCreateScrollEvent`).

@@ -1,7 +1,7 @@
 # Buttons, gestures, the Shortcut Ring, the thumb wheel and the rest
 
 What each part of Scrollio does, beyond scrolling. Scrolling itself, with
-Trackpad-style scrolling (Experimental), is in [scrolling.md](scrolling.md).
+Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
 
 ## Buttons and keys
 

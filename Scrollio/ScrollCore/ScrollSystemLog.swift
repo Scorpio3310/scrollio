@@ -38,24 +38,15 @@ enum ScrollSystemLog {
         /// The Duration factor the wheel events really used (per 60 Hz frame): the global one,
         /// or an app's own. The last event's wins.
         var transition = 0.0
+        /// "Trackpad-style scrolling": the scroll went out as the gestures of a trackpad.
         var trackpadStyle = false
-        /// Trackpad-style as a flick (a short touch and its glide, for apps that scroll by the
-        /// glide's events) instead of one touch until the scroll has run out.
-        var flick = false
-        /// Trackpad-style as one touch until the scroll has run out (apps that are not
-        /// Chromium-based). With `trackpadStyle` and neither this nor `flick`: the old long
-        /// touch of the evaluation switch (`TrackpadStyleEvaluation`).
-        var oneTouch = false
-        /// The switch is on, but the app under the pointer gets no trackpad-style events (Safari).
+        /// The switch is on, but the app under the pointer gets no gestures, or none can be sent
+        /// on this macOS.
         var trackpadStyleWithheld = false
         /// The switch is on, but the scroll is mainly sideways and carries no phases.
         var trackpadStyleSideways = false
-        /// One touch: what the end watch met and did (`ScrollEndWatch.swift`).
-        var endWatch = ScrollEndWatchLog()
-        /// How many touches ("began") the scroll was sent as, and how many of its wheel events
-        /// went on with a glide instead of beginning a touch (a flick only).
+        /// How many touches ("began") the scroll was sent as.
         var touches = 0
-        var glideInputs = 0
 
         var isEmpty: Bool { return inputs == 0 }
 
@@ -108,12 +99,8 @@ enum ScrollSystemLog {
             } else {
                 trackpadStyle = session.trackpadStyleWithheld ? "off (not sent to this app)" : "off"
             }
-        } else if session.flick {
-            trackpadStyle = "on (flick: \(session.touches) touches, \(session.glideInputs) wheel events into a glide)"
-        } else if session.oneTouch {
-            trackpadStyle = "on (one touch: \(session.touches) touches)"
         } else {
-            trackpadStyle = "on (long touch: \(session.touches) touches)"
+            trackpadStyle = "on (\(session.touches) \(session.touches == 1 ? "gesture" : "gestures"))"
         }
         return String(
             format: "scroll: %d wheel events %.0f px in -> %d frames %.0f px out (largest %.0f), wheel %.0f ms, glide after the last event %.0f ms, Duration %.2f (tau %.0f ms), trackpad-style %@, ended: %@",
@@ -138,23 +125,7 @@ enum ScrollSystemLog {
 #endif
         let message = message(for: session, ended: reason)
         logger.notice("\(message, privacy: .public)")
-        // One touch: a second line with what the end watch met (roles and numbers only).
-        if let line = session.endWatch.line {
-            logger.notice("\(line, privacy: .public)")
-        }
     }
-
-    /// One touch: a hold at a page's end is over. One line with how many wheel events it
-    /// took in (nothing was sent for them).
-    static func notePageEnd(taken: Int) {
-#if DEBUG
-        pageEndObserverForTests?(taken)
-#endif
-        logger.notice("scroll end watch: took in \(taken, privacy: .public) wheel events at the page's end")
-    }
-#if DEBUG
-    static var pageEndObserverForTests: ((Int) -> Void)?
-#endif
 
     // MARK: - Wheel events let through unsmoothed
 

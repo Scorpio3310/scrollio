@@ -168,7 +168,7 @@ Mouse, Apps and General (⌘1 to ⌘7, in the View menu). On the first launch a 
 of scrolling and the menu bar icon. The details are in `docs/`:
 
 - [Smooth scrolling](docs/scrolling.md): the feels, per-app settings, the keys that change
-  a scroll, and Trackpad-style scrolling (Experimental): where it works and where not.
+  a scroll, and Trackpad-style scrolling (Beta): what it does and its limits.
 - [Buttons, gestures, the Shortcut Ring, the thumb wheel and the rest](docs/features.md):
   actions for buttons and keys, mouse gestures, the Shortcut Ring, the thumb wheel, an
   app's own buttons, gestures and ring, Logitech MX mice, the menu bar, the Settings
@@ -195,9 +195,6 @@ of scrolling and the menu bar icon. The details are in `docs/`:
 - **No tracking**: no analytics, no crash reporter, no account. The only network request
   is the update check of a released copy, once a day if you allow it; it sends none of
   your settings or data.
-- With Trackpad-style scrolling (Experimental) and "In Mac apps" on, Scrollio reads where
-  the scroll bar or the content under the pointer is, to know where a page ends. It keeps
-  and sends none of it.
 
 The whole of it: [Permissions and privacy](docs/privacy.md).
 

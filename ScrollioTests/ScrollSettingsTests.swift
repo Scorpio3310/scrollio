@@ -405,12 +405,17 @@ final class ScrollSettingsTests: XCTestCase {
 
     func testRun_removesTheRetiredKeys() throws {
         // Canary: the stored names of retired settings (never reuse them for something else).
-        XCTAssertEqual(ScrollSettingsCleanup.retiredDefaultsKeys, ["durationForOtherTrackpadState", "scrollTuning"])
+        XCTAssertEqual(ScrollSettingsCleanup.retiredDefaultsKeys, [
+            "durationForOtherTrackpadState", "scrollTuning", "trackpadStyleInBrowsers", "trackpadStyleInMacApps",
+        ])
         let defaults = TestDefaults.make(for: self)
         defaults.set(4.5, forKey: "durationForOtherTrackpadState")
         // The fast-scroll tuning as the last build that had it stored it.
         let tuning = #"{"freeSpinEnabled":true,"freeSpinSmoothness":1.5,"freeSpinSpeed":1,"acceleration":0}"#
         defaults.set(Data(tuning.utf8), forKey: "scrollTuning")
+        // The two switches under "Trackpad-style scrolling", as 1.2.1 stored them.
+        defaults.set(false, forKey: "trackpadStyleInBrowsers")
+        defaults.set(true, forKey: "trackpadStyleInMacApps")
         defaults.set(3.69, forKey: OptionItem.Scroll.Duration)
         defaults.set(6.3, forKey: OptionItem.Scroll.Speed)
         defaults.set(Data(#"{"managedByScrollio":true}"#.utf8), forKey: OptionItem.MouseWheel.Settings)
@@ -419,6 +424,8 @@ final class ScrollSettingsTests: XCTestCase {
 
         XCTAssertNil(defaults.object(forKey: "durationForOtherTrackpadState"))
         XCTAssertNil(defaults.object(forKey: "scrollTuning"))
+        XCTAssertNil(defaults.object(forKey: "trackpadStyleInBrowsers"))
+        XCTAssertNil(defaults.object(forKey: "trackpadStyleInMacApps"))
         XCTAssertEqual(defaults.double(forKey: OptionItem.Scroll.Duration), 3.69, "the settings in use stay")
         XCTAssertEqual(defaults.double(forKey: OptionItem.Scroll.Speed), 6.3)
         XCTAssertNotNil(defaults.data(forKey: OptionItem.MouseWheel.Settings))

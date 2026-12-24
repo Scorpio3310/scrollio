@@ -50,9 +50,9 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   (missing: the mode is not available, and the thumb wheel switches desktops in
   steps). Mission Control
   and Show Desktop ask the Dock through `CoreDockSendNotification` (missing: they are
-  sent as key presses). "Trackpad-style scrolling (Experimental)" takes the wheel's
-  hardware record off the events it sends, on macOS 27 and later (missing: the record
-  stays on). Starting a script (see below) uses one function more. And with "Up and
+  sent as key presses). "Trackpad-style scrolling (Beta)" takes the wheel's
+  hardware record off the events it sends, on macOS 27 and later (missing: the wheel
+  scrolls as with the switch off). Starting a script (see below) uses one function more. And with "Up and
   Down follow the hand too" Scrollio listens, through the public accessibility
   interface, to four notifications of the Dock and of the window manager whose names
   are in no public header (that Mission Control, an app's windows or the desktop is

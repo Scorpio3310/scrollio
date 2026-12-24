@@ -60,17 +60,15 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   glide after the last event 1389 ms, Duration 4.50 (tau 230 ms), trackpad-style off, ended: glided out
   ```
 
-  `trackpad-style` says in which form the scroll was sent: `off`; `on (flick: 1 touches,
-  2 wheel events into a glide)` for an app built on Chromium or on Firefox's engine; `on
-  (one touch: 1 touches)` for any other app; `off (not sent to this app)` for Safari and
-  the other apps that are left alone while the switch is on; `off (a sideways scroll)`
-  for a sideways scroll while it is on.
+  `trackpad-style` says whether the scroll was sent as a trackpad's: `off`; `on (2
+  gestures)`, with the number of touches it was made of; `off (not sent to this app)` for
+  the apps that are left alone while the switch is on, and for every app before macOS 27;
+  `off (a sideways scroll)` for a sideways scroll while it is on. (With it on, the
+  Duration and the tau in the line played no role.)
   The line ends with why the scroll ended: glided out, left click, a finger on the
   trackpad, the wheel went on in another app, trackpad-style was switched, the wheel
   turned between up-down and sideways, the scroll tap was restarted, ended by the keeper,
-  the display link sent no frames, or stopped. (With one touch a scroll's line comes a fifth of a second later than its
-  last frame: the touch rests that long, and a turn of the wheel in that time is still
-  the same scroll.) Also one `thumb wheel:` line per roll of
+  the display link sent no frames, or stopped. Also one `thumb wheel:` line per roll of
   the sideways wheel: what the wheel sent, the action and its speed, and the steps that
   ran (`1 step next, sent nothing` when the step's keys were not sent: "Move left a
   space" or "Move right a space" is switched off in System Settings). With Follow the
@@ -200,10 +198,9 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   that is down keeps its tracking until it is up), at launch which accent colour
   is in effect, at the first Mission Control or Show Desktop whether the Dock is asked for
   them directly or they are sent as key presses (a macOS without the call), a sent
-  shortcut that left modifier keys set (once), for "Trackpad-style scrolling (Experimental)" whether the wheel's hardware event is
+  shortcut that left modifier keys set (once), for "Trackpad-style scrolling (Beta)" whether the wheel's hardware event is
   taken off what an app is sent (once: at launch when the switch is on, in the Scrolling
-  pane or for an app; else at the first scroll after you switch it on), what Safari gets
-  and which form is under evaluation, and the updater: whether this copy updates itself, one line per check
+  pane or for an app; else at the first scroll after you switch it on), and the updater: whether this copy updates itself, one line per check
   with what it found, and one when a version is downloaded and waits for Scrollio to quit:
 
   ```text

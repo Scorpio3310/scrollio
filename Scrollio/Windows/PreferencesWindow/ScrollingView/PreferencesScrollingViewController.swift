@@ -178,8 +178,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         static let glideTime = NSUserInterfaceItemIdentifier("scrolling-glide-time")
         static let smallestStep = NSUserInterfaceItemIdentifier("scrolling-smallest-step")
         static let trackpadEvents = NSUserInterfaceItemIdentifier("scrolling-trackpad-events")
-        static let trackpadBrowsers = NSUserInterfaceItemIdentifier("scrolling-trackpad-browsers")
-        static let trackpadMacApps = NSUserInterfaceItemIdentifier("scrolling-trackpad-mac-apps")
         static let thumbWheelFunction = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-function")
         static let thumbWheelFunctionHint = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-function-hint")
         static let thumbWheelSpeed = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-speed")
@@ -316,10 +314,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private(set) var glideTimeRow: PreferencesSliderRow!
     private(set) var smallestStepRow: PreferencesSliderRow!
     private(set) var trackpadEventsRow: PreferencesSwitchRow!
-    /// The two rows under it: where the Experimental switch works. Shown only while it is on, on the tab
-    /// (they are settings of the whole of Scrollio, not of an app).
-    private(set) var trackpadBrowsersRow: PreferencesSwitchRow!
-    private(set) var trackpadMacAppsRow: PreferencesSwitchRow!
     /// "While you hold a key": its title and box, and the row of each key.
     private(set) var keysSection: PreferencesGroupSection!
     private(set) var keyRows: [PreferencesGroupRow] = []
@@ -377,7 +371,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         ])
         let advanced = PreferencesGroupSection(width: width, rows: [
             makeAdvancedRow(), makeGlideTimeRow(), makeSmallestStepRow(), makeTrackpadEventsRow(),
-            makeTrackpadBrowsersRow(), makeTrackpadMacAppsRow(),
         ])
         advancedSection = advanced
         keyRows = ScrollHoldKey.allCases.map { makeKeyRow($0) }
@@ -525,8 +518,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         sync(smallestStepRow, .smallestStep, value: scroll.step, enabled: smoothEditable)
 
         trackpadEventsRow.isOn = scroll.smoothSimTrackpad
-        trackpadEventsRow.isEnabled = smoothEditable
-        syncTrackpadScopeRows()
+        trackpadEventsRow.isEnabled = smoothEditable && ScrollHardwareRecord.isTriedHere
 
         for key in ScrollHoldKey.allCases {
             keyRows[key.rawValue].isEnabled = editable
@@ -699,6 +691,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         var scene = ScrollPreviewView.Scene()
         scene.smoothing = scroll.smooth
         scene.duration = scroll.duration
+        scene.trackpadStyle = scroll.smoothSimTrackpad && ScrollHardwareRecord.isTriedHere
         scene.speed = scroll.speed
         scene.emphasis = previewEmphasis
         // The preview turns the wheel and moves the page as it really moves on this Mac:
@@ -763,23 +756,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
 
     private func applyAdvancedExpanded() {
         advancedRow.isExpanded = isAdvancedExpanded
-        syncTrackpadScopeRows()
-    }
-
-    /// "In browsers" and "In Mac apps": under the Experimental switch while it is on and Advanced
-    /// is open, on the tab only.
-    private func syncTrackpadScopeRows() {
-        guard isViewLoaded, trackpadBrowsersRow != nil else { return }
-        let scroll = getTargetApplicationScrollOptions()
-        let shown = isAdvancedExpanded && currentTargetApplication == nil && scroll.smoothSimTrackpad
-        trackpadBrowsersRow.isOn = Options.shared.trackpadStyleInBrowsers
-        trackpadMacAppsRow.isOn = Options.shared.trackpadStyleInMacApps
-        trackpadBrowsersRow.isEnabled = trackpadEventsRow.isEnabled
-        trackpadMacAppsRow.isEnabled = trackpadEventsRow.isEnabled
-        guard trackpadBrowsersRow.isHidden == shown || trackpadMacAppsRow.isHidden == shown else { return }
-        trackpadBrowsersRow.isHidden = !shown
-        trackpadMacAppsRow.isHidden = !shown
-        contentHeightDidChange()
     }
 
     /// Hides or shows what Left to macOS leaves out (`isLeftToMacOS`); the pane's height
@@ -881,32 +857,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
 
     /// A plain switch: it leaves Duration alone.
     @objc func trackpadEventsClick(_ sender: NSSwitch) {
-        let on = sender.state == .on
-        getTargetApplicationScrollOptions().smoothSimTrackpad = on
-        // On with both places off would be on in name only: the Experimental switch comes on in browsers.
-        if on, currentTargetApplication == nil,
-           !Options.shared.trackpadStyleInBrowsers, !Options.shared.trackpadStyleInMacApps {
-            Options.shared.trackpadStyleInBrowsers = true
-        }
-        syncViewWithOptions()
-    }
-
-    @objc func trackpadBrowsersClick(_ sender: NSSwitch) {
-        Options.shared.trackpadStyleInBrowsers = sender.state == .on
-        trackpadScopeDidChange()
-    }
-
-    @objc func trackpadMacAppsClick(_ sender: NSSwitch) {
-        Options.shared.trackpadStyleInMacApps = sender.state == .on
-        trackpadScopeDidChange()
-    }
-
-    /// The last place switched off switches the Experimental switch off: with neither place on there is
-    /// nothing left for the main switch to mean, and it must not stay lit.
-    private func trackpadScopeDidChange() {
-        guard currentTargetApplication == nil,
-              !Options.shared.trackpadStyleInBrowsers, !Options.shared.trackpadStyleInMacApps else { return }
-        getTargetApplicationScrollOptions().smoothSimTrackpad = false
+        getTargetApplicationScrollOptions().smoothSimTrackpad = sender.state == .on
         syncViewWithOptions()
     }
 
@@ -1365,41 +1316,13 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private func makeTrackpadEventsRow() -> PreferencesGroupRow {
         let row = PreferencesSwitchRow(
             title: text("scrolling-trackpad-events"),
-            explanation: text("scrolling-trackpad-events-hint"),
+            explanation: text(ScrollHardwareRecord.isTriedHere ? "scrolling-trackpad-events-hint" : "scrolling-trackpad-events-old-macos-hint"),
             target: self,
             action: #selector(trackpadEventsClick(_:))
         )
         row.toggle.identifier = Identifier.trackpadEvents
         trackpadEventsRow = row
         trackpadEventsSwitch = row.toggle
-        return row
-    }
-
-    private func makeTrackpadBrowsersRow() -> PreferencesGroupRow {
-        let row = PreferencesSwitchRow(
-            title: text("scrolling-trackpad-browsers"),
-            explanation: text("scrolling-trackpad-browsers-hint"),
-            target: self,
-            action: #selector(trackpadBrowsersClick(_:)),
-            leadingInset: PreferencesGroupedForm.rowHorizontalInset + PreferencesGroupedForm.dependentRowIndent
-        )
-        row.toggle.identifier = Identifier.trackpadBrowsers
-        row.isHidden = true
-        trackpadBrowsersRow = row
-        return row
-    }
-
-    private func makeTrackpadMacAppsRow() -> PreferencesGroupRow {
-        let row = PreferencesSwitchRow(
-            title: text("scrolling-trackpad-mac-apps"),
-            explanation: text("scrolling-trackpad-mac-apps-hint"),
-            target: self,
-            action: #selector(trackpadMacAppsClick(_:)),
-            leadingInset: PreferencesGroupedForm.rowHorizontalInset + PreferencesGroupedForm.dependentRowIndent
-        )
-        row.toggle.identifier = Identifier.trackpadMacApps
-        row.isHidden = true
-        trackpadMacAppsRow = row
         return row
     }
 

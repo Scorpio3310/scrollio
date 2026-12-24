@@ -153,8 +153,6 @@ enum SettingsFile {
         Key(name: OptionItem.Scroll.Duration, group: .scroll, kind: .number),
         Key(name: OptionItem.Scroll.DeadZone, group: .scroll, kind: .number),
         Key(name: OptionItem.Scroll.SmoothSimTrackpad, group: .scroll, kind: .bool),
-        Key(name: OptionItem.Scroll.TrackpadStyleInBrowsers, group: .scroll, kind: .bool),
-        Key(name: OptionItem.Scroll.TrackpadStyleInMacApps, group: .scroll, kind: .bool),
         Key(name: OptionItem.Scroll.SmoothVertical, group: .scroll, kind: .bool),
         Key(name: OptionItem.Scroll.SmoothHorizontal, group: .scroll, kind: .bool),
         Key(name: OptionItem.Scroll.Dash, group: .scroll, kind: .hotkey),
@@ -216,6 +214,8 @@ enum SettingsFile {
         LeftOut("generalAdvancedExpanded", "retired window state; nothing reads it"),
         LeftOut("durationForOtherTrackpadState", "retired scroll setting, removed at launch"),
         LeftOut("scrollTuning", "retired scroll settings, removed at launch"),
+        LeftOut("trackpadStyleInBrowsers", "retired scroll setting, removed at launch"),
+        LeftOut("trackpadStyleInMacApps", "retired scroll setting, removed at launch"),
         LeftOut("logitechFeatureCache", "a cache of what a mouse model supports, read again from the mouse"),
         LeftOut(MiceCenter.storeKey, "the mice of this Mac: which of them are left to macOS (Mouse › Mice)"),
         // (A prefix, and not the key's whole name: the boundary lint reads every name that

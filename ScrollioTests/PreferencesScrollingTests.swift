@@ -213,7 +213,6 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(boxes[2].rows, controller.keyRows)
         XCTAssertEqual(boxes[3].rows, [
             controller.advancedRow, controller.glideTimeRow, controller.smallestStepRow, controller.trackpadEventsRow,
-            controller.trackpadBrowsersRow, controller.trackpadMacAppsRow,
         ])
         XCTAssertEqual(controller.keyRows.count, ScrollHoldKey.allCases.count)
 
@@ -248,11 +247,11 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.reverseRow.title, "Reverse wheel direction")
         XCTAssertEqual(controller.glideTimeRow.title, "Glide time")
         XCTAssertEqual(controller.smallestStepRow.title, "Smallest step")
-        XCTAssertEqual(controller.trackpadEventsRow.title, "Trackpad-style scrolling (Experimental)")
+        XCTAssertEqual(controller.trackpadEventsRow.title, "Trackpad-style scrolling (Beta)")
         XCTAssertEqual(controller.keyRows.map(\.title), ["Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing"])
         XCTAssertEqual(controller.smoothSwitch.accessibilityLabel(), "Smooth scrolling")
         XCTAssertEqual(controller.reverseSwitch.accessibilityLabel(), "Reverse wheel direction")
-        XCTAssertEqual(controller.trackpadEventsSwitch.accessibilityLabel(), "Trackpad-style scrolling (Experimental)")
+        XCTAssertEqual(controller.trackpadEventsSwitch.accessibilityLabel(), "Trackpad-style scrolling (Beta)")
         XCTAssertEqual(controller.glideTimeSlider.accessibilityLabel(), "Glide time")
         XCTAssertEqual(controller.smoothSwitch.accessibilityHelp(), text("scrolling-smooth-hint"))
         for (index, button) in controller.keyBindButtons.enumerated() {
@@ -282,7 +281,7 @@ final class PreferencesScrollingTests: XCTestCase {
             "Smooth scrolling", "Feel", "Speed", "Slow", "Fast", "Reverse wheel direction",
             "Reverse sideways scrolling too", text("scrolling-reverse-sideways-hint"),
             "Glide time", "Shorter", "Longer", "Smallest step", "Smaller", "Larger",
-            "Trackpad-style scrolling (Experimental)", "While you hold a key",
+            "Trackpad-style scrolling (Beta)", "While you hold a key",
             "Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing",
             text("scrolling-smooth-hint"), text("scrolling-speed-hint"), text("scrolling-reverse-hint"),
             text("scrolling-glide-time-hint"), text("scrolling-step-hint"), text("scrolling-trackpad-events-hint"),
@@ -311,9 +310,9 @@ final class PreferencesScrollingTests: XCTestCase {
         let expectedButtons = [controller.advancedButton!, controller.resetToDefaultsButton!, controller.thumbWheelFunctionPopUp!]
             + controller.keyBindButtons + controller.keyClearButtons
         XCTAssertEqual(buttons, Set(expectedButtons.map(ObjectIdentifier.init)))
-        // (Two of them stand under the Experimental switch and show only while it is on, one
-        // in the thumb wheel's box only for Switch Desktops; one is the sideways direction's.)
-        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 8)
+        // (One stands in the thumb wheel's box only for Switch Desktops; one is the sideways
+        // direction's.)
+        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 6)
     }
 
     // MARK: - Smooth scrolling
@@ -672,75 +671,15 @@ final class PreferencesScrollingTests: XCTestCase {
 
     // MARK: - Trackpad-style events
 
-    /// The main switch and the two places cannot contradict each other: the last place
-    /// switched off switches the Experimental switch off (and the rows go), and the Experimental switched on with
-    /// both places off comes on in browsers.
-    func testTheExperimentalSwitchAndItsTwoPlaces_neverSayOnWithNothingOn() {
-        let before = (Options.shared.trackpadStyleInBrowsers, Options.shared.trackpadStyleInMacApps)
-        defer {
-            (Options.shared.trackpadStyleInBrowsers, Options.shared.trackpadStyleInMacApps) = before
-            Options.shared.scroll.smoothSimTrackpad = false
-        }
-        Options.shared.trackpadStyleInBrowsers = true
-        Options.shared.trackpadStyleInMacApps = false
+    /// The row of "Trackpad-style scrolling" says what it needs where macOS cannot do it, and
+    /// its switch is dimmed there: one switch for every app, nothing under it.
+    func testTheTrackpadStyleRow_isForMacOS27AndLater() {
         let controller = makeController(advanced: true)
-        let rows = [controller.trackpadBrowsersRow!, controller.trackpadMacAppsRow!]
-        set(controller.trackpadEventsSwitch, true)
-
-        set(controller.trackpadBrowsersRow.toggle, false)
-        XCTAssertFalse(Options.shared.scroll.smoothSimTrackpad, "the last place off switches the Experimental switch off")
-        XCTAssertEqual(controller.trackpadEventsSwitch.state, .off)
-        XCTAssertTrue(rows.allSatisfy(\.isHidden))
-
-        set(controller.trackpadEventsSwitch, true)
-        XCTAssertTrue(Options.shared.trackpadStyleInBrowsers, "on again: in browsers")
-        XCTAssertFalse(Options.shared.trackpadStyleInMacApps)
-        XCTAssertEqual(rows.map(\.isOn), [true, false])
-        XCTAssertFalse(rows.contains(where: \.isHidden))
-
-        set(controller.trackpadMacAppsRow.toggle, true)
-        set(controller.trackpadBrowsersRow.toggle, false)
-        XCTAssertTrue(Options.shared.scroll.smoothSimTrackpad, "Mac apps alone keep it on")
-        set(controller.trackpadEventsSwitch, false)
-        set(controller.trackpadEventsSwitch, true)
-        XCTAssertEqual(rows.map(\.isOn), [false, true], "a choice that is not empty is kept")
-    }
-
-    /// "In browsers" and "In Mac apps" stand under the Experimental switch only while it is on (and
-    /// Advanced is open), and write the two settings of their own.
-    func testTheTwoRowsUnderTheExperimentalSwitch_showOnlyWhileItIsOn_andWriteTheirSettings() {
-        let before = (Options.shared.trackpadStyleInBrowsers, Options.shared.trackpadStyleInMacApps)
-        defer {
-            (Options.shared.trackpadStyleInBrowsers, Options.shared.trackpadStyleInMacApps) = before
-            Options.shared.scroll.smoothSimTrackpad = false
-        }
-        Options.shared.trackpadStyleInBrowsers = true
-        Options.shared.trackpadStyleInMacApps = false
-        let controller = makeController(advanced: true)
-        let rows = [controller.trackpadBrowsersRow!, controller.trackpadMacAppsRow!]
-        XCTAssertTrue(rows.allSatisfy(\.isHidden), "hidden while the Experimental switch is off")
-
-        set(controller.trackpadEventsSwitch, true)
-        XCTAssertFalse(rows.contains(where: \.isHidden), "shown with the Experimental switch on")
-        XCTAssertEqual(rows.map(\.title), ["In browsers", "In Mac apps"])
-        XCTAssertEqual(rows.map(\.isOn), [true, false], "browsers on, Mac apps off, until chosen otherwise")
-        XCTAssertEqual(controller.trackpadEventsRow.title, "Trackpad-style scrolling (Experimental)")
-
-        set(controller.trackpadMacAppsRow.toggle, true)
-        XCTAssertTrue(Options.shared.trackpadStyleInMacApps)
-        set(controller.trackpadBrowsersRow.toggle, false)
-        XCTAssertFalse(Options.shared.trackpadStyleInBrowsers)
-        XCTAssertTrue(Options.shared.scroll.smoothSimTrackpad, "one place is still on")
-        XCTAssertGreaterThan(controller.trackpadBrowsersRow.leadingInset, controller.trackpadEventsRow.leadingInset,
-                             "the two rows stand further in than the switch they depend on")
-        XCTAssertEqual(controller.trackpadMacAppsRow.leadingInset, controller.trackpadBrowsersRow.leadingInset)
-
-        controller.setAdvancedExpanded(false)
-        XCTAssertTrue(rows.allSatisfy(\.isHidden), "closed with Advanced")
-        controller.setAdvancedExpanded(true)
-        XCTAssertFalse(rows.contains(where: \.isHidden))
-        set(controller.trackpadEventsSwitch, false)
-        XCTAssertTrue(rows.allSatisfy(\.isHidden), "and gone with the Experimental switch off")
+        let here = ScrollHardwareRecord.isTriedHere
+        XCTAssertEqual(here, ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27)
+        XCTAssertEqual(controller.trackpadEventsRow.explanation,
+                       text(here ? "scrolling-trackpad-events-hint" : "scrolling-trackpad-events-old-macos-hint"))
+        XCTAssertEqual(controller.trackpadEventsSwitch.isEnabled, here)
     }
 
     func testTrackpadStyleEventsIsAPlainSwitchThatLeavesDurationAlone() {
@@ -2249,12 +2188,10 @@ final class PreferencesScrollingTests: XCTestCase {
             XCTAssertEqual(box.minX, margin, accuracy: 0.5)
             XCTAssertEqual(box.maxX, boxRight, accuracy: 0.5)
         }
-        // Titles start at the box's inset; controls end at it. The two rows that depend on
-        // the Experimental switch, and the sideways direction under the wheel's, stand further in.
+        // Titles start at the box's inset; controls end at it. The sideways direction under
+        // the wheel's stands further in.
         let rows: [PreferencesGroupRow] = controller.sections.flatMap(\.box.rows).filter { !($0 is PreferencesDisclosureRow) }
-        let dependent: [PreferencesGroupRow] = [
-            controller.trackpadBrowsersRow, controller.trackpadMacAppsRow, controller.reverseSidewaysRow,
-        ]
+        let dependent: [PreferencesGroupRow] = [controller.reverseSidewaysRow]
         for row in rows {
             let indent = dependent.contains { $0 === row } ? PreferencesGroupedForm.dependentRowIndent : 0
             XCTAssertEqual(frame(of: row.titleLabel, in: controller).minX, margin + inset + indent, accuracy: 0.5, row.title)

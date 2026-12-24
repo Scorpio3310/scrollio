@@ -195,8 +195,12 @@ enum ScrollSettingsCleanup {
     /// UserDefaults keys of scroll settings that no longer exist:
     /// - the Duration that older builds kept for the other state of "Trackpad-style events";
     /// - the fast-scroll tuning (free-spin, acceleration, momentum, what the thumb wheel did),
-    ///   which the one-path scroll engine does not have.
-    static let retiredDefaultsKeys = ["durationForOtherTrackpadState", "scrollTuning"]
+    ///   which the one-path scroll engine does not have;
+    /// - where "Trackpad-style scrolling" worked while browsers and Mac apps were sent
+    ///   different events: it is one switch for every app now.
+    static let retiredDefaultsKeys = [
+        "durationForOtherTrackpadState", "scrollTuning", "trackpadStyleInBrowsers", "trackpadStyleInMacApps",
+    ]
 
     /// The whole clean-up: the global scroll options, each app's own, and the retired keys
     /// (`defaults` nil leaves the stored keys alone).

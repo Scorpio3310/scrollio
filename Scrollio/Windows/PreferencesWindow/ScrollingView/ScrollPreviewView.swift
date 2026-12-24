@@ -27,6 +27,7 @@ final class ScrollPreviewView: NSView {
         var speed = 6.5           // scroll.speed (1…10); the default speed
         var reversed = false
         var emphasis: Emphasis = .wheel
+        var trackpadStyle = false // scroll.smoothSimTrackpad
     }
 
     /// Changing it restarts the demo loop at once.

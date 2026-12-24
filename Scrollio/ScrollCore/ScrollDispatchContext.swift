@@ -130,10 +130,10 @@ final class ScrollDispatchContext {
     /// A stop moves the generation on, and a frame from before it that only moves the page
     /// is dropped: the scroll is over. A frame that opens or closes a gesture is not: the
     /// app's gesture has to stay whole whatever comes between its queueing and its post. The
-    /// one touch's "ended" is queued by the display link's thread, and the stop for that
-    /// scroll follows it 40 ms to a quarter of a second later (a click or a finger can come
-    /// sooner); when a post before it took longer than that, the "ended" was still waiting,
-    /// was dropped here, and the stop queued nothing in its place: "began" without "ended".
+    /// last "ended" is queued by the display link's thread, and the stop for that scroll
+    /// follows it a moment later; when a post before it took longer than that, the "ended"
+    /// was still waiting, was dropped here, and the stop queued nothing in its place: "began"
+    /// without "ended".
     /// Such a frame goes out without its distance when the scroll it belonged to was stopped
     /// ("momentum began" carries the glide's first step). Only its age can drop it.
     func enqueue(_ snapshot: PostingSnapshot) {

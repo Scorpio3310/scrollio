@@ -30,41 +30,8 @@ what this page describes and nothing else.
   next to Scrollio in the list has a "Live Activity" switch (it asks for your password):
   off, macOS no longer highlights the icon with a count, but the icon and its list stay.
 
-With "Trackpad-style scrolling (Experimental)" on, the same permission is used to read a
-little of another app, and only for a wheel scroll in an app that gets the one-touch form:
-an app that is not known to be built on Chromium or on Firefox's engine, is not Safari or
-DuckDuckGo, and is not one of the apps left alone by name. (An Electron app is no browser and is not
-read; a WebKit browser other than those two, Orion for one, is read like any other app.)
-While such a scroll runs, and for each wheel event it takes in at a page's end, Scrollio
-asks that app which kind of element is under the pointer, which kinds its containers are
-up to the first scroll area (never further than the window), and where that area's
-vertical scroll bar stands. Only a bar that counts from 0 to 1 and is not disabled is
-used: its maximum, where the app tells one, whether it is enabled, and every value are
-checked. Where no bar is seen it asks the element under the pointer for its position
-and size, once per display frame while the scroll runs, to see whether it moves with
-the wheel. It reads no title, no text and no other value. It never asks macOS for the
-permission by itself for this: where the access is missing, nothing is read.
-
-For this the app itself (its application element) is asked one thing only: which element is
-under the pointer. Chrome and Electron apps switch on their accessibility support when the
-application is asked what it is, so Scrollio never asks that, in any app. And an app is
-not looked at before Scrollio knows whether it is built on Chromium.
-
-Dia and Arc (Chromium inside a program of their own; Scrollio knows such an app by the
-engine in its bundle and the missing application class in its `Info.plist`) are read
-too, with "In browsers" on: once per place the wheel is used at, and for the scrolls
-over what is not a page. There is one more rule for them: no element is asked what it is
-before it has shown a vertical scroll bar. The view that holds a web page would switch
-on Chromium's accessibility support at that question. It is asked whether it has such a
-bar (it has none), for its parent, how many children it has, where it is and how large,
-and which window it is in; and the app is asked once more which element is 40 points
-away. The scroll log keeps these as numbers.
-
-With "In Mac apps" off, an app that is no browser is asked nothing at all; with "In
-browsers" off, neither is a browser, Dia and Arc included.
-
-Left Half, Right Half, Top Half and Bottom Half of Move & Resize use the same permission
-too, when such an action runs and only in the app in front. Scrollio looks through that
+Left Half, Right Half, Top Half and Bottom Half of Move & Resize use the same permission,
+when such an action runs and only in the app in front. Scrollio looks through that
 app's menus for the item of Window › Move & Resize and presses it. It knows the item by
 its key: of a menu item it reads the key, whether it is enabled and what is under it,
 never its title. In an app without such an item, or with the item switched off, it reads
@@ -166,18 +133,7 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     changed, that the screens changed (it then looks at the screens' places and sizes)
     or that the displays went to sleep, to forget that view or to take a swipe back;
   - which app is under the pointer or in front, for the per-app settings and "Smooth
-    Scrolling in …". With "Trackpad-style scrolling (Experimental)" on, for a wheel scroll in an
-    app that gets the one-touch form, it reads the kind of the element under the pointer
-    and the position of that view's scroll bar (see [Permissions](#permissions) for
-    which apps and when); the scroll log gets the kinds met ("AXRow", "AXScrollArea": a
-    dozen at most, each cut to 40 characters) and the bar's position, nothing else.
-    With "Trackpad-style scrolling (Experimental)" on it also looks once into the
-    bundle of each app that comes to the front or that you scroll in, to see whether the
-    app is built on Chromium or on Firefox's engine (the names in `Contents/Frameworks`,
-    and whether `Contents/MacOS` holds a browser's app loader or Firefox's engine), and
-    for an app built on Chromium whether its `Info.plist` names an application class
-    (`NSPrincipalClass`; nothing else of that file is used for this); for this only
-    apps in the Applications folders and in /System are looked into;
+    Scrolling in …";
   - the bundle identifier in the `Info.plist` of an app whose page you open under Apps,
     wherever the app is, to find its suggested Shortcut Ring (in Settings only, never
     while you use the mouse);

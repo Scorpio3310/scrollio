@@ -497,4 +497,53 @@ final class ScrollPreviewMotionTests: XCTestCase {
         XCTAssertEqual(Loop(scene: scene(.faster)).stillFrame.keyDepth, 1)
         XCTAssertEqual(Loop(scene: scene(.paused)).stillFrame.keyDepth, 1)
     }
+
+    /// With "Trackpad-style scrolling" the demo runs the gesture the wheel really sends: it
+    /// covers the distance of the clicks at every speed, without a jump or a turn back, and
+    /// the Glide time plays no role.
+    func testTheTrackpadStylePageMovesAsItsGesture() {
+        for speed in [1.0, 6.3, 10.0] {
+            var on = scene(speed: speed)
+            on.trackpadStyle = true
+            let motion = Motion(scene: on, clicks: burst)
+            let asked = 3 * points(perClickAt: speed)
+            XCTAssertEqual(motion.end - motion.start, asked, accuracy: max(0.3, 0.06 * asked), "speed \(speed)")
+            var last = motion.start
+            for time in stride(from: 0.0, through: motion.settleTime + 0.1, by: 1.0 / 120) {
+                let value = motion.value(at: time)
+                XCTAssertGreaterThanOrEqual(value, last - 1e-9, "speed \(speed): it never turns back")
+                XCTAssertLessThan(value - last, 0.2 * asked, "speed \(speed): it never jumps")
+                last = value
+            }
+            var long = on
+            long.duration = 5
+            XCTAssertEqual(Motion(scene: long, clicks: burst).settleTime, motion.settleTime, "macOS makes the glide")
+        }
+    }
+
+    /// Sideways scrolling, and a page that jumps, are the same with the switch on.
+    func testTheTrackpadStyleLeavesSidewaysAndJumpsAlone() {
+        for plain in [scene(.sideways), scene(.paused), scene(smoothing: false)] {
+            var on = plain
+            on.trackpadStyle = true
+            let a = Motion(scene: plain, clicks: burst), b = Motion(scene: on, clicks: burst)
+            XCTAssertEqual(a.settleTime, b.settleTime)
+            for time in stride(from: 0.0, through: a.settleTime, by: 0.01) {
+                XCTAssertEqual(a.value(at: time), b.value(at: time))
+            }
+        }
+    }
+
+    /// The loop goes out and back by the same bursts: with a gesture too it ends within half
+    /// a point of where it began, so its next round does not begin with a jump.
+    func testTheTrackpadStyleLoopReturnsToItsStart() {
+        for emphasis in [ScrollPreviewView.Emphasis.wheel, .faster] {
+            for speed in [1.0, 6.3, 10.0] {
+                var on = scene(emphasis, speed: speed)
+                on.trackpadStyle = true
+                let loop = Loop(scene: on)
+                XCTAssertEqual(loop.back.end, loop.out.start, accuracy: 0.5, "\(emphasis) at \(speed)")
+            }
+        }
+    }
 }

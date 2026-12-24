@@ -336,7 +336,7 @@ Choose by risk, and run it: reading the code is not verification.
 | Docs, agent files | `git diff --check`, check paths and links | search for old paths |
 | Swift logic | the related `ScrollioTests` class | full test run |
 | New, moved or deleted Swift file; project or target change | Debug build | related tests |
-| ScrollCore hot path | `ScrollClassicPathTests`, `ScrollMotionTests`, `ScrollFilterTests`, `ScrollPoster*Tests`, `ScrollSystemLogTests` | full run; by hand: scroll and read the `scroll` log |
+| ScrollCore hot path | `TrackpadGestureTests`, `ScrollClassicPathTests`, `ScrollMotionTests`, `ScrollFilterTests`, `ScrollPoster*Tests`, `ScrollSystemLogTests` | full run; by hand: scroll and read the `scroll` log |
 | ButtonCore, Shortcut, InputEvent | `ButtonBindingTests`, `InputProcessorTests`, `ShortcutExecutorFixesTests`, `ShortcutExecutorOpenTargetTests` | by hand: the Buttons pane |
 | App lifecycle (`AppRunController`, `AppDelegate`, status-bar menu) | `AppRunControllerTests`, `StatusMenuTests` | by hand: sleep and wake, another user, Pause / Resume, a "Pause For" that ends by itself (also across a sleep), Accessibility turned off and on |
 | Logi, HID | the `ScrollioTests/Logi*` tests and the boundary lint | real-device tests and the `logi` log, by hand |

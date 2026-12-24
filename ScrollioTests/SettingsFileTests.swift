@@ -127,15 +127,15 @@ final class SettingsFileFormatTests: XCTestCase {
     func testTheTwoListsAreFrozen() {
         XCTAssertEqual(SettingsFile.exportedKeys.map(\.name), [
             "smooth", "reverse", "reverseVertical", "reverseHorizontal", "step", "speed", "duration", "deadZone",
-            "smoothSimTrackpad", "trackpadStyleInBrowsers", "trackpadStyleInMacApps",
+            "smoothSimTrackpad",
             "smoothVertical", "smoothHorizontal", "dash", "slow", "toggle", "block",
             "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings",
             "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "precisePointerSpeed", "hideStatusItem",
         ])
         XCTAssertEqual(SettingsFile.leftOut.map { $0.key + ($0.isPrefix ? "*" : "") }, [
             "optionsExist", "welcomeGuideCompletedVersion", "appsLeftToMacOSOffered", "preferencesSelectedPane", "scrollingAdvancedExpanded",
-            "appsPageShownPart", "generalAdvancedExpanded", "durationForOtherTrackpadState", "scrollTuning", "logitechFeatureCache",
-            "miceLeftToMacOS", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
+            "appsPageShownPart", "generalAdvancedExpanded", "durationForOtherTrackpadState", "scrollTuning",
+            "trackpadStyleInBrowsers", "trackpadStyleInMacApps", "logitechFeatureCache", "miceLeftToMacOS", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
             "NSNav*", "NSOSPLastRootDirectory",
         ])
         XCTAssertEqual(SettingsFile.managedSwitchName, "managedByScrollio")
@@ -254,8 +254,6 @@ final class SettingsFileFormatTests: XCTestCase {
         "duration": 3.69,
         "deadZone": 1.0,
         "smoothSimTrackpad": false,
-        "trackpadStyleInBrowsers": true,
-        "trackpadStyleInMacApps": false,
         "smoothVertical": true,
         "smoothHorizontal": true,
         "dash": {
@@ -388,33 +386,26 @@ final class SettingsFileFormatTests: XCTestCase {
 
     """
 
-    /// Where "Trackpad-style scrolling (Experimental)" works is in the file. A file from before the
-    /// two switches (1.0.1) leaves them as a new store has them: browsers on, Mac apps off.
-    func testWhereTrackpadStyleWorks_isInTheFile_andAFileWithoutItGivesTheDefaults() throws {
+    /// A file from 1.2.1 or earlier names two switches that are gone ("In browsers", "In Mac apps"):
+    /// it is read as before, they are left out, and nothing of them is stored.
+    func testAFileWithTheTwoRetiredTrackpadSwitches_isReadWithoutThem() throws {
         let source = makeSource()
-        source.options.trackpadStyleInBrowsers = false
-        source.options.trackpadStyleInMacApps = true
-        let data = try SettingsFile.export(from: source.options, now: Self.moment).get()
+        source.options.scroll.smoothSimTrackpad = true
+        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: SettingsFile.export(from: source.options, now: Self.moment).get()) as? [String: Any])
+        var settings = try XCTUnwrap(file["settings"] as? [String: Any])
+        XCTAssertNil(settings["trackpadStyleInBrowsers"])
+        settings["trackpadStyleInBrowsers"] = false
+        settings["trackpadStyleInMacApps"] = true
+        file["settings"] = settings
+        let contents = try SettingsFile.read(try JSONSerialization.data(withJSONObject: file)).get()
+        XCTAssertEqual(contents.unreadableEntries, 0)
 
         let target = OwnSettings(for: self)
         target.options.readOptions()
-        XCTAssertTrue(target.options.trackpadStyleInBrowsers, "a store without the key: on")
-        XCTAssertFalse(target.options.trackpadStyleInMacApps, "a store without the key: off")
-        XCTAssertTrue(SettingsFile.apply(try SettingsFile.read(data).get(), to: target.options))
-        XCTAssertFalse(target.options.trackpadStyleInBrowsers)
-        XCTAssertTrue(target.options.trackpadStyleInMacApps)
-
-        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
-        var settings = try XCTUnwrap(file["settings"] as? [String: Any])
-        XCTAssertEqual(settings["trackpadStyleInBrowsers"] as? Bool, false)
-        XCTAssertEqual(settings["trackpadStyleInMacApps"] as? Bool, true)
-        settings["trackpadStyleInBrowsers"] = nil
-        settings["trackpadStyleInMacApps"] = nil
-        file["settings"] = settings
-        let older = try JSONSerialization.data(withJSONObject: file)
-        XCTAssertTrue(SettingsFile.apply(try SettingsFile.read(older).get(), to: target.options))
-        XCTAssertTrue(target.options.trackpadStyleInBrowsers, "on unless it was turned off")
-        XCTAssertFalse(target.options.trackpadStyleInMacApps, "off unless it was turned on")
+        XCTAssertTrue(SettingsFile.apply(contents, to: target.options))
+        XCTAssertTrue(target.options.scroll.smoothSimTrackpad)
+        XCTAssertNil(target.stored["trackpadStyleInBrowsers"])
+        XCTAssertNil(target.stored["trackpadStyleInMacApps"])
     }
 
     /// The Shortcut Ring is in the file, in a group of its own: a file without it (one from
@@ -1279,7 +1270,6 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(contents.scrollSwitches, [
             "smooth": true, "reverse": true, "reverseVertical": true, "reverseHorizontal": true,
             "smoothSimTrackpad": false, "smoothVertical": true, "smoothHorizontal": true,
-            "trackpadStyleInBrowsers": true, "trackpadStyleInMacApps": false,
         ])
         XCTAssertEqual(contents.scrollNumbers, [
             "step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0, "precisePointerSpeed": 0.45,

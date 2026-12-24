@@ -102,28 +102,10 @@ class ScrollPhase {
     // 下一帧发送完毕后自动切换到的阶段
     private var pendingPhaseAfterDelivery: Phase? = nil
 
-    /// With trackpad-style events, in both forms (ScrollPoster, `config.simTrackpadEnabled`):
-    /// "momentum began" waits for the frame that carries it, and a glide of which nothing
-    /// went out is not ended. Off, no phase reaches an app and the phases run as they always
-    /// did (a glide's first frame that posts nothing loses its "momentum began").
-    var holdsWaitingMomentumBegan = false
-    /// As a flick (ScrollPoster, `config.flick`): "began" is not a frame of its own. It waits
-    /// for the first frame that moves the page and goes out on it, with that frame's distance
-    /// (`beganIsWaiting`). Until then the app has nothing of the touch: a wheel event that
-    /// comes meanwhile goes on with the touch that waits, and a touch of which nothing went
-    /// out is not ended. Off, "began" goes out with the wheel event, without distance, as it
-    /// always did.
-    var holdsWaitingBegan = false
-    
     // 记录在开始新的 Tracking 前是否需要补发额外阶段 (比如在惯性中断时时补发 MomentumEnd)
     struct TransitionPlan {
         let queue: [(Phase, Phase?)]
         let target: (Phase, Phase?)?
-
-        /// Whether the plan starts a touch: a "began" goes out now or with the next frame.
-        var beginsTouch: Bool {
-            return target?.0 == .TrackingBegin || queue.contains { $0.0 == .TrackingBegin }
-        }
     }
     
     // MARK: - 工具方法
@@ -144,10 +126,6 @@ class ScrollPhase {
     
     /// 每次检测到鼠标滚轮输入时调用, 根据是否被视为独立滚动返回阶段序列
     func onManualInputDetected(isSeparated: Bool) -> TransitionPlan {
-        if holdsWaitingBegan && beganIsWaiting {
-            // The touch that waits for its first frame takes this wheel event too.
-            return plan()
-        }
         if phase == .MomentumBegin || phase == .MomentumOngoing {
             if isSeparated {
                 return plan(extra: [(Phase.MomentumEnd, Phase.Idle), (Phase.TrackingBegin, Phase.TrackingOngoing)])
@@ -169,11 +147,6 @@ class ScrollPhase {
     
     /// 在滚轮输入停止后调用, 将阶段切到 TrackingEnd
     func onManualInputEnded() -> TransitionPlan {
-        if holdsWaitingBegan && beganIsWaiting {
-            // Nothing of the touch went out: there is nothing to end. "Began" goes on
-            // waiting, should a frame still come.
-            return plan()
-        }
         switch phase {
         case .TrackingBegin, .TrackingOngoing:
             return plan(target: (.TrackingEnd, nil))
@@ -188,7 +161,7 @@ class ScrollPhase {
         case .TrackingEnd, .MomentumEnd:
             return plan(target: (.MomentumBegin, .MomentumOngoing))
         case .MomentumBegin:
-            return afterMomentumBegin()
+            return plan(target: (.MomentumOngoing, nil))
         default:
             return plan()
         }
@@ -198,67 +171,12 @@ class ScrollPhase {
     func onMomentumOngoing() -> TransitionPlan {
         switch phase {
         case .MomentumBegin:
-            return afterMomentumBegin()
+            return plan(target: (.MomentumOngoing, nil))
         default:
             return plan()
         }
     }
 
-    /// Whether a touch was begun of which no frame has gone out yet: its "began" waits for the
-    /// first frame that is posted (`holdsWaitingBegan`).
-    var beganIsWaiting: Bool {
-        return phase == .TrackingBegin && pendingPhaseAfterDelivery != nil
-    }
-    /// Whether a glide was begun of which no frame has gone out yet: its "momentum began" waits.
-    var momentumBeganIsWaiting: Bool {
-        return phase == .MomentumBegin && pendingPhaseAfterDelivery != nil
-    }
-
-    /// Takes back a glide of which nothing went out: the app has the touch and its "ended", so a
-    /// new touch follows without a "momentum ended" in between. (With trackpad-style events only;
-    /// without them the frames carry no phases and the glide is ended as it always was.)
-    func dropWaitingMomentumBegan() {
-        if momentumBeganIsWaiting {
-            transition(to: .TrackingEnd)
-        }
-    }
-
-    /// "Momentum began" goes out with the next frame that is posted and moves on by itself then
-    /// (`didDeliverFrame`). While it waits (a frame that came to no whole pixel posts nothing) it
-    /// stays: moved on here, no frame carried it, and an app that got "momentum changed" without
-    /// "momentum began" takes the glide for a finger that still drags the page.
-    private func afterMomentumBegin() -> TransitionPlan {
-        if holdsWaitingMomentumBegan && pendingPhaseAfterDelivery != nil {
-            return plan()
-        }
-        return plan(target: (.MomentumOngoing, nil))
-    }
-    
-    /// 惯性或滚动停止时调用
-    func onMomentumFinish() -> TransitionPlan {
-        switch phase {
-        case .MomentumBegin, .MomentumOngoing:
-            // A glide whose "momentum began" never went out (no frame of it was posted) has
-            // nothing to end: the app got the touch and its "ended", and that is all.
-            if holdsWaitingMomentumBegan && momentumBeganIsWaiting {
-                return plan()
-            }
-            return plan(target: (.MomentumEnd, .Idle))
-        case .TrackingBegin, .TrackingOngoing:
-            if holdsWaitingBegan && beganIsWaiting {
-                // A touch whose "began" never went out: the app has nothing to end.
-                transition(to: .Idle)
-                return plan()
-            }
-            return plan(target: (.TrackingEnd, .Idle))
-        default:
-            // (Also in TrackingEnd: the touch's "ended" has gone out. A stop from outside
-            // (a left click, a finger on the trackpad, Pause) in the moment after a touch
-            // that left no glide sent it a second time: "began, ended, ended".)
-            return plan()
-        }
-    }
-    
     /// 在滚动帧发送后调用, 处理自动阶段切换
     func didDeliverFrame() {
         if let nextPhase = pendingPhaseAfterDelivery {

@@ -92,7 +92,7 @@ final class ReleaseReadinessTests: XCTestCase {
 
     /// One sentence says what Scrollio is, in the app (`about-tagline`: General's card, the
     /// About panel, the Welcome Guide) and as the README's first line. It promises what a
-    /// new installation does: Trackpad-style scrolling is experimental and off.
+    /// new installation does: Trackpad-style scrolling is a beta and off.
     func testTheReadmeOpensWithTheAppsTagline() throws {
         let tagline = NSLocalizedString("about-tagline", comment: "")
         XCTAssertNotEqual(tagline, "about-tagline", "the key is in the catalog")

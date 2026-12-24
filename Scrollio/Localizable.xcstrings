@@ -4087,7 +4087,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trackpad-style scrolling (Experimental)"
+            "value": "Trackpad-style scrolling (Beta)"
           }
         }
       }
@@ -4098,7 +4098,18 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Apps treat the wheel like a trackpad and bounce at a page's end. Experimental: in some apps scrolling can stutter. Turn it off if it does."
+            "value": "The wheel moves a page as a trackpad does, and it bounces at its end. Feel and Glide time then count for sideways scrolling only."
+          }
+        }
+      }
+    },
+    "scrolling-trackpad-events-old-macos-hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The wheel moves a page as a trackpad does. Needs macOS 27 or later."
           }
         }
       }
@@ -7479,50 +7490,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gesture %1$@: %2$@"
-          }
-        }
-      }
-    },
-    "scrolling-trackpad-browsers": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In browsers"
-          }
-        }
-      }
-    },
-    "scrolling-trackpad-browsers-hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Web pages in Safari, Chrome-like browsers and Firefox, and apps built like them (VS Code, Slack). Pages bounce at their ends. Firefox is new and less tried."
-          }
-        }
-      }
-    },
-    "scrolling-trackpad-mac-apps": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "In Mac apps"
-          }
-        }
-      }
-    },
-    "scrolling-trackpad-mac-apps-hint": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lists and documents in apps such as Finder. An app bounces at a page's end where Scrollio can read its scroll bar, or can see the content under the pointer move with the wheel; elsewhere it scrolls as usual. In some apps (Messages, Calendar) scrolling can get worse: turn this off, or turn Trackpad-style scrolling off for that app under Apps."
           }
         }
       }

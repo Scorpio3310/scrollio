@@ -46,6 +46,8 @@ struct ScrollPreviewMotion {
     static let restDistance = 0.125
     /// No script runs longer than this after its last click (guards against a factor of 0).
     static let longestTail: TimeInterval = 12
+    /// And none has more frames than this.
+    static let longestScript = 5_000
 
     let scene: ScrollPreviewView.Scene
     let clicks: [Click]
@@ -81,6 +83,33 @@ struct ScrollPreviewMotion {
             self.samples = []
             self.end = offset
             self.settleTime = clicks.last?.time ?? 0
+            return
+        }
+
+        if Self.isTrackpadStyle(scene) {
+            // As the wheel's distance goes out with "Trackpad-style scrolling": the gesture's
+            // own steps, on a clock that starts at 1 s (0 is "no time yet" to it).
+            var gesture = TrackpadGesture()
+            var offset = origin
+            var samples = [origin]
+            var next = 0
+            var isOver = true
+            while next < clicks.count || !isOver, samples.count < Self.longestScript {
+                let time = 1 + Double(samples.count) * Self.frameInterval
+                while next < clicks.count, 1 + clicks[next].time <= time {
+                    gesture.input(y: clicks[next].turn * distance, x: 0, notch: abs(distance), at: time)
+                    next += 1
+                    isOver = false
+                }
+                if !isOver {
+                    isOver = gesture.frame(interval: Self.frameInterval, now: time) { offset += $0.y * Self.pointsPerPixel }
+                }
+                samples.append(Self.clamped(offset))
+            }
+            self.samples = samples
+            self.jumps = []
+            self.end = Self.clamped(offset)
+            self.settleTime = Double(samples.count - 1) * Self.frameInterval
             return
         }
 
@@ -148,6 +177,12 @@ struct ScrollPreviewMotion {
     /// Smoothing is on and not held off by the pause key: the page glides. Otherwise it jumps.
     static func isEased(_ scene: ScrollPreviewView.Scene) -> Bool {
         return scene.smoothing && scene.emphasis != .paused
+    }
+
+    /// The page moves as a trackpad would move it: "Trackpad-style scrolling" is on, and the
+    /// scroll is not a sideways one (`ScrollPoster.isMainlySideways`).
+    static func isTrackpadStyle(_ scene: ScrollPreviewView.Scene) -> Bool {
+        return isEased(scene) && scene.trackpadStyle && scene.emphasis != .sideways
     }
 
     /// Real pixels (signed) one click with turn +1 moves the page: 33.6 × the speed as the

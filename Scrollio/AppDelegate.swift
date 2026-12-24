@@ -265,14 +265,11 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         guard AppRuntime.shouldRunAppStartupSideEffects else { return }
         // Which accent colour the user sees: the app's purple, or their own choice.
         AppSystemLog.note(AppAccent.liveLogLine())
-        // EVALUATION SWITCH (removed with `TrackpadStyleEvaluation`): which form of
-        // "Trackpad-style scrolling" apps that are not Chromium-based get in this run.
-        AppSystemLog.note(TrackpadStyleEvaluation.launchLine(usesOldLongTouch: TrackpadStyleEvaluation.usesOldLongTouch))
-        // The self-test for taking the wheel event's hardware record off a trackpad-style
-        // frame (a private call) runs here, with its line in the log, only for a user who
-        // has "Trackpad-style scrolling" on, in the Scrolling pane or for some app. With it
-        // off everywhere nothing asks for it, here or at a wheel event; switched on later,
-        // the first wheel event with phases asks.
+        // The self-test for taking the wheel event's hardware record off the events of
+        // "Trackpad-style scrolling" (a private call) runs here, with its line in the log, only
+        // for a user who has that on, in the Scrolling pane or for some app. With it off
+        // everywhere nothing asks for it, here or at a wheel event; switched on later, the
+        // first wheel event that would go out as a gesture asks.
         let applications = Options.shared.application.applications
         let isOnSomewhere = ScrollPoster.trackpadStyleIsOnSomewhere(
             global: Options.shared.scroll,
@@ -281,8 +278,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         if isOnSomewhere {
             _ = ScrollHardwareRecord.comesOff
         }
-        // What Safari and the DuckDuckGo browser get, and why (it hangs on the self-test).
-        AppSystemLog.note(ScrollHardwareRecord.webKitLine(isOnSomewhere ? ScrollHardwareRecord.system.outcome : nil))
         // Read now what the first press of a button would otherwise read inside the button
         // tap's callback: the user's Spaces shortcuts (another app's preferences) and the
         // keys of the keyboard layout in use.
