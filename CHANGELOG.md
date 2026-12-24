@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.2.1
 
 **Settings for one app stay with it:** an app that moves to a new folder with every
 update, such as Autodesk Fusion, keeps its scrolling, buttons, gestures and ring.
