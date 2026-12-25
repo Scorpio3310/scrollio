@@ -140,6 +140,10 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
   - for the four halves of Move & Resize, the keys of the menu items of the app in front,
     or the place and size of its window (see [Permissions](#permissions));
   - the running apps, with their names and icons, to offer them in the Apps pane;
+  - while you record a button or key in Settings, when a mouse button was pressed that did
+    not reach Scrollio: macOS's list of the event taps, for the names of the apps that can
+    have taken it. Scrollio shows the name when it can only have been one app, and the
+    `app` log has the names;
   - the place and the bundle identifier of the apps that run when Scrollio starts, and of
     each app that starts or comes to the front, to find its settings under Apps after an
     update moved it. For an app you choose in Finder, and for one on your list whose
