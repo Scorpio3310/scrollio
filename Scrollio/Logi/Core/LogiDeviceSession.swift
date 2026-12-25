@@ -55,6 +55,10 @@ struct LogiButtonStateTracker {
 ///   `LogiDivertLedger` keeps what is believed diverted, per slot. The left and the right
 ///   button are never diverted. On a receiver only a slot that is a mouse is written to
 ///   (`slotIsMouse`).
+///   A middle, back or forward button that is set in Scrollio as an ordinary mouse button
+///   (as every one recorded over Bluetooth is) and that the mouse reports diverted for
+///   another app, or still for one that is gone, is told to arrive as that button again
+///   (`standardButtonsHeldElsewhere`).
 /// - **Settings** (wheel mode, SmartShift sensitivity, wheel force, pointer speed, haptics,
 ///   press force). Only `LogiWheelController` and `LogiMouseBasicsController` write them,
 ///   and only when "Let Scrollio manage this mouse" is on, the user set that value, and the
@@ -77,7 +81,8 @@ struct LogiButtonStateTracker {
 class LogiDeviceSession {
 
     // MARK: - Public
-    let hidDevice: IOHIDDevice
+    /// The interface; nil only for a session made by a test (`init(testing:…)`).
+    let hidDevice: IOHIDDevice?
     let deviceInfo: InputDevice
     let usagePage: Int
     let usage: Int
@@ -445,13 +450,13 @@ class LogiDeviceSession {
     /// the cache entry was dropped or a getFeature timed out on this connection.
     private func saveFeatureIndexCache() {
         guard !featureCacheDropped, !featureDiscoveryTimedOut else { return }
-        Self.saveCachedFeatureIndex(for: deviceInfo.productId, featureMap: featureIndex)
+        Self.saveCachedFeatureIndex(for: deviceInfo.productId, featureMap: featureIndex, defaults: featureCacheStore)
     }
 
     private func dropFeatureIndexCache(errorCode: UInt8, featureIndex index: UInt8) {
         featureIndicesFromCache.removeAll()
         featureCacheDropped = true
-        Self.removeCachedFeatureIndex(for: deviceInfo.productId)
+        Self.removeCachedFeatureIndex(for: deviceInfo.productId, defaults: featureCacheStore)
         let message = String(format: "Feature index cache dropped: error 0x%02X on cached index 0x%02X; the next connect looks the features up again", errorCode, index)
         LogiDebugPanel.log("[\(deviceInfo.name)] \(message)")
         LogiSystemLog.note("\(sessionLogTag) \(message)")
@@ -536,8 +541,17 @@ class LogiDeviceSession {
 
     // MARK: - Init
 
+    /// Where the saved feature tables are (a test has a store of its own).
+    private let featureCacheStore: UserDefaults
+    /// The device call of the report writer: `IOHIDDeviceSetReport`, or a test's mouse.
+    private let sendReport: LogiReportWriter.Send
+
     init(hidDevice: IOHIDDevice) {
         self.hidDevice = hidDevice
+        self.featureCacheStore = .standard
+        self.sendReport = { report in
+            IOHIDDeviceSetReport(hidDevice, kIOHIDReportTypeOutput, CFIndex(report[0]), report, report.count)
+        }
         self.usagePage = IOHIDDeviceGetProperty(hidDevice, kIOHIDPrimaryUsagePageKey as CFString) as? Int ?? 0
         self.usage = IOHIDDeviceGetProperty(hidDevice, kIOHIDPrimaryUsageKey as CFString) as? Int ?? 0
         self.transport = IOHIDDeviceGetProperty(hidDevice, kIOHIDTransportKey as CFString) as? String ?? ""
@@ -547,6 +561,24 @@ class LogiDeviceSession {
             name: IOHIDDeviceGetProperty(hidDevice, kIOHIDProductKey as CFString) as? String ?? "Unknown"
         )
     }
+
+    #if DEBUG
+    /// A session without a device, for tests: `send` gets every output report, on the write
+    /// queue as the device call would, and the test hands the answers to
+    /// `handleInputReport` on the main thread. Nothing is opened, no callback is registered.
+    internal init(
+        testing deviceInfo: InputDevice, transport: String, usagePage: Int, usage: Int,
+        featureCache: UserDefaults, send: @escaping LogiReportWriter.Send
+    ) {
+        self.hidDevice = nil
+        self.featureCacheStore = featureCache
+        self.sendReport = send
+        self.usagePage = usagePage
+        self.usage = usage
+        self.transport = transport
+        self.deviceInfo = deviceInfo
+    }
+    #endif
 
     deinit {
         removeInputReportCallback()
@@ -561,7 +593,7 @@ class LogiDeviceSession {
             // device is closed and the buffer freed once the write queue has run empty; the
             // queue lives on until then.
             reportWriter.afterQueued {
-                if opened { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+                if opened, let device { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
                 buffer?.deallocate()
             }
             return
@@ -569,7 +601,7 @@ class LogiDeviceSession {
         // No write may still be on its way when the device is closed (the write queue holds
         // the device, not the session).
         reportWriter.drain(timeout: Self.writeDrainTimeoutAtRelease)
-        if opened { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+        if opened, let device { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
         buffer?.deallocate()
     }
 
@@ -744,17 +776,25 @@ class LogiDeviceSession {
             LogiSessionManager.shared.deliveryMode(for: self.ownershipKey(forCID: cid))
         }
         let nativeFirstCIDs = Self.nativeFirstCIDsForUsage(
-            aggregateScrollioCodes: aggregateScrollioCodes,
+            aggregateScrollioCodes: aggregateScrollioCodes.filter(LogiCIDDirectory.isLogitechCode),
             divertableCIDs: divertable,
             transport: transport,
             phase: .normal,
             policy: policy
+        )
+        let heldElsewhere = Self.standardButtonsHeldElsewhere(
+            aggregateScrollioCodes: aggregateScrollioCodes, targets: targetCIDs,
+            controls: queriedControlStates, ledger: divertLedger
         )
         let toDivert = targetCIDs.subtracting(self.lastApplied)
         // A control held back at a re-read (`LogiDivertLedger.heldBack`: Scrollio's own divert
         // whose echo never came) is out of `lastApplied`. When its binding went before the
         // re-read ended, it is given back here like any other, as 1.1.0 did.
         var toUndivert = self.lastApplied.union(divertLedger.heldBack).subtracting(targetCIDs).union(nativeFirstCIDs)
+        if !heldElsewhere.isEmpty {
+            toUndivert.formUnion(heldElsewhere)
+            LogiSystemLog.note("\(logTag(slot: deviceIndex)) \(Self.givenBackAsOrdinaryLine(heldElsewhere))")
+        }
         if staleDivertCheckSlot == deviceIndex {
             // Once per discovery: controls the mouse still has diverted from an earlier run.
             // Nothing stale, nothing added: the writes below are the usual ones.
@@ -827,6 +867,30 @@ class LogiDeviceSession {
             }
             acc.insert(cid)
         }
+    }
+
+    /// The controls of the middle, back and forward buttons that are set in Scrollio under
+    /// their standard number (2, 3, 4 in the aggregate) while the mouse has them diverted
+    /// for somebody else. Such a button asks nothing of the mouse but to arrive as an
+    /// ordinary one, and a diverted one never does: its press comes over HID++, where only
+    /// the bindings of the Logitech code count. Not one Scrollio diverts itself (`targets`),
+    /// and not on an answer older than a write of Scrollio, so each is given back once per
+    /// re-read. Pure.
+    static func standardButtonsHeldElsewhere(
+        aggregateScrollioCodes codes: Set<UInt16>, targets: Set<UInt16>,
+        controls: [QueriedControlState], ledger: LogiDivertLedger
+    ) -> Set<UInt16> {
+        let temporaryDivert: UInt8 = 0x01
+        let wanted = Set(codes.compactMap(LogiCIDDirectory.cid(forNativeMouseButton:))).subtracting(targets)
+        return Set(controls.filter {
+            wanted.contains($0.cid) && $0.reportingQueried && $0.reportingFlags & temporaryDivert != 0
+                && !ledger.diverted.contains($0.cid) && !ledger.answerPredatesAWrite(cid: $0.cid)
+        }.map(\.cid))
+    }
+
+    static func givenBackAsOrdinaryLine(_ cids: Set<UInt16>) -> String {
+        return "Gave back \(LogiButtonsReport.list(cids)): the mouse had it diverted for another app or an earlier "
+            + "run, and it is set in Scrollio as an ordinary mouse button"
     }
 
     private static func shouldUseHIDPPDelivery(mode: LogiButtonDeliveryMode) -> Bool {
@@ -1375,12 +1439,14 @@ class LogiDeviceSession {
         }
 
         // 显式打开设备 (IOHIDManagerOpen 可能不够)
-        let openResult = IOHIDDeviceOpen(hidDevice, IOOptionBits(kIOHIDOptionsTypeNone))
-        if openResult == kIOReturnSuccess {
-            deviceOpened = true
-            LogiDebugPanel.log("\(tag) IOHIDDeviceOpen: OK")
-        } else {
-            LogiDebugPanel.log("\(tag) IOHIDDeviceOpen: failed \(String(format: "0x%08x", openResult)), proceeding anyway")
+        if let hidDevice {
+            let openResult = IOHIDDeviceOpen(hidDevice, IOOptionBits(kIOHIDOptionsTypeNone))
+            if openResult == kIOReturnSuccess {
+                deviceOpened = true
+                LogiDebugPanel.log("\(tag) IOHIDDeviceOpen: OK")
+            } else {
+                LogiDebugPanel.log("\(tag) IOHIDDeviceOpen: failed \(String(format: "0x%08x", openResult)), proceeding anyway")
+            }
         }
 
         setupInputReportCallback()
@@ -1397,7 +1463,7 @@ class LogiDeviceSession {
         }
 
         // BLE / 直连模式: 直接 Feature Discovery (尝试缓存, 失败则完整 discovery)
-        if let cached = Self.loadCachedFeatureIndex(for: deviceInfo.productId),
+        if let cached = Self.loadCachedFeatureIndex(for: deviceInfo.productId, defaults: featureCacheStore),
            cached[Self.featureReprogV4] != nil {
             validateCachedFeatureIndex(cached, tag: tag)
         } else {
@@ -1407,6 +1473,7 @@ class LogiDeviceSession {
     }
 
     private func setupInputReportCallback() {
+        guard let hidDevice else { return }
         reportBufferPtr = .allocate(capacity: Self.reportBufferSize)
         reportBufferPtr!.initialize(repeating: 0, count: Self.reportBufferSize)
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -1422,7 +1489,7 @@ class LogiDeviceSession {
     /// session unretained and writes into `reportBufferPtr`: a report delivered after the
     /// session was freed would have used freed memory.
     private func removeInputReportCallback() {
-        guard inputReportCallbackRegistered, let buffer = reportBufferPtr else { return }
+        guard inputReportCallbackRegistered, let buffer = reportBufferPtr, let hidDevice else { return }
         inputReportCallbackRegistered = false
         IOHIDDeviceRegisterInputReportCallback(hidDevice, buffer, Self.reportBufferSize, nil, nil)
     }
@@ -1524,7 +1591,7 @@ class LogiDeviceSession {
         deviceOpened = false
         reportBufferPtr = nil
         reportWriter.afterQueued {
-            if opened { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
+            if opened, let device { IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone)) }
             buffer?.deallocate()
             completion()
         }
@@ -1610,10 +1677,7 @@ class LogiDeviceSession {
     /// used to run on the main thread, holding up the event taps: it runs on the writer's
     /// queue now. The writer keeps the device; the session keeps the writer.
     private(set) lazy var reportWriter: LogiReportWriter = {
-        let device = hidDevice
-        return LogiReportWriter(label: "com.nikklemenc.Scrollio.logi.write") { report in
-            IOHIDDeviceSetReport(device, kIOHIDReportTypeOutput, CFIndex(report[0]), report, report.count)
-        }
+        return LogiReportWriter(label: "com.nikklemenc.Scrollio.logi.write", send: sendReport)
     }()
 
     private var writeTiming = LogiWriteTiming()
@@ -1724,7 +1788,7 @@ class LogiDeviceSession {
                 let message = String(format: "Saved feature table dropped: feature 0x%04X was saved at index 0x%02X, the mouse says %@; looking the features up afresh", probe.featureId, probe.index, found)
                 LogiDebugPanel.log("\(tag) \(message)")
                 LogiSystemLog.note("\(self.logTag(slot: self.deviceIndex)) \(message)")
-                Self.removeCachedFeatureIndex(for: self.deviceInfo.productId)
+                Self.removeCachedFeatureIndex(for: self.deviceInfo.productId, defaults: self.featureCacheStore)
                 self.startFreshDiscovery(tag: tag)
                 return
             }
@@ -4117,6 +4181,7 @@ class LogiDeviceSession {
     /// used to order twins (LogiSessionManager.orderedForDisambiguation); it is never shown,
     /// stored or logged.
     private(set) lazy var twinOrderKey: String = {
+        guard let hidDevice else { return "" }
         if let serial = IOHIDDeviceGetProperty(hidDevice, kIOHIDSerialNumberKey as CFString) as? String, !serial.isEmpty {
             return serial
         }
@@ -5739,6 +5804,9 @@ class LogiDeviceSession {
         #if DEBUG
         LogiTrace.log("[Session] divertBoundControls prime registry discovered=\(discoveredControls.count)", device: deviceInfo.name)
         #endif
+        if reportingQueryFollowsDiscovery {
+            LogiSystemLog.note("\(logTag(slot: deviceIndex)) \(buttonsReport.line)")
+        }
         staleDivertCheckSlot = reportingQueryFollowsDiscovery ? deviceIndex : nil
         reportingQueryFollowsDiscovery = false
         primeFromRegistry()
@@ -5883,19 +5951,34 @@ class LogiDeviceSession {
     /// session (see `usageSlots`).
     func temporarilyDivertAll() {
         forEachSlot(usageSlots) {
-            temporarilyDivertAllOnCursorSlot()
+            let asked = temporarilyDivertAllOnCursorSlot()
+            LogiSystemLog.note("\(logTag(slot: deviceIndex)) \(LogiButtonsReport.recordingLine(asked: asked?.desired, report: buttonsReport))")
         }
     }
 
-    private func temporarilyDivertAllOnCursorSlot() {
+    /// What is known about the cursor slot's buttons, for the log.
+    private var buttonsReport: LogiButtonsReport {
+        return LogiButtonsReport(
+            link: connectionMode == .receiver
+                ? "through a \(LogiReceiverCatalog.displayName(forPID: deviceInfo.productId))" : "over Bluetooth",
+            transport: LogiTransportIdentity(connectionMode),
+            controls: discoveredControls,
+            reported: reprogControlCount,
+            featureIndex: featureIndex[Self.featureReprogV4]
+        )
+    }
+
+    /// - Returns: what was asked for; nil when the slot was left alone.
+    @discardableResult
+    private func temporarilyDivertAllOnCursorSlot() -> RecordingDivertPlan? {
         // A slot whose controls are not all known yet gets its recording set when its
         // discovery ends (divertBoundControls primes, and the pass sees the recording). A
         // slot that is not a mouse never gets here with `reprogInitComplete` set.
-        guard reprogInitComplete else { return }
-        guard let idx = featureIndex[Self.featureReprogV4] else { return }
-        guard currentReceiverTargetIsConnected else { return }
+        guard reprogInitComplete else { return nil }
+        guard let idx = featureIndex[Self.featureReprogV4] else { return nil }
+        guard currentReceiverTargetIsConnected else { return nil }
         // Recording never diverts the keys of a device that is not a mouse.
-        guard slotIsMouse(deviceIndex) else { return }
+        guard slotIsMouse(deviceIndex) else { return nil }
         let divertable = Set(discoveredControls.filter { $0.isDivertable }.map { $0.cid })
         let plan = Self.recordingDivertPlan(
             divertableCIDs: divertable,
@@ -5921,6 +6004,7 @@ class LogiDeviceSession {
         // compute toUndivert for recording-only HID++ CIDs after recording ends.
         self.lastApplied = plan.desired
         LogiDebugPanel.log("[\(deviceInfo.name)] Temporarily diverted \(plan.desired.count)/\(divertable.count) controls (recording mode; re-asserted \(plan.toAssert.subtracting(plan.toDivert).count) already-applied)")
+        return plan
     }
 
     /// Recording ended (the manager cleared its flag first): back to the buttons that have

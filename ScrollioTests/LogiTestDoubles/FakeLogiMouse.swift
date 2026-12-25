@@ -1,0 +1,172 @@
+import Foundation
+import IOKit
+import XCTest
+@testable import Scrollio_Debug
+
+/// A Logitech mouse on the other end of a real `LogiDeviceSession`: it answers the session's
+/// HID++ requests as the mouse does and keeps what the session set, so a test can follow a
+/// button from the discovery to the recorder without a device. Over Bluetooth it is the
+/// device itself (index 0xFF); on a receiver it sits in a slot, and the receiver's own
+/// answers (register 0x00, the pings of the empty slots) come from here too.
+///
+/// The tables are the published ones (Solaar, docs/devices). Main thread only: requests
+/// arrive from the session's write queue and are handled on the next turn of the main queue.
+final class FakeLogiMouse {
+
+    enum Link { case bluetooth, receiver(product: UInt16, slot: UInt8) }
+
+    struct Control {
+        let cid: UInt16
+        let task: UInt16
+        /// Byte 8 of the answer: 0x01 mouse button, 0x10 reprogrammable, 0x20 divertable.
+        var flags: UInt8
+    }
+
+    /// What the mouse does with a press.
+    enum Press: Equatable {
+        /// It told the session over HID++ (the control is diverted).
+        case hidpp
+        /// It sent an ordinary mouse button, by its number for macOS.
+        case ordinary(UInt16)
+        /// Nothing left the mouse that macOS turns into a mouse button.
+        case nothing
+    }
+
+    let link: Link
+    let name: String
+    /// Feature id -> index.
+    var features: [UInt16: UInt8]
+    var controls: [Control]
+    /// Controls diverted until the mouse is switched off (bit 0), whoever asked for it.
+    var diverted: Set<UInt16> = []
+    var remapped: [UInt16: UInt16] = [:]
+    /// Controls whose GetControlInfo the mouse does not answer.
+    var silent: Set<UInt16> = []
+    /// SetControlReporting requests in the order they came: control, flags.
+    private(set) var writes: [(cid: UInt16, flags: UInt8)] = []
+    private(set) var session: LogiDeviceSession!
+
+    /// The MX Master 2S as Solaar prints it: 8 controls, the same over Bluetooth
+    /// (046d:B019) and through a receiver (wpid 4069), HID++ 4.5, buttons feature at 0x0A.
+    static func mxMaster2S(_ link: Link) -> FakeLogiMouse {
+        return FakeLogiMouse(
+            link: link, name: "Wireless Mouse MX Master 2S",
+            features: [0x0001: 1, 0x0003: 2, 0x0005: 3, 0x1B04: 0x0A],
+            controls: [
+                Control(cid: 0x0050, task: 0x0038, flags: 0x01), Control(cid: 0x0051, task: 0x0039, flags: 0x01),
+                Control(cid: 0x0052, task: 0x003A, flags: 0x31), Control(cid: 0x0053, task: 0x003C, flags: 0x31),
+                Control(cid: 0x0056, task: 0x003E, flags: 0x31), Control(cid: 0x00C3, task: 0x00A9, flags: 0x31),
+                Control(cid: 0x00C4, task: 0x009D, flags: 0x31), Control(cid: 0x00D7, task: 0x00B4, flags: 0xA0),
+            ]
+        )
+    }
+
+    init(link: Link, name: String, features: [UInt16: UInt8], controls: [Control]) {
+        self.link = link
+        self.name = name
+        self.features = features
+        self.controls = controls
+    }
+
+    private var index: UInt8 {
+        if case .receiver(_, let slot) = link { return slot }
+        return 0xFF
+    }
+
+    /// Makes the session and lets it discover the mouse.
+    func connect(featureCache: UserDefaults) -> LogiDeviceSession {
+        let send: LogiReportWriter.Send = { [weak self] report in
+            DispatchQueue.main.async { self?.receive(report) }
+            return kIOReturnSuccess
+        }
+        switch link {
+        case .bluetooth:
+            session = LogiDeviceSession(
+                testing: InputDevice(vendorId: 0x046D, productId: 0xB019, name: "MX Master 2S"),
+                transport: "Bluetooth Low Energy", usagePage: 0x0001, usage: 0x0002, featureCache: featureCache, send: send
+            )
+        case .receiver(let product, _):
+            session = LogiDeviceSession(
+                testing: InputDevice(vendorId: 0x046D, productId: product, name: "USB Receiver"),
+                transport: "USB", usagePage: 0xFF00, usage: 0x0001, featureCache: featureCache, send: send
+            )
+        }
+        session.setup()
+        return session
+    }
+
+    /// The button goes down.
+    @discardableResult
+    func press(_ cid: UInt16) -> Press {
+        if diverted.contains(cid) {
+            report([0x11, index, features[0x1B04]!, 0x00, UInt8(cid >> 8), UInt8(cid & 0xFF)])
+            return .hidpp
+        }
+        let sent = remapped[cid] ?? cid
+        return LogiCIDDirectory.nativeMouseButton(forCID: sent).map(Press.ordinary) ?? .nothing
+    }
+
+    func release() {
+        report([0x11, index, features[0x1B04]!, 0x00, 0x00, 0x00])
+    }
+
+    // MARK: - The other end of the wire
+
+    private func report(_ bytes: [UInt8]) {
+        let padded = bytes + [UInt8](repeating: 0, count: max(0, (bytes[0] == 0x10 ? 7 : 20) - bytes.count))
+        padded.withUnsafeBufferPointer { session.handleInputReport($0) }
+    }
+
+    private func receive(_ request: [UInt8]) {
+        guard session != nil else { return }
+        if case .receiver(_, let slot) = link {
+            if request[1] == 0xFF {
+                // Register 0x00: the connection reports are on. Any other register: refused.
+                report(request[2] == 0x81 && request[3] == 0x00
+                    ? [0x10, 0xFF, 0x81, 0x00, 0x00, 0x01, 0x00]
+                    : [0x10, 0xFF, 0x8F, request[2], request[3], 0x02])
+                return
+            }
+            guard request[1] == slot else {
+                report([0x10, request[1], 0x8F, request[2], request[3], 0x08])
+                return
+            }
+        }
+        let echo = request[3], function = request[3] >> 4
+        if request[2] == 0x00 {
+            if function == 1 {
+                report([0x11, index, 0x00, echo, 4, 5, request.count > 6 ? request[6] : 0])
+            } else {
+                let feature = UInt16(request[4]) << 8 | UInt16(request[5])
+                report([0x11, index, 0x00, echo, features[feature] ?? 0])
+            }
+            return
+        }
+        guard request[2] == features[0x1B04] else {
+            report([0x11, index, 0xFF, request[2], echo, 0x07])
+            return
+        }
+        let cid = UInt16(request[4]) << 8 | UInt16(request[5])
+        switch function {
+        case 0:
+            report([0x11, index, request[2], echo, UInt8(controls.count)])
+        case 1:
+            let control = controls[Int(request[4])]
+            guard !silent.contains(control.cid) else { return }
+            report([0x11, index, request[2], echo, UInt8(control.cid >> 8), UInt8(control.cid & 0xFF),
+                    UInt8(control.task >> 8), UInt8(control.task & 0xFF), control.flags, 0, 2, 0x07, 0x01])
+        case 2:
+            let target = remapped[cid] ?? cid
+            report([0x11, index, request[2], echo, request[4], request[5], diverted.contains(cid) ? 0x01 : 0x00,
+                    UInt8(target >> 8), UInt8(target & 0xFF)])
+        case 3:
+            writes.append((cid, request[6]))
+            if request[6] & 0x02 != 0 {
+                if request[6] & 0x01 != 0 { diverted.insert(cid) } else { diverted.remove(cid) }
+            }
+            report([0x11, index, request[2], echo] + request[4...8])
+        default:
+            break
+        }
+    }
+}
