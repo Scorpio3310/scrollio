@@ -32,6 +32,8 @@
 //  (`PreferencesDisclosureSection`), as the Gestures pane folds its sections; "Mode" and
 //  "Reset to Defaults" stay, as there. A click opens a section, all of it editable. Once a
 //  button runs them there, the titles are plain titles again and the set shows as before.
+//  "Directions" folds too while every button that runs them has gestures of its own
+//  (`ButtonGestures`), which count in the app as well; "Button to hold" says so.
 //
 
 import Cocoa
@@ -243,6 +245,11 @@ final class ApplicationGesturesPartViewController: NSViewController, Application
         return !ApplicationTriggerRule.gestureNavigation.bindings(general: general, own: application.ownButtonBindings).isEmpty
     }
 
+    /// The bindings that run Gesture Navigation while the app is in front.
+    private var gestureBindings: [ButtonBinding] {
+        return ApplicationTriggerRule.gestureNavigation.bindings(general: Options.shared.buttons.binding, own: application.ownButtonBindings)
+    }
+
     /// Puts what runs the gestures here into "Button to hold". True when its line changed
     /// while the part is on screen (it may take more or less room).
     private func syncHold() -> Bool {
@@ -278,15 +285,20 @@ final class ApplicationGesturesPartViewController: NSViewController, Application
         guard isViewLoaded else { return false }
         let usesGeneral = application.usesGeneralGestures
         generalGesturesRow.isOn = usesGeneral
-        let hasButton = Self.hasButton(for: application, general: Options.shared.buttons.binding)
+        let buttons = gestureBindings
+        let hasButton = !buttons.isEmpty
+        // A button with gestures of its own does not run the app's directions.
+        let runsDirections = buttons.contains { $0.gestures == nil }
         let line = ApplicationDetailViewController.generalGesturesExplanation(on: usesGeneral, name: application.getName())
         var remeasures = generalGesturesRow.explanation != line && view.superview != nil
         generalGesturesRow.explanation = line
         remeasures = syncHold() || remeasures
         showOwnSet(!usesGeneral)
         // (Folds when it becomes foldable; the page measures again.)
-        for fold in foldingSections where fold.isCollapsible == hasButton {
-            fold.isCollapsible = !hasButton
+        for fold in foldingSections {
+            let folds = !(fold === directionsFold ? runsDirections : hasButton)
+            guard fold.isCollapsible != folds else { continue }
+            fold.isCollapsible = folds
             remeasures = remeasures || view.superview != nil
         }
         resetToDefaults.settingsDidChange()
@@ -423,7 +435,8 @@ final class ApplicationGesturesPartViewController: NSViewController, Application
         }
         let settings = controls.editedSettings
         if let trackingSpeedRow {
-            MouseGestureRows.show(settings, presentation: presentation, in: trackingSpeedRow)
+            let buttonFollows = gestureBindings.contains { $0.gestures?.mode == .interactive }
+            MouseGestureRows.show(settings, presentation: presentation, buttonFollows: buttonFollows, in: trackingSpeedRow)
         }
         let support = deviceSource.support()
         if let freezeRow {

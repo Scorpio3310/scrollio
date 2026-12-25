@@ -3,11 +3,13 @@
 //  Mos
 //  The action of one button in the Buttons pane: a pull-down 240 pt wide that shows the
 //  action as the pull-downs of the Gestures pane do (a symbol and a name), and opens the
-//  menu of ShortcutManager. "Open App or File…", "Keyboard Shortcut…", "Show in Gestures"
-//  and "Show in Shortcut Ring" are handed to the pane (or recorded here); every other item
-//  binds directly. The two "Show in" items stand under their action while it is the row's;
-//  on an app's Buttons part they name the app's part ("Show in Safari › Gestures",
-//  `showsInApplication`).
+//  menu of ShortcutManager. "Open App or File…", "Keyboard Shortcut…", "Own Gestures…",
+//  "Show in Gestures" and "Show in Shortcut Ring" are handed to the pane (or recorded
+//  here); every other item binds directly. The two "Show in" items stand under their action
+//  while it is the row's; on an app's Buttons part they name the app's part ("Show in
+//  Safari › Gestures", `showsInApplication`). "Own Gestures…" stands between Gesture
+//  Navigation and its "Show in" item while a mouse button has that action, ticked while the
+//  button has gestures of its own (`ButtonBinding.gestures`).
 //  On every row of Buttons (`offersDefault`) "No Action" is "Default": the button or key
 //  keeps doing what it does by itself (a press without an action is passed on), and the
 //  pane removes the binding of a button of the connected mouse. Where what it then does is
@@ -112,6 +114,8 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     var onOpenTargetChosen: ((OpenTargetPayload) -> Void)?
     /// "Show in Gestures" was chosen.
     var onGestureSettingsRequested: (() -> Void)?
+    /// "Own Gestures…" was chosen.
+    var onOwnGesturesRequested: (() -> Void)?
     /// "Show in Shortcut Ring" was chosen.
     var onRingSettingsRequested: (() -> Void)?
     /// "Same as Other Apps (…)" was chosen (an app's Buttons part).
@@ -325,6 +329,8 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// action shown.
     private func showItemsOfTrigger() {
         gestureSettingsItem?.isHidden = !isGestureNavigationBound
+        // (Only a mouse button runs the gestures.)
+        ownGesturesItem?.isHidden = !isGestureNavigationBound || binding.triggerEvent.type != .mouse
         ringSettingsItem?.isHidden = !isShortcutRingBound
         // Gesture Navigation is held while the mouse moves: a key cannot run it (the input
         // side passes such a binding through), so a key is not offered it. A key that
@@ -501,6 +507,11 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// "Show in Gestures", shown while Gesture Navigation is the action.
     var gestureSettingsItem: NSMenuItem? {
         return menu?.items.first { $0.representedObject as? String == ShortcutManager.MenuMarker.gestureSettings }
+    }
+
+    /// "Own Gestures…", shown while Gesture Navigation is a mouse button's action.
+    var ownGesturesItem: NSMenuItem? {
+        return menu?.items.first { $0.representedObject as? String == ShortcutManager.MenuMarker.ownGestures }
     }
 
     /// "Show in Shortcut Ring", shown while the Shortcut Ring is the action.
@@ -750,6 +761,10 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             refreshActionDisplay()
             onGestureSettingsRequested?()
             return
+        case ShortcutManager.MenuMarker.ownGestures?:
+            refreshActionDisplay()
+            onOwnGesturesRequested?()
+            return
         case ShortcutManager.MenuMarker.ringSettings?:
             refreshActionDisplay()
             onRingSettingsRequested?()
@@ -765,7 +780,9 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             triggerEvent: old.triggerEvent,
             systemShortcutName: shortcut?.identifier ?? "",
             isEnabled: shortcut != nil,
-            createdAt: old.createdAt
+            createdAt: old.createdAt,
+            // (Gesture Navigation chosen again keeps the button's own; any other action has none.)
+            gestures: old.gestures
         ))
         onShortcutSelected?(shortcut)
     }
@@ -871,6 +888,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         for (item, itemKind) in zip(pressKindItems, ButtonPressKind.allCases) {
             item.state = itemKind == kind ? .on : .off
         }
+        ownGesturesItem?.state = binding.gestures == nil ? .off : .on
         guard let shown = shownActionItem else { return }
         shown.item.state = shown.item.submenu == nil ? .on : .mixed
         shown.category?.state = .mixed

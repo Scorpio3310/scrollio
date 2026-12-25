@@ -23,6 +23,8 @@ class ShortcutManager {
         static let runShortcut = "__runShortcut__"
         /// "Keyboard Shortcut…": the caller records a key.
         static let keyboardShortcut = "__custom__"
+        /// "Own Gestures…": the caller shows the sheet for the gestures of the button's own.
+        static let ownGestures = "__ownGestures__"
         /// "Show in Gestures": the caller shows the Gestures pane.
         static let gestureSettings = "__gestureSettings__"
         /// "Show in Shortcut Ring": the caller shows the Shortcut Ring pane.
@@ -44,9 +46,9 @@ class ShortcutManager {
     /// - 索引3: 分割线 #2 - 分隔操作区和分类菜单
     /// - 索引4+: 分类子菜单 (功能键,应用与窗口等), then Modifier Keys, Mouse Buttons,
     ///   Scrolling, Pointer and, for a Logitech button, Logitech Mouse; every category with a symbol
-    /// - last group, after a separator: "Gesture Navigation" (and "Show in Gestures"
-    ///   while it is the button's action), "Shortcut Ring" (and "Show in Shortcut Ring"
-    ///   likewise), "Open App or File…", "Open Web Address…", "Run Shortcut" (a submenu
+    /// - last group, after a separator: "Gesture Navigation" (and "Own Gestures…" and "Show
+    ///   in Gestures" while it is the button's action), "Shortcut Ring" (and "Show in Shortcut
+    ///   Ring" likewise), "Open App or File…", "Open Web Address…", "Run Shortcut" (a submenu
     ///   of the Shortcuts app's shortcuts) and "Keyboard Shortcut…", the actions that are
     ///   configured rather than picked from a list
     ///
@@ -54,9 +56,9 @@ class ShortcutManager {
     /// - Parameter target: 菜单项点击事件的目标对象
     /// - Parameter action: 菜单项点击事件的选择器
     /// - Parameter showLogiActions: the trigger is a Logitech button: offer its actions.
-    /// - Parameter showsGestureSettings: offer "Show in Gestures" under Gesture Navigation
-    ///   and "Show in Shortcut Ring" under the Shortcut Ring (the pull-down shows each only
-    ///   while its action is the button's).
+    /// - Parameter showsGestureSettings: offer "Own Gestures…" and "Show in Gestures" under
+    ///   Gesture Navigation and "Show in Shortcut Ring" under the Shortcut Ring (the pull-down
+    ///   shows each only while its action is the button's).
     /// - Parameter forRingPlace: the menu of a place of the Shortcut Ring: only what a
     ///   place can hold (`ShortcutRingPlace.shortcut(named:)`, "Open App or File…", "Open
     ///   Web Address…", "Run Shortcut", "Keyboard Shortcut…"). The modifier keys, the
@@ -215,7 +217,13 @@ class ShortcutManager {
             totalShortcuts += 1
         }
 
+        // "Own Gestures…" and "Show in Gestures", for the button that has the action.
         if showsGestureSettings && !forRingPlace {
+            let ownItem = NSMenuItem(title: NSLocalizedString("buttons-own-gestures", comment: ""), action: action, keyEquivalent: "")
+            ownItem.target = target
+            ownItem.representedObject = MenuMarker.ownGestures as NSString
+            ownItem.image = createSymbolImage("hand.draw")
+            menu.addItem(ownItem)
             let settingsItem = NSMenuItem(
                 title: NSLocalizedString("buttons-show-gesture-settings", comment: ""),
                 action: action,

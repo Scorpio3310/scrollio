@@ -16,7 +16,9 @@
 //  offered, the one that opens the Shortcut Ring or runs Gesture Navigation there too, and
 //  a row's menu is the Buttons pane's, its "Show in" items naming the app's parts ("Show
 //  in Safari › Gestures" shows the app's Gestures part, "Show in Safari › Shortcut Ring"
-//  its Shortcut Ring part).
+//  its Shortcut Ring part). "Own Gestures…" gives a gesture button gestures of its own in
+//  this app (`ButtonGestures`, in the app's binding); a button added with "+" starts with
+//  those it has in Buttons.
 //
 //  A Logitech button that no binding of Buttons uses is the mouse's own in every other
 //  app: Scrollio asks the mouse for it only while this app is in front
@@ -336,7 +338,8 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         for (index, binding) in own.enumerated() {
             let title = titles[index]
             let elsewhere = otherApps(for: binding.triggerEvent, general: general, holdKeys: holdKeys)
-            let note = ButtonRowNote(kind: .everywhere, text: String(format: text("apps-buttons-everywhere"), elsewhere.title))
+            let line = binding.gestures == nil ? "apps-buttons-everywhere" : "apps-buttons-everywhere-own-gestures"
+            let note = ButtonRowNote(kind: .everywhere, text: String(format: text(line), elsewhere.title))
             // What a press goes by while the app is in front, with this row at "Default".
             let asDefault = ButtonBinding(
                 id: binding.id, triggerEvent: binding.triggerEvent, systemShortcutName: "", isEnabled: true, createdAt: binding.createdAt
@@ -440,6 +443,9 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         pullDown.onGestureSettingsRequested = { [weak self] in
             self?.onGestureSettingsRequested?()
         }
+        pullDown.onOwnGesturesRequested = { [weak self] in
+            self?.showOwnGestures(of: id)
+        }
         pullDown.onRingSettingsRequested = { [weak self] in
             self?.onRingSettingsRequested?()
         }
@@ -456,6 +462,24 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
             binding: binding, title: title, note: note, mouse: mouse, pullDown: pullDown, isStored: false,
             defaultOutcome: defaultOutcome
         )
+    }
+
+    /// Shows the sheet of "Own Gestures…". Tests replace it.
+    var presentOwnGestures: (ButtonGesturesSheetViewController, NSViewController) -> Void = ButtonGesturesSheetViewController.present
+
+    /// "Own Gestures…" of the app's binding `id`: the sheet over the gestures that run in
+    /// the app (its own, else the general ones); "Done" stores what it shows, with Undo.
+    func showOwnGestures(of id: UUID) {
+        guard let binding = ownBindings.first(where: { $0.id == id }) else { return }
+        let sheet = ButtonGesturesSheetViewController(
+            binding: binding, title: ButtonTriggerNaming.title(for: binding.triggerEvent),
+            shared: application.gesturesThatRun(general: Options.shared.gesture), application: application.getName(),
+            appHasOwnGestures: application.ownGestures != nil
+        )
+        sheet.onDone = { [weak self] gestures in
+            self?.change(id) { $0.withGestures(gestures) }
+        }
+        presentOwnGestures(sheet, self)
     }
 
     // MARK: - Changing
@@ -478,7 +502,7 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
         change(id, undoName: undoName, madeOn: home) { old in
             ButtonBinding(
                 id: old.id, triggerEvent: old.triggerEvent, systemShortcutName: name, isEnabled: true,
-                createdAt: old.createdAt, label: label
+                createdAt: old.createdAt, label: label, gestures: old.gestures
             )
         }
     }
@@ -720,7 +744,8 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
     /// everywhere, the one its "In other apps" line names (`otherApps`,
     /// `ButtonDefaultOutcome`): the general binding of that trigger while it has an action,
     /// else the one such a press runs (a button bound without modifier keys runs with them
-    /// too), the Shortcut Ring and Gesture Navigation too; "Default" when none runs.
+    /// too), the Shortcut Ring and Gesture Navigation too (with the button's own gestures:
+    /// a new row changes nothing until it is edited); "Default" when none runs.
     static func newBinding(
         for trigger: RecordedEvent, general: [ButtonBinding], holdKeys: [ScrollHotkey] = []
     ) -> ButtonBinding {
@@ -728,7 +753,9 @@ final class ApplicationButtonsViewController: NSViewController, ApplicationPageP
             if let payload = model.openTarget {
                 return ButtonBinding(triggerEvent: trigger, openTarget: payload)
             }
-            return ButtonBinding(triggerEvent: trigger, systemShortcutName: model.systemShortcutName, label: model.label)
+            return ButtonBinding(
+                triggerEvent: trigger, systemShortcutName: model.systemShortcutName, label: model.label, gestures: model.gestures
+            )
         }
         return ButtonBinding(triggerEvent: trigger, systemShortcutName: "", isEnabled: true)
     }

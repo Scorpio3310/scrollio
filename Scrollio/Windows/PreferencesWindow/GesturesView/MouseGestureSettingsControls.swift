@@ -18,7 +18,9 @@
 //
 //  An app's page edits the app's own gestures with the same controls and rows
 //  (`Edited.application`): every value is then the app's (`ApplicationGestures`), the mode
-//  too, which decides what the Left and Right rows show and whether the speed applies.
+//  too, which decides what the Left and Right rows show and whether the speed applies. The
+//  sheet "Own Gestures…" edits a button's own set with them (`Edited.button`): a draft that
+//  is stored with "Done" (`ButtonGesturesSheetViewController`).
 //
 //  The action of a direction is chosen with the pull-down of a button's row
 //  (`ButtonActionPullDown`, as the Shortcut Ring pane's places): its menu offers the
@@ -366,6 +368,9 @@ final class MouseGestureSettingsControls: NSObject {
         case general
         /// An app's own set, on its page: all of it (`ApplicationGestures`).
         case application(Application)
+        /// A button's own set, as its sheet shows it until "Done" (`ButtonGestures`: the
+        /// mode, the switch under it and the five actions; nothing else is shown there).
+        case button(ButtonGesturesDraft)
     }
 
     /// Segment order of the mode control.
@@ -509,6 +514,8 @@ final class MouseGestureSettingsControls: NSObject {
             return Options.shared.gesture
         case .application(let application):
             return application.gesturesThatRun(general: Options.shared.gesture)
+        case .button(let draft):
+            return draft.settings
         }
     }
 
@@ -519,13 +526,17 @@ final class MouseGestureSettingsControls: NSObject {
             Options.shared.gesture = settings
         case .application(let application):
             application.setOwnGestures(actions: settings.actions, invertHorizontal: settings.invertHorizontal)
+        case .button(let draft):
+            draft.set.actions = settings.actions
         }
     }
 
     /// Stores one value where the controls edit: the Gestures pane's, or the app's own (from
-    /// then on the app's, also while it equals the general one).
+    /// then on the app's, also while it equals the general one). `button`: where a button's
+    /// own set has it; nil for what a set does not hold.
     private func write<Value: Equatable>(
-        _ general: WritableKeyPath<MouseGestureSettings, Value>, _ own: WritableKeyPath<ApplicationGestures, Value?>, _ value: Value
+        _ general: WritableKeyPath<MouseGestureSettings, Value>, _ own: WritableKeyPath<ApplicationGestures, Value?>, _ value: Value,
+        button: WritableKeyPath<ButtonGestures, Value?>? = nil
     ) {
         switch edited {
         case .general:
@@ -533,6 +544,9 @@ final class MouseGestureSettingsControls: NSObject {
             Options.shared.gesture[keyPath: general] = value
         case .application(let application):
             application.changeOwnGestures { $0[keyPath: own] = value }
+        case .button(let draft):
+            guard let button else { return }
+            draft.set[keyPath: button] = value
         }
     }
 
@@ -689,6 +703,9 @@ final class MouseGestureSettingsControls: NSObject {
             owner = .general
         case .application(let application):
             owner = .application(path: application.path)
+        case .button:
+            // The sheet has "Cancel", and its "Done" registers one step for all of it.
+            return
         }
         let showing = DirectionShowing(split: window.contentViewController as? PreferencesSplitViewController, controls: self)
         Self.registerUndo(back: old, from: new, in: slot, of: owner, undoManager: undo, showing: showing)
@@ -831,14 +848,14 @@ final class MouseGestureSettingsControls: NSObject {
             applyModePresentation()
             return
         }
-        write(\.mode, \.mode, mode)
+        write(\.mode, \.mode, mode, button: \.mode)
         applyModePresentation()
         onChange?()
     }
 
-    /// "Up and Down follow the hand too": the pane's choice, or the app's own.
+    /// "Up and Down follow the hand too": the pane's choice, the app's own or the button's.
     @objc private func followToggled(_ sender: NSControl) {
-        write(\.actionsFollowHand, \.actionsFollowHand, Self.isOn(sender))
+        write(\.actionsFollowHand, \.actionsFollowHand, Self.isOn(sender), button: \.actionsFollowHand)
         applyModePresentation()
         onChange?()
     }
@@ -847,7 +864,7 @@ final class MouseGestureSettingsControls: NSObject {
         switch edited {
         case .general:
             Options.shared.gesture.invertHorizontal = Self.isOn(sender)
-        case .application:
+        case .application, .button:
             var settings = editedSettings
             settings.invertHorizontal = Self.isOn(sender)
             write(settings)
@@ -1022,16 +1039,19 @@ enum MouseGestureRows {
     /// Puts the speed of `settings` into its row: on the nearer tick (a refresh while the
     /// knob is dragged leaves the knob alone), editable only in "Follow the hand" (it
     /// scales everything that moves with the hand there: the desktops, and what Up and
-    /// Down open), with the line that says so.
-    static func show(_ settings: MouseGestureSettings, presentation: MouseGestureModePresentation, in row: PreferencesSliderRow) {
+    /// Down open), with the line that says so. `buttonFollows`: a button with gestures of
+    /// its own follows the hand (`ButtonGestures.mode`), with this speed: it counts then
+    /// whatever `settings` say.
+    static func show(
+        _ settings: MouseGestureSettings, presentation: MouseGestureModePresentation, buttonFollows: Bool, in row: PreferencesSliderRow
+    ) {
         if !row.isTracking {
             row.showValue(settings.trackingSpeed)
         }
         row.valueText = MouseGestureTrackingSpeed.text(settings.trackingSpeed)
-        row.isEnabled = presentation.isTrackingSpeedEditable
-        row.explanation = text(
-            presentation.isTrackingSpeedEditable ? "gesture-tracking-speed-hint" : "gesture-tracking-speed-hint-discrete"
-        )
+        let isUsed = presentation.isTrackingSpeedEditable || (buttonFollows && presentation.isInteractiveSelectable)
+        row.isEnabled = isUsed
+        row.explanation = text(isUsed ? "gesture-tracking-speed-hint" : "gesture-tracking-speed-hint-discrete")
     }
 
     /// "Haptic feedback is off under Mouse." at the rows' inset and "Show in Mouse" (small) at

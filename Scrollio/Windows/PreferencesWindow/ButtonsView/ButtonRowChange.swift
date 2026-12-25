@@ -24,6 +24,8 @@ struct ButtonRowChange: Equatable {
         case whichButton = "buttons-undo-which-button"
         /// A button of the mouse back to "Default" ("−", Delete, or "Default" in its menu).
         case clear = "buttons-undo-clear-action"
+        /// Only the gestures of the button's own ("Own Gestures…").
+        case gestures = "buttons-undo-own-gestures"
 
         /// "Change Action": the undo manager makes "Undo Change Action" of it.
         var actionName: String {
@@ -36,6 +38,7 @@ struct ButtonRowChange: Equatable {
         static func of(_ old: ButtonBinding, to new: ButtonBinding) -> Kind {
             let sameAction = old.isEnabled == new.isEnabled && old.systemShortcutName == new.systemShortcutName
                 && old.openTarget == new.openTarget
+            if sameAction, old.gestures != new.gestures { return .gestures }
             return sameAction && old.label != new.label ? .rename : .action
         }
     }

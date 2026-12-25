@@ -29,11 +29,16 @@
 //  button's row selected), and a choice writes the binding Buttons would, with Undo.
 //  While only an app's own button runs it, the row says where ("Only in Figma: Back
 //  button.") and "Show in Buttons" shows that app's Buttons part (`ApplicationTriggerRule`).
+//  A button can have gestures of its own (`ButtonGestures`) in place of the pane's: the row
+//  says which have, and its pull-down's "Own Gestures for Back button…" opens the sheet that
+//  edits them (`ButtonGesturesSheetViewController`), as "Own Gestures…" of Buttons does.
+//  "Reset to Defaults" leaves them alone: they belong to the button.
 //  While no button runs it at all, everything under the first box is folded under its
 //  titles ("Directions ›", "Behavior ›", "Logitech mouse ›",
 //  `PreferencesDisclosureSection`), each with the muted line that belongs to it: one click
 //  opens a section and it can be edited as ever. Once a button runs the gestures the
-//  sections show by themselves, with plain titles.
+//  sections show by themselves, with plain titles. "Directions" folds too while every
+//  button that runs them has gestures of its own.
 //
 
 import Cocoa
@@ -338,16 +343,18 @@ final class GesturesPreferencesViewController: NSViewController {
         )
         // One button: the pull-down names it, the line says what to do with it. Two or more
         // (the pull-down says "Multiple"), only an app's own, none: the line says which, in
-        // the room the pull-down leaves it as it is titled now.
-        gestureButtonRow.explanation = summary.hasGestureButton && summary.buttonTitles.count == 1
-            ? text("gestures-gesture-button-one") : summary.gestureButtonExplanation(fittingTwoLinesOf: gestureButtonLineWidth)
+        // the room the pull-down leaves it as it is titled now. Then which of them have
+        // gestures of their own, or for two or more that the menu can give them some.
+        gestureButtonRow.explanation = summary.gestureButtonLine(fittingTwoLinesOf: gestureButtonLineWidth)
         modeRow.explanation = text(presentation.descriptionKey)
         MouseGestureRows.show(controls.followPresentation, in: followRow, toggle: controls.followToggle)
         // No button runs these gestures (none at all, or only in apps that run their own):
         // what is under the first box waits, folded.
         let runsThese = summary.hasGestureButton || summary.onlyInApps?.usesGeneralSettings == true
         for section in foldingSections {
-            section.isCollapsible = !runsThese
+            // The directions wait too while every button that runs the gestures has its own.
+            // (Set once: a section that becomes foldable starts folded, also one the user opened.)
+            section.isCollapsible = !runsThese || (section === directionsSection && !summary.runsPaneDirections)
         }
 
         for slot in Slot.allCases where slot.isHorizontal {
@@ -357,7 +364,7 @@ final class GesturesPreferencesViewController: NSViewController {
         // A refresh arriving while the user drags the knob must not snap it back. A stored
         // speed between two ticks shows on the nearer one and stays as stored until the
         // slider is moved.
-        MouseGestureRows.show(gesture, presentation: presentation, in: trackingSpeedRow)
+        MouseGestureRows.show(gesture, presentation: presentation, buttonFollows: summary.buttonFollowsTheHand, in: trackingSpeedRow)
 
         gestureSupport = deviceSource.support()
         // While the mouse tracks every button that runs the gestures, it holds the pointer
@@ -538,6 +545,7 @@ final class GesturesPreferencesViewController: NSViewController {
         let chooser = TriggerChooser(rule: .gestureNavigation)
         chooser.undoManager = { [weak self] in self?.undoTarget }
         chooser.showInButtons = { [weak self] in self?.showInButtons() }
+        chooser.showOwnGestures = { [weak self] id in self?.showOwnGestures(of: id) }
         chooser.didChange = { [weak self] in self?.reload() }
         chooser.comeForward = { [weak self] in self?.comeForward() }
         chooser.pullDown.identifier = Identifier.gestureButton
@@ -549,6 +557,20 @@ final class GesturesPreferencesViewController: NSViewController {
         )
         gestureButtonRow = row
         return row
+    }
+
+    /// Shows the sheet of "Own Gestures for Back button…". Tests replace it.
+    var presentOwnGestures: (ButtonGesturesSheetViewController, NSViewController) -> Void = ButtonGesturesSheetViewController.present
+
+    /// "Own Gestures for Back button…": the sheet, as "Own Gestures…" of the button's row in
+    /// Buttons; "Done" stores what it shows in the button's binding, with Undo here.
+    func showOwnGestures(of id: UUID) {
+        guard let binding = triggerChooser.bindings().first(where: { $0.id == id }) else { return }
+        let sheet = ButtonGesturesSheetViewController(
+            binding: binding, title: ButtonTriggerNaming.title(for: binding.triggerEvent), shared: Options.shared.gesture
+        )
+        sheet.onDone = { [weak self] gestures in self?.triggerChooser.setOwnGestures(gestures, of: id) }
+        presentOwnGestures(sheet, self)
     }
 
     /// "Show in Buttons": the Buttons pane with the row of the button that runs the

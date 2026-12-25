@@ -257,6 +257,7 @@ struct ApplicationTriggers: Equatable {
 /// own: "Show in Figma › Buttons", the app's Buttons part with that row selected); "None in
 /// Figma" ("Set Up…", which records a button for this app only; or "Show in Figma › Buttons"
 /// when one of the app's own rows took what does it everywhere else, that row selected).
+/// A button that has gestures of its own is named after it ("… It has its own gestures.").
 struct ApplicationTriggerRow: Equatable {
 
     /// Where the row's button leads.
@@ -338,8 +339,17 @@ struct ApplicationTriggerRow: Equatable {
             }
             return InterfaceList.joined(unique)
         }
+        // Which of them have gestures of their own (they keep them in the app), where the
+        // line has room for it.
+        let names = titles(here.map(\.triggerEvent))
+        let withTheirOwn = zip(here, names).filter { $0.0.gestures != nil }.map(\.1)
+        func withOwnGestures(_ line: String) -> String {
+            guard let sentence = MouseGestureBindingSummary.ownSentence(withTheirOwn, of: names) else { return line }
+            let whole = line + ". " + sentence
+            return ShortcutRingBindingSummary.fitsTwoLines(whole, width: width) ? whole : line
+        }
         guard let first = onlyHere.first else {
-            let text = String(format: NSLocalizedString("apps-trigger-everywhere", comment: ""), joined(shared))
+            let text = withOwnGestures(String(format: NSLocalizedString("apps-trigger-everywhere", comment: ""), joined(shared)))
             // (A binding the app has of its own with the same action is Buttons' one there.)
             let named = shared.first.flatMap { binding in everywhere.first { $0.identity == binding.identity } }
             return ApplicationTriggerRow(text: text, destination: .buttonsPane, buttonsBindingID: named?.id)
@@ -347,6 +357,6 @@ struct ApplicationTriggerRow: Equatable {
         let text = shared.isEmpty
             ? line("apps-trigger-only-here", joined(onlyHere))
             : line("apps-trigger-mixed", joined(shared), joined(onlyHere))
-        return ApplicationTriggerRow(text: text, destination: .applicationButtons(first.id))
+        return ApplicationTriggerRow(text: withOwnGestures(text), destination: .applicationButtons(first.id))
     }
 }

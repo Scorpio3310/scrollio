@@ -253,7 +253,9 @@ struct ButtonRowNote: Equatable {
                 if binding.triggerEvent.type == .keyboard {
                     return ButtonRowNote(kind: .keyGestureNavigation, text: text("buttons-note-key-gesture-navigation"))
                 }
-                return ButtonRowNote(kind: .gestureNavigation, text: text("buttons-note-gesture-navigation"))
+                return ButtonRowNote(kind: .gestureNavigation, text: text(
+                    binding.gestures == nil ? "buttons-note-gesture-navigation" : "buttons-note-gesture-navigation-own"
+                ))
             }
             // Drag to Scroll and Auto Scroll (scroll actions too) say how they are used.
             switch PointerScrollKind(shortcutIdentifier: shortcut.identifier) {

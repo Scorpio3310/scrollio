@@ -90,11 +90,22 @@ struct MouseGestureBindingSummary: Equatable {
     var onlyInApps: ApplicationTriggers?
     /// The trigger the preview's mouse holds: the first of the row's (`TriggerPictureSource`).
     var picture: TriggerPictureSource
+    /// The names of those of `buttonTitles` that have gestures of their own.
+    var ownTitles: [String]
+    /// A button runs the pane's directions somewhere (in Buttons, or in an app that uses the
+    /// general gestures): one without gestures of its own.
+    var runsPaneDirections: Bool
+    /// A button follows the hand by gestures of its own, with the pane's swipe speed.
+    var buttonFollowsTheHand: Bool
 
     init(
         hasGestureButton: Bool, hasLogitechGestureButton: Bool, buttonTitles: [String] = [],
-        onlyInApps: ApplicationTriggers? = nil, picture: TriggerPictureSource = .none
+        onlyInApps: ApplicationTriggers? = nil, picture: TriggerPictureSource = .none,
+        ownTitles: [String] = [], runsPaneDirections: Bool? = nil, buttonFollowsTheHand: Bool = false
     ) {
+        self.ownTitles = ownTitles
+        self.runsPaneDirections = runsPaneDirections ?? (hasGestureButton || onlyInApps?.usesGeneralSettings == true)
+        self.buttonFollowsTheHand = buttonFollowsTheHand
         self.hasGestureButton = hasGestureButton
         self.hasLogitechGestureButton = hasLogitechGestureButton
         self.buttonTitles = buttonTitles
@@ -119,12 +130,21 @@ struct MouseGestureBindingSummary: Equatable {
         let inApps = applications.map { rule.bindings(general: bindings, own: $0.ownButtonBindings) }
         hasLogitechGestureButton = (gestureBindings + inApps.joined()).contains { isLogitechCode($0.triggerEvent.code) }
         var names: [String] = []
+        var own: [String] = []
         for (binding, name) in zip(bindings, titles(bindings.map(\.triggerEvent))) where rule.takes(binding) {
             if !names.contains(name) {
                 names.append(name)
             }
+            if binding.gestures != nil, !own.contains(name) {
+                own.append(name)
+            }
         }
         buttonTitles = names
+        ownTitles = own
+        // (Where the pane's gestures count: in Buttons, and in the apps that use them.)
+        let withThePanes = gestureBindings + zip(applications, inApps).filter { $0.0.usesGeneralGestures }.flatMap(\.1)
+        runsPaneDirections = withThePanes.contains { $0.gestures == nil }
+        buttonFollowsTheHand = withThePanes.contains { $0.gestures?.mode == .interactive }
         let onlyInApps = ApplicationTriggers(rule.onlyInApps(general: bindings, applications: applications), titles: titles)
         self.onlyInApps = onlyInApps
         picture = TriggerPictureSource.make(rule: rule, general: bindings, onlyInApps: onlyInApps)
@@ -152,6 +172,34 @@ struct MouseGestureBindingSummary: Equatable {
             return String(format: format, apps)
         }
         return NSLocalizedString("gestures-gesture-button-none", comment: "")
+    }
+
+    /// The whole line of the row, `width` wide: with one button (which the pull-down names)
+    /// what to do with it, else `gestureButtonExplanation`; then which of the buttons have
+    /// gestures of their own, or, while none of two or more has, that the menu can give them
+    /// some. A sentence that would take a third line is left out: the menu ticks the buttons
+    /// that have their own.
+    func gestureButtonLine(fittingTwoLinesOf width: CGFloat?) -> String {
+        guard hasGestureButton else { return gestureButtonExplanation(fittingTwoLinesOf: width) }
+        let isOne = buttonTitles.count == 1
+        let line = isOne ? NSLocalizedString("gestures-gesture-button-one", comment: "") : gestureButtonExplanation
+        let offer = isOne ? nil : NSLocalizedString("gestures-own-offer", comment: "")
+        guard let sentence = Self.ownSentence(ownTitles, of: buttonTitles) ?? offer else { return line }
+        let whole = line + " " + sentence
+        return ShortcutRingBindingSummary.fitsTwoLines(whole, width: width) ? whole : line
+    }
+
+    /// "Back button has its own gestures.", "Back button and Middle button have their own
+    /// gestures.", "Each has its own gestures."; for the one button there is "It has its own
+    /// gestures."; nil while none has.
+    static func ownSentence(_ own: [String], of all: [String]) -> String? {
+        guard let first = own.first else { return nil }
+        if own.count == all.count {
+            return NSLocalizedString(all.count == 1 ? "gestures-own-it" : "gestures-own-each", comment: "")
+        }
+        return own.count == 1
+            ? String(format: NSLocalizedString("gestures-own-one", comment: ""), first)
+            : String(format: NSLocalizedString("gestures-own-several", comment: ""), InterfaceList.joined(own))
     }
 
     /// The summary of the bindings that run: the Buttons pane's, and those an app's own
