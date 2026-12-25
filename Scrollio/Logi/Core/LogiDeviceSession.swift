@@ -5951,8 +5951,11 @@ class LogiDeviceSession {
     /// session (see `usageSlots`).
     func temporarilyDivertAll() {
         forEachSlot(usageSlots) {
-            let asked = temporarilyDivertAllOnCursorSlot()
-            LogiSystemLog.note("\(logTag(slot: deviceIndex)) \(LogiButtonsReport.recordingLine(asked: asked?.desired, report: buttonsReport))")
+            let plan = temporarilyDivertAllOnCursorSlot()
+            // No line for a receiver's keyboard the cursor rests on.
+            guard slotIsMouse(deviceIndex) || discoveredControls.isEmpty else { return }
+            let line = LogiButtonsReport.recordingLine(asked: plan?.desired, report: buttonsReport)
+            LogiSystemLog.note("\(logTag(slot: deviceIndex)) \(line)")
         }
     }
 

@@ -49,9 +49,11 @@ final class LogiMasterTwoSTests: XCTestCase {
     /// Lets what is queued happen: a pass the registry coalesced, the writes of `session` on
     /// their queue, the mouse's answers on the main queue, and what they lead to in turn.
     private func settle(_ session: LogiDeviceSession? = nil) {
-        for _ in 0..<4 {
+        for _ in 0..<5 {
             session?.reportWriter.drain(timeout: 5)
-            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+            var turned = false
+            DispatchQueue.main.async { turned = true }
+            wait("the main queue") { turned }
         }
     }
 

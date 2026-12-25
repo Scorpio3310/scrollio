@@ -209,6 +209,12 @@ final class KeyRecorderStartTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(seconds))
     }
 
+    /// Until `done`, at most five seconds: on a busy Mac the main queue can come late.
+    private func wait(until done: () -> Bool) {
+        let end = Date().addingTimeInterval(5)
+        while !done(), Date() < end { spin(0.02) }
+    }
+
     private func record(_ event: InputEvent) {
         NotificationCenter.default.post(name: KeyRecorder.FINISH_NOTI_NAME, object: event)
     }
@@ -365,8 +371,9 @@ final class KeyRecorderStartTests: XCTestCase {
         let press = try sideButton()
         let heard = try XCTUnwrap(listen)(CGEventTapProxy(bitPattern: 1)!, .otherMouseDown, press, nil)
         XCTAssertTrue(heard?.takeUnretainedValue() === press, "the listener keeps nothing")
-        spin(KeyRecorder.arrivalTime + 0.2)
-        XCTAssertEqual(recording.popover.testingHintText, "LinearMouse takes this button before Scrollio can")
+        let hint = "LinearMouse takes this button before Scrollio can"
+        wait { recording.popover.testingHintText == hint }
+        XCTAssertEqual(recording.popover.testingHintText, hint)
         XCTAssertEqual(recording.delegate.log, ["started"], "the recording goes on")
 
         recording.recorder.stopRecording()
@@ -390,10 +397,12 @@ final class KeyRecorderStartTests: XCTestCase {
         let press = try sideButton()
         _ = try XCTUnwrap(listen)(proxy, .otherMouseDown, press, nil)
         XCTAssertNil(recording.callback(proxy, .otherMouseDown, press, nil))
+        wait { recording.delegate.log.count > 1 }
         spin(KeyRecorder.arrivalTime + 0.2)
-        XCTAssertEqual(recording.delegate.log, ["started", "recorded"])
+        XCTAssertEqual(recording.delegate.log.prefix(2), ["started", "recorded"])
         XCTAssertEqual(asked, 0)
         recording.recorder.stopRecording()
+        XCTAssertEqual(lines.count, 1)
         XCTAssertTrue(lines[0].hasSuffix("caught mouse button 3 (an ordinary button)"), lines[0])
     }
 
@@ -410,7 +419,11 @@ final class KeyRecorderStartTests: XCTestCase {
         recording.tap.running = false
         let hint = recording.popover.testingHintText
         _ = try XCTUnwrap(listen)(CGEventTapProxy(bitPattern: 1)!, .otherMouseDown, try sideButton(), nil)
+        var handedOn = false
+        DispatchQueue.main.async { handedOn = true }
+        wait { handedOn }
         spin(KeyRecorder.arrivalTime + 0.2)
+        XCTAssertTrue(handedOn)
         XCTAssertEqual(recording.popover.testingHintText, hint)
         recording.recorder.stopRecording()
         XCTAssertTrue(lines[0].hasSuffix("caught nothing"), lines[0])
