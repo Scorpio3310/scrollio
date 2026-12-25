@@ -43,7 +43,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 - The released app is signed with a Developer ID, notarized by Apple, runs with the
   hardened runtime without exceptions and has no entitlements. It is not sandboxed: a
   sandboxed app cannot change other apps' events, talk to the mouse or run your scripts.
-- Four things use macOS interfaces that are in no public header, each looked up by name
+- Five things use macOS interfaces that are in no public header, each looked up by name
   while the app runs and left alone where it is missing. "Follow the hand", and the thumb
   wheel's "Follow the wheel", make the swipe between desktops with them, and "Up and
   Down follow the hand too" the motions that open Mission Control, Show Desktop and Apps
@@ -52,16 +52,20 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   and Show Desktop ask the Dock through `CoreDockSendNotification` (missing: they are
   sent as key presses). "Trackpad-style scrolling (Beta)" takes the wheel's
   hardware record off the events it sends, on macOS 27 and later (missing: the wheel
-  scrolls as with the switch off). Starting a script (see below) uses one function more. And with "Up and
+  scrolls as with the switch off). "High-resolution wheel (Beta)" reads that record of the
+  events of a wheel in its high-resolution mode, for how far it turned (missing: the mode
+  is not switched on). Starting a script (see below) uses one function more. And with "Up and
   Down follow the hand too" Scrollio listens, through the public accessibility
   interface, to four notifications of the Dock and of the window manager whose names
   are in no public header (that Mission Control, an app's windows or the desktop is
   shown, and that the view was left); where they are not posted, Scrollio goes by what
   it opened itself and by a click.
-- Two values are read that no public header names. While a mouse is left to macOS (Mouse
+- Three values are read that no public header names. While a mouse is left to macOS (Mouse
   › Mice), Scrollio reads from each wheel event and from each press and release of an
   extra button which device sent it (field 87 of the event); where macOS does not fill it
-  in, Scrollio takes the event as any other mouse's. And before a half of Move & Resize
+  in, Scrollio takes the event as any other mouse's. While a wheel is in its high-resolution
+  mode it reads the same from each wheel event, and from one that carries no distance
+  whether macOS turned it round for Natural scrolling (field 137). And before a half of Move & Resize
   sets a window's place, it asks whether that window is in full screen (`AXFullScreen`).
 
 ## How an update is trusted
@@ -150,7 +154,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
     never the left or right button), and a script is started as described above.
   - A file cannot switch on "Let Scrollio manage this mouse" or "Open at login", and
     cannot touch the updater's settings: none of them is read from a file. So the
-    Logitech settings of a file (wheel mode, pointer speed, haptics) reach a mouse only
+    Logitech settings of a file (wheel modes, pointer speed, haptics) reach a mouse only
     where the user had already allowed Scrollio to write its settings.
   - Two things reach a Logitech mouse whatever that switch says, for an imported
     setting as for one made by hand, and an import can bring both: a Logitech button

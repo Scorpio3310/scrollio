@@ -748,8 +748,12 @@ The Mouse pane shows a connected Logitech mouse's battery and, on mice that supp
 its settings:
 
 - Sensor: Pointer speed (DPI), a step every 200 from 400 to 4000.
-- Scroll wheel: Wheel mode (SmartShift, Ratchet or Free-spin), SmartShift sensitivity and
-  Click firmness.
+- Scroll wheel: Wheel mode (SmartShift, Ratchet or Free-spin), SmartShift sensitivity,
+  Click firmness and, on mice whose wheel has such a mode, High-resolution wheel (Beta):
+  the page follows small turns of the wheel, and one click scrolls as far as before.
+  Trackpad-style scrolling, scrolling that is not smoothed, and Shift with the wheel count
+  whole clicks. It is off until you turn it on, and it stays off while two mice are
+  connected to one receiver: macOS does not tell their wheels apart.
 - Haptics (MX Master 4): Haptic feedback and its strength, and how hard the thumb panel
   must be pressed.
 
@@ -792,6 +796,12 @@ Apart from those settings, and whatever that switch says:
 - While you record a button in the Buttons pane, Scrollio asks the mouse for every
   button it can send (never the left or the right one), so that it can tell which one
   you press, and gives them back when the recording ends.
+- A wheel whose high-resolution mode Scrollio used gets its ordinary mode back when
+  Scrollio pauses or quits, when the mouse is left to macOS, when you turn that switch or
+  High-resolution wheel off, when a second mouse connects to the same receiver, and before
+  a Logitech action moves the mouse to another computer. A mouse that is asleep or out of
+  reach then gets it back when it connects while Scrollio runs. macOS does not know the
+  mode: without Scrollio such a wheel scrolls many times too far.
 - A Logitech action changes the mouse when its button, key or gesture runs it.
 - The pulse of a gesture or of the Shortcut Ring plays on the mouse and can switch its
   haptics on, unless Haptic feedback is turned off.
@@ -799,8 +809,8 @@ Apart from those settings, and whatever that switch says:
   unless its haptics are off. The pulse changes no setting.
 
 A value written to the mouse is stored in the mouse: it stays after Scrollio quits or is
-removed. If a Logitech button stops working after Scrollio crashed or was force quit,
-switch the mouse off and on.
+removed. The high-resolution mode of the wheel is the exception (see above). If a Logitech
+button stops working after Scrollio crashed or was force quit, switch the mouse off and on.
 
 Logitech mice work over a Logitech receiver (Bolt or Unifying) or Bluetooth. A low
 battery gets one notice at 10 % and one at 5 %, and its percentage stands next to the

@@ -242,6 +242,10 @@ it. Scrollio comes with no warranty.
   mouse (a button's raw movement and the haptic pulses).
 - [Mouser](https://github.com/TomBadash/Mouser), a reference for battery, press force,
   the wheel and gestures tracked by the mouse.
+- [IOHIDFamily](https://github.com/apple-oss-distributions/IOHIDFamily), as Apple publishes
+  it: how macOS accelerates a wheel, and the figures of it, so that one click of the
+  High-resolution wheel scrolls as far as an ordinary one (Apple Public Source License 2.0;
+  Scrollio's code for it is its own).
 - [Smoothscroll for websites](https://github.com/galambalazs/smoothscroll-for-websites),
   credited by Mos for its approach to smoothing.
 - [Charts](https://github.com/danielgindi/Charts) (DGCharts, Apache License 2.0) draws

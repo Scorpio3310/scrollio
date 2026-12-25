@@ -37,6 +37,18 @@ What stays, because it was never Scrollio's to keep:
   remove it.
 - "Tracking speed" and "Pointer acceleration" are macOS settings: System Settings › Mouse.
 
+## The wheel scrolls much too far while Scrollio is paused or not running
+
+This can happen with "High-resolution wheel (Beta)" on (Mouse › Scroll wheel). The mouse
+reports small turns of its wheel then, and macOS takes each of them for a whole click.
+Scrollio gives the mouse its ordinary mode back when it pauses or quits, but it cannot
+when it crashed or was force quit, or when the mouse was asleep or out of reach at that
+moment.
+
+Resume Scrollio, or start it again: it reads the wheel as before, and gives the mode back
+the next time it pauses or quits. To have an ordinary wheel for good, turn
+"High-resolution wheel (Beta)" off first.
+
 ## Diagnostics
 
 Scrollio writes what it did to the macOS system log, subsystem `com.nikklemenc.Scrollio`
@@ -68,7 +80,9 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   The line ends with why the scroll ended: glided out, left click, a finger on the
   trackpad, the wheel went on in another app, trackpad-style was switched, the wheel
   turned between up-down and sideways, the scroll tap was restarted, ended by the keeper,
-  the display link sent no frames, or stopped. Also one `thumb wheel:` line per roll of
+  the display link sent no frames, or stopped. With "High-resolution wheel (Beta)" on it
+  goes on with how far the wheel turned, in clicks: `high-resolution wheel: 3.0 clicks`.
+  Also one `thumb wheel:` line per roll of
   the sideways wheel: what the wheel sent, the action and its speed, and the steps that
   ran (`1 step next, sent nothing` when the step's keys were not sent: "Move left a
   space" or "Move right a space" is switched off in System Settings). With Follow the
@@ -90,7 +104,8 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   display link, a display link that sends no frames, no right to post events, a Step or
   Speed that is not a number).
 - `logi`: what a Logitech mouse reported (battery, pointer speed, haptics, press force,
-  wheel settings), each decision to write a value or not and why, the read-back after a
+  wheel settings, the wheel's high-resolution mode), each decision to write a value or not
+  and why, the read-back after a
   write, requests the mouse refused or did not answer, gesture haptic cues, and slow
   writes. A button the mouse did not take for Scrollio three checks in a row gets one
   line (`Button 0x00C3 Gesture: the mouse did not take its divert 3 times in a row …`);

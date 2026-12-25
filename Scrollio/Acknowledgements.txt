@@ -74,6 +74,12 @@ https://github.com/TomBadash/Mouser
     A reference for battery, press force, the wheel and gestures tracked by the
     mouse.
 
+IOHIDFamily, as Apple publishes it
+https://github.com/apple-oss-distributions/IOHIDFamily
+    How macOS accelerates a wheel, and the figures of it, so that one click of
+    the High-resolution wheel scrolls as far as an ordinary one (Apple Public
+    Source License 2.0; Scrollio's code for it is its own).
+
 Smoothscroll for websites
 https://github.com/galambalazs/smoothscroll-for-websites
     Credited by Mos for its approach to smoothing.
