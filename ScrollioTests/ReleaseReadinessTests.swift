@@ -597,6 +597,53 @@ final class ReleaseReadinessTests: XCTestCase {
         XCTAssertNil(noName.cask)
     }
 
+    /// The cask says things that are also said elsewhere. What `brew uninstall --zap`
+    /// removes is what "Uninstall" tells a reader to delete by hand: that list lacked
+    /// `HTTPStorages/com.nikklemenc.Scrollio.binarycookies`, which a released app leaves.
+    func testTheCaskFitsTheAppAndTheUninstallSteps() throws {
+        let project = try text("Scrollio.xcodeproj/project.pbxproj")
+        let target = try XCTUnwrap(project.range(of: #"(?<=MACOSX_DEPLOYMENT_TARGET = )[0-9.]+(?=;)"#, options: .regularExpression))
+        let result = try homebrewCask(version: "9.9.9", sum: String(repeating: "0a", count: 32), minimum: String(project[target]))
+        XCTAssertEqual(result.status, 0, "\(result.output) (the project's oldest macOS needs its Homebrew name in homebrew_macos)")
+        let cask = try XCTUnwrap(result.cask)
+
+        let zapStart = try XCTUnwrap(cask.range(of: "zap trash: ["))
+        let zapEnd = try XCTUnwrap(cask.range(of: "]", range: zapStart.upperBound..<cask.endIndex))
+        let zapped = cask[zapStart.upperBound..<zapEnd.lowerBound].components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \",")) }
+            .filter { !$0.isEmpty }
+        for path in zapped {
+            XCTAssertTrue(path.hasPrefix("~/Library/"), path)
+            XCTAssertFalse(path.contains("*") || path.contains(".debug"), "a Scrollio Debug keeps its own files: \(path)")
+        }
+
+        let guide = try text("docs/troubleshooting.md")
+        let start = try XCTUnwrap(guide.range(of: "\n## Uninstall\n"))
+        let end = try XCTUnwrap(guide.range(of: "\nWhat stays", range: start.upperBound..<guide.endIndex))
+        var byHand: [String] = []
+        for line in guide[start.upperBound..<end.lowerBound].components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("defaults delete ") {
+                byHand.append("~/Library/Preferences/\(line.dropFirst("defaults delete ".count)).plist")
+            } else if line.hasPrefix("rm -rf ") {
+                // A space inside a path is written "\ ".
+                byHand += line.dropFirst("rm -rf ".count).replacingOccurrences(of: "\\ ", with: "\u{0}")
+                    .components(separatedBy: " ").map { $0.replacingOccurrences(of: "\u{0}", with: " ") }
+            }
+        }
+        XCTAssertEqual(byHand.sorted(), zapped.sorted(), "docs/troubleshooting.md, \"Uninstall\", and write_cask name the same files")
+
+        XCTAssertTrue(cask.contains("\n  desc \"\(NSLocalizedString("about-tagline", comment: "").dropLast())\"\n"), "the app's tagline, without its full stop")
+        XCTAssertTrue(NSLocalizedString("about-tagline", comment: "").hasSuffix("."))
+        XCTAssertTrue(cask.contains("\n  uninstall quit:       \"com.nikklemenc.Scrollio\",\n"))
+        XCTAssertTrue(project.contains("PRODUCT_BUNDLE_IDENTIFIER = com.nikklemenc.Scrollio;"))
+        // It looks for new versions where the installed copies do.
+        let script = try text("scripts/release.sh")
+        let feed = try XCTUnwrap(script.range(of: #"(?<=\nUPDATE_FEED=")[^"]+(?="\n)"#, options: .regularExpression))
+        XCTAssertTrue(cask.contains("\n    url \"\(script[feed])\"\n"), String(script[feed]))
+        XCTAssertTrue(script.contains("\nRELEASES_URL=\"\(Self.releasesURL)\"\n"), "what the cask is written with here is what release.sh gives it")
+        XCTAssertTrue(try text("README.md").contains("\nbrew install --cask scorpio3310/tap/scrollio\n"))
+    }
+
     /// The cask names the sum of the finished image and gets its name with it, last; a macOS
     /// Homebrew's name is not known for stops the run before Apple is asked.
     func testTheReleaseScriptLeavesTheCaskWithTheImage() throws {

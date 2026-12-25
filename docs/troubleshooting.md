@@ -20,7 +20,7 @@
    app's web requests.
 
    ```bash
-   rm -rf ~/Library/Caches/com.nikklemenc.Scrollio ~/Library/HTTPStorages/com.nikklemenc.Scrollio
+   rm -rf ~/Library/Caches/com.nikklemenc.Scrollio ~/Library/HTTPStorages/com.nikklemenc.Scrollio ~/Library/HTTPStorages/com.nikklemenc.Scrollio.binarycookies
    ```
 
 6. Delete the settings from before an import, if you ever imported a settings file (the
@@ -29,6 +29,11 @@
    ```bash
    rm -rf ~/Library/Application\ Support/com.nikklemenc.Scrollio
    ```
+
+Installed with Homebrew: `brew uninstall --cask scrollio` does steps 1 and 2 and removes
+the login item; macOS asks once whether Terminal may control System Events, which is how
+Homebrew removes it. `brew uninstall --cask --zap scrollio` also moves to the Trash what
+steps 4 to 6 delete. The entry under Accessibility (step 3) is yours to remove either way.
 
 What stays, because it was never Scrollio's to keep:
 

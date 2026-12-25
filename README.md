@@ -68,6 +68,12 @@ Signed and notarized by Apple, and it updates itself. No account, no analytics. 
 
 Download `Scrollio-<version>.dmg` from the [Releases page](https://github.com/Scorpio3310/scrollio/releases/latest), open it and drag **Scrollio** to Applications. To build it yourself, see [Build from source](docs/development.md#build-from-source).
 
+Or with [Homebrew](https://brew.sh), which downloads the same disk image:
+
+```bash
+brew install --cask scorpio3310/tap/scrollio
+```
+
 It needs:
 
 - A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.
@@ -94,7 +100,7 @@ Until Scrollio has this access, it changes no scroll, button or key event. If Mo
 
 <br>
 
-A release is signed with the author's Developer ID (team `8C592KLVN6`) and notarized by Apple. A download from anywhere else, or one signed by anyone else, is not an official build.
+A release is signed with the author's Developer ID (team `8C592KLVN6`) and notarized by Apple. A download from anywhere else, or one signed by anyone else, is not an official build. Homebrew downloads the same disk image and compares its SHA-256 by itself.
 
 ```bash
 # the same sum as in the release notes
