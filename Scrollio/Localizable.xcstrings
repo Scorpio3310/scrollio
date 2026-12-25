@@ -4114,6 +4114,30 @@
         }
       }
     },
+    "scrolling-reverse-zoom": {
+      "comment": "Scrolling › Advanced, the title of a switch: the zoom macOS itself makes of the whole screen while a key is held and the wheel turned goes the other way. \"Screen zoom\" is the feature under System Settings › Accessibility › Zoom.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reverse screen zoom"
+          }
+        }
+      }
+    },
+    "scrolling-reverse-zoom-hint": {
+      "comment": "The line under \"Reverse screen zoom\"; two lines at most. The words in parentheses are a place in System Settings, named as macOS names it. It does not say which way the zoom goes.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For the zoom macOS makes while you hold a key and turn the wheel (System Settings › Accessibility › Zoom). Scrolling stays as it is."
+          }
+        }
+      }
+    },
     "scrolling-keys-header": {
       "extractionState": "manual",
       "localizations": {
