@@ -2,9 +2,10 @@
 //  MouseEventGate.swift
 //  Scrollio
 //  The event taps' question "is this event from a mouse that is left to macOS?" (Mouse ›
-//  Mice). Asked by the scroll tap for every wheel event and by the button taps for every
-//  press, so it is one read of an integer field and, only while some mouse is left to
-//  macOS, one look into a small set: no allocation, no lock, no log.
+//  Mice). Asked by the scroll tap for every wheel event, by the screen zoom's tap for every
+//  zoom event and by the button taps for every press, so it is one read of an integer field
+//  and, only while some mouse is left to macOS, one look into a small set: no allocation, no
+//  lock, no log.
 //
 //  The set holds the sender ids of the connected mice that are left to macOS
 //  (`ConnectedMice.senders`); `MiceCenter` replaces it on the main thread when mice come

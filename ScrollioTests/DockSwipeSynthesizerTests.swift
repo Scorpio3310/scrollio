@@ -434,6 +434,7 @@ final class DockSwipeSynthesizerTests: XCTestCase {
             ("scroll", ScrollCore.shared.scrollEventMask),
             ("hotkey", ScrollCore.shared.hotkeyEventMask),
             ("left mouse", ScrollCore.shared.mouseLeftEventMask),
+            ("screen zoom", ScreenZoomTap.eventMask),
         ]
         for type in Encoding.ownEventTypes {
             for (name, mask) in masks {

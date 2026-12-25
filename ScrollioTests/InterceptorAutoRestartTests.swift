@@ -404,10 +404,13 @@ final class EventTapLogTests: XCTestCase {
         XCTAssertEqual(EventTapKind.of(mask: MouseInteractionSessionController.motionEventMask), .pointerMovement)
         // Auto Scroll's clicks: the left and the right button, not the left-click tap.
         XCTAssertEqual(EventTapKind.of(mask: AutoScrollClickTap.eventMask), .autoScrollClicks)
+        // The zoom of a held key and the wheel: an event of its own kind, not the scroll tap's.
+        XCTAssertEqual(EventTapKind.of(mask: ScreenZoomTap.eventMask), .screenZoom)
         XCTAssertEqual(EventTapKind.of(mask: mask(.tabletPointer)), .other)
         XCTAssertEqual(EventTapKind.scroll.rawValue, "scroll")
         XCTAssertEqual(EventTapKind.buttonsAndKeys.rawValue, "buttons and keys")
         XCTAssertEqual(EventTapKind.pointerMovement.rawValue, "pointer movement")
+        XCTAssertEqual(EventTapKind.screenZoom.rawValue, "screen zoom")
     }
 
     /// Only a timeout is a problem. A tap that Scrollio switches off itself (Pause, sleep, a

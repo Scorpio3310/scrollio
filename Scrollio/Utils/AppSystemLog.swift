@@ -53,6 +53,9 @@ enum EventTapKind: String, CaseIterable {
     case pointerMovement = "pointer movement"
     /// The left and right clicks that end Auto Scroll, made only while it is on.
     case autoScrollClicks = "Auto Scroll clicks"
+    /// The zoom macOS makes with a held key and the wheel, only while "Reverse screen zoom"
+    /// is on (`ScreenZoomTap`).
+    case screenZoom = "screen zoom"
     /// The key recorder's tap, while a recording runs.
     case recorder = "recorder"
     case other = "other"
@@ -64,6 +67,7 @@ enum EventTapKind: String, CaseIterable {
     /// event tap" for a recorder that could not start sent a reader to the wrong place.
     static func of(mask: CGEventMask) -> EventTapKind {
         func has(_ type: CGEventType) -> Bool { mask & CGEventMask(1 << type.rawValue) != 0 }
+        if mask == ScreenZoomTap.eventMask { return .screenZoom }
         if has(.scrollWheel) { return .scroll }
         if has(.mouseMoved) || has(.otherMouseDragged) { return .pointerMovement }
         if has(.leftMouseDown) && has(.keyDown) { return .recorder }
