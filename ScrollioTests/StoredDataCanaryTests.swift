@@ -25,6 +25,7 @@ final class StoredDataCanaryTests: XCTestCase {
             ["smooth", "reverse", "reverseVertical", "reverseHorizontal", "dash", "toggle", "block",
              "step", "speed", "duration", "deadZone", "smoothSimTrackpad", "smoothVertical", "smoothHorizontal"]
         )
+        XCTAssertEqual(OptionItem.Scroll.ReverseScreenZoom, "reverseScreenZoom")
         XCTAssertEqual(OptionItem.Button.Bindings, "buttonBindings")
         XCTAssertEqual(OptionItem.Gesture.Settings, "mouseGestureSettings")
         XCTAssertEqual(OptionItem.MouseWheel.Settings, "logiWheelSettings")
@@ -246,6 +247,7 @@ final class StoredSettingsSaveTests: XCTestCase {
         options.scroll.duration = 2.75
         options.scroll.deadZone = 1.5
         options.scroll.smoothSimTrackpad = true
+        options.reversesScreenZoom = true
 
         options.saveOptions()
 
@@ -261,6 +263,7 @@ final class StoredSettingsSaveTests: XCTestCase {
         XCTAssertEqual(defaults.object(forKey: "smoothSimTrackpad") as? Bool, true)
         XCTAssertEqual(defaults.object(forKey: "smoothVertical") as? Bool, true)
         XCTAssertEqual(defaults.object(forKey: "smoothHorizontal") as? Bool, true)
+        XCTAssertEqual(defaults.object(forKey: "reverseScreenZoom") as? Bool, true)
         let dash = try JSONDecoder().decode(ScrollHotkey.self, from: try XCTUnwrap(defaults.data(forKey: "dash")))
         XCTAssertEqual(dash, ScrollHotkey(type: .keyboard, code: 61))
         XCTAssertNil(defaults.object(forKey: "toggle"), "a key the user removed is stored as no key")
@@ -282,6 +285,7 @@ final class StoredSettingsSaveTests: XCTestCase {
         XCTAssertEqual(read.scroll.duration, 2.75)
         XCTAssertEqual(read.scroll.deadZone, 1.5)
         XCTAssertTrue(read.scroll.smoothSimTrackpad)
+        XCTAssertTrue(read.reversesScreenZoom)
     }
 
     /// The other groups, each under its own key, and read back.
