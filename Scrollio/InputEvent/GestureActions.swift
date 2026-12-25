@@ -7,8 +7,9 @@
 //  action's name, or a recorded key combination ("custom::<key>:<modifiers>"), which can
 //  carry what the user calls it (`ShortcutLabel`), as a place of the Shortcut Ring can.
 //
-//  One value, so that an app can later hold a set of its own; the general set is part of
-//  `MouseGestureSettings` and stored inside its entry, beside its other keys:
+//  One value, so that an app (`ApplicationGestures`) and a button (`ButtonGestures`) can
+//  hold a set of their own; the general set is part of `MouseGestureSettings` and stored
+//  inside its entry, beside its other keys:
 //
 //      {"upAction": "custom::15:1179648", "upLabel": {"name": "Reload", "symbol": "arrow.clockwise"},
 //       "downAction": "appExpose", "leftAction": "moveSpaceLeft", "rightAction": "moveSpaceRight",
@@ -109,7 +110,7 @@ struct GestureAction: Equatable {
     }
 }
 
-/// The five actions of Gesture Navigation.
+/// The five actions of Gesture Navigation: the general ones, an app's own or a button's own.
 struct GestureActions: Codable, Equatable {
 
     var up: GestureAction

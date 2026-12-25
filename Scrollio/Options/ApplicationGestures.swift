@@ -13,7 +13,10 @@
 //  pointer during a gesture" and what a Logitech mouse does ("Let the mouse track the
 //  gesture", "Pulse when a gesture locks in"). The button that runs Gesture Navigation is
 //  a binding, of Buttons or of the app's own buttons (`ApplicationButtons`); whichever
-//  started a hold, it runs the set of the app in front: its own, else the general one.
+//  started a hold, it runs the set of the app in front: its own, else the general one. A
+//  button can have the five actions, the mode and "Up and Down follow the hand too" of its
+//  own (`ButtonGestures`, in the binding): they come before the app's, the rest of the
+//  app's set counts for that button too.
 //
 //  Stored with the app's entry, under "gestures", in the names of the general gesture
 //  settings (`GestureActions`, `MouseGestureSettings`):
@@ -214,13 +217,16 @@ extension Application {
 
 // MARK: - Which gestures a hold runs
 
-/// The gesture settings a hold of the gesture button begins with: the app in front decides
-/// (an action goes to the app in front, not to the one under the pointer), at the press.
+/// The gesture settings a hold of the gesture button begins with: the button's own set, and
+/// under it what the app in front decides (an action goes to the app in front, not to the
+/// one under the pointer), at the press.
 struct MouseGestureChoice: Equatable {
 
     let settings: MouseGestureSettings
     /// The set is the own one of the app in front (for the log, which never names an app).
     let isAppsOwn: Bool
+    /// The set is the button's own (`ButtonGestures`); `isAppsOwn` is then false.
+    var isButtonsOwn = false
 
     static func general(_ settings: MouseGestureSettings) -> MouseGestureChoice {
         return MouseGestureChoice(settings: settings, isAppsOwn: false)
@@ -230,8 +236,19 @@ struct MouseGestureChoice: Equatable {
     /// of the hold. The app's entry is found as the ring and an app's buttons find it
     /// (`ApplicationButtons.entry`: by its paths, else by its identifier). No app in
     /// front, Scrollio itself, an app that is not on the list and one that uses the general
-    /// gestures all get the general settings.
+    /// gestures all get the general settings. `button`: the gestures of the button's own, of
+    /// the binding the press goes by (an app's own binding replaces Buttons' one, its set
+    /// with it): they are the more exact wish and go over whatever that gives.
     static func make(
+        front: ShortcutRingChoice.FrontApp?, applications: EnhanceArray<Application>, general: MouseGestureSettings,
+        button: ButtonGestures? = nil
+    ) -> MouseGestureChoice {
+        let shared = shared(front: front, applications: applications, general: general)
+        guard let button else { return shared }
+        return MouseGestureChoice(settings: button.settings(over: shared.settings), isAppsOwn: false, isButtonsOwn: true)
+    }
+
+    private static func shared(
         front: ShortcutRingChoice.FrontApp?, applications: EnhanceArray<Application>, general: MouseGestureSettings
     ) -> MouseGestureChoice {
         guard let entry = ApplicationButtons.entry(front: front, applications: applications),

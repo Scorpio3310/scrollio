@@ -367,6 +367,12 @@ struct ButtonBinding: Codable, Equatable {
     /// one is written as before, and an older version reads the binding without it.
     let label: ShortcutLabel?
 
+    /// The gestures of the button's own (`ButtonGestures`); nil: it uses the shared ones, or
+    /// it does not run Gesture Navigation. Stored under "gestures" only when set, so a
+    /// binding without one is written as before, and an older version reads the binding
+    /// without it.
+    let gestures: ButtonGestures?
+
     // MARK: - 瞬态缓存字段 (不参与编解码)
 
     /// 缓存的自定义按键码
@@ -381,7 +387,7 @@ struct ButtonBinding: Codable, Equatable {
     // MARK: - CodingKeys (仅编码持久化字段)
 
     enum CodingKeys: String, CodingKey {
-        case id, triggerEvent, systemShortcutName, isEnabled, createdAt, openTarget, label
+        case id, triggerEvent, systemShortcutName, isEnabled, createdAt, openTarget, label, gestures
     }
 
     // MARK: - 计算属性
@@ -403,7 +409,8 @@ struct ButtonBinding: Codable, Equatable {
          systemShortcutName: String,
          isEnabled: Bool = true,
          createdAt: Date = Date(),
-         label: ShortcutLabel? = nil) {
+         label: ShortcutLabel? = nil,
+         gestures: ButtonGestures? = nil) {
         self.id = id
         self.triggerEvent = triggerEvent
         self.systemShortcutName = systemShortcutName
@@ -411,6 +418,7 @@ struct ButtonBinding: Codable, Equatable {
         self.createdAt = createdAt
         self.openTarget = nil
         self.label = ShortcutLabel.kept(label, for: systemShortcutName)
+        self.gestures = ButtonGestures.kept(gestures, for: systemShortcutName)
     }
 
     /// "打开应用" 动作专用初始化器, 强制保证 sentinel 与 payload 一致.
@@ -426,6 +434,7 @@ struct ButtonBinding: Codable, Equatable {
         self.isEnabled = isEnabled
         self.createdAt = createdAt
         self.label = nil
+        self.gestures = nil
     }
 
     func standardMouseAliasBindingIfAvailable() -> ButtonBinding? {
@@ -449,7 +458,8 @@ struct ButtonBinding: Codable, Equatable {
             systemShortcutName: systemShortcutName,
             isEnabled: isEnabled,
             createdAt: createdAt,
-            label: label
+            label: label,
+            gestures: gestures
         )
     }
 
@@ -463,7 +473,18 @@ struct ButtonBinding: Codable, Equatable {
             systemShortcutName: systemShortcutName,
             isEnabled: isEnabled,
             createdAt: createdAt,
-            label: label
+            label: label,
+            gestures: gestures
+        )
+    }
+
+    /// The same binding with `gestures` of its button's own (nil: it uses the shared ones).
+    /// A binding with another action stays as it is.
+    func withGestures(_ gestures: ButtonGestures?) -> ButtonBinding {
+        guard openTarget == nil else { return self }
+        return ButtonBinding(
+            id: id, triggerEvent: triggerEvent, systemShortcutName: systemShortcutName, isEnabled: isEnabled,
+            createdAt: createdAt, label: label, gestures: gestures
         )
     }
 
@@ -491,6 +512,8 @@ struct ButtonBinding: Codable, Equatable {
         // it never fails the binding.
         let label = (try? c.decodeIfPresent(ShortcutLabel.self, forKey: .label)) ?? nil
         self.label = ShortcutLabel.kept(label, for: name)
+        let gestures = (try? c.decodeIfPresent(ButtonGestures.self, forKey: .gestures)) ?? nil
+        self.gestures = ButtonGestures.kept(gestures, for: name)
 
         // 强制一致性: sentinel 与 payload 同时存在或同时不存在.
         let nameIsSentinel = (name == Self.openTargetSentinel)
@@ -596,7 +619,8 @@ struct ButtonBinding: Codable, Equatable {
                lhs.isEnabled == rhs.isEnabled &&
                lhs.createdAt == rhs.createdAt &&
                lhs.openTarget == rhs.openTarget &&
-               lhs.label == rhs.label
+               lhs.label == rhs.label &&
+               lhs.gestures == rhs.gestures
     }
 }
 
@@ -652,7 +676,8 @@ private extension ButtonBinding {
             systemShortcutName: donor.systemShortcutName,
             isEnabled: donor.isEnabled,
             createdAt: createdAt,
-            label: donor.label
+            label: donor.label,
+            gestures: donor.gestures
         )
     }
 }
