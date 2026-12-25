@@ -47,6 +47,16 @@ internal class LogiSessionManager {
     /// wheelStateChanged 合并发送标志 (同一 runloop 内多次变化只 post 一次)
     var wheelStateNotificationScheduled = false
 
+    /// The high-resolution mode of the wheel (LogiHiResWheelController). Whether the event taps
+    /// can read a device's wheel in it, and where a device goes whose wheel is in it (the
+    /// counts in one click) or no longer (nil). Set by the app through `LogiCenter.setFineWheels`.
+    var mayUseFineWheel: (IOHIDDevice) -> Bool = { _ in false }
+    var fineWheelChanged: (IOHIDDevice, Int?) -> Void = { _, _ in }
+    /// The mice (`LogiDeviceSession.deviceId`) whose high-resolution mode Scrollio used and has
+    /// not seen switched off since. In memory only: "Let Scrollio manage this mouse" may be
+    /// switched off while such a mouse is away, and it still gets its ordinary mode back.
+    var usedHighResolution: Set<String> = []
+
     /// Basic mouse settings (battery, pointer speed, haptics, press force), pushed by the
     /// Integration layer; see Basics/LogiSessionManager+Basics.swift. Written to a mouse only
     /// while `mouseManaged` ("Let Scrollio manage this mouse", the wheel's managedByScrollio).

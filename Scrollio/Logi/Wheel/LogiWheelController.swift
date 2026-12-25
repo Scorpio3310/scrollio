@@ -591,6 +591,7 @@ final class LogiWheelController {
         if let mode = settings.mode { parts.append("mode \(name(mode))") }
         if let sensitivity = settings.smartShiftSensitivity { parts.append("SmartShift sensitivity \(sensitivity) %") }
         if let force = settings.scrollForce { parts.append("scroll force \(force)") }
+        if let on = settings.highResolution { parts.append("high-resolution mode \(on ? "on" : "off")") }
         return parts.isEmpty ? "no wheel value set by the user" : "user set " + parts.joined(separator: ", ")
     }
 

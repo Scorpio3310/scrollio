@@ -33,6 +33,14 @@ extension LogiSessionManager {
         if !anyWheel { notifyWheelStateChanged() }
     }
 
+    /// `mayUseFineWheel` may answer otherwise than before: every wheel that waits for it, or
+    /// that uses its high-resolution mode, asks again.
+    func reconsiderFineWheels() {
+        for session in activeSessions where session.isHIDPPCandidate {
+            session.reconsiderFineWheels()
+        }
+    }
+
     func wheelDeviceStates() -> [LogiWheelDeviceState] {
         // Twins in the order of their units, as in mouseDeviceStates.
         let states = activeSessions
@@ -78,7 +86,9 @@ extension LogiWheelDeviceState {
             supportsScrollForce: supportsScrollForce,
             mode: mode,
             smartShiftSensitivity: smartShiftSensitivity,
-            scrollForce: scrollForce
+            scrollForce: scrollForce,
+            supportsHighResolution: supportsHighResolution,
+            highResolution: highResolution
         )
     }
 }
