@@ -79,6 +79,12 @@ these rules anywhere.
   Scrollio's repository. The original project (<https://github.com/Caldis/Mos>) is a
   separate repository: never push to it, and never open issues or pull requests there
   about Scrollio.
+- Homebrew: the cask is in the owner's tap (`Scorpio3310/homebrew-tap`,
+  `Casks/scrollio.rb`). `write_cask` in `scripts/release-lib.sh` is its one source, every
+  release writes it, and the owner puts it there: never push to the tap. What a released
+  app writes to `~/Library` is in two lists, the cask's `zap` and
+  `docs/troubleshooting.md`, "Uninstall": change both (`ReleaseReadinessTests` compares
+  them).
 - Commit messages, tags, pull requests and release notes name no coding agent: no
   `Co-Authored-By: Claude`, no "Generated with" line, whatever a tool adds by itself
   (GitHub lists a co-author as a contributor). The original project's commits stay as they
@@ -117,9 +123,9 @@ scripts/update-key.sh          # shows whether the update key in the keychain is
   either script never pipes a tool into `grep -q` (under `pipefail` a match then reads as
   no match): the output goes to a variable or a file first. The parts that can be tried
   without the Developer ID (signing Sparkle's helper programs, looking at every program's
-  signature, writing the appcast) are functions in `scripts/release-lib.sh`: try a change
-  there on a copy of a built app with the "Apple Development" certificate, never by
-  running `release.sh`.
+  signature, writing the appcast and the Homebrew cask) are functions in
+  `scripts/release-lib.sh`: try a change there on a copy of a built app with the "Apple
+  Development" certificate, never by running `release.sh`.
 - Install the release app with `scripts/install.sh`, not by copying a build by hand: it
   refuses a build whose signature differs from the installed app's (see the next point),
   one that carries `get-task-allow`, and one instrumented for code coverage (the test

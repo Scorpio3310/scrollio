@@ -34,14 +34,15 @@ Tests are in `ScrollioTests/`; Logitech test doubles in `ScrollioTests/LogiTestD
   optional `Local.xcconfig`), `scripts/release.sh` (the build for other people's Macs:
   universal, stripped, Developer ID, notarized, a disk image; from a commit tagged
   `v<version>`; it also makes the release an update: the feed in the build, Sparkle's
-  helper programs signed, the image signed with the update key, `appcast.xml` and the
-  release notes from `CHANGELOG.md`), `scripts/release-lib.sh` (its functions that can be
-  tried with a development certificate; `stage_disk_image` is the one place that fills
-  the disk image's folder, `make_disk_image` packs it), `scripts/dmg/` (the image's
-  window: `background.tiff` with `draw-background.swift`, which draws it, and `DS_Store`,
-  the layout Finder reads as `.DS_Store`, with `write-layout.swift`, which writes it, so
-  that no run scripts Finder; `preview.sh` builds a sample image to look at, without a
-  release; `scripts/README.md` says how to change either), `scripts/update-key.sh` (the
+  helper programs signed, the image signed with the update key, `appcast.xml`, the
+  Homebrew cask and the release notes from `CHANGELOG.md`), `scripts/release-lib.sh` (its
+  functions that can be tried with a development certificate; `stage_disk_image` is the
+  one place that fills the disk image's folder, `make_disk_image` packs it),
+  `scripts/dmg/` (the image's window: `background.tiff` with `draw-background.swift`, which
+  draws it, and `DS_Store`, the layout Finder reads as `.DS_Store`, with
+  `write-layout.swift`, which writes it, so that no run scripts Finder; `preview.sh`
+  builds a sample image to look at, without a release; `scripts/README.md` says how to
+  change either), `scripts/update-key.sh` (the
   update key: show, create, export, import), `scripts/qa/lint-logi-boundary.sh` (the Logi
   boundary lint, also run by a test). `ReleaseReadinessTests` reads the scripts,
   `LICENSE`, the README's acknowledgements and `Scrollio/Acknowledgements.txt` (in the app

@@ -105,6 +105,20 @@ without that file means their check fails, and no copy learns of the version.
 line: GitHub would show the line ends of the changelog as line breaks. The release's title
 puts the version first: `v1.2.1 - Per-app settings survive app updates`.
 
+Then the Homebrew tap: in a clone of
+[Scorpio3310/homebrew-tap](https://github.com/Scorpio3310/homebrew-tap) replace
+`Casks/scrollio.rb` with `build/release/scrollio.rb`, commit and push. Not before the
+GitHub release is out: the cask downloads its disk image. Until it is done, Homebrew
+installs the version before, which updates itself. Afterwards let Homebrew say whether
+the version, the sum and the oldest macOS are right (it reads a cask outside its own
+repository only once you trust it):
+
+```bash
+brew tap scorpio3310/tap && brew update
+brew trust --cask scorpio3310/tap/scrollio
+brew audit --cask --online scorpio3310/tap/scrollio
+```
+
 - **Before the tag.** Give the version its part in [CHANGELOG.md](../CHANGELOG.md)
   (`## 1.0.1`; what stands under `## Unreleased` becomes that part) and commit it: the
   update window shows that part to people with an older version, and the release notes
@@ -141,11 +155,12 @@ puts the version first: `v1.2.1 - Per-app settings survive app updates`.
   signature verifies.
 - **What it leaves** in `build/release`: `Scrollio-<version>.dmg` (the app, a link to
   Applications, `LICENSE.txt` and `Acknowledgements.txt`), `appcast.xml`,
-  `Scrollio-<version>-notes.md` (the version's part of the changelog and the image's
-  SHA-256) and `Scrollio-<version>.dSYM.zip`. The image and the appcast get their names
-  only after the last check, so a run that fails leaves neither. Keep the `.dSYM.zip`
-  and do not publish it: a crash report of that build cannot be read without it, and it
-  holds the paths of the Mac it was built on.
+  `scrollio.rb` (the Homebrew cask of the version), `Scrollio-<version>-notes.md` (the
+  version's part of the changelog and the image's SHA-256) and
+  `Scrollio-<version>.dSYM.zip`. The image, the appcast and the cask get their names
+  only after the last check, so a run that fails leaves none of them. Keep the
+  `.dSYM.zip` and do not publish it: a crash report of that build cannot be read without
+  it, and it holds the paths of the Mac it was built on.
 - **What it needs**: a Developer ID Application certificate in the keychain,
   notarization credentials stored as the keychain profile `scrollio-notary`
   (`xcrun notarytool store-credentials "scrollio-notary" --team-id <team id>`), and the

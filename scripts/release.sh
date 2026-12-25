@@ -59,14 +59,17 @@
 #   appcast.xml                   what the installed copies read: publish it with the
 #                                 image, in the same GitHub release, under this name.
 #                                 Without it no copy learns of the new version.
+#   scrollio.rb                   the Homebrew cask of this version, for the owner's tap
+#                                 (Scorpio3310/homebrew-tap, Casks/scrollio.rb): put it
+#                                 there once the GitHub release is out.
 #   Scrollio-<version>-notes.md   the release notes to paste into the GitHub release:
 #                                 the version's part of CHANGELOG.md and the image's
 #                                 SHA-256
 #   Scrollio-<version>.dSYM.zip   the debug symbols of exactly this build. Keep it and do
 #                                 not publish it: a crash report cannot be read without
 #                                 it, and it holds the paths of the Mac it was built on.
-# The image and the appcast get their names only after the last check: a run that fails
-# leaves neither.
+# The image, the appcast and the cask get their names only after the last check: a run that
+# fails leaves none of them.
 #
 # The build is stamped like scripts/install.sh stamps it (CFBundleVersion = number of
 # commits, ScrollioBuildCommit, ScrollioBuildDate). A release is made from a commit: with
@@ -104,7 +107,8 @@ esac
 fail() { echo "release: $*" >&2; exit 1; }
 
 # The parts that can be tried without the Developer ID (signing Sparkle's helpers, looking
-# at every program's signature, writing the appcast) are functions of their own.
+# at every program's signature, writing the appcast and the Homebrew cask) are functions of
+# their own.
 # shellcheck source=scripts/release-lib.sh
 . "$REPO/scripts/release-lib.sh"
 
@@ -233,7 +237,7 @@ if [ "$CHECK_ONLY" = 0 ]; then
     # An image of this version from an earlier run goes first: if this run fails, nothing
     # may be left that looks like its result.
     rm -f "$DERIVED/${APP_NAME}-${VERSION}.dmg" "$DERIVED/${APP_NAME}-${VERSION}.dSYM.zip" \
-        "$DERIVED/${APP_NAME}-${VERSION}-notes.md" "$DERIVED/appcast.xml"
+        "$DERIVED/${APP_NAME}-${VERSION}-notes.md" "$DERIVED/appcast.xml" "$DERIVED/scrollio.rb"
 
     if [ -z "$(changelog_section "$VERSION")" ]; then
         echo "release: note: CHANGELOG.md has no part \"## ${VERSION}\": the update window will not say what is new"
@@ -348,6 +352,8 @@ BUILT_KEY="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$BUILT/Contents/
 BUILT_VERIFIES="$(/usr/libexec/PlistBuddy -c 'Print :SUVerifyUpdateBeforeExtraction' "$BUILT/Contents/Info.plist" 2>/dev/null || true)"
 [ "$BUILT_VERIFIES" = "true" ] || fail "the built app does not check an update before it opens it (SUVerifyUpdateBeforeExtraction)"
 MINIMUM_SYSTEM="$(three_part "$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$BUILT/Contents/Info.plist")")"
+# The cask names the oldest macOS in Homebrew's words: one they are not known for stops here.
+homebrew_macos "$MINIMUM_SYSTEM" > /dev/null
 
 ENTITLEMENTS="$(codesign -d --entitlements - "$BUILT" 2>/dev/null || true)"
 case "$ENTITLEMENTS" in
@@ -420,9 +426,11 @@ NOTES="$DERIVED/release-notes-part.md"
 changelog_section "$VERSION" > "$NOTES"
 
 if [ "$CHECK_ONLY" = 1 ]; then
-    # The appcast as a release would write it, to see that it can be written.
+    # The appcast and the cask as a release would write them, to see that they can be
+    # written. (There is no image yet: the binary's sum stands in for the image's.)
     write_appcast "$DERIVED/appcast-check.xml" "$VERSION" "$BUILT_BUILD" "$MINIMUM_SYSTEM" "$PROBE_SIGNATURE" 0 "$NOTES"
-    rm -f "$DERIVED/appcast-check.xml" "$NOTES"
+    write_cask "$DERIVED/cask-check.rb" "$VERSION" "$(shasum -a 256 "$BINARY" | cut -d' ' -f1)" "$MINIMUM_SYSTEM"
+    rm -f "$DERIVED/appcast-check.xml" "$DERIVED/cask-check.rb" "$NOTES"
     echo "release: --check: nothing was notarized ($BUILT)"
     exit 0
 fi
@@ -511,6 +519,8 @@ write_appcast "$WORK/appcast.xml" "$VERSION" "$BUILT_BUILD" "$MINIMUM_SYSTEM" "$
 # breaks the text where the changelog does), and the sum the README tells a reader to
 # compare a download with.
 SHA="$(shasum -a 256 "$UNFINISHED_DMG" | cut -d' ' -f1)"
+CASK="$DERIVED/scrollio.rb"
+write_cask "$WORK/scrollio.rb" "$VERSION" "$SHA" "$MINIMUM_SYSTEM"
 RELEASE_NOTES="$DERIVED/${APP_NAME}-${VERSION}-notes.md"
 {
     if [ -s "$NOTES" ]; then
@@ -529,13 +539,14 @@ RELEASE_NOTES="$DERIVED/${APP_NAME}-${VERSION}-notes.md"
 } > "$WORK/notes.md"
 rm -f "$NOTES"
 
-# --- Done: the symbols, then the image and the appcast under their names --------------
+# --- Done: the symbols, then the image, the appcast and the cask under their names -----
 ditto -c -k --keepParent "$DSYM" "$WORK/symbols.zip" \
     || fail "could not pack the debug symbols"
 mv "$WORK/symbols.zip" "$DSYM_ZIP"
 mv "$WORK/notes.md" "$RELEASE_NOTES"
 mv "$UNFINISHED_DMG" "$DMG"
 mv "$WORK/appcast.xml" "$APPCAST"
+mv "$WORK/scrollio.rb" "$CASK"
 
 SIZE="$(du -h "$DMG" | cut -f1 | tr -d ' ')"
 echo "release: ${APP_NAME} ${VERSION} (${COUNT}) ${COMMIT} is signed, notarized and stapled"
@@ -544,5 +555,6 @@ echo "release: ${SIZE}, sha256 ${SHA}"
 echo "release: opened, the image is a window: ${APP_NAME}, an arrow and Applications on the picture of scripts/dmg (scripts/dmg/preview.sh shows it without a release)"
 echo "release: $APPCAST tells the installed copies about this version"
 echo "release: publish BOTH files in the GitHub release v${VERSION}: ${APP_NAME}-${VERSION}.dmg and appcast.xml (under exactly that name)"
+echo "release: $CASK is the Homebrew cask of this version: once the GitHub release is out, copy it to Casks/scrollio.rb of Scorpio3310/homebrew-tap (docs/development.md)"
 echo "release: $RELEASE_NOTES is the text for that release"
 echo "release: $DSYM_ZIP holds the debug symbols of this build: keep it, do not publish it"

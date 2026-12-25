@@ -2,9 +2,10 @@
 #
 # Functions of scripts/release.sh that do not need the Developer ID to be tried: signing
 # Sparkle's helper programs, looking at the signature of every program in the app,
-# writing the appcast, and filling and packing the disk image. release.sh sources this
-# file; so can a test, with another certificate (an "Apple Development" one signs the
-# same way), and so does scripts/dmg/preview.sh, which signs nothing.
+# writing the appcast and the Homebrew cask, and filling and packing the disk image.
+# release.sh sources this file; so can a test, with another certificate (an "Apple
+# Development" one signs the same way), and so does scripts/dmg/preview.sh, which signs
+# nothing.
 #
 # The caller provides:
 #   fail <message>     prints the message and ends the run
@@ -89,6 +90,58 @@ write_appcast() {
         echo '</rss>'
     } > "$out"
     xmllint --noout "$out" >> "$LOG" 2>&1 || fail "the appcast is not well-formed XML (log: $LOG)"
+}
+
+# Homebrew's name for the macOS release of "14.0.0" (a cask names its oldest macOS so).
+homebrew_macos() {
+    case "${1%%.*}" in
+        14) echo sonoma ;;
+        15) echo sequoia ;;
+        26) echo tahoe ;;
+        *) fail "scripts/release-lib.sh does not know what Homebrew calls macOS $1: add it to homebrew_macos" ;;
+    esac
+}
+
+# Writes the Homebrew cask of the version being released, for the owner's tap
+# (Scorpio3310/homebrew-tap, Casks/scrollio.rb). It installs the image of the GitHub release.
+#   write_cask <file> <version> <SHA-256 of the image> <minimum macOS>
+write_cask() {
+    local out="$1" version="$2" sum="$3" minimum="$4" macos
+    grep -Eq '^[0-9a-f]{64}$' <<< "$sum" || fail "\"$sum\" is not the SHA-256 of a disk image"
+    macos="$(homebrew_macos "$minimum")" || exit 1
+    cat > "$out" <<CASK
+cask "scrollio" do
+  version "${version}"
+  sha256 "${sum}"
+
+  url "${RELEASES_URL}/download/v#{version}/${APP_NAME}-#{version}.dmg"
+  name "${APP_NAME}"
+  desc "Smooth scrolling and shortcuts for any mouse"
+  homepage "https://scrollio.klemenc.dev/"
+
+  livecheck do
+    url "${RELEASES_URL}/latest/download/appcast.xml"
+    strategy :sparkle, &:short_version
+  end
+
+  auto_updates true
+  depends_on macos: :${macos}
+
+  app "${APP_NAME}.app"
+
+  uninstall quit:       "com.nikklemenc.Scrollio",
+            login_item: "Scrollio"
+
+  zap trash: [
+    "~/Library/Application Support/com.nikklemenc.Scrollio",
+    "~/Library/Caches/com.nikklemenc.Scrollio",
+    "~/Library/HTTPStorages/com.nikklemenc.Scrollio",
+    "~/Library/HTTPStorages/com.nikklemenc.Scrollio.binarycookies",
+    "~/Library/Preferences/com.nikklemenc.Scrollio.plist",
+    "~/Library/Preferences/com.nikklemenc.Scrollio.toast.plist",
+  ]
+end
+CASK
 }
 
 # Signs Sparkle's helper programs inside the built app, then the framework, then the app.
