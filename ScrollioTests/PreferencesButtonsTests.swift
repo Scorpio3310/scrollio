@@ -2546,6 +2546,100 @@ final class PreferencesButtonsTests: XCTestCase {
         }
     }
 
+    // MARK: - Gestures of a button's own
+
+    /// "Own Gestures…" of a gesture button: the sheet over the Gestures pane's gestures;
+    /// "Done" stores the set in the button's binding, the row says so, the item is ticked,
+    /// and Undo ("Undo Change Own Gestures") and Redo take it away and bring it back.
+    func testOwnGesturesOpensTheSheetAndStoresWhatDoneHandsOver() throws {
+        let gestures = SystemShortcut.mouseGestureNavigation.identifier
+        let pane = makePane([binding(3, gestures), binding(4, gestures), binding(40, gestures, type: .keyboard)])
+        let (window, _) = makeWindow(for: pane)
+        let undo = try XCTUnwrap(window.undoManager)
+        undo.groupsByEvent = false
+        var sheets: [ButtonGesturesSheetViewController] = []
+        pane.presentOwnGestures = { sheet, on in
+            XCTAssertTrue(on === pane)
+            sheets.append(sheet)
+        }
+        let before = Options.shared.buttons.binding
+        let row = try XCTUnwrap(pane.row(for: before[0].id))
+        let menu = try XCTUnwrap(row.pullDown.menu)
+        let ownItem = try XCTUnwrap(row.pullDown.ownGesturesItem)
+        XCTAssertFalse(ownItem.isHidden)
+        row.pullDown.menuWillOpen(menu)
+        XCTAssertEqual(ownItem.state, .off)
+        XCTAssertEqual(try XCTUnwrap(pane.row(for: before[2].id)).pullDown.ownGesturesItem?.isHidden, true, "a key runs no gesture")
+        XCTAssertEqual(row.explanation, "Hold and move the mouse. Set the directions under Gestures.")
+
+        row.pullDown.shortcutSelected(ownItem)
+        XCTAssertEqual(Options.shared.buttons.binding, before, "opening it changes nothing")
+        let sheet = try XCTUnwrap(sheets.first)
+        _ = sheet.view
+        XCTAssertEqual(sheet.titleLabel.stringValue, "Gestures for Back button")
+        XCTAssertTrue(sheet.draft.usesShared)
+        sheet.draft.usesShared = false
+        sheet.draft.set.actions.up = GestureAction(SystemShortcut.copy)
+        let set = sheet.draft.set
+        step(undo) { sheet.doneClicked(nil) }
+
+        var expected = before
+        expected[0] = before[0].withGestures(set)
+        XCTAssertEqual(Options.shared.buttons.binding, expected, "this button's alone")
+        XCTAssertEqual(pane.row(for: before[0].id)?.explanation, "Hold and move the mouse. It has its own gestures.")
+        XCTAssertEqual(pane.row(for: before[1].id)?.explanation, "Hold and move the mouse. Set the directions under Gestures.")
+        row.pullDown.menuWillOpen(menu)
+        XCTAssertEqual(ownItem.state, .on)
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Own Gestures")
+        undo.undo()
+        XCTAssertEqual(Options.shared.buttons.binding, before)
+        XCTAssertEqual(pane.row(for: before[0].id)?.explanation, "Hold and move the mouse. Set the directions under Gestures.")
+        undo.redo()
+        XCTAssertEqual(Options.shared.buttons.binding, expected)
+
+        // Opened again it shows the set; "Done" without a change is no step of Undo.
+        row.pullDown.shortcutSelected(ownItem)
+        let again = try XCTUnwrap(sheets.last)
+        _ = again.view
+        XCTAssertEqual(again.draft.result, set)
+        undo.removeAllActions()
+        step(undo) { again.doneClicked(nil) }
+        XCTAssertEqual(Options.shared.buttons.binding, expected)
+        XCTAssertNotEqual(undo.undoMenuItemTitle, "Undo Change Own Gestures")
+    }
+
+    /// Gesture Navigation chosen again (the ticked item) changes nothing; another action
+    /// takes the set with it, "−" too, and Undo of either brings back both.
+    func testAnotherActionTakesTheOwnGesturesWithItAndUndoBringsBoth() throws {
+        let own = ButtonGestures(copying: .default)
+        let gesture = binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(own)
+        XCTAssertEqual(gesture.gestures, own)
+        let pane = makePane([gesture])
+        let (window, _) = makeWindow(for: pane)
+        let undo = try XCTUnwrap(window.undoManager)
+        undo.groupsByEvent = false
+        let pullDown = try XCTUnwrap(pane.row(for: gesture.id)).pullDown
+
+        try step(undo) { pullDown.shortcutSelected(try XCTUnwrap(pullDown.gestureNavigationItem)) }
+        XCTAssertEqual(Options.shared.buttons.binding, [gesture])
+        XCTAssertEqual(pullDown.binding.gestures, own)
+
+        undo.removeAllActions()
+        try step(undo) { pullDown.shortcutSelected(try XCTUnwrap(item("copy", in: pullDown.menu))) }
+        XCTAssertEqual(Options.shared.buttons.binding.first?.systemShortcutName, "copy")
+        XCTAssertNil(Options.shared.buttons.binding.first?.gestures)
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Action")
+        undo.undo()
+        XCTAssertEqual(Options.shared.buttons.binding, [gesture])
+        XCTAssertEqual(pullDown.binding.gestures, own, "the row has it again")
+
+        step(undo) { pane.removeBinding(id: gesture.id) }
+        XCTAssertTrue(Options.shared.buttons.binding.isEmpty)
+        undo.undo()
+        XCTAssertEqual(Options.shared.buttons.binding, [gesture])
+        flush()
+    }
+
     // MARK: - Changing an action
 
     /// On the plain list: "Default" keeps the binding without an action (a button of an MX
@@ -3259,18 +3353,20 @@ final class PreferencesButtonsTests: XCTestCase {
             // longer offered: they left the mouse changed after Pause and Quit.
             "Next Pointer Speed",
         ])
-        // The last group: Gesture Navigation and "Show in Gestures", the Shortcut Ring and
-        // "Show in Shortcut Ring" (both hidden: not the action), Open App or File…, Open Web
-        // Address…, Run Shortcut (the shortcuts of the Shortcuts app), Keyboard Shortcut….
-        let last = Array(menu.items.suffix(8))
-        XCTAssertTrue(menu.items[menu.items.count - 9].isSeparatorItem)
+        // The last group: Gesture Navigation with "Own Gestures…" and "Show in Gestures", the
+        // Shortcut Ring and "Show in Shortcut Ring" (all three hidden: not the action), Open
+        // App or File…, Open Web Address…, Run Shortcut (the shortcuts of the Shortcuts app),
+        // Keyboard Shortcut….
+        let last = Array(menu.items.suffix(9))
+        XCTAssertTrue(menu.items[menu.items.count - 10].isSeparatorItem)
         XCTAssertEqual(last.map(\.title), [
-            "Gesture Navigation", "Show in Gestures", "Shortcut Ring", "Show in Shortcut Ring",
+            "Gesture Navigation", "Own Gestures…", "Show in Gestures", "Shortcut Ring", "Show in Shortcut Ring",
             "Open App or File…", "Open Web Address…", "Run Shortcut", "Keyboard Shortcut…",
         ])
-        XCTAssertTrue(last[6].submenu is RunShortcutMenu)
+        XCTAssertTrue(last[7].submenu is RunShortcutMenu)
         XCTAssertTrue(last[1].isHidden)
-        XCTAssertTrue(last[3].isHidden)
+        XCTAssertTrue(last[2].isHidden)
+        XCTAssertTrue(last[4].isHidden)
 
         // A standard button gets no Logitech actions.
         let standard = ButtonActionPullDown(binding: binding(3, "copy"))

@@ -3527,6 +3527,53 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertLessThanOrEqual(shown.maxY, body.bounds.maxY + 0.5)
     }
 
+    /// Buttons with gestures of their own keep them in the app: "Button to hold" says so where
+    /// it has room, and the app's directions fold while no button runs them. An app's button
+    /// follows the same rule.
+    func testTheGesturesPartSaysWhichButtonsHaveTheirOwnGestures() throws {
+        let gestures = SystemShortcut.mouseGestureNavigation.identifier
+        let set = ButtonGestures(copying: .default)
+        let back = binding(3, gestures), forward = binding(4, gestures)
+        let calculator = addApp(Self.calculator)
+        calculator.setUsesGeneralGestures(false, general: Options.shared.gesture)
+        func line(_ general: [ButtonBinding], _ own: [ButtonBinding] = [], width: CGFloat = ApplicationTriggerRow.lineWidth) -> String {
+            calculator.setOwnButtonBindings(own)
+            return ApplicationTriggerRow.make(.gestureNavigation, application: calculator, general: general, width: width).text
+        }
+        XCTAssertEqual(line([back]), "Back button, as in other apps")
+        XCTAssertEqual(line([back.withGestures(set)]), "Back button, as in other apps. It has its own gestures.")
+        XCTAssertEqual(line([back.withGestures(set), forward]), "Back button and Forward button, as in other apps. Back button has its own gestures.")
+        XCTAssertEqual(line([back.withGestures(set), forward.withGestures(set)]),
+                       "Back button and Forward button, as in other apps. Each has its own gestures.")
+        XCTAssertEqual(line([], [back.withGestures(set)]), "Back button, only in Calculator. It has its own gestures.")
+        XCTAssertEqual(line([back.withGestures(set)], [back]), "Back button, as in other apps", "the app's own row has none")
+        let three = [back.withGestures(set), forward]
+        let fifth = [binding(5, gestures).withGestures(set)]
+        XCTAssertEqual(line(three, fifth, width: 2000),
+                       "Back button and Forward button as in other apps; Button 5 only in Calculator. Back button and Button 5 have their own gestures.")
+        XCTAssertEqual(line(three, fifth), "Back button and Forward button as in other apps; Button 5 only in Calculator", "no third line")
+
+        calculator.setOwnButtonBindings([])
+        Options.shared.buttons.binding = [back.withGestures(set)]
+        let (_, part) = try gesturesPart(interactiveAvailable: true)
+        let fold = try XCTUnwrap(part.directionsFold)
+        part.foldingSections.forEach { $0.prefersReducedMotion = { true } }
+        XCTAssertEqual(part.foldingSections.map(\.isCollapsible), [true, false, false])
+        fold.toggle()
+        part.syncViewWithOptions()
+        XCTAssertTrue(fold.isExpanded, "a refresh leaves it open")
+        XCTAssertEqual(part.trackingSpeedRow?.isEnabled, false, "one action per hold")
+        var follows = set
+        follows.mode = .interactive
+        Options.shared.buttons.binding = [back.withGestures(follows)]
+        part.syncViewWithOptions()
+        XCTAssertEqual(part.trackingSpeedRow?.isEnabled, true, "the app's swipe speed counts for the button")
+        Options.shared.buttons.binding = [back.withGestures(set), forward]
+        part.syncViewWithOptions()
+        XCTAssertFalse(fold.isCollapsible, "Forward button runs the app's directions")
+        XCTAssertEqual(part.holdRow.explanation, "Back button and Forward button, as in other apps. Back button has its own gestures.")
+    }
+
     /// The app's own gestures while no button runs Gesture Navigation with the app in
     /// front: "Directions" folds the five rows, the invert switch and "Reset to Defaults";
     /// a click opens them, and the page measures again. Once a button runs the gestures

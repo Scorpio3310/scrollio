@@ -200,6 +200,21 @@ final class LogiGestureRoutingTests: XCTestCase {
         XCTAssertEqual(hotkey, [Self.gestureButton])
     }
 
+    /// Gestures of a button's own say what a direction does, not how the hold is tracked: the
+    /// mouse is asked for the same buttons with and without them (no new write).
+    func testAButtonsOwnGesturesChangeNothingAboutTheTracking() {
+        let bindings = [binding(Self.gestureButton, gestureAction), binding(Self.modeShiftButton, gestureAction), binding(3, gestureAction)]
+        var own = ButtonGestures(copying: .default)
+        own.mode = .interactive
+        for tracks in [true, false] {
+            let codes = [bindings, bindings.map { $0.withGestures(own) }].map {
+                LogiUsageBootstrap.gestureTrackingCodes(deviceTracking: tracks, bindings: $0, scrollHotkeyCodes: [])
+            }
+            XCTAssertEqual(codes[0], tracks ? [Self.gestureButton, Self.modeShiftButton] : [])
+            XCTAssertEqual(codes[1], codes[0])
+        }
+    }
+
     // MARK: - Discrete mode
 
     func testDeviceMovementRunsTheDiscreteActionWithoutPointerLockOrMotionTap() {

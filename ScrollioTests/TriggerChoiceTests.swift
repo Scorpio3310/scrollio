@@ -324,8 +324,8 @@ final class TriggerChoiceTests: XCTestCase {
         }
     }
 
-    /// While two of Buttons' buttons do it, nothing can be chosen here: the menu offers
-    /// "Show in Buttons" only.
+    /// While two of Buttons' buttons do it, none can be chosen here: the menu offers "Show in
+    /// Buttons", and in Gestures above it gestures of its own for each of them.
     func testWithTwoButtonsBothPanesOfferOnlyShowInButtons() throws {
         let undo = undoManager()
         Options.shared.buttons.binding = [binding(3, gestures), binding(4, gestures), binding(2, ring), binding(logi(.gesture), ring)]
@@ -333,8 +333,113 @@ final class TriggerChoiceTests: XCTestCase {
         let ringController = ringPane(undo: undo)
         for pullDown in [gesturesController.gestureButtonButton, try XCTUnwrap(ringController.triggerButton)] {
             XCTAssertEqual(pullDown.shownTitle, "Multiple")
-            XCTAssertEqual(pullDown.menu?.items.map(\.title), ["Multiple", "Show in Buttons"])
         }
+        XCTAssertEqual(ringController.triggerButton.menu?.items.map(\.title), ["Multiple", "Show in Buttons"])
+        XCTAssertEqual(gesturesController.gestureButtonButton.menu?.items.map(\.title), [
+            "Multiple", "Own Gestures for Back button…", "Own Gestures for Forward button…", "", "Show in Buttons",
+        ])
+    }
+
+    // MARK: - Gestures of a button's own
+
+    private func ownGestures(up: SystemShortcut.Shortcut) -> ButtonGestures {
+        var set = ButtonGestures(copying: .default)
+        set.actions.up = GestureAction(up)
+        return set
+    }
+
+    /// "Own Gestures for …" opens the sheet of that button; what "Done" hands over is stored
+    /// in its binding, the pane says so at once, and Undo and Redo take it away and bring it
+    /// back. A single button has the item while it has its own gestures.
+    func testOwnGesturesForAButtonOpensItsSheetWithUndo() throws {
+        let undo = undoManager()
+        let bindings = [binding(3, gestures), binding(4, gestures)]
+        Options.shared.buttons.binding = bindings
+        let pane = gesturesPane(undo: undo)
+        var sheets: [ButtonGesturesSheetViewController] = []
+        pane.presentOwnGestures = { sheet, on in
+            XCTAssertTrue(on === pane)
+            sheets.append(sheet)
+        }
+        func ownItems() -> [NSMenuItem] {
+            return pane.gestureButtonButton.menu?.items.filter { $0.title.hasPrefix("Own Gestures") } ?? []
+        }
+        XCTAssertEqual(ownItems().map(\.state), [.off, .off])
+        let menu = try XCTUnwrap(pane.gestureButtonButton.menu)
+        menu.performActionForItem(at: menu.index(of: ownItems()[1]))
+        let sheet = try XCTUnwrap(sheets.first)
+        _ = sheet.view
+        XCTAssertEqual(sheet.titleLabel.stringValue, "Gestures for Forward button")
+        XCTAssertNil(sheet.draft.result)
+        XCTAssertEqual(Options.shared.buttons.binding, bindings)
+
+        let set = ownGestures(up: SystemShortcut.copy)
+        undo.beginUndoGrouping()
+        sheet.onDone?(set)
+        undo.endUndoGrouping()
+        XCTAssertEqual(Options.shared.buttons.binding, [bindings[0], bindings[1].withGestures(set)])
+        XCTAssertEqual(ownItems().map(\.state), [.off, .on])
+        XCTAssertEqual(pane.gestureButtonRow.explanation, "Back button and Forward button. Forward button has its own gestures.")
+        XCTAssertFalse(pane.directionsSection.isCollapsible, "Back button runs them")
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Own Gestures")
+        undo.undo()
+        XCTAssertEqual(Options.shared.buttons.binding, bindings)
+        XCTAssertEqual(ownItems().map(\.state), [.off, .off])
+        undo.redo()
+        XCTAssertEqual(Options.shared.buttons.binding.last?.gestures, set)
+        // Handed over unchanged: no step.
+        undo.removeAllActions()
+        pane.triggerChooser.setOwnGestures(set, of: bindings[1].id)
+        XCTAssertFalse(undo.canUndo)
+
+        // Alone.
+        Options.shared.buttons.binding = [bindings[0]]
+        pane.reload()
+        XCTAssertTrue(ownItems().isEmpty, "one button without its own: the pane's directions are its gestures")
+        XCTAssertFalse(pane.directionsSection.isCollapsible)
+        Options.shared.buttons.binding = [bindings[1].withGestures(set)]
+        pane.reload()
+        XCTAssertEqual(ownItems().map(\.title), ["Own Gestures for Forward button…"])
+        XCTAssertTrue(pane.triggerChooser.menuModel.offersChoice, "another button can be chosen as ever")
+        XCTAssertTrue(pane.directionsSection.isCollapsible, "no button runs the pane's directions")
+    }
+
+    /// Another button to hold: the gestures of the one before go to it, as what it does;
+    /// Undo gives them back. The ring's triggers never have any.
+    func testChoosingAnotherButtonTakesTheOwnGesturesAlong() throws {
+        let set = ownGestures(up: SystemShortcut.copy)
+        let before = [binding(3, gestures).withGestures(set), binding(4, "copy")]
+        func after(_ code: UInt16) throws -> [ButtonBinding] {
+            return try XCTUnwrap(TriggerChoiceEdit.choosing(event(code), for: .gestureNavigation, in: before, mouse: .mxMaster3))
+        }
+        let replaced = try after(4)
+        XCTAssertEqual(replaced.map(\.id), [before[1].id], "Back button is \"Default\" again")
+        XCTAssertEqual(replaced.first?.gestures, set)
+        let added = try after(2)
+        XCTAssertEqual(added.map(\.triggerEvent), [event(4), event(2)])
+        XCTAssertEqual(added.last?.gestures, set)
+        XCTAssertNil(try XCTUnwrap(TriggerChoiceEdit.choosing(event(2), for: .shortcutRing, in: before, mouse: .mxMaster3)).last?.gestures)
+
+        let undo = undoManager()
+        Options.shared.buttons.binding = before
+        let pane = gesturesPane(undo: undo)
+        choose(TriggerChooser.Identifier.item(.forward), in: pane.gestureButtonButton, undo)
+        XCTAssertEqual(Options.shared.buttons.binding, replaced)
+        XCTAssertEqual(pane.gestureButtonRow.explanation, "Hold it and move the mouse. It has its own gestures.")
+        undo.undo()
+        XCTAssertEqual(Options.shared.buttons.binding, before)
+    }
+
+    /// The preview holds the button that runs the pane's gestures: one with its own comes
+    /// last, whatever the order of the rows.
+    func testThePictureIsOfAButtonThatRunsThePanesGestures() {
+        let own = binding(3, gestures).withGestures(ownGestures(up: SystemShortcut.copy))
+        func picture(_ general: [ButtonBinding]) -> RecordedEvent? {
+            return TriggerPictureSource.make(rule: .gestureNavigation, general: general, onlyInApps: nil).event
+        }
+        XCTAssertEqual(picture([own, binding(4, gestures)]), event(4))
+        XCTAssertEqual(picture([own, binding(4, "copy")]), event(3))
+        XCTAssertEqual(picture([binding(4, gestures), own]), event(4))
     }
 
     /// With one button or key chosen the pull-down names it, and the line under it says
@@ -370,7 +475,10 @@ final class TriggerChoiceTests: XCTestCase {
             fits(ringController.triggerRow, "Shortcut Ring")
         }
         Options.shared.buttons.binding = [binding(3, gestures), binding(4, gestures), binding(3, ring, modifiers: control), binding(2, ring)]
-        XCTAssertEqual(gesturesPane(undo: undoManager()).gestureButtonRow.explanation, "Back button and Forward button.")
+        let two = gesturesPane(undo: undoManager())
+        two.view.layoutSubtreeIfNeeded()
+        XCTAssertEqual(two.gestureButtonRow.explanation, "Back button and Forward button. The menu can give each its own gestures.")
+        fits(two.gestureButtonRow, "Gestures, two buttons")
         XCTAssertEqual(ringPane(undo: undoManager()).triggerRow.explanation?.hasPrefix("⌃ Back button and Middle button."), true)
     }
 

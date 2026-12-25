@@ -766,6 +766,58 @@ final class ApplicationButtonsTests: XCTestCase {
         XCTAssertEqual(row.pullDown.sameAsOtherAppsItem?.title, "Same as Other Apps (Mission Control)")
     }
 
+    /// A button with gestures of its own that gets a row in the app starts with them there:
+    /// a new row changes nothing until it is edited. "Own Gestures…" then changes the app's
+    /// alone; the sheet follows the gestures that run in the app.
+    func testANewRowOfAGestureButtonStartsWithItsOwnGestures() throws {
+        let gestures = SystemShortcut.mouseGestureNavigation.identifier
+        var ownSet = ButtonGestures(copying: .default)
+        ownSet.actions.up = GestureAction(SystemShortcut.copy)
+        let general = binding(3, gestures).withGestures(ownSet)
+        let safari = set(general: [general, binding(4, gestures)], safari: [])
+        let part = buttonsPart(safari)
+        var sheets: [ButtonGesturesSheetViewController] = []
+        part.presentOwnGestures = { sheet, _ in sheets.append(sheet) }
+        let undo = try XCTUnwrap(part.paneUndoManager)
+        undo.groupsByEvent = false
+
+        undo.beginUndoGrouping()
+        part.addOwnBinding(for: general.triggerEvent)
+        undo.endUndoGrouping()
+        let added = try XCTUnwrap(safari.ownButtonBindings.first)
+        XCTAssertEqual(added.gestures, ownSet)
+        XCTAssertNotEqual(added.id, general.id)
+        let row = try XCTUnwrap(part.row(for: AnyHashable(added.id)))
+        XCTAssertEqual(row.explanation, "Own gestures. In other apps: Gesture Navigation")
+        XCTAssertNil(ApplicationButtonsViewController.newBinding(for: binding(4, "").triggerEvent, general: Options.shared.buttons.binding).gestures)
+
+        row.pullDown.shortcutSelected(try XCTUnwrap(row.pullDown.ownGesturesItem))
+        let first = try XCTUnwrap(sheets.first)
+        _ = first.view
+        XCTAssertEqual(first.titleLabel.stringValue, "Gestures for Back button in Safari")
+        XCTAssertEqual(first.sharedRow.title, "Use settings from Gestures")
+        undo.beginUndoGrouping()
+        first.onDone?(nil)
+        undo.endUndoGrouping()
+        XCTAssertNil(safari.ownButtonBindings.first?.gestures)
+        XCTAssertEqual(safari.ownButtonBindings.first?.systemShortcutName, gestures)
+        XCTAssertEqual(Options.shared.buttons.binding.first?.gestures, ownSet, "Buttons' one keeps its own")
+        XCTAssertEqual(row.explanation, "In other apps: Gesture Navigation")
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Own Gestures")
+        undo.undo()
+        XCTAssertEqual(safari.ownButtonBindings.first?.gestures, ownSet)
+
+        // Safari has gestures of its own: they are what the button would follow there.
+        safari.setUsesGeneralGestures(false, general: .default)
+        safari.changeOwnGestures { $0.actions.down = GestureAction(SystemShortcut.paste) }
+        part.showOwnGestures(of: added.id)
+        let second = try XCTUnwrap(sheets.last)
+        _ = second.view
+        XCTAssertEqual(second.sharedRow.title, "Use settings from Safari › Gestures")
+        XCTAssertEqual(second.draft.shared.actions.down.action, "paste")
+        XCTAssertEqual(second.draft.result, ownSet)
+    }
+
     /// "In other apps: …" says "No Action" where a press there does nothing: Scrollio
     /// catches a button without a standard one for another binding (round 2 fix Y1), or
     /// the button is a Logitech key of While you hold a key (Y2; a standard key only
