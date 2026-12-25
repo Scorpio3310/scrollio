@@ -11,8 +11,8 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   keys, Drag to Scroll, Auto Scroll, Precise Pointer, Gesture Navigation, the
   [Shortcut Ring](#shortcut-ring), opening an app, a file or a script, opening a web
   address, or running a shortcut of the Shortcuts app.
-- Some of the listed actions do what a key of an Apple keyboard or a menu of macOS does,
-  and work where that does:
+- Some of the listed actions do what a key of an Apple keyboard, a menu of macOS or a
+  trackpad does, and work where that does:
   - Media (Play/Pause, Previous Track, Next Track, Mute, Volume Down, Volume Up) presses
     the media and volume keys of an Apple keyboard: the app that plays answers as it does
     to the keys (Music, a video in a browser, Spotify), and the volume changes with its
@@ -40,13 +40,22 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   - Enter or Exit Full Screen sends ⌃⌘F, the key of View › Enter Full Screen.
   - Notification Center and Control Center (under System) send 🌐N and 🌐C, the keys of
     macOS for them.
+  - Smart Zoom (under Navigation) does what a double-tap with two fingers does on a
+    trackpad: the app in front zooms in on what is under the pointer, and out again the
+    next time. What it zooms to is the app's choice: Safari and Chrome take the column
+    under the pointer, Preview a PDF or a picture (the first press on one you just opened
+    can be a step of its own, such as to the page's width), TextEdit its text. An app that
+    does not know it does nothing (Finder, Terminal, System Settings). With the pointer on
+    an app's icon in the Dock, macOS shows that app's windows. From the Shortcut Ring it
+    zooms where the pointer was when you opened the ring, not where your hand ended up.
   - Going back to version 1.1.4 or earlier: those know none of these actions (Media,
     Display, Move & Resize, Enter or Exit Full Screen, Notification Center, Control
     Center). There a key, or a button macOS sees, that has one does what it does by
     itself, and a Logitech button that Scrollio takes from the mouse does nothing; its row
     reads "Default" and the binding stays stored. A direction of Gestures or a place of
     the Shortcut Ring with one runs nothing there (the place shows empty) and is kept.
-    Their Import… leaves such actions out of a settings file.
+    Their Import… leaves such actions out of a settings file. The same holds for Smart
+    Zoom and Zoom in version 1.2.2 and earlier.
 - Precise Pointer (under Pointer in a row's menu): while you hold its button or key, the
   pointer moves at a share of its speed, for fine work such as a pixel in a picture, a
   handle or a narrow divider. How much is "Speed while held" under Mouse › Precise
