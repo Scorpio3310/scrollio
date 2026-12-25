@@ -2856,6 +2856,18 @@
         }
       }
     },
+    "smartZoom": {
+      "comment": "Action menus: what a double-tap with two fingers does on a trackpad; zooms in on what is under the pointer, and out again",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Zoom"
+          }
+        }
+      }
+    },
     "Test Toast": {
       "comment": "Toast debug fallback message"
     },

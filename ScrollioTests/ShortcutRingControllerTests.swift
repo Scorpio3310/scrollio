@@ -69,6 +69,8 @@ final class RingHarness {
     var ring = ShortcutRingSettings.default
     /// What happened, in order: "show", "hide", "run copy", "pulse lockIn 1000" …
     private(set) var log: [String] = []
+    /// Where the pointer was when the ring of each "run" opened.
+    private(set) var ranAt: [CGPoint] = []
     private(set) var motionTapRefreshes = 0
     /// What the pointer was asked, in order: "lock", "unlock".
     private(set) var pointerLocks: [String] = []
@@ -124,7 +126,10 @@ final class RingHarness {
                 let outdated = stamps.map { self.isOutdated($0) }
                 self.scheduled.append { then(outdated) }
             },
-            run: { [unowned self] in self.log.append("run \(ShortcutRingController.logName(of: $0))") },
+            run: { [unowned self] place, openedAt in
+                self.log.append("run \(ShortcutRingController.logName(of: place))")
+                self.ranAt.append(openedAt)
+            },
             allowsHaptics: { [unowned self] in self.hapticsAllowed },
             playHaptic: { [unowned self] cue, code in self.log.append("pulse \(cue) \(code)") },
             announce: { [unowned self] in self.announced.append($0) },
@@ -306,6 +311,50 @@ final class ShortcutRingControllerTests: XCTestCase {
         XCTAssertEqual(harness.log, ["hide"])
         harness.runScheduled()
         XCTAssertEqual(harness.log, ["hide", "run paste"])
+    }
+
+    // MARK: Smart Zoom, which is aimed at the pointer
+
+    /// Smart Zoom sent on the turn after the panel went, as every other place's action is,
+    /// was mostly lost: the window server still gave the gesture to the panel. It is sent a
+    /// moment later, and to where the pointer was at the press, not to where choosing the
+    /// place took it (often another column of the page).
+    func testSmartZoomWaitsUntilThePanelIsGoneAndGoesWhereTheRingWasOpened() {
+        harness.ring[5] = ShortcutRingPlace(SystemShortcut.smartZoom)
+        controller.triggerPressed(by: RingHarness.button(.down))
+        harness.runScheduled()
+        harness.moveHand(by: CGPoint(x: -50, y: 50))
+        XCTAssertEqual(harness.presenter.lit.last, 5)
+        harness.clearLog()
+
+        controller.triggerReleased(isMadeUp: false)
+        harness.runScheduled()
+        harness.runDelayed()
+        XCTAssertEqual(harness.log, ["hide"], "not on the next turn")
+        harness.now += ShortcutRingController.clearOfThePanel
+        harness.runDelayed()
+        XCTAssertEqual(harness.log, ["hide", "run smartZoom"])
+        XCTAssertEqual(harness.ranAt, [CGPoint(x: 700, y: 500)])
+        XCTAssertNotEqual(harness.pointer, CGPoint(x: 700, y: 500), "the hand moved")
+    }
+
+    /// The same from a ring left open: the pointer went to the place to click it.
+    func testSmartZoomOfARingLeftOpenGoesWhereTheRingWasOpened() {
+        harness.ring[3] = ShortcutRingPlace(SystemShortcut.smartZoom)
+        harness.tap()
+        harness.pointer = harness.place(3)
+        harness.now += 0.5
+        controller.tick()
+        harness.clearLog()
+        harness.presenter.onButton?(0, true, harness.place(3))
+        harness.presenter.onButton?(0, false, harness.place(3))
+        harness.runScheduled()
+        XCTAssertEqual(harness.log, ["hide"])
+        harness.now += ShortcutRingController.clearOfThePanel
+        harness.runDelayed()
+        XCTAssertEqual(harness.log, ["hide", "run smartZoom"])
+        XCTAssertEqual(harness.ranAt, [CGPoint(x: 700, y: 500)])
+        XCTAssertEqual(harness.logLines.last, "Shortcut Ring: closed, ran smartZoom")
     }
 
     // MARK: Freeze pointer while the ring is held
@@ -1219,6 +1268,17 @@ final class ShortcutRingControllerTests: XCTestCase {
         XCTAssertEqual(sent.count, 1)
         XCTAssertEqual(sent.first?.0, SystemShortcut.screenshot.code)
         XCTAssertEqual(sent.first?.1, UInt64(SystemShortcut.screenshot.modifiers.rawValue))
+    }
+
+    /// Smart Zoom of a place goes to the point the ring was opened at.
+    func testRunningSmartZoomSendsItsGestureToThePointItIsGiven() {
+        let saved = ShortcutExecutor.shared.post
+        defer { ShortcutExecutor.shared.post = saved }
+        var posted: [CGEvent] = []
+        ShortcutExecutor.shared.post = { posted.append($0) }
+        ShortcutRingController.run(ShortcutRingPlace(SystemShortcut.smartZoom), openedAt: CGPoint(x: 700, y: 500))
+        XCTAssertEqual(posted.map { NSEvent(cgEvent: $0)?.type }, [.smartMagnify])
+        XCTAssertEqual(posted.map(\.location), [CGPoint(x: 700, y: 500)])
     }
 
     /// A recorded key combination is pressed and let go: one key down with its modifiers,

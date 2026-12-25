@@ -985,6 +985,46 @@ final class ButtonPressKindInputTests: XCTestCase {
         XCTAssertFalse(InputProcessor.shared.hasActiveMouseGestureSessions)
     }
 
+    /// Smart Zoom is no key but a gesture event: each kind of press sends one, a click at
+    /// once, and its release nothing.
+    func testSmartZoomOnEveryKindOfPressIsSentOnce() {
+        let saved = ShortcutExecutor.shared.post
+        defer { ShortcutExecutor.shared.post = saved }
+        var zooms = 0
+        ShortcutExecutor.shared.post = { event in
+            XCTAssertEqual(NSEvent(cgEvent: event)?.type, .smartMagnify)
+            zooms += 1
+        }
+        bind([
+            binding(2, .click, "smartZoom"),
+            binding(3, .click, "copy"), binding(3, .doubleClick, "smartZoom"), binding(4, .hold, "smartZoom"),
+        ])
+        XCTAssertEqual(process(native(2, .down)), .consumed)
+        XCTAssertEqual(zooms, 1, "a click, at the press")
+        XCTAssertEqual(process(native(2, .up)), .consumed)
+        XCTAssertEqual(zooms, 1)
+
+        process(native(3, .down))
+        now += 0.08
+        process(native(3, .up))
+        now += 0.2
+        XCTAssertEqual(zooms, 1, "it waits for the second press")
+        process(native(3, .down))
+        XCTAssertEqual(zooms, 2, "a double click")
+        process(native(3, .up))
+        wait(1)
+
+        process(native(4, .down))
+        XCTAssertEqual(zooms, 2)
+        wait(0.36)
+        XCTAssertEqual(zooms, 3, "a hold, at the hold time")
+        process(native(4, .up))
+        wait(1)
+        XCTAssertEqual(zooms, 3)
+        XCTAssertTrue(keys.isEmpty, "and no key, not Copy of the single click either")
+        XCTAssertTrue(mouseEvents.isEmpty, "nor the button's own click")
+    }
+
     func testDragToScrollOnHoldAndPrecisePointerOnDoubleClick() {
         let world = PointerScrollTestWorld()
         let controller = PointerScrollController(environment: world.environment)

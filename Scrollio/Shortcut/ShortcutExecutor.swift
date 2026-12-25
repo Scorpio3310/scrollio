@@ -709,13 +709,16 @@ class ShortcutExecutor {
         _ = execute(action: action, phase: phase, inputModifiers: inputModifiers)
     }
 
+    /// `pointer`: where an action that is aimed at the pointer (Smart Zoom) goes, in event
+    /// coordinates; nil: where the pointer is.
     @discardableResult
     func execute(
         action: ResolvedAction,
         phase: InputPhase,
         mouseSessionID: UUID? = nil,
         inputModifiers: CGEventFlags? = nil,
-        origin: InputEventOrigin? = nil
+        origin: InputEventOrigin? = nil,
+        pointer: CGPoint? = nil
     ) -> ActionExecutionResult {
         switch action {
         case .customKey(let code, let modifiers):
@@ -758,7 +761,9 @@ class ShortcutExecutor {
             return .none
         case .systemShortcut(let identifier):
             guard phase == .down else { return .none }
-            return ActionExecutionResult(mouseSessionID: nil, refusal: executeResolvedSystemShortcut(named: identifier))
+            return ActionExecutionResult(
+                mouseSessionID: nil, refusal: executeResolvedSystemShortcut(named: identifier, pointer: pointer)
+            )
         }
     }
 
@@ -769,13 +774,14 @@ class ShortcutExecutor {
     /// not its own, which the system would otherwise go on reporting as pressed
     /// (`keyUpFlags`), and the check for modifiers left set runs. (A button bound to keys
     /// holds them while it is down: `execute(action:phase:)`, down and up apart.)
+    /// `pointer` as in `execute(action:phase:)`: the ring gives where it was opened.
     @discardableResult
-    func executeOnePress(_ action: ResolvedAction) -> ActionExecutionResult {
+    func executeOnePress(_ action: ResolvedAction, pointer: CGPoint? = nil) -> ActionExecutionResult {
         if case .customKey(let code, let modifiers) = action, !KeyCode.modifierKeys.contains(code) {
             execute(code: CGKeyCode(code), flags: modifiers)
             return .none
         }
-        let result = execute(action: action, phase: .down)
+        let result = execute(action: action, phase: .down, pointer: pointer)
         if action.executionMode == .stateful {
             execute(action: action, phase: .up, mouseSessionID: result.mouseSessionID)
         }
@@ -840,7 +846,7 @@ class ShortcutExecutor {
     }
 
     /// Sends a listed action; the reason when it sent nothing.
-    private func executeResolvedSystemShortcut(named shortcutName: String) -> ShortcutRefusal? {
+    private func executeResolvedSystemShortcut(named shortcutName: String, pointer: CGPoint?) -> ShortcutRefusal? {
         // A retired action ("Shut Down…") sends nothing.
         guard !SystemShortcut.isRetired(shortcutName) else { return .retired }
         // Nor does one this macOS does not have: Move & Resize before macOS 15, whose keys
@@ -856,6 +862,15 @@ class ShortcutExecutor {
         // pressed, or the window moved (`WindowTiling`, off the main thread).
         if let half = WindowHalf(shortcutIdentifier: shortcutName) {
             tileWindow(half)
+            return nil
+        }
+        // Nor is Smart Zoom: the gesture event a trackpad sends for a double-tap with two
+        // fingers. What it zooms to is the app's choice; one that does not know it does
+        // nothing.
+        if shortcutName == SystemShortcut.smartZoom.identifier {
+            if let event = SyntheticGestureEvent.smartZoom(at: pointer) {
+                post(event)
+            }
             return nil
         }
         // "Move left a space" and "Move right a space" work through the user's shortcut for

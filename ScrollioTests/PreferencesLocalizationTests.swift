@@ -133,11 +133,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "open-target-address-file", "open-target-shortcut-action", "open-target-shortcut-loading",
         "open-target-shortcut-none", "open-target-shortcut-unavailable",
         "appExposeApps", "categoryMissionControlAndSpaces",
-        // The actions of Media, Display and Move & Resize, Full Screen, Notification Center
-        // and Control Center (ListedActionsTests).
+        // The actions of Media, Display and Move & Resize, Full Screen, Notification Center,
+        // Control Center and Smart Zoom (ListedActionsTests).
         "categoryMoveAndResize", "windowFill", "windowCenter", "windowLeftHalf", "windowRightHalf",
         "windowTopHalf", "windowBottomHalf", "windowPreviousSize", "toggleFullScreen",
-        "notificationCenter", "controlCenter",
+        "notificationCenter", "controlCenter", "smartZoom",
         "categoryMedia", "mediaPlayPause", "mediaNextTrack", "mediaPreviousTrack", "volumeMute", "volumeUp", "volumeDown",
         "categoryDisplay", "brightnessUp", "brightnessDown",
         "key-recorder-waiting-combination", "key-recorder-waiting-adaptive", "buttons-recorder-waiting-gesture",
