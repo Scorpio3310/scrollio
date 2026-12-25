@@ -41,6 +41,22 @@ extension LogiSessionManager {
         }
     }
 
+    /// Another device of the same model is connected and neither has a serial number (two
+    /// receivers, as a rule): the events of the two cannot be told apart.
+    func hasTwinWithoutASerialNumber(_ session: LogiDeviceSession) -> Bool {
+        let others = activeSessions.filter { $0 !== session && $0.isHIDPPCandidate }
+        return Self.isTwin(
+            of: (session.deviceInfo.productId, session.hasSerialNumber),
+            among: others.map { ($0.deviceInfo.productId, $0.hasSerialNumber) }
+        )
+    }
+
+    static func isTwin(
+        of device: (productId: UInt16, hasSerialNumber: Bool), among others: [(productId: UInt16, hasSerialNumber: Bool)]
+    ) -> Bool {
+        return !device.hasSerialNumber && others.contains { $0.productId == device.productId && !$0.hasSerialNumber }
+    }
+
     func wheelDeviceStates() -> [LogiWheelDeviceState] {
         // Twins in the order of their units, as in mouseDeviceStates.
         let states = activeSessions

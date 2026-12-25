@@ -1724,6 +1724,9 @@ class LogiDeviceSession {
             LogiDebugPanel.log("\(tag) Saved feature table confirmed")
             featureIndex = cached
             featureIndicesFromCache = Set(cached.values)
+            if fineWheelIsLookedAtFirst(slot: deviceIndex), cached[Self.featureHiResWheel] != nil {
+                resolveHiResWheelController(slot: deviceIndex)
+            }
             if let reprogIdx = cached[Self.featureReprogV4] {
                 sendGetControlCount(featureIndex: reprogIdx)
             }
@@ -1761,8 +1764,28 @@ class LogiDeviceSession {
             LogiDebugPanel.log("\(tag) REPROG_CONTROLS_V4 at index \(String(format: "0x%02X", index))")
             // 缓存 feature index
             self.saveFeatureIndexCache()
-            self.sendGetControlCount(featureIndex: index)
+            let slot = self.deviceIndex
+            guard self.fineWheelIsLookedAtFirst(slot: slot) else {
+                self.sendGetControlCount(featureIndex: index)
+                return
+            }
+            self.discoverFeature(featureId: Self.featureHiResWheel) { [weak self] wheelIndex in
+                guard let self = self else { return }
+                if let wheelIndex = wheelIndex {
+                    self.slotStates[slot, default: PerSlotState()].featureIndex[Self.featureHiResWheel] = wheelIndex
+                    self.resolveHiResWheelController(slot: slot)
+                }
+                self.sendGetControlCount(featureIndex: index)
+            }
         }
+    }
+
+    /// A mouse that comes back after Scrollio used the high-resolution mode of its wheel: the
+    /// event taps still read the wheel so, and whether the mouse kept the mode is not known. If
+    /// it did not, its wheel stands nearly still until the mode was read, so that comes before
+    /// the buttons, not at the end of the optional features. (It is looked at again there.)
+    private func fineWheelIsLookedAtFirst(slot: UInt8) -> Bool {
+        return LogiSessionManager.shared.usedHighResolution.contains(deviceId(slot: slot))
     }
 
     /// 置 handshake 终态并通知 sidebar 刷新.
@@ -4137,9 +4160,18 @@ class LogiDeviceSession {
     /// mice of one receiver send macOS their events through one source.
     private func mayUseFineWheel(slot: UInt8) -> Bool {
         let device: IOHIDDevice? = hidDevice
-        guard let device, !connectedMouseSlots.contains(where: { $0 != slot }) else { return false }
+        guard let device, !connectedMouseSlots.contains(where: { $0 != slot }),
+              !LogiSessionManager.shared.hasTwinWithoutASerialNumber(self) else { return false }
         return LogiSessionManager.shared.mayUseFineWheel(device)
     }
+
+    /// Whether macOS has a serial number for the device. Without one it is told apart by its
+    /// model and name alone (`MouseIdentity`).
+    private(set) lazy var hasSerialNumber: Bool = {
+        let device: IOHIDDevice? = hidDevice
+        guard let device, let serial = IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String else { return false }
+        return !serial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }()
 
     private func routeFineWheel(slot: UInt8, multiplier: Int?) {
         // Another mouse of the receiver that has nothing to say does not end this one's.

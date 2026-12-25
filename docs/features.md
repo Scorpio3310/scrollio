@@ -753,7 +753,8 @@ its settings:
   the page follows small turns of the wheel, and one click scrolls as far as before.
   Trackpad-style scrolling, scrolling that is not smoothed, and Shift with the wheel count
   whole clicks. It is off until you turn it on, and it stays off while two mice are
-  connected to one receiver: macOS does not tell their wheels apart.
+  connected to one receiver, or two receivers of one model to the Mac: macOS does not tell
+  their wheels apart.
 - Haptics (MX Master 4): Haptic feedback and its strength, and how hard the thumb panel
   must be pressed.
 

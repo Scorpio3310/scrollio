@@ -410,6 +410,32 @@ final class LogiHiResWheelControllerTests: XCTestCase {
         XCTAssertEqual(writes.count, 1)
     }
 
+    /// Two receivers of one model without a serial number are one mouse to macOS's events.
+    func testTwoReceiversOfOneModelCannotBeToldApart() {
+        func twin(_ serial: Bool, _ others: [(UInt16, Bool)]) -> Bool {
+            return LogiSessionManager.isTwin(of: (0xC548, serial), among: others.map { (productId: $0.0, hasSerialNumber: $0.1) })
+        }
+        XCTAssertFalse(twin(false, []))
+        XCTAssertTrue(twin(false, [(0xC548, false)]))
+        XCTAssertFalse(twin(false, [(0xC52B, false)]), "another model")
+        XCTAssertFalse(twin(false, [(0xC548, true)]))
+        XCTAssertFalse(twin(true, [(0xC548, true), (0xC548, false)]))
+    }
+
+    /// The mouse came back and is looked at before its buttons; at the end of the optional
+    /// features it is started once more: a read, and no second write.
+    func testStartedTwice_writesOnce() {
+        owes = true
+        let wheel = connected(settings(true), mode: 0x00)
+        XCTAssertEqual(writes, [.write(0x02)])
+        wheel.start(desired: settings(true))
+        answerMode(wheel, 0x02)
+        answerMode(wheel, 0x02)
+        XCTAssertEqual(writes.count, 1)
+        XCTAssertTrue(wheel.isRouted)
+        XCTAssertNil(wheel.value.mismatch)
+    }
+
     // MARK: - Refusals and lost answers
 
     func testAWriteTheMouseRefuses_isNotRepeated() {
