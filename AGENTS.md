@@ -265,7 +265,9 @@ See `.agents/docs/code-map.md` for the map. The rules:
   Drag to Scroll and Auto Scroll, and of a press that waits for its kind and whose Click
   uses the movement) is made on demand while the cores run; their stop releases it.
   ButtonCore's keys tap too: it exists only while a key is bound, a button holds a
-  modifier or a key-started action is held.
+  modifier or a key-started action is held. The tap of the screen zoom (`ScreenZoomTap`,
+  at the HID place: only there does a changed zoom event count) exists only while "Reverse
+  screen zoom" is on.
 
 ## Strings
 

@@ -21,6 +21,12 @@
   "Trackpad-style scrolling (Beta)": the wheel moves a page the way a trackpad does, and
   the page bounces at its end. Sideways scrolling stays as it is. What it does, and its
   limits: [Trackpad-style scrolling (Beta)](#trackpad-style-scrolling-beta).
+- Reverse screen zoom, also under Advanced (off at first): turns round the zoom macOS makes
+  while you hold a key and turn the wheel, if you turned that on in System Settings ›
+  Accessibility › Zoom ("Use scroll gesture with modifier keys to zoom"). It works with
+  whichever key you chose there. Scrolling keeps its direction, and "Reverse wheel
+  direction" does not change the zoom, on or off. One switch for all apps: the zoom is the
+  screen's. It is for the wheel, and a mouse you leave to macOS keeps its direction.
 - While you hold a key: "Scroll faster" (5 × the distance), "Scroll slower" (a fifth of
   the distance, for fine work), "Scroll sideways" and "Pause smoothing" (exact steps, for
   example to zoom with ⌘). "Scroll slower" has no key until you record one: ⌥, ⇧ and ⌘
