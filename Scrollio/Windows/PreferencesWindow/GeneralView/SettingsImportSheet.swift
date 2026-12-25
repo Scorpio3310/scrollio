@@ -23,8 +23,8 @@
 //  What an imported setting can do when a button or key is pressed is the one thing a
 //  user has to see before the import (SECURITY.md). So the sheet lists every button and
 //  key of the file with its action, in the words of the Buttons pane, and the directions
-//  of Gesture Navigation and the places of the Shortcut Ring whose action is not the
-//  default one: a Logitech action writes to
+//  of Gesture Navigation (the general ones, a button's own, an app's own) and the places of
+//  the Shortcut Ring whose action is not the default one: a Logitech action writes to
 //  the mouse whatever "Let Scrollio manage this mouse" says, a recorded shortcut can be
 //  any key combination, "Move to Trash" on ⇧E is not what anybody wants to find out by
 //  typing. Above that list, a box of its own for the actions that open an app or a file
@@ -314,11 +314,12 @@ enum SettingsFileText {
     /// One line per direction of Gesture Navigation (and its click) whose action is not
     /// the default one: "Gesture Up: App Exposé". None when the file leaves them alone.
     /// A recorded key combination as a button's: its keys, and a name after them. Then the
-    /// same for each app's own gestures (a set kept for later too), with the app: "Gesture
-    /// in Notes, Up: Reload"; a set in use with only default actions says so (in that app
-    /// they replace the general ones), and a set with "Invert left and right" on says
-    /// that too.
-    static func gestureLines(of contents: SettingsFile.Contents) -> [String] {
+    /// same for the gestures of a button's own, with the button ("Gesture with Back button,
+    /// Up: Copy"; an app's button "Gesture with Back button in Notes, …"), and for each app's
+    /// own gestures (a set kept for later too), with the app: "Gesture in Notes, Up: Reload".
+    /// A set in use with only default actions says so (they replace the general ones for that
+    /// button, or in that app), and an app's set with "Invert left and right" on says that too.
+    static func gestureLines(of contents: SettingsFile.Contents, logitech: ButtonTriggerNaming.Logitech = .live) -> [String] {
         let defaults = GestureActions.default
         func action(_ held: GestureAction) -> String {
             return held.isEmpty ? text("gesture-action-none") : actionName(of: held.asBinding())
@@ -330,6 +331,19 @@ enum SettingsFileText {
                 guard held != defaults[keyPath: slot.path] else { return nil }
                 return String(format: text("general-settings-import-gesture-line"), text(slot.labelKey), action(held))
             }
+        }
+        for entry in contents.allBindings {
+            guard let gestures = entry.binding.gestures else { continue }
+            var name = ButtonTriggerNaming.title(for: entry.binding.triggerEvent, logitech: logitech)
+            if let application = entry.application {
+                name = String(format: text("general-settings-import-launch-trigger-app"), name, Self.name(of: application))
+            }
+            let changed = MouseGestureSettingsControls.Slot.allCases.compactMap { slot -> String? in
+                let held = gestures.actions[keyPath: slot.path]
+                guard held != defaults[keyPath: slot.path] else { return nil }
+                return String(format: text("general-settings-import-gesture-line-button"), name, text(slot.labelKey), action(held))
+            }
+            lines += changed.isEmpty ? [String(format: text("general-settings-import-gesture-defaults-button"), name)] : changed
         }
         for entry in contents.applicationGestures {
             let name = name(of: entry.application)

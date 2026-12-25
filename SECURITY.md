@@ -121,9 +121,9 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   open an app, a file or a web address or run a script or a shortcut of the Shortcuts
   app, that press any key combination, that run a
   system action such as Move to Trash, or that run a Logitech action; places of the
-  Shortcut Ring that do the first three; gesture directions that press any key
-  combination or run a system or a Logitech action; and all of these once more for each
-  app on the list (an app's own buttons, ring and gestures). What Scrollio does about it:
+  Shortcut Ring that do the first three; gesture directions (a button's own too) that
+  press any key combination or run a system or a Logitech action; and all of these once
+  more for each app on the list (an app's own buttons, ring and gestures). What Scrollio does about it:
   - It reads only a regular file of at most 2 MB with at most 1000 buttons and keys and
     1000 apps. It takes only the settings on its list (anything else in the file is
     ignored), only entries this version can read and only actions this version runs;
@@ -133,7 +133,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   - Before anything changes, a sheet shows what the file holds: every button and key
     with what it will do, in the words of the Buttons pane, and every gesture direction
     and place of the Shortcut Ring whose action is not the default one, an app's own
-    with the app's name. For an action
+    with the app's name, a button's own gestures with the button's. For an action
     (of a button, a key or a place of the ring) that opens or runs something it
     also lists the whole path and the arguments (the whole address, the shortcut's
     name), and for an app the identifier by which macOS would find it when nothing is
