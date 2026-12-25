@@ -87,7 +87,9 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   a dash), and so do the menus of the Shortcut Ring's places and of the gesture
   directions ("Default" or "No Action" is ticked while there is none). Under Gesture
   Navigation and the Shortcut Ring, while one is the row's action, "Show in Gestures" or
-  "Show in Shortcut Ring" leads to its pane.
+  "Show in Shortcut Ring" leads to its pane. "Own Gestures…" under Gesture Navigation
+  gives that button gestures of its own (see [Mouse gestures](#mouse-gestures)); it is
+  ticked while the button has them.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
   keyboard layout, and keys are named as your keyboard names them.
 - Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
@@ -202,6 +204,10 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   change under Apps, "Smooth Scrolling in …" in the menu bar menu, or Export…, Import…
   and Restore…). Back in this version, each app's identifier is learned again while the
   app is at its stored place.
+- Going back to version 1.2.2 or before: those know no gestures of a button's own. Such a
+  button runs the shared gestures there, and its own are lost once that version saves the
+  buttons (a change in Buttons; for a button of an app any change under Apps, or "Smooth
+  Scrolling in …" in the menu bar menu; or Export…, Import… and Restore…).
 - A drawing of the mouse lights the button each row is about. The MX Master 4, the MX
   Master 3 and 3S, the MX Anywhere 3 and 3S and the MX Vertical each have a drawing of
   their own, from above and from their thumb side, where the side buttons are (on an MX
@@ -230,8 +236,9 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   may take it over.
 - Removing a button or an app can be undone (Edit › Undo), and so can every change of a
   button's row, in Buttons and in an app's Buttons part: its action ("Undo Change
-  Action"), the name or icon of its keys ("Undo Rename") and, in Buttons, "Which Button
-  Is This?" ("Undo Which Button"); Undo, of a removal too, selects the row it changes and shows
+  Action"), the name or icon of its keys ("Undo Rename"), its own gestures ("Undo Change
+  Own Gestures") and, in Buttons, "Which Button Is This?" ("Undo Which Button"); Undo, of
+  a removal too, selects the row it changes and shows
   it: Buttons comes forward from another pane, or Apps with the app's page on its
   Buttons part (also after that page closed); an app removed from Apps comes back
   selected in the list, which comes forward too. On a button of your mouse,
@@ -272,8 +279,10 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   Ring and Gesture Navigation among it ("Show in Safari › Gestures" and "Show in Safari ›
   Shortcut Ring" open the app's parts). A button that opens the ring while the app is in
   front opens the app's own ring
-  if it has one, else the general one; one that runs Gesture Navigation runs the app's
-  own gestures if it has them, else the general ones. A Logitech
+  if it has one, else the general one; one that runs Gesture Navigation runs its own
+  gestures if it has them, else the app's own, else the general ones. A gesture button
+  that + adds starts with the gestures of its own it has in Buttons, and "Own Gestures…"
+  in its row's menu changes them for this app alone. A Logitech
   button that no binding of the Buttons pane uses is taken from the mouse only while an
   app that gives it an action is in front, and is the mouse's own again in every other
   app. In the list of apps, each app's line says in words what it has of its own
@@ -331,7 +340,8 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   then goes back to "Default", so one button runs the gestures. The row, the preview and
   the folded settings show it at once, and Edit › Undo ("Undo Change Button to Hold")
   puts back what was there. While two or more buttons run the gestures, the pull-down
-  reads "Multiple" and offers "Show in Buttons" only.
+  reads "Multiple" and offers no button to choose, only gestures of its own for each of
+  them ("Own Gestures for Back button…") and "Show in Buttons".
 - Each of the five takes one of the listed actions, or a key combination you record
   there ("Keyboard Shortcut…"), with a name and an icon if you like, as a button's (see
   [Buttons and keys](#buttons-and-keys)). It is sent as a place of the Shortcut Ring
@@ -458,6 +468,29 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   An app added for its gestures has its scrolling changed too while "Change scrolling
   only in these apps" is on, as one added for its buttons (see [Buttons and
   keys](#buttons-and-keys)).
+- A button can have gestures of its own: with two buttons for gestures, one can move
+  windows and the other switch desktops. "Own Gestures…" in the menu of the button's row
+  in Buttons, under Gesture Navigation, opens a sheet; "Own Gestures for Back button…" in
+  the menu of "Button to hold" opens the same one. Turn "Use settings from Gestures" off
+  there, and the button has a mode, "Up and Down follow the hand too" and the five
+  directions of its own, which start as a copy of the pane's. "Done" keeps them, with one
+  step of Edit › Undo ("Undo Change Own Gestures"); "Cancel" and Esc change nothing.
+  - Everything else is shared by every button: "Invert left and right", "Freeze pointer",
+    the swipe speed and the two switches of a Logitech mouse. "Reset to Defaults" of the
+    Gestures pane leaves the gestures of a button's own alone.
+  - A button's own gestures count in every app, also in one that has gestures of its own;
+    there the shared rest is the app's. For other gestures in one app, give the button a
+    row in that app's Buttons part: its "Own Gestures…" is for that app alone, and with
+    "Use settings from Figma › Gestures" on, the button runs the app's.
+  - They belong to the button and its action: with another action, or without its row,
+    they are gone (Undo brings them back), and when you choose another "Button to hold"
+    they go to that one. A Click, a Double Click and a Hold of one button can each have
+    their own.
+  - The row in Buttons and "Button to hold" say which buttons have their own. While every
+    button that runs the gestures has, "Directions" in the Gestures pane is folded: no
+    button uses it.
+  - With two such buttons held at once, a movement runs the gesture of the one you
+    pressed first.
 - With a Logitech MX Master, the mouse can track the gesture itself (Beta), and an MX
   Master 4 can pulse when a gesture locks in.
 - "Reset to Defaults" at the bottom of the Gestures pane puts every gesture setting back
@@ -964,9 +997,11 @@ move to another Mac, to keep a copy, or to pass a setup on.
 - "Import…" reads a file and shows what it holds before anything changes: which
   settings, how many apps, and every button and key with what it will do, in the words
   of the Buttons pane, with the gesture directions and the places of the Shortcut Ring
-  (and of each app's own gestures and ring) whose action is not the default one, and
-  each app's own thumb wheel action; an app's own gestures in use with only the default
-  actions, or with “Invert left and right” on, have a line too. What is an app's own is named with the app (by its file,
+  (and of a button's own gestures, and of each app's own gestures and ring) whose action
+  is not the default one, and each app's own thumb wheel action; a button's or an app's
+  own gestures in use with only the default actions, or an app's with “Invert left and
+  right” on, have a line too. A button's own gestures are named with the button, and what
+  is an app's own with the app (by its file,
   where it runs; an app that moved is found only under that same file name). A recorded keyboard
   shortcut that the file gives a name is listed by its keys, with the name after them. For buttons, keys and places of a ring that open an app, a file or
   a web address, or run a script or a shortcut of the Shortcuts app, a box of its own
