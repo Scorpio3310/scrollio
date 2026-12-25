@@ -22,18 +22,34 @@
   the page bounces at its end. Sideways scrolling stays as it is. What it does, and its
   limits: [Trackpad-style scrolling (Beta)](#trackpad-style-scrolling-beta).
 - While you hold a key: "Scroll faster" (5 × the distance), "Scroll slower" (a fifth of
-  the distance, for fine work), "Scroll sideways" and "Pause smoothing" (exact steps, for
-  example to zoom with ⌘). "Scroll slower" has no key until you record one: ⌥, ⇧ and ⌘
-  are the other three, and ⌃ with the wheel is the screen zoom of macOS for those who
-  turned that on. Held together, "Scroll faster" and "Scroll slower" cancel. A mouse
-  button can hold them too. These keys work while Smooth scrolling is on (an app left to
-  macOS does not show them). In an app with its own settings its own keys count, from the
-  first turn of the wheel over it, also for a key that is already down (a Logitech button
-  Scrollio catches from the mouse keeps what it held at its press). A key that is ⌥, ⇧, ⌘
-  or ⌃, pressed on a keyboard, counts as let go at the first turn of the wheel without it
-  once the keyboard says it is up, also when another app (a window switcher) swallowed its
+  the distance, for fine work), "Scroll sideways", "Zoom" (the wheel zooms, see below)
+  and "Pause smoothing" (exact steps, for example to zoom with ⌘). "Scroll slower" and
+  "Zoom" have no key until you record one: ⌥, ⇧ and ⌘ are the other three, and ⌃ with the
+  wheel is the screen zoom of macOS for those who turned that on (it takes the wheel
+  before Scrollio, so ⌃ cannot be a key here then). Held together, "Scroll faster" and
+  "Scroll slower" cancel. A mouse button can hold them too. All but "Zoom" work only
+  while Smooth scrolling is on (an app left to macOS shows none of them, and none works
+  there). In an app with its own settings its own keys count, from the first turn of the
+  wheel over it, also for a key that is already down (a Logitech button Scrollio catches
+  from the mouse keeps what it held at its press). A key that is ⌥, ⇧, ⌘ or ⌃, pressed on
+  a keyboard, counts as let go at the first turn of the wheel without it once the
+  keyboard says it is up, also when another app (a window switcher) swallowed its
   release. A turn a driver posts (Logi Options+, SteerMouse, USB Overdrive) lets no key
   go; a key another app pressed, a button, another key and fn wait for their own release.
+- "Zoom": while you hold its key the wheel does what two fingers on a trackpad do when
+  they spread or close: web pages, maps, photos and PDFs zoom smoothly, around the
+  pointer. In Safari six slow clicks double the size, and about four undo it, because
+  Safari zooms out faster than in (Maps and Photos zoom a little less); a fast turn
+  counts for more. Neither "Reverse wheel direction" nor macOS's Natural scrolling turns
+  the zoom round: the turn itself counts. Speed, Feel and the other keys do not change
+  it. It zooms in the app in front, as macOS gives a pinch to no other: over a window
+  behind it nothing happens until you click that window. An app that does not know the
+  pinch does nothing; many of those zoom with ⌘+ and ⌘−, which the thumb wheel's Zoom
+  presses. Preview stops at the actual size of a picture or a PDF; let the wheel rest for
+  a moment and turn on. Let go of the key while the wheel still turns, and the rest of
+  that turn does nothing, so the page does not run away; after a tenth of a second of
+  rest the wheel scrolls. The thumb wheel keeps its own action, and a trackpad or Magic
+  Mouse scrolls as always.
 - The mouse itself can scroll too: Drag to Scroll (hold a button and move the mouse) and
   Auto Scroll (press its button or key, then move the pointer away from the mark),
   actions for a button or a key ([Buttons and keys](features.md#buttons-and-keys)). They
