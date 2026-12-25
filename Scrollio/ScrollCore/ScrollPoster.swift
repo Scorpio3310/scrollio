@@ -18,6 +18,11 @@ struct ScrollPosterInput {
     var notch: Double
     /// Duration as the per-frame interpolation factor at 60 Hz.
     var duration: Double
+    /// The speed of a wheel in its high-resolution mode (px/s), for the lead cap; nil: an
+    /// ordinary wheel, whose speed is measured from its last events (`ScrollLeadLimiter`).
+    var wheelSpeed: Double? = nil
+    /// How far such a wheel turned, in clicks of an ordinary one (for the log). 0: not such a wheel.
+    var fineClicks = 0.0
 
     /// Whether the poster can work with it. A stored Step or Speed that is not a finite
     /// number (a hand-edited preference: a Step of 1e308 times Speed is infinite) gives a
@@ -555,6 +560,7 @@ extension ScrollPoster {
         sessionLog.inputs += 1
         sessionLog.transition = input.duration
         sessionLog.inputDistance += abs(input.y) + abs(input.x)
+        sessionLog.fineClicks += input.fineClicks
         sessionLog.lastInputAt = now
         sessionLog.trackpadStyle = config.simTrackpadEnabled
         sessionLog.trackpadStyleWithheld = config.withheld
@@ -596,7 +602,8 @@ extension ScrollPoster {
                 leadLimiterY.reset()
             }
             heading.y = input.y
-            let inputSpeed = leadLimiterY.register(distance: input.y, at: now, timeConstant: timeConstant)
+            let measured = leadLimiterY.register(distance: input.y, at: now, timeConstant: timeConstant)
+            let inputSpeed = input.wheelSpeed ?? measured
             let cap = ScrollLeadLimiter.cap(notch: input.notch, distance: input.y, inputSpeed: inputSpeed, timeConstant: timeConstant)
             buffer.y = ScrollLeadLimiter.limit(buffer: buffer.y, current: current.y, cap: cap)
         }

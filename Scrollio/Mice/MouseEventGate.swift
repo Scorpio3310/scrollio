@@ -11,6 +11,11 @@
 //  and go or a choice changes. The taps run on the main thread too, so nothing else
 //  touches it.
 //
+//  The scroll tap asks a second question the same way: "is this event from a wheel in its
+//  high-resolution mode?" (`fineMultiplier`; Scrollio/ScrollCore/FineWheel.swift). While no
+//  mouse is in it, which is so for everybody who has not switched it on, that is one
+//  comparison.
+//
 
 import CoreGraphics
 
@@ -36,6 +41,70 @@ enum MouseEventGate {
         if leftOutSenders.isEmpty { return false }
         let sender = UInt64(bitPattern: event.getIntegerValueField(senderField))
         return sender != 0 && leftOutSenders.contains(sender)
+    }
+
+    // MARK: - Wheels in their high-resolution mode
+
+    /// Which events come from a wheel in its high-resolution mode, and how many counts make
+    /// one click of it.
+    struct FineWheels: Equatable {
+        /// The counts in one click by the sender, for each connected mouse in the mode.
+        var senders: [UInt64: Double] = [:]
+        /// The counts in one click of a mouse that went away in the mode (it sleeps, or it is
+        /// out of reach). When it comes back, macOS gives it a sender nobody has seen yet, and
+        /// its wheel turns before Scrollio has read which mouse that is.
+        var away: Double?
+        /// The senders of every pointing device of the last read (a trackpad's too): none of
+        /// these is the mouse that comes back.
+        var known: Set<UInt64> = []
+#if DEBUG
+        /// The debug build's preference `fineWheelForEveryMouse`: every device counts as a
+        /// wheel in the mode, with this many counts to a click. For a VM, whose mouse sends 30
+        /// counts a notch. (Not an event a program posted.)
+        var every: Double?
+#endif
+
+        var isEmpty: Bool {
+#if DEBUG
+            if every != nil { return false }
+#endif
+            return senders.isEmpty && away == nil
+        }
+    }
+
+    /// Main thread only.
+    private(set) static var fineWheels = FineWheels()
+    /// `!fineWheels.isEmpty`, kept: the scroll tap asks it for every wheel event.
+    private(set) static var hasFineWheels = false
+
+    /// Main thread only (`MiceCenter`, and tests).
+    static func setFineWheels(_ wheels: FineWheels) {
+        fineWheels = wheels
+        hasFineWheels = !wheels.isEmpty
+    }
+
+    /// The counts in one click when the event comes from a wheel in its high-resolution mode;
+    /// nil for every other event.
+    @inline(__always)
+    static func fineMultiplier(_ event: CGEvent) -> Double? {
+        return hasFineWheels ? multiplier(of: event) : nil
+    }
+
+    private static func multiplier(of event: CGEvent) -> Double? {
+        let sender = UInt64(bitPattern: event.getIntegerValueField(senderField))
+        // Never an event with a phase: that is a trackpad's, or the "ended" of a trackpad's
+        // glide that macOS sends with the wheel's delta in it, right before the wheel's own
+        // event (`ScrollHandover.carriesTheWheelsDelta`): its counts would count twice.
+        guard sender != 0,
+              event.getIntegerValueField(.scrollWheelEventScrollPhase) == 0,
+              event.getIntegerValueField(.scrollWheelEventMomentumPhase) == 0 else { return nil }
+        if let multiplier = fineWheels.senders[sender] { return multiplier }
+#if DEBUG
+        if let every = fineWheels.every { return every }
+#endif
+        guard let away = fineWheels.away, !fineWheels.known.contains(sender),
+              event.getIntegerValueField(.scrollWheelEventIsContinuous) == 0 else { return nil }
+        return away
     }
 }
 

@@ -366,6 +366,55 @@ final class MouseEventGateTests: XCTestCase {
         XCTAssertEqual(inputs.count, 0, "and is not smoothed")
     }
 
+    // MARK: Wheels in their high-resolution mode
+
+    func testTheGate_knowsAWheelInItsHighResolutionMode() throws {
+        defer { MouseEventGate.setFineWheels(.init()) }
+        XCTAssertFalse(MouseEventGate.hasFineWheels)
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: other)))
+        MouseEventGate.setFineWheels(.init(senders: [other: 15]))
+        XCTAssertTrue(MouseEventGate.hasFineWheels)
+        XCTAssertEqual(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: other)), 15)
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: leftOut)), "another mouse")
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: 0)), "posted by a program")
+        // Never an event with a phase, whoever sent it.
+        for field in [CGEventField.scrollWheelEventScrollPhase, .scrollWheelEventMomentumPhase] {
+            let event = try MiceFixtures.wheelEvent(sender: other)
+            event.setIntegerValueField(field, value: 2)
+            XCTAssertNil(MouseEventGate.fineMultiplier(event))
+        }
+    }
+
+    /// A mouse that went away in the mode comes back under a sender nobody has seen: only
+    /// a wheel's event of an unknown sender may be its. A trackpad's never is: divided by 15,
+    /// its scrolling would stand still.
+    func testTheGate_aMouseThatIsAway() throws {
+        defer { MouseEventGate.setFineWheels(.init()) }
+        let trackpad: UInt64 = 200, new: UInt64 = 9_999
+        MouseEventGate.setFineWheels(.init(away: 15, known: [other, trackpad]))
+        XCTAssertTrue(MouseEventGate.hasFineWheels)
+        XCTAssertEqual(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: new)), 15)
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: other)), "known: another mouse")
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: trackpad)))
+        XCTAssertNil(MouseEventGate.fineMultiplier(try MiceFixtures.wheelEvent(sender: 0)))
+        for (field, value) in [(CGEventField.scrollWheelEventScrollPhase, Int64(1)), (.scrollWheelEventMomentumPhase, 2),
+                               (.scrollWheelEventIsContinuous, 1)] {
+            let event = try MiceFixtures.wheelEvent(sender: new)
+            event.setIntegerValueField(field, value: value)
+            XCTAssertNil(MouseEventGate.fineMultiplier(event), "a trackpad connected a moment ago")
+        }
+    }
+
+    /// A mouse left to macOS stays macOS's, whatever is known of its wheel.
+    func testAMouseLeftToMacOS_isNotReadByItsCounts() throws {
+        defer { MouseEventGate.setFineWheels(.init()) }
+        MouseEventGate.setFineWheels(.init(senders: [leftOut: 15]))
+        let event = try MiceFixtures.wheelEvent(sender: leftOut, lines: 3)
+        XCTAssertNotNil(ScrollCore.shared.scrollEventCallBack(proxy, .scrollWheel, event, nil))
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventDeltaAxis1), 3)
+        XCTAssertEqual(inputs.count, 0)
+    }
+
     func testTheLogSaysWhy() {
         XCTAssertEqual(ScrollSystemLog.PassthroughReason.mouseLeftToMacOS.text, "the mouse is left to macOS")
     }
@@ -487,6 +536,98 @@ final class MiceCenterTests: XCTestCase {
         center.stop()
     }
 
+    // MARK: Wheels in their high-resolution mode
+
+    /// The Logitech sessions name the device, the center knows its events: connected, asleep
+    /// in the mode, back under another sender, and given back.
+    func testAWheelInItsHighResolutionMode_isFollowedThroughASleep() {
+        records = [MiceFixtures.master4(registryID: 11), MiceFixtures.wired(registryID: 22), MiceFixtures.magicTrackpad(registryID: 33)]
+        let (center, _) = makeCenter()
+        var wheels: [MouseEventGate.FineWheels] = []
+        var asked = 0
+        center.applyFineWheels = { wheels.append($0) }
+        center.fineWheelsMayHaveChanged = { asked += 1 }
+        let master = MiceFixtures.master4().identity
+        XCTAssertFalse(center.mayUseFineWheel(of: master), "the mice were not read yet")
+        center.start()
+        XCTAssertEqual(asked, 1, "after every read")
+        XCTAssertTrue(center.mayUseFineWheel(of: master))
+        XCTAssertFalse(center.mayUseFineWheel(of: MiceFixtures.master4(serial: "ANOTHER").identity))
+        XCTAssertEqual(wheels.last, .init())
+
+        center.fineWheelChanged(of: master, multiplier: 15)
+        XCTAssertEqual(wheels.last, .init(senders: [11: 15]))
+        let count = wheels.count
+        center.fineWheelChanged(of: master, multiplier: 15)
+        XCTAssertEqual(wheels.count, count, "no change, nothing passed on")
+
+        // Asleep: whoever comes under a new sender may be the mouse. A trackpad is known.
+        records = [MiceFixtures.wired(registryID: 22), MiceFixtures.magicTrackpad(registryID: 33)]
+        center.refresh()
+        XCTAssertEqual(wheels.last, .init(away: 15, known: [22, 33]))
+        records.append(MiceFixtures.master4(registryID: 44))
+        center.refresh()
+        XCTAssertEqual(wheels.last, .init(senders: [44: 15]))
+
+        // Paused: the taps are off, and the gate is empty.
+        center.stop()
+        XCTAssertEqual(wheels.last, .init())
+        center.start()
+        XCTAssertEqual(wheels.last, .init(senders: [44: 15]))
+        center.fineWheelChanged(of: master, multiplier: nil)
+        XCTAssertEqual(wheels.last, .init())
+        center.stop()
+    }
+
+    func testTwoSuchMice_andTheOneThatIsAwayWithTheMoreCounts() {
+        let mice = ConnectedMice.mice(from: [MiceFixtures.master4(registryID: 11), MiceFixtures.wired(registryID: 22)])
+        let master = MiceFixtures.master4().identity.key, wired = MiceFixtures.wired().identity.key
+        XCTAssertEqual(ConnectedMice.fineWheels(of: mice, multipliers: [master: 15, wired: 8], known: [11, 22]), .init(senders: [11: 15, 22: 8]))
+        XCTAssertEqual(ConnectedMice.fineWheels(of: [], multipliers: [master: 15, wired: 8], known: [1]), .init(away: 15, known: [1]))
+        XCTAssertEqual(ConnectedMice.fineWheels(of: mice, multipliers: [:], known: [11, 22]), .init())
+    }
+
+    /// The events carry no counts: the mode is given back and not used again before a start.
+    func testCountsThatAreMissing() {
+        records = [MiceFixtures.master4(registryID: 11)]
+        let (center, _) = makeCenter()
+        center.applyFineWheels = { _ in }
+        var asked = 0
+        center.start()
+        center.fineWheelsMayHaveChanged = { asked += 1 }
+        let master = MiceFixtures.master4().identity
+        center.fineWheelCountsAreMissing()
+        center.fineWheelCountsAreMissing()
+        XCTAssertEqual(asked, 1)
+        XCTAssertFalse(center.mayUseFineWheel(of: master))
+        XCTAssertEqual(lines.filter { $0.contains("carry no counts") }.count, 1)
+        center.stop()
+        center.start()
+        XCTAssertTrue(center.mayUseFineWheel(of: master))
+        // A macOS without the functions: never.
+        center.countsAreReadable = { false }
+        XCTAssertFalse(center.mayUseFineWheel(of: master))
+        center.stop()
+    }
+
+    /// The debug build's switch for a VM: read at a start, from the preferences, never written.
+    func testTheTestSwitchForEveryMouse() {
+        let store = TestDefaults.make(for: self)
+        let (center, _) = makeCenter(defaults: store)
+        var wheels = MouseEventGate.FineWheels()
+        center.applyFineWheels = { wheels = $0 }
+        center.start()
+        XCTAssertNil(wheels.every)
+        center.stop()
+        store.set(120, forKey: "fineWheelForEveryMouse")
+        center.start()
+        XCTAssertEqual(wheels.every, 120)
+        XCTAssertFalse(wheels.isEmpty)
+        center.stop()
+        XCTAssertTrue(wheels.isEmpty)
+        XCTAssertEqual(MiceCenter.fineWheelForEveryMouseKey, "fineWheelForEveryMouse")
+    }
+
     /// The stored form a version reads (canary): a list of the identities' JSON. An entry
     /// it cannot read is skipped, not the whole list.
     func testTheStoredList_readsAsWrittenAndSkipsWhatItCannotRead() throws {
@@ -543,6 +684,16 @@ final class MiceLogitechTests: XCTestCase {
         center.setLeavesToMacOS { _ in true }
         XCTAssertFalse(manager.isActive)
         center.devicesLeftToMacOSChanged()
+        XCTAssertTrue(manager.activeSessions.isEmpty)
+    }
+
+    /// Until the app says so, no wheel may use its high-resolution mode.
+    func testWithoutTheAppsWord_noWheelUsesItsHighResolutionMode() {
+        let manager = LogiSessionManager()
+        XCTAssertTrue(manager.usedHighResolution.isEmpty)
+        let center = LogiCenter(manager: manager, registry: UsageRegistry(sessionProvider: { [] }))
+        center.setFineWheels(mayUse: { _ in true }, changed: { _, _ in })
+        center.reconsiderFineWheels()
         XCTAssertTrue(manager.activeSessions.isEmpty)
     }
 

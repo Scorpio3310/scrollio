@@ -135,7 +135,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(SettingsFile.leftOut.map { $0.key + ($0.isPrefix ? "*" : "") }, [
             "optionsExist", "welcomeGuideCompletedVersion", "appsLeftToMacOSOffered", "preferencesSelectedPane", "scrollingAdvancedExpanded",
             "appsPageShownPart", "generalAdvancedExpanded", "durationForOtherTrackpadState", "scrollTuning",
-            "trackpadStyleInBrowsers", "trackpadStyleInMacApps", "logitechFeatureCache", "miceLeftToMacOS", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
+            "trackpadStyleInBrowsers", "trackpadStyleInMacApps", "logitechFeatureCache", "miceLeftToMacOS", "fineWheelForEveryMouse", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
             "NSNav*", "NSOSPLastRootDirectory",
         ])
         XCTAssertEqual(SettingsFile.managedSwitchName, "managedByScrollio")
@@ -175,6 +175,7 @@ final class SettingsFileFormatTests: XCTestCase {
             PreferencesScrollingViewController.advancedExpandedDefaultsKey,
             PreferencesGeneralViewController.advancedExpandedDefaultsKey,
             LogiDeviceSession.featureCacheKeyForTests, "LogiVerboseTraceEnabled", MiceCenter.storeKey,
+            MiceCenter.fineWheelForEveryMouseKey,
             "SUEnableAutomaticChecks", "SUAutomaticallyUpdate", "SULastCheckTime", "SUHasLaunchedBefore", "SUFeedURL",
             "NSStatusItem Visible Item-0", "NSStatusItem Preferred Position Item-0",
             "NSWindow Frame " + PreferencesWindowLayout.frameAutosaveName,

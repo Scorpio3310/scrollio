@@ -218,6 +218,7 @@ enum SettingsFile {
         LeftOut("trackpadStyleInMacApps", "retired scroll setting, removed at launch"),
         LeftOut("logitechFeatureCache", "a cache of what a mouse model supports, read again from the mouse"),
         LeftOut(MiceCenter.storeKey, "the mice of this Mac: which of them are left to macOS (Mouse › Mice)"),
+        LeftOut("fineWheelForEveryMouse", "a developer's test switch for the high-resolution wheel, which the debug build reads and nothing writes"),
         // (A prefix, and not the key's whole name: the boundary lint reads every name that
         // begins with these four letters and a capital as a type of Scrollio/Logi.)
         LeftOut("Logi", prefix: true, "a developer's trace switch that the debug build reads and nothing writes"),

@@ -150,6 +150,26 @@ enum ConnectedMice {
         return senders
     }
 
+    /// What the scroll tap has to know of the wheels in their high-resolution mode.
+    /// - Parameters:
+    ///   - multipliers: the counts in one click, for each mouse in the mode, connected or away
+    ///   - known: the senders of every pointing device of the last read
+    static func fineWheels(
+        of mice: [ConnectedMouse], multipliers: [MouseIdentity.Key: Double], known: Set<UInt64>
+    ) -> MouseEventGate.FineWheels {
+        var wheels = MouseEventGate.FineWheels()
+        guard !multipliers.isEmpty else { return wheels }
+        var away = multipliers
+        for mouse in mice {
+            guard let multiplier = away.removeValue(forKey: mouse.identity.key) else { continue }
+            for sender in mouse.senderIDs { wheels.senders[sender] = multiplier }
+        }
+        // (Two away with other multipliers: the larger one. Too slow a turn beats a race.)
+        wheels.away = away.values.max()
+        if wheels.away != nil { wheels.known = known }
+        return wheels
+    }
+
     /// The connected mice that are left to macOS (for the log).
     static func leftOut(_ mice: [ConnectedMouse], leftToMacOS: [MouseIdentity]) -> [MouseIdentity] {
         let keys = Set(leftToMacOS.map(\.key))
