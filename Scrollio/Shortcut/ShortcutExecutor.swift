@@ -54,6 +54,7 @@ enum ScrollActionKind {
     case dash
     case slow
     case toggle
+    case zoom
     case block
 
     init?(shortcutIdentifier: String) {
@@ -64,6 +65,8 @@ enum ScrollActionKind {
             self = .slow
         case "scrollToggle":
             self = .toggle
+        case "scrollZoom":
+            self = .zoom
         case "scrollBlock":
             self = .block
         default:
@@ -79,6 +82,8 @@ enum ScrollActionKind {
             return .slow
         case .toggle:
             return .toggle
+        case .zoom:
+            return .zoom
         case .block:
             return .block
         }

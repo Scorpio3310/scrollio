@@ -128,7 +128,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(SettingsFile.exportedKeys.map(\.name), [
             "smooth", "reverse", "reverseVertical", "reverseHorizontal", "step", "speed", "duration", "deadZone",
             "smoothSimTrackpad",
-            "smoothVertical", "smoothHorizontal", "dash", "slow", "toggle", "block",
+            "smoothVertical", "smoothHorizontal", "dash", "slow", "toggle", "zoom", "block",
             "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings",
             "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "precisePointerSpeed", "hideStatusItem",
         ])
@@ -164,6 +164,8 @@ final class SettingsFileFormatTests: XCTestCase {
         // "Scroll slower" has no key by default, and a hold key without a key is not stored.
         XCTAssertNil(own.options.scroll.slow)
         own.options.scroll.slow = ScrollHotkey(type: .keyboard, code: KeyCode.controlR)
+        XCTAssertNil(own.options.scroll.zoom)
+        own.options.scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.optionR)
         own.options.saveOptions()
 
         let saved = Set(own.stored.keys)
@@ -1010,6 +1012,8 @@ final class SettingsFileFormatTests: XCTestCase {
         source.options.scroll.slow = ScrollHotkey(type: .keyboard, code: KeyCode.controlR)
         // An app's own settings have a "Scroll slower" key of their own.
         try XCTUnwrap(source.options.application.applications.get(by: "/Applications/Notes.app")).scroll.slow = ScrollHotkey(type: .mouse, code: 5)
+        source.options.scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.optionR)
+        try XCTUnwrap(source.options.application.applications.get(by: "/Applications/Notes.app")).scroll.zoom = ScrollHotkey(type: .mouse, code: 6)
         source.options.application.allowlist = true
         var gesture = MouseGestureSettings.default
         gesture.invertHorizontal = true
@@ -1040,6 +1044,8 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertFalse(notes.inherit)
         XCTAssertEqual(notes.scroll.speed, 2.5)
         XCTAssertEqual(notes.scroll.slow, ScrollHotkey(type: .mouse, code: 5), "the app's own key, not the one of Scrolling")
+        XCTAssertEqual(target.options.scroll.zoom, ScrollHotkey(type: .keyboard, code: KeyCode.optionR), "so does \"Zoom\"")
+        XCTAssertEqual(notes.scroll.zoom, ScrollHotkey(type: .mouse, code: 6))
         XCTAssertEqual(target.options.gesture, gesture)
         XCTAssertEqual(target.options.logiMouse, source.options.logiMouse)
         XCTAssertEqual(target.options.logiWheel.mode, .freeSpin)
@@ -1113,9 +1119,10 @@ final class SettingsFileFormatTests: XCTestCase {
         for name in settings.keys {
             XCTAssertTrue(SettingsFile.isExported(name), name)
         }
-        XCTAssertEqual(settings.count, SettingsFile.exportedKeys.count - 2,
-                       "everything but the hold keys that are none: the one removed, and \"Scroll slower\", which has none until recorded")
+        XCTAssertEqual(settings.count, SettingsFile.exportedKeys.count - 3,
+                       "everything but the hold keys that are none: the one removed, \"Scroll slower\" and \"Zoom\", which have none until recorded")
         XCTAssertNil(settings["slow"])
+        XCTAssertNil(settings["zoom"])
         let text = String(decoding: data, as: UTF8.self)
         for word in ["welcomeGuide", "optionsExist", "SUEnable", "SUFeedURL", "FeatureCache", "preferencesSelectedPane", "NSWindow", "autoLaunch"] {
             XCTAssertFalse(text.contains(word), word)

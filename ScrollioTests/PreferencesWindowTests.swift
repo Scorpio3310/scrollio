@@ -642,15 +642,16 @@ final class PreferencesSidebarTests: XCTestCase {
         let scrolling = try XCTUnwrap(preferences.selectedController as? PreferencesScrollingViewController)
         let host = preferences.host
         // The keys and the thumb wheel always show, so the pane with "Advanced" closed is
-        // taller than the default window. Its budget: at most 1110 pt (1000 until "Scroll
+        // taller than the default window. Its budget: at most 1165 pt (1000 until "Scroll
         // slower" became the fourth key row, 53 pt; 1060 until "Reverse sideways scrolling
-        // too" came under the wheel's direction, 48 pt). A fixed window whose column (under
+        // too" came under the wheel's direction, 48 pt; 1110 until "Zoom" became the fifth
+        // key row). A fixed window whose column (under
         // the title bar) holds the budget fits it, and not the open pane.
-        let budget: CGFloat = 1110
+        let budget: CGFloat = 1165
         let closedHeight = scrolling.view.fittingSize.height
         XCTAssertLessThanOrEqual(closedHeight, budget, "the tab with Advanced closed stays within its budget")
         let width = window.contentRect(forFrameRect: window.frame).width
-        window.setContentSize(NSSize(width: width, height: 1170))
+        window.setContentSize(NSSize(width: width, height: 1225))
         window.contentView?.layoutSubtreeIfNeeded()
         let frame = window.frame
         let visible = host.scrollView.contentSize.height
@@ -682,7 +683,7 @@ final class PreferencesSidebarTests: XCTestCase {
 
         // A taller window shows more of the pane; the pane does not stretch.
         let height = scrolling.view.frame.height
-        window.setContentSize(NSSize(width: width, height: 1260))
+        window.setContentSize(NSSize(width: width, height: 1315))
         window.contentView?.layoutSubtreeIfNeeded()
         XCTAssertEqual(scrolling.view.frame.height, height)
         XCTAssertEqual(host.documentView.frame.height, host.scrollView.contentSize.height)
@@ -734,18 +735,19 @@ final class PreferencesNamingTests: XCTestCase {
         // Scrolling tab (built in code): what holding the key does, in plain words.
         let scrolling = try XCTUnwrap(instantiate(PANEL_IDENTIFIER.scrolling))
         let shown = texts(in: scrolling.view)
-        for name in ["Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing"] {
+        for name in ["Scroll faster", "Scroll slower", "Scroll sideways", "Zoom", "Pause smoothing"] {
             XCTAssertTrue(shown.contains(name), "\(name) is not in the Scrolling tab")
         }
         for old in ["Dash Key", "Toggle Key", "Block Key"] {
             XCTAssertFalse(shown.contains(old), "\(old) is still in the Scrolling tab")
         }
 
-        // Button actions (code): the same three names as the Scrolling tab, in the Title
+        // Button actions (code): the same names as the Scrolling tab, in the Title
         // Case of menu items.
         XCTAssertEqual(SystemShortcut.scrollDash.localizedName, "Scroll Faster")
         XCTAssertEqual(SystemShortcut.scrollSlow.localizedName, "Scroll Slower")
         XCTAssertEqual(SystemShortcut.scrollToggle.localizedName, "Scroll Sideways")
+        XCTAssertEqual(SystemShortcut.scrollZoom.localizedName, "Zoom")
         XCTAssertEqual(SystemShortcut.scrollBlock.localizedName, "Pause Smoothing")
         XCTAssertEqual(SystemShortcut.scrollDrag.localizedName, "Drag to Scroll")
         XCTAssertEqual(SystemShortcut.scrollAuto.localizedName, "Auto Scroll")
@@ -755,12 +757,13 @@ final class PreferencesNamingTests: XCTestCase {
         XCTAssertEqual(SystemShortcut.scrollDash.identifier, "scrollDash")
         XCTAssertEqual(SystemShortcut.scrollSlow.identifier, "scrollSlow")
         XCTAssertEqual(SystemShortcut.scrollToggle.identifier, "scrollToggle")
+        XCTAssertEqual(SystemShortcut.scrollZoom.identifier, "scrollZoom")
         XCTAssertEqual(SystemShortcut.scrollBlock.identifier, "scrollBlock")
         XCTAssertEqual(SystemShortcut.scrollDrag.identifier, "scrollDrag")
         XCTAssertEqual(SystemShortcut.scrollAuto.identifier, "scrollAuto")
         XCTAssertEqual(
             SystemShortcut.mouseScrollCategory.shortcuts.map(\.identifier),
-            ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock", "scrollDrag", "scrollAuto"]
+            ["scrollDash", "scrollSlow", "scrollToggle", "scrollZoom", "scrollBlock", "scrollDrag", "scrollAuto"]
         )
     }
 

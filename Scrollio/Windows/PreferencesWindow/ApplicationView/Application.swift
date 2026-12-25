@@ -211,6 +211,7 @@ extension Application {
         own.dash = global.dash
         own.slow = global.slow
         own.toggle = global.toggle
+        own.zoom = global.zoom
         own.block = global.block
         own.step = global.step
         own.speed = global.speed

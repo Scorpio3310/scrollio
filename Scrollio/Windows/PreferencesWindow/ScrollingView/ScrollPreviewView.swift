@@ -19,7 +19,7 @@ import QuartzCore
 final class ScrollPreviewView: NSView {
 
     /// What the demo is about: the plain wheel, or the wheel with one of the keys held.
-    enum Emphasis { case wheel, faster, slower, sideways, paused }
+    enum Emphasis { case wheel, faster, slower, sideways, zoom, paused }
 
     struct Scene: Equatable {
         var smoothing = true      // false: the page jumps click by click
@@ -257,7 +257,7 @@ final class ScrollPreviewView: NSView {
     private func show(_ frame: ScrollPreviewLoop.Frame) {
         shownFrame = frame
         deviceCard.show(wheelTurn: frame.wheelTurn, pulse: frame.pulse, keyDepth: frame.keyDepth)
-        screenCard.show(offset: frame.offset, atRest: frame.isAtRest)
+        screenCard.show(offset: frame.offset, atRest: frame.isAtRest, zoom: frame.zoom)
     }
 
     private func layoutArtwork(animated: Bool) {

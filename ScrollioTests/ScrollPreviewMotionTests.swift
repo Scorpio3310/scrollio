@@ -269,6 +269,9 @@ final class ScrollPreviewMotionTests: XCTestCase {
         let slower = Motion(scene: scene(.slower), clicks: one)
         XCTAssertEqual(slower.end, plain.end / 5, accuracy: 1e-9)
         XCTAssertEqual(Motion(scene: scene(.slower, smoothing: false), clicks: one).end, plain.end, accuracy: 1e-9)
+        // "Zoom" moves the page nowhere, smoothed or not.
+        XCTAssertEqual(Motion(scene: scene(.zoom), clicks: one).end, 0)
+        XCTAssertEqual(Motion(scene: scene(.zoom, smoothing: false), clicks: one).end, 0)
 
         // A whole burst is five times as far at every speed of the slider: the page never
         // stops at its end first, so "faster" is always a clear five times "normal" (at the
@@ -279,6 +282,26 @@ final class ScrollPreviewMotionTests: XCTestCase {
             XCTAssertEqual(burstFaster.end, 5 * burstPlain.end, accuracy: 1e-9, "speed \(speed)")
             XCTAssertLessThan(burstFaster.end, Motion.travel, "speed \(speed)")
             XCTAssertGreaterThanOrEqual(burstFaster.end - burstPlain.end, 20, "speed \(speed): a clear difference")
+        }
+    }
+
+    /// The Zoom key's row: the burst away from the hand zooms in as the engine does (three
+    /// clicks, half way to twice the size), the burst back undoes it, and no other key zooms.
+    func testTheZoomKeysLoopZoomsInAndBack() {
+        for smoothing in [true, false] {
+            let loop = ScrollPreviewLoop(scene: scene(.zoom, smoothing: smoothing))
+            XCTAssertEqual(loop.frame(at: 0).zoom, 1)
+            let open = loop.frame(at: loop.outLength - 0.01)
+            XCTAssertEqual(open.zoom, 2.0.squareRoot(), accuracy: 1e-6)
+            XCTAssertEqual(open.wheelTurn, -3, accuracy: 1e-9, "turned away from the hand")
+            XCTAssertEqual(open.offset, .zero)
+            XCTAssertEqual(loop.frame(at: loop.length - 0.01).zoom, 1, accuracy: 1e-6)
+            XCTAssertEqual(loop.frame(at: loop.length - 0.01).wheelTurn, 0, accuracy: 1e-9)
+            XCTAssertEqual(loop.stillFrame.zoom, 2.0.squareRoot(), accuracy: 1e-6)
+        }
+        for emphasis in [ScrollPreviewView.Emphasis.wheel, .faster, .slower, .sideways, .paused] {
+            let loop = ScrollPreviewLoop(scene: scene(emphasis))
+            XCTAssertEqual(loop.frame(at: loop.outLength - 0.01).zoom, 1)
         }
     }
 

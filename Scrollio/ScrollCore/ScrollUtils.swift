@@ -208,7 +208,7 @@ class ScrollUtils {
     }
 
     // MARK: - 滚动参数: 热键
-    /// Whether one of the four hold keys that count in this app is `key`.
+    /// Whether one of the five hold keys that count in this app is `key`.
     func optionsHaveHoldKey(_ key: ScrollHotkey, application: Application?) -> Bool {
         if let targetApplication = application, !targetApplication.inherit {
             return targetApplication.scroll.hasHoldKey(key)
@@ -237,6 +237,13 @@ class ScrollUtils {
             return Options.shared.scroll.toggle
         }
     }
+    func optionsZoomKey(application: Application?) -> ScrollHotkey? {
+        if let targetApplication = application {
+            return targetApplication.inherit ? Options.shared.scroll.zoom : targetApplication.scroll.zoom
+        } else {
+            return Options.shared.scroll.zoom
+        }
+    }
     func optionsBlockKey(application: Application?) -> ScrollHotkey? {
         if let targetApplication = application {
             return targetApplication.inherit ? Options.shared.scroll.block : targetApplication.scroll.block
@@ -247,8 +254,8 @@ class ScrollUtils {
 }
 
 extension OPTIONS_SCROLL_DEFAULT {
-    /// Whether one of the four keys of "While you hold a key" is `key`.
+    /// Whether one of the five keys of "While you hold a key" is `key`.
     func hasHoldKey(_ key: ScrollHotkey) -> Bool {
-        return dash == key || slow == key || toggle == key || block == key
+        return dash == key || slow == key || toggle == key || zoom == key || block == key
     }
 }

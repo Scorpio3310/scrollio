@@ -120,6 +120,11 @@ class OPTIONS_SCROLL_DEFAULT: Codable {
     var toggle: ScrollHotkey? = ScrollHotkey(type: .keyboard, code: KeyCode.shiftL) {
         didSet {Options.shared.markChanged(scrollContainer: self)}
     }
+    /// "Zoom": the wheel pinches while held. No key until the user records one (⌥ is "Scroll
+    /// faster"). Stored only when set, as `slow`.
+    var zoom: ScrollHotkey? = nil {
+        didSet {Options.shared.markChanged(scrollContainer: self)}
+    }
     var block: ScrollHotkey? = ScrollHotkey(type: .keyboard, code: KeyCode.commandL) {
         didSet {Options.shared.markChanged(scrollContainer: self)}
     }
@@ -217,6 +222,7 @@ extension OPTIONS_SCROLL_DEFAULT: Equatable {
             l.dash == r.dash &&
             l.slow == r.slow &&
             l.toggle == r.toggle &&
+            l.zoom == r.zoom &&
             l.block == r.block &&
             l.step == r.step &&
             l.speed == r.speed &&

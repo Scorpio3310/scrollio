@@ -65,7 +65,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "scrolling-trackpad-events", "scrolling-trackpad-events-hint",
         "scrolling-trackpad-events-old-macos-hint",
         "scrolling-keys-header", "scrolling-key-faster", "scrolling-key-faster-hint",
-        "scrolling-key-slower", "scrolling-key-slower-hint",
+        "scrolling-key-slower", "scrolling-key-slower-hint", "scrolling-key-zoom", "scrolling-key-zoom-hint",
         "scrolling-key-sideways", "scrolling-key-sideways-hint", "scrolling-key-pause", "scrolling-key-pause-hint",
         "scrolling-key-clear-for", "scrolling-key-none", "scrolling-keys-smoothing-off", "scrolling-reset", "scrolling-reset-undo",
         "scrolling-undo-reset",

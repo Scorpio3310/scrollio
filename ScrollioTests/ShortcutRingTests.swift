@@ -171,7 +171,7 @@ final class ShortcutRingSettingsTests: XCTestCase {
         XCTAssertEqual(ShortcutRingPlace(openTarget: Self.notes).content, .open(Self.notes))
 
         let others = [
-            "", "shortcutRing", "mouseGestureNavigation", "modifierShift", "scrollDash", "scrollSlow",
+            "", "shortcutRing", "mouseGestureNavigation", "modifierShift", "scrollDash", "scrollSlow", "scrollZoom",
             "mouseLeftClick", "mouseRightClick", "mouseMiddleClick", "logiSmartShiftToggle", "logiHost2",
             "shutdownDialog", "somethingNewer",
             "custom::mouse:3:0",     // a recorded mouse button: a click

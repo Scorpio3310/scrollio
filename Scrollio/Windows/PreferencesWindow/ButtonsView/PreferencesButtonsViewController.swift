@@ -93,7 +93,7 @@ class PreferencesButtonsViewController: NSViewController {
     /// The keys of Scrolling › While you hold a key.
     var scrollHoldKeys: () -> [ScrollHotkey] = {
         let scroll = Options.shared.scroll
-        return [scroll.dash, scroll.slow, scroll.toggle, scroll.block].compactMap { $0 }
+        return [scroll.dash, scroll.slow, scroll.toggle, scroll.zoom, scroll.block].compactMap { $0 }
     }
     /// Every key of While you hold a key the mouse is asked for (the Scrolling pane's and
     /// the apps'): a Logitech one keeps its button with Scrollio.
