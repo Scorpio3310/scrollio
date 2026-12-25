@@ -6,7 +6,7 @@
 //  first in the list while the app has a function of its own, and what the part does with
 //  it. "+" offers "Thumb wheel" in its mouse section, where the Buttons pane lists the
 //  wheel (after the mode shift button), while the connected mouse has one (an MX Master 4,
-//  3 or 3S) and the app has no function of its own; the new row starts with the function
+//  3, 3S or 2S) and the app has no function of its own; the new row starts with the function
 //  the wheel has everywhere, is selected and its menu opens. Its pull-down is the Buttons
 //  pane's ("Default (Scroll Sideways)") and changes only the app's function; the line under
 //  it names the general one as Buttons names it ("In other apps: Zoom", "In other apps:

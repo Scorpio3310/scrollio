@@ -101,13 +101,20 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   mouse reports it; never by a name you gave it in the Bluetooth settings. For a
   receiver: whether its connection reports were on or had to be switched on, what each
   of its six places answered when Scrollio started, where a mouse was found, and each
-  time a device connects or disconnects:
+  time a device connects or disconnects. When Scrollio starts and each time a mouse
+  connects, one line with its buttons: how it is connected, which buttons come from the
+  mouse itself, which arrive as ordinary mouse buttons, and which it already had diverted
+  (sent to a program instead of macOS) or remapped, by another app or by a run of Scrollio
+  that crashed; and one when you start to record a button, with what the mouse was asked
+  for:
 
   ```text
   [USB Receiver] Receiver connection reports: were off, switched on
   [USB Receiver] Receiver slots: connected: 2; not connected (asleep, off or out of range): 1; empty: 3, 4, 5, 6
   [USB Receiver] Receiver: mouse in slot 2
   [MX Master 3S slot 0x02] Disconnected (the receiver says so)
+  [MX Master 2S slot 0xFF] Buttons over Bluetooth: 8 of 8 read, buttons feature at index 0x0A; come from the mouse itself when Scrollio asks: 0x00C3 Gesture, 0x00C4 Smart Shift, 0x00D7 Virtual Gesture; arrive as ordinary buttons: 0x0052 Middle, 0x0053 Back, 0x0056 Forward; cannot be asked for: 0x0050 Left, 0x0051 Right; found diverted: 0x0053 Back
+  [MX Master 2S slot 0xFF] Recording a button over Bluetooth: asked the mouse for 0x00C3 Gesture, 0x00C4 Smart Shift, 0x00D7 Virtual Gesture; 0x0052 Middle, 0x0053 Back, 0x0056 Forward arrive as ordinary buttons
   ```
 - `app`: Scrollio's own health: each start and stop with its cause (launch, sleep and
   wake, another user, Pause and a pause that ended by itself, Accessibility access lost
@@ -126,7 +133,12 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   read or written, an app, a file or a script that could not be opened, an address that
   could not be opened and a shortcut that failed or could not be listed (never its name,
   path or address), a held action whose release never came, a scroll key let go at a wheel turn
-  without its modifier (its release was not seen), each use of the Shortcut Ring ("opened
+  without its modifier (its release was not seen), each recording of a button or key: how
+  long it took and what it caught ("mouse button 3 (an ordinary button)", "the Logitech
+  button Back (code 1006, over HID++)", "a key", never which key, or "nothing"), and a
+  mouse button that was pressed and did not arrive, with the names of the apps that can
+  have taken it (the one line that names an app that is not Logitech's), each use of the
+  Shortcut Ring ("opened
   by" a mouse button, a key or a button over HID++, and "the own ring of the app in
   front" when it was an app's own, never which app; "left open"; then "closed, nothing
   ran" or "closed, ran" with the shortcut's name, or for a key combination or an app

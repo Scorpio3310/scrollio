@@ -28,7 +28,7 @@ extension ButtonsMousePart {
         let order: [ButtonsMousePart]
         switch mouse {
         case .mxMaster4: order = [.middle, .modeShift, .gesture, .forward, .back, .thumbPanel]
-        case .mxMaster3: order = [.middle, .modeShift, .forward, .back, .gesture]
+        case .mxMaster3, .mxMaster2S: order = [.middle, .modeShift, .forward, .back, .gesture]
         case .mxAnywhere3: order = [.middle, .modeShift, .forward, .back]
         case .mxVertical: order = [.middle, .pointerSpeed, .forward, .back]
         case .generic: order = []
@@ -375,8 +375,8 @@ struct ButtonsListLayout: Equatable {
         )
     }
 
-    /// The thumb wheel has a row on a mouse whose drawing has one (the MX Master 4, 3 and
-    /// 3S). Any other mouse's sideways wheel is set up under Scrolling only.
+    /// The thumb wheel has a row on a mouse whose drawing has one (the MX Master 4, 3,
+    /// 3S and 2S). Any other mouse's sideways wheel is set up under Scrolling only.
     static func showsThumbWheel(on mouse: MouseArtworkModel) -> Bool {
         return mouse.has(.thumbWheel) && !ButtonsMousePart.listed(on: mouse).isEmpty
     }

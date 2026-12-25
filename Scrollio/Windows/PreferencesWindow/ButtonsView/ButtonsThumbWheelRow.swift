@@ -1,7 +1,7 @@
 //
 //  ButtonsThumbWheelRow.swift
 //  Mos
-//  The thumb wheel's row of the Buttons pane (an MX Master 4, 3 or 3S, after the mode shift
+//  The thumb wheel's row of the Buttons pane (an MX Master 4, 3, 3S or 2S, after the mode shift
 //  button: ButtonsListLayout). It is no button and has no binding: its pull-down picks what
 //  the sideways wheel does (ThumbWheelFunction, the same value as Scrolling › Thumb wheel),
 //  with "Default (Scroll Sideways)" for scrolling sideways, as the rows of the buttons say

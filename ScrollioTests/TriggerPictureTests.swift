@@ -48,6 +48,7 @@ final class TriggerPictureTests: XCTestCase {
     private static let drawn: [MouseArtworkModel: Set<ButtonsMousePart>] = [
         .mxMaster4: [.middle, .back, .forward, .gesture, .modeShift, .thumbPanel],
         .mxMaster3: [.middle, .back, .forward, .gesture, .modeShift],
+        .mxMaster2S: [.middle, .back, .forward, .gesture, .modeShift],
         .mxAnywhere3: [.middle, .back, .forward, .modeShift],
         .mxVertical: [.middle, .back, .forward, .pointerSpeed],
         .generic: [.middle, .back, .forward],
@@ -57,6 +58,7 @@ final class TriggerPictureTests: XCTestCase {
     private static let fromTheSide: [MouseArtworkModel: Set<ButtonsMousePart>] = [
         .mxMaster4: [.gesture, .thumbPanel, .back, .forward],
         .mxMaster3: [.back, .forward],
+        .mxMaster2S: [.back, .forward],
         .mxAnywhere3: [.back, .forward],
         .mxVertical: [.back, .forward],
         .generic: [],

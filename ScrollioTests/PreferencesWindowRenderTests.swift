@@ -3050,6 +3050,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         switch model {
         case .mxMaster4: return "mx4"
         case .mxMaster3: return "mx3"
+        case .mxMaster2S: return "mx2s"
         case .mxAnywhere3: return "anywhere"
         case .mxVertical: return "vertical"
         case .generic: return "generic"

@@ -203,22 +203,27 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   and Restore…). Back in this version, each app's identifier is learned again while the
   app is at its stored place.
 - A drawing of the mouse lights the button each row is about. The MX Master 4, the MX
-  Master 3 and 3S, the MX Anywhere 3 and 3S and the MX Vertical each have a drawing of
-  their own, from above and from their thumb side, where the side buttons are (on an MX
-  Master also the thumb wheel and the thumb panel, or the gesture button in the thumb
-  rest): the drawing turns to the side the row's button is on. Any other mouse is drawn
-  as a plain one. With one of these mice, its buttons are listed in the order they sit
-  on the mouse, and any other buttons and keys under them:
+  Master 3 and 3S, the MX Master 2S, the MX Anywhere 3 and 3S and the MX Vertical each
+  have a drawing of their own, from above and from their thumb side, where the side
+  buttons are (on an MX Master also the thumb wheel and the thumb panel, or the gesture
+  button in the thumb rest): the drawing turns to the side the row's button is on. Any
+  other mouse is drawn as a plain one. With one of these mice, its buttons are listed in
+  the order they sit on the mouse, and any other buttons and keys under them:
   - MX Master 4: Middle button, Mode shift button, Thumb wheel, Gesture button, Forward
     button, Back button, Thumb panel.
-  - MX Master 3 and 3S: Middle button, Mode shift button, Thumb wheel, Forward button,
-    Back button, Gesture button.
+  - MX Master 3 and 3S, and MX Master 2S: Middle button, Mode shift button, Thumb wheel,
+    Forward button, Back button, Gesture button.
   - MX Anywhere 3 and 3S: Middle button, Mode shift button, Forward button, Back button.
   - MX Vertical: Middle button, Pointer speed button (the one on its top), Forward
     button, Back button.
 
-  The MX Anywhere and the MX Vertical were drawn and set up from Logitech's descriptions
-  of them; they have not been tried on the mice themselves yet.
+  The MX Master 2S, the MX Anywhere and the MX Vertical were drawn and set up from
+  Logitech's descriptions of them; they have not been tried on the mice themselves yet.
+- Another mouse app can take a button before Scrollio sees it. When you press such a
+  button after "+", Scrollio says "LinearMouse takes this button before Scrollio can", with
+  that app's name, or "Another app takes this button before Scrollio can" when it cannot
+  tell which app it was. Turn the button off there, or quit that app; until then an action
+  set for the button in Scrollio does not run either.
 - On a Logitech mouse, buttons that macOS does not report (such as the gesture button,
   the mode shift button and the thumb panel) can have actions too. With a Logitech mouse
   connected, a button, a key or a gesture can also run a Logitech action: switch the
@@ -730,7 +735,7 @@ wheel.
 - The action is the app's own whatever the pop-up says: choose it in the Scrolling
   part's box (with Own Settings or Left to macOS), or, either way, with "+" of the
   Buttons part, which offers "Thumb wheel" while the connected mouse has one (an MX
-  Master 4, 3 or 3S). The new row starts with what the wheel does in other apps. Without
+  Master 4, 3, 3S or 2S). The new row starts with what the wheel does in other apps. Without
   speeds of its own (with Same as Scrolling, or own settings that date from before), an
   app's action runs at the speed and direction Scrolling › Thumb wheel has for that
   action, whatever the wheel does in other apps. "−", or "Same as
@@ -792,6 +797,11 @@ Apart from those settings, and whatever that switch says:
 - While you record a button in the Buttons pane, Scrollio asks the mouse for every
   button it can send (never the left or the right one), so that it can tell which one
   you press, and gives them back when the recording ends.
+- Over Bluetooth the middle, Back and Forward buttons arrive as ordinary mouse buttons,
+  and Scrollio does not ask the mouse for them. When a button set that way has an action
+  (or is a key of Scrolling › While you hold a key) and the mouse still sends it to
+  another app, or to one that was quit, Scrollio tells the mouse to send it as an ordinary
+  button again.
 - A Logitech action changes the mouse when its button, key or gesture runs it.
 - The pulse of a gesture or of the Shortcut Ring plays on the mouse and can switch its
   haptics on, unless Haptic feedback is turned off.

@@ -17,7 +17,7 @@ enum ButtonsMousePart: Int, CaseIterable {
     case back
     case forward
     /// The gesture button of a Logitech MX Master: on the MX Master 4 the front one of the
-    /// side buttons, on the MX Master 3 and 3S the pad in the thumb rest.
+    /// side buttons, on the MX Master 3, 3S and 2S the thumb rest itself.
     case gesture
     /// The small button behind the wheel.
     case modeShift
