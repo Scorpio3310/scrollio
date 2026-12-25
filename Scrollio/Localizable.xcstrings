@@ -11653,6 +11653,30 @@
         }
       }
     },
+    "key-recorder-button-taken": {
+      "comment": "Key recorder popover, the small line after a mouse button was pressed that another app took before Scrollio",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Another app takes this button before Scrollio can"
+          }
+        }
+      }
+    },
+    "key-recorder-button-taken-by": {
+      "comment": "Key recorder popover, the small line after a mouse button was pressed that another app took before Scrollio; %@ is that app's name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ takes this button before Scrollio can"
+          }
+        }
+      }
+    },
     "status-menu-title-cannot-post-events": {
       "comment": "Status bar menu: the title while Scrollio runs but macOS does not let it post events (the Post Event right): scrolling is not smoothed, and shortcuts from buttons, gestures and the Shortcut Ring may not reach apps",
       "extractionState": "manual",

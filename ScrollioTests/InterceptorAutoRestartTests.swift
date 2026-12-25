@@ -401,6 +401,8 @@ final class EventTapLogTests: XCTestCase {
         // The recorder listens to the modifier keys too; it is not the scroll keys tap.
         XCTAssertEqual(EventTapKind.of(mask: mask(.leftMouseDown) | mask(.rightMouseDown) | mask(.otherMouseDown)
             | mask(.keyDown) | mask(.flagsChanged)), .recorder)
+        // Its listener hears the buttons go down only; ButtonCore's tap hears the releases too.
+        XCTAssertEqual(EventTapKind.of(mask: mask(.otherMouseDown)), .recorderListener)
         XCTAssertEqual(EventTapKind.of(mask: MouseInteractionSessionController.motionEventMask), .pointerMovement)
         // Auto Scroll's clicks: the left and the right button, not the left-click tap.
         XCTAssertEqual(EventTapKind.of(mask: AutoScrollClickTap.eventMask), .autoScrollClicks)
@@ -408,6 +410,7 @@ final class EventTapLogTests: XCTestCase {
         XCTAssertEqual(EventTapKind.scroll.rawValue, "scroll")
         XCTAssertEqual(EventTapKind.buttonsAndKeys.rawValue, "buttons and keys")
         XCTAssertEqual(EventTapKind.pointerMovement.rawValue, "pointer movement")
+        XCTAssertEqual(EventTapKind.recorderListener.rawValue, "recorder listening")
     }
 
     /// Only a timeout is a problem. A tap that Scrollio switches off itself (Pause, sleep, a

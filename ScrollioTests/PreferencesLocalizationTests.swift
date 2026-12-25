@@ -153,6 +153,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "Press ESC to cancel recording", "button-recording-duplicate-hint",
         "buttons-recorder-in-list", "buttons-recorder-own-button", "buttons-recorder-own-key", "buttons-undo-add",
         "key-recorder-needs-access-hint", "key-recorder-could-not-start", "key-recorder-try-again", "key-recorder-paused",
+        "key-recorder-button-taken", "key-recorder-button-taken-by",
         "buttons-default", "buttons-default-back", "buttons-default-forward", "buttons-default-middle",
         "buttons-default-mode-shift", "buttons-default-own", "buttons-default-click", "buttons-list-other",
         "buttons-default-with", "buttons-default-effect-back", "buttons-default-effect-forward", "buttons-default-effect-middle",
@@ -413,6 +414,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         // The recorder's popover: the icon well, and a typed character in the chooser
         "key-recorder-icon-well": "@",
         "key-recorder-icon-use-character": "@",
+        // The app that takes a mouse button before the recorder
+        "key-recorder-button-taken-by": "@",
         // Mouse pane
         "mouse-header-connected-several": "@",
         "mouse-battery-about": "@",

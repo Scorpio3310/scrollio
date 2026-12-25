@@ -153,7 +153,9 @@ final class KeyRecorderStartTests: XCTestCase {
 
     private final class FakeTap: KeyRecordingTap {
         private(set) var stops = 0
+        var running = true
         func stop() { stops += 1 }
+        func isRunning() -> Bool { return running }
     }
 
     /// Builds its content and never opens a window.
@@ -176,9 +178,11 @@ final class KeyRecorderStartTests: XCTestCase {
         mode: KeyRecordingMode = .combination,
         secureInput: @escaping () -> Bool = { false },
         paused: @escaping () -> Bool = { false },
-        timeout: TimeInterval = KeyRecorder().timeout
+        timeout: TimeInterval = KeyRecorder().timeout,
+        before prepare: (KeyRecorder) -> Void = { _ in }
     ) throws -> Recording {
         let recorder = KeyRecorder()
+        prepare(recorder)
         let delegate = Delegate()
         let tap = FakeTap()
         let popover = QuietPopover()
@@ -337,6 +341,130 @@ final class KeyRecorderStartTests: XCTestCase {
         XCTAssertEqual(both.popover.testingHintText, NSLocalizedString("key-recorder-secure-input", comment: ""))
         let neither = try startRecording()
         XCTAssertEqual(neither.popover.testingHintText, NSLocalizedString("Press ESC to cancel recording", comment: ""))
+    }
+
+    // MARK: - A button another program takes
+
+    /// Another mouse app's event tap can come before the recorder's and keep the press: "+"
+    /// and that button then did nothing and said nothing. The listener in front of it hears
+    /// the press; when it does not arrive the popover names the app, the recording goes on,
+    /// and the log says so at its end.
+    func testThePopoverSaysWhichAppTakesAButtonThatDoesNotArrive() throws {
+        var lines: [String] = []
+        let ears = FakeTap()
+        var listen: CGEventTapCallBack?
+        let recording = try startRecording(before: { recorder in
+            recorder.log = { lines.append($0) }
+            recorder.programsTakingButtons = { ["LinearMouse"] }
+            recorder.makeListener = { mask, callback in
+                XCTAssertEqual(mask, CGEventMask(1 << CGEventType.otherMouseDown.rawValue), "it hears mouse buttons, no key")
+                listen = callback
+                return ears
+            }
+        })
+        let press = try sideButton()
+        let heard = try XCTUnwrap(listen)(CGEventTapProxy(bitPattern: 1)!, .otherMouseDown, press, nil)
+        XCTAssertTrue(heard?.takeUnretainedValue() === press, "the listener keeps nothing")
+        spin(KeyRecorder.arrivalTime + 0.2)
+        XCTAssertEqual(recording.popover.testingHintText, "LinearMouse takes this button before Scrollio can")
+        XCTAssertEqual(recording.delegate.log, ["started"], "the recording goes on")
+
+        recording.recorder.stopRecording()
+        XCTAssertEqual(ears.stops, 1, "the listener ends with the recording")
+        XCTAssertEqual(lines.count, 1)
+        XCTAssertTrue(lines[0].hasPrefix("Recorder: ended after "), lines[0])
+        XCTAssertTrue(lines[0].hasSuffix("caught nothing; mouse button 3 was pressed and did not arrive, can be taken by LinearMouse"), lines[0])
+    }
+
+    /// A press that arrives is recorded as ever: no hint, no word about another app.
+    func testAButtonThatArrivesIsRecordedAsEver() throws {
+        var lines: [String] = []
+        var listen: CGEventTapCallBack?
+        var asked = 0
+        let recording = try startRecording(before: { recorder in
+            recorder.log = { lines.append($0) }
+            recorder.programsTakingButtons = { asked += 1; return ["LinearMouse"] }
+            recorder.makeListener = { _, callback in listen = callback; return FakeTap() }
+        })
+        let proxy = CGEventTapProxy(bitPattern: 1)!
+        let press = try sideButton()
+        _ = try XCTUnwrap(listen)(proxy, .otherMouseDown, press, nil)
+        XCTAssertNil(recording.callback(proxy, .otherMouseDown, press, nil))
+        spin(KeyRecorder.arrivalTime + 0.2)
+        XCTAssertEqual(recording.delegate.log, ["started", "recorded"])
+        XCTAssertEqual(asked, 0)
+        recording.recorder.stopRecording()
+        XCTAssertTrue(lines[0].hasSuffix("caught mouse button 3 (an ordinary button)"), lines[0])
+    }
+
+    /// macOS turned the recording's own tap off (it was answered too slowly): no press
+    /// arrives then, whoever else listens, so no app is blamed for it.
+    func testNoAppIsBlamedWhileTheRecordingsOwnTapIsOff() throws {
+        var lines: [String] = []
+        var listen: CGEventTapCallBack?
+        let recording = try startRecording(before: { recorder in
+            recorder.log = { lines.append($0) }
+            recorder.programsTakingButtons = { XCTFail("nobody took it"); return ["LinearMouse"] }
+            recorder.makeListener = { _, callback in listen = callback; return FakeTap() }
+        })
+        recording.tap.running = false
+        let hint = recording.popover.testingHintText
+        _ = try XCTUnwrap(listen)(CGEventTapProxy(bitPattern: 1)!, .otherMouseDown, try sideButton(), nil)
+        spin(KeyRecorder.arrivalTime + 0.2)
+        XCTAssertEqual(recording.popover.testingHintText, hint)
+        recording.recorder.stopRecording()
+        XCTAssertTrue(lines[0].hasSuffix("caught nothing"), lines[0])
+    }
+
+    /// The Back button of an ordinary mouse going down.
+    private func sideButton() throws -> CGEvent {
+        return try XCTUnwrap(CGEvent(
+            mouseEventSource: nil, mouseType: .otherMouseDown, mouseCursorPosition: .zero, mouseButton: XCTUnwrap(CGMouseButton(rawValue: 3))
+        ))
+    }
+
+    /// What the log says about a recording, without saying which key it was.
+    func testTheLogSaysWhatARecordingCaught() {
+        func line(_ event: InputEvent?, refused: Bool = false, taken: (Int64, [String])? = nil) -> String {
+            return KeyRecorder.logLine(seconds: 3.21, caught: event, refused: refused, taken: taken.map { (button: $0.0, by: $0.1) })
+        }
+        XCTAssertEqual(line(nil), "Recorder: ended after 3.2 s, caught nothing")
+        XCTAssertEqual(line(f5), "Recorder: ended after 3.2 s, caught a key")
+        XCTAssertEqual(line(f5, refused: true), "Recorder: ended after 3.2 s, caught a key, refused")
+        let back = InputEvent(type: .mouse, code: 1006, modifiers: [], phase: .down, source: .hidPP, device: nil)
+        XCTAssertEqual(line(back), "Recorder: ended after 3.2 s, caught the Logitech button Back (code 1006, over HID++)")
+        XCTAssertEqual(
+            line(nil, taken: (4, [])),
+            "Recorder: ended after 3.2 s, caught nothing; mouse button 4 was pressed and did not arrive, taken by a program that is not known"
+        )
+        XCTAssertEqual(KeyRecorder.takenHint(by: []), "Another app takes this button before Scrollio can")
+        XCTAssertEqual(KeyRecorder.takenHint(by: ["A", "B"]), "Another app takes this button before Scrollio can", "which of the two is not known")
+    }
+
+    /// Only an active tap at the HID level, for every program, of another program, that
+    /// takes mouse buttons, can keep a press from the recorder.
+    func testWhichTapsCanTakeAButton() {
+        let buttons = CGEventMask(1 << CGEventType.otherMouseDown.rawValue)
+        func tap(
+            _ process: pid_t, _ point: CGEventTapLocation = .cghidEventTap, _ options: CGEventTapOptions = .defaultTap,
+            mask: CGEventMask, enabled: Bool = true, only target: pid_t = 0
+        ) -> CGEventTapInformation {
+            var tap = CGEventTapInformation()
+            tap.tappingProcess = process
+            tap.tapPoint = point
+            tap.options = options
+            tap.eventsOfInterest = mask
+            tap.enabled = enabled
+            tap.processBeingTapped = target
+            return tap
+        }
+        let taps = [
+            tap(10, mask: buttons | 1 << 22), tap(10, mask: buttons), tap(11, .cgSessionEventTap, mask: buttons),
+            tap(12, .cghidEventTap, .listenOnly, mask: buttons), tap(13, mask: 1 << 22), tap(14, mask: buttons, enabled: false),
+            tap(15, mask: buttons, only: 99), tap(16, mask: buttons), tap(1, mask: buttons),
+        ]
+        XCTAssertEqual(EventTapOwners.processes(of: taps, taking: buttons, own: 1), [10, 16])
+        XCTAssertEqual(EventTapOwners.names(taking: buttons), [], "a test reads no list")
     }
 
     /// While another app has secure keyboard entry on, no key reaches any tap: the popover

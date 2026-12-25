@@ -14,6 +14,12 @@ import Cocoa
 /// in the tests (a test never installs a real tap).
 protocol KeyRecordingTap: AnyObject {
     func stop()
+    /// Whether it hears anything now: macOS turns a tap off that was answered too slowly.
+    func isRunning() -> Bool
+}
+
+extension KeyRecordingTap {
+    func isRunning() -> Bool { return true }
 }
 
 extension Interceptor: KeyRecordingTap {}
@@ -119,11 +125,26 @@ class KeyRecorder: NSObject {
     static let FLAG_CHANGE_NOTI_NAME = NSNotification.Name("RECORD_FLAG_CHANGE_NOTI_NAME")
     static let FINISH_NOTI_NAME = NSNotification.Name("RECORD_FINISH_NOTI_NAME")
     static let CANCEL_NOTI_NAME = NSNotification.Name("RECORD_CANCEL_NOTI_NAME")
+    /// A mouse button was pressed, as the listener in front of every other program hears it
+    /// (`listener`); the object is its number.
+    static let HEARD_NOTI_NAME = NSNotification.Name("RECORD_HEARD_NOTI_NAME")
+    /// A press the listener heard reaches the recording's own tap within this, or another
+    /// program kept it.
+    static let arrivalTime: TimeInterval = 0.3
 
     // Delegate
     weak var delegate: KeyRecorderDelegate?
     // Recording
     private var interceptor: KeyRecordingTap?
+    /// Listens in front of the event taps of other mouse apps, which can take a button before
+    /// the recording's tap sees it: "+" and then that button did nothing, without a word.
+    private var listener: KeyRecordingTap?
+    private var arrivalTimer: Timer?
+    /// For the line of the log (`logLine`): when the recording began, what it caught, and the
+    /// button that did not arrive with who can have taken it.
+    private var startedAt: TimeInterval = 0
+    private var caught: InputEvent?
+    private var taken: (button: Int64, by: [String])?
     private var isRecording = false
     private var isRecorded = false // 是否已经记录过 (每次启动只记录一个按键
     /// What was recorded was refused (a duplicate): its popover is never handed on.
@@ -236,6 +257,8 @@ class KeyRecorder: NSObject {
             return
         }
         interceptor = tap
+        listener = makeListener(Self.listenerMask, Self.listenerCallback)
+        startedAt = ProcessInfo.processInfo.systemUptime
         isRecording = true
         isStopping = false
         isRecorded = false
@@ -275,6 +298,12 @@ class KeyRecorder: NSObject {
             self,
             selector: #selector(handleRecordingCancelled(_:)),
             name: KeyRecorder.CANCEL_NOTI_NAME,
+            object: nil
+        )
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(handleHeardButton(_:)),
+            name: KeyRecorder.HEARD_NOTI_NAME,
             object: nil
         )
         // 监听 HID++ 事件 (如果 LogiCenter 已启动)
@@ -445,6 +474,97 @@ class KeyRecorder: NSObject {
         )
     }
 
+    // MARK: - A button another program takes
+
+    /// What the listener hears: a mouse button other than the left and the right one goes
+    /// down. No key.
+    private static let listenerMask = CGEventMask(1 << CGEventType.otherMouseDown.rawValue)
+
+    /// Creates the listener: at the HID level and in front, where it hears a button before any
+    /// other program can take it. It changes and keeps nothing. nil: the recording goes on
+    /// without it. Under XCTest there is none unless a test makes one.
+    var makeListener: (_ mask: CGEventMask, _ callback: @escaping CGEventTapCallBack) -> KeyRecordingTap? = {
+        mask, callback in
+        guard !AppRuntime.isRunningXCTest else { return nil }
+        return try? Interceptor(
+            event: mask, handleBy: callback, listenOn: .cghidEventTap, placeAt: .headInsertEventTap, for: .listenOnly
+        )
+    }
+
+    /// The programs that can have taken a mouse button before the recording's tap. The seam
+    /// for tests.
+    var programsTakingButtons: () -> [String] = { EventTapOwners.names(taking: listenerMask) }
+
+    /// Where the line about a recording goes. The seam for tests.
+    var log: (String) -> Void = { AppSystemLog.note($0) }
+
+    private static let listenerCallback: CGEventTapCallBack = { _, type, event, _ in
+        // Not one Scrollio posts itself: the recording's tap lets those through too.
+        if type == .otherMouseDown,
+           event.getIntegerValueField(.eventSourceUserData) != ScrollioEventMarker.syntheticCustom {
+            let button = event.getIntegerValueField(.mouseEventButtonNumber)
+            DispatchQueue.main.async {
+                NotificationCenter.default.post(name: KeyRecorder.HEARD_NOTI_NAME, object: button)
+            }
+        }
+        return Unmanaged.passUnretained(event)
+    }
+
+    /// A mouse button went down. Recorded a moment later, it arrived; still nothing then,
+    /// another program took it, and the popover says which. (Not while the recording's own
+    /// tap is off: then nothing arrives, whoever else listens.)
+    @objc private func handleHeardButton(_ notification: NSNotification) {
+        guard isRecording, !isRecorded, !isStopping, let button = notification.object as? Int64 else { return }
+        arrivalTimer?.invalidate()
+        arrivalTimer = CommonModesTimer.scheduled(withTimeInterval: Self.arrivalTime, repeats: false) { [weak self] _ in
+            guard let self, self.isRecording, !self.isRecorded, !self.isStopping,
+                  self.interceptor?.isRunning() == true else { return }
+            let programs = self.programsTakingButtons()
+            self.taken = (button, programs)
+            self.keyPopover?.keyPreview.shakeWarning()
+            self.keyPopover?.showRefusalHint(Self.takenHint(by: programs))
+        }
+    }
+
+    /// "LinearMouse takes this button before Scrollio can"; without a name when none is
+    /// known or several can have taken it.
+    static func takenHint(by programs: [String]) -> String {
+        guard programs.count == 1 else {
+            return NSLocalizedString("key-recorder-button-taken", comment: "Key recorder: another app took the pressed button")
+        }
+        return String(
+            format: NSLocalizedString("key-recorder-button-taken-by", comment: "Key recorder: the named app took the pressed button"),
+            programs[0]
+        )
+    }
+
+    /// The log's line about a recording that ended. Never which key was pressed.
+    static func logLine(
+        seconds: TimeInterval, caught: InputEvent?, refused: Bool, taken: (button: Int64, by: [String])?
+    ) -> String {
+        var text = String(format: "Recorder: ended after %.1f s, caught ", seconds)
+        if let caught {
+            switch (caught.type, caught.source) {
+            case (.keyboard, _):
+                text += "a key"
+            case (.mouse, .hidPP):
+                let name = LogiCenter.shared.name(forScrollioCode: caught.code) ?? "?"
+                text += "the Logitech button \(name) (code \(caught.code), over HID++)"
+            case (.mouse, _):
+                text += "mouse button \(caught.code) (an ordinary button)"
+            }
+        } else {
+            text += "nothing"
+        }
+        if refused { text += ", refused" }
+        if let taken {
+            text += "; mouse button \(taken.button) was pressed and did not arrive, " + (taken.by.isEmpty
+                ? "taken by a program that is not known"
+                : "can be taken by \(taken.by.joined(separator: ", "))")
+        }
+        return text
+    }
+
     /// Whether a click ends the recording instead of being recorded or refused: a left click
     /// with no modifier, which no mode records. It was swallowed and the popover shook: a
     /// user with only the mouse in hand had no way out but to wait for the timeout.
@@ -479,6 +599,10 @@ class KeyRecorder: NSObject {
                 )
             }
             return Unmanaged.passUnretained(event)
+        case .tapDisabledByTimeout:
+            // Until the tap's keeper starts it again nothing of the keyboard or the standard
+            // buttons is recorded.
+            EventTapDisableLog.note(.recorder, type)
         case .leftMouseDown, .rightMouseDown, .otherMouseDown:
             // 鼠标按键
             DispatchQueue.main.async {
@@ -751,6 +875,7 @@ class KeyRecorder: NSObject {
 
         guard !isRecorded else { return }
         isRecorded = true
+        caught = inputEvent
         // The recording is over: only the feedback is still shown. The timeout kept running
         // and, for a key recorded in its last moments, ended the recording a second time.
         cancelTimeoutTimer()
@@ -804,6 +929,12 @@ class KeyRecorder: NSObject {
         guard isRecording, !isStopping else { return }
         isStopping = true
         let didRecord = isRecorded
+        log(Self.logLine(
+            seconds: ProcessInfo.processInfo.systemUptime - startedAt,
+            caught: caught, refused: recordedIsRefused, taken: taken
+        ))
+        caught = nil
+        taken = nil
         removeCloseObservers()
         stopSecureInputWatch()
         // 隐藏录制界面, unless the delegate goes on with it (see `takesPopover`)
@@ -827,9 +958,14 @@ class KeyRecorder: NSObject {
         // 取消通知和监听
         interceptor?.stop()
         interceptor = nil
+        listener?.stop()
+        listener = nil
+        arrivalTimer?.invalidate()
+        arrivalTimer = nil
         NotificationCenter.default.removeObserver(self, name: KeyRecorder.FINISH_NOTI_NAME, object: nil)
         NotificationCenter.default.removeObserver(self, name: KeyRecorder.FLAG_CHANGE_NOTI_NAME, object: nil)
         NotificationCenter.default.removeObserver(self, name: KeyRecorder.CANCEL_NOTI_NAME, object: nil)
+        NotificationCenter.default.removeObserver(self, name: KeyRecorder.HEARD_NOTI_NAME, object: nil)
         if let observer = hidEventObserver {
             NotificationCenter.default.removeObserver(observer)
             hidEventObserver = nil
