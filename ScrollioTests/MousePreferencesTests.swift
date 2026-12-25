@@ -36,13 +36,16 @@ enum MouseDeviceFixtures {
     static func wheel(
         id: String, name: String, scrollForceSupported: Bool,
         mode: LogiWheelMode?, sensitivity: Int?, scrollForce: Int?,
+        highResolutionSupported: Bool = false, highResolution: Bool? = nil,
         mismatches: Mismatches = [:]
     ) -> LogiWheelDeviceState {
         return LogiWheelDeviceState(
             id: id, deviceName: name, supportsSmartShift: true, supportsScrollForce: scrollForceSupported,
             mode: .init(onMouse: mode, setByYou: nil, mismatch: mismatches[.wheelMode]),
             smartShiftSensitivity: .init(onMouse: sensitivity, setByYou: nil, mismatch: mismatches[.sensitivity]),
-            scrollForce: .init(onMouse: scrollForce, setByYou: nil, mismatch: mismatches[.firmness])
+            scrollForce: .init(onMouse: scrollForce, setByYou: nil, mismatch: mismatches[.firmness]),
+            supportsHighResolution: highResolutionSupported,
+            highResolution: .init(onMouse: highResolution, setByYou: nil, mismatch: mismatches[.highResolution])
         )
     }
 
@@ -61,6 +64,7 @@ enum MouseDeviceFixtures {
         mode: LogiWheelMode? = .smartShift,
         sensitivity: Int? = 50,
         scrollForce: Int? = 100,
+        highResolution: Bool? = false,
         mismatches: Mismatches = [:]
     ) -> LogiMouseDeviceState {
         let name = "MX Master 4"
@@ -87,7 +91,7 @@ enum MouseDeviceFixtures {
             ),
             wheel: wheel(
                 id: id, name: name, scrollForceSupported: true, mode: mode, sensitivity: sensitivity, scrollForce: scrollForce,
-                mismatches: mismatches
+                highResolutionSupported: true, highResolution: highResolution, mismatches: mismatches
             )
         )
     }
@@ -263,7 +267,7 @@ final class MousePreferencesViewControllerTests: XCTestCase {
 
     /// The Logitech rows, top to bottom.
     private func settingRows(_ c: MousePreferencesViewController) -> [PreferencesGroupRow] {
-        return [c.managedRow, c.pointerSpeedRow, c.wheelModeRow, c.sensitivityRow, c.firmnessRow,
+        return [c.managedRow, c.pointerSpeedRow, c.wheelModeRow, c.sensitivityRow, c.firmnessRow, c.highResolutionRow,
                 c.hapticsRow, c.strengthRow, c.pressForceRow]
     }
 
@@ -419,6 +423,78 @@ final class MousePreferencesViewControllerTests: XCTestCase {
         XCTAssertEqual(Options.shared.logiWheel.scrollForce, 1)
         XCTAssertEqual(controller.firmnessRow.valueText, MouseText.percent(1))
         XCTAssertEqual(controller.firmnessSlider.doubleValue, 0)
+    }
+
+    /// "High-resolution wheel (Beta)", last under Scroll wheel: only on a mouse whose wheel has
+    /// the mode, off until the user turns it on, and one value of its own.
+    func testHighResolutionWheel() {
+        let savedScroll = (Options.shared.scroll.smooth, Options.shared.scroll.smoothSimTrackpad)
+        defer { (Options.shared.scroll.smooth, Options.shared.scroll.smoothSimTrackpad) = savedScroll }
+        Options.shared.scroll.smooth = true
+        Options.shared.scroll.smoothSimTrackpad = false
+
+        manage(mode: nil, sensitivity: nil, scrollForce: nil)
+        let controller = makeController([Fixtures.mxMaster4()])
+        XCTAssertTrue(controller.wheelSection.box.visibleRows.last === controller.highResolutionRow)
+        XCTAssertEqual(controller.highResolutionRow.title, "High-resolution wheel (Beta)")
+        XCTAssertFalse(controller.highResolutionRow.isOn)
+        XCTAssertTrue(controller.highResolutionSwitch.isEnabled)
+        XCTAssertEqual(controller.highResolutionRow.explanation, text("mouse-wheel-high-resolution-hint"))
+        XCTAssertNil(Options.shared.logiWheel.highResolution, "showing it sets nothing")
+
+        set(controller.highResolutionSwitch, true)
+        XCTAssertEqual(Options.shared.logiWheel, LogiWheelSettings(managedByScrollio: true, highResolution: true))
+        XCTAssertTrue(controller.highResolutionRow.isOn)
+        XCTAssertEqual(
+            controller.highResolutionRow.explanation,
+            text("mouse-wheel-high-resolution-hint") + "\n" + onTheMouse(MouseText.onOff(false))
+        )
+        // The mouse has it now.
+        devices = [Fixtures.mxMaster4(highResolution: true)]
+        controller.reloadDevices()
+        XCTAssertEqual(controller.highResolutionRow.explanation, text("mouse-wheel-high-resolution-hint"))
+        set(controller.highResolutionSwitch, false)
+        XCTAssertEqual(Options.shared.logiWheel, LogiWheelSettings(managedByScrollio: true, highResolution: false))
+
+        // Where the scrolling counts whole clicks, the row says so.
+        Options.shared.scroll.smooth = false
+        controller.reloadDevices()
+        XCTAssertTrue(controller.highResolutionRow.explanation?.hasPrefix(text("mouse-wheel-high-resolution-whole-clicks-hint")) == true)
+        Options.shared.scroll.smooth = true
+        Options.shared.scroll.smoothSimTrackpad = true
+        controller.reloadDevices()
+        XCTAssertEqual(
+            controller.highResolutionRow.explanation?.hasPrefix(text("mouse-wheel-high-resolution-whole-clicks-hint")),
+            ScrollHardwareRecord.isTriedHere, "the switch does nothing on an older macOS"
+        )
+
+        // Not managed: greyed, what the mouse reports.
+        manage(false)
+        controller.reloadDevices()
+        XCTAssertFalse(controller.highResolutionSwitch.isEnabled)
+        XCTAssertTrue(controller.highResolutionRow.isOn)
+
+        // A wheel without the mode: no row. (Nor for one that has nothing else.)
+        XCTAssertTrue(makeController([Fixtures.mxMaster3S()]).highResolutionRow.isHidden)
+    }
+
+    /// A mouse whose wheel has the mode and no SmartShift still gets its box and its note.
+    func testAWheelWithNothingButTheHighResolutionMode() {
+        manage()
+        let none = LogiMouseDeviceState.Value<Int>(onMouse: nil, setByYou: nil)
+        let wheel = LogiWheelDeviceState(
+            id: "m", deviceName: "M720", supportsSmartShift: false, supportsScrollForce: false,
+            mode: .init(onMouse: nil, setByYou: nil), smartShiftSensitivity: none, scrollForce: none,
+            supportsHighResolution: true, highResolution: .init(onMouse: false, setByYou: nil)
+        )
+        let controller = makeController([LogiMouseDeviceState(
+            id: "m", deviceName: "M720", supported: [], managed: true, battery: nil, pointerSpeed: nil, haptics: nil, pressForce: nil, wheel: wheel
+        )])
+        XCTAssertFalse(controller.wheelSection.isHidden)
+        XCTAssertEqual(controller.wheelSection.box.visibleRows, [controller.highResolutionRow])
+        manage(false)
+        controller.syncControls()
+        XCTAssertEqual(controller.model.managedNote, .notManaged)
     }
 
     func testHapticsSwitchAndStrengthWriteTheMouseSettings() {
@@ -933,9 +1009,10 @@ final class MousePreferencesViewControllerTests: XCTestCase {
 
     func testEveryRowSaysWhy() {
         manage(mode: .ratchet, sensitivity: 50, scrollForce: 80)
+        Options.shared.logiWheel.highResolution = true
         Options.shared.logiMouse = LogiMouseSettings(pointerDPI: 1600, hapticsOn: true, hapticStrength: 40, pressForce: 5503)
         let controller = makeController([Fixtures.mxMaster4(mismatches: [
-            .pointerSpeed: .refused, .wheelMode: .changedElsewhere, .firmness: .notKept,
+            .pointerSpeed: .refused, .wheelMode: .changedElsewhere, .firmness: .notKept, .highResolution: .refused,
             .haptics: .noAnswer, .strength: .sending, .pressForce: .refused,
         ])])
         let expected: [(PreferencesGroupRow, String, String)] = [
@@ -943,6 +1020,8 @@ final class MousePreferencesViewControllerTests: XCTestCase {
             (controller.wheelModeRow, "mouse-wheel-mode-ratchet-hint",
              "On the mouse: \(MouseText.modeName(.smartShift)). It was changed on the mouse or by another app."),
             (controller.firmnessRow, "mouse-wheel-force-hint", "On the mouse: \(MouseText.percent(100)). The mouse kept its own value."),
+            (controller.highResolutionRow, "mouse-wheel-high-resolution-hint",
+             "On the mouse: \(MouseText.onOff(false)). The mouse refused \(MouseText.onOff(true))."),
             (controller.hapticsRow, "mouse-haptics-hint", "On the mouse: \(MouseText.onOff(false)). The mouse did not answer."),
             (controller.pressForceRow, "mouse-press-force-hint",
              "On the mouse: \(MouseText.percent(0)). The mouse refused \(MouseText.percent(50))."),
@@ -1285,6 +1364,7 @@ final class MousePreferencesViewControllerTests: XCTestCase {
             (controller.trackingSpeedRow, .body), (controller.pointerAccelerationRow, .body),
             (controller.pointerSpeedRow, .body),
             (controller.wheelModeRow, .wheel), (controller.sensitivityRow, .wheel), (controller.firmnessRow, .wheel),
+            (controller.highResolutionRow, .wheel),
             (controller.hapticsRow, .thumbPanel), (controller.strengthRow, .thumbPanel), (controller.pressForceRow, .thumbPanel),
         ]
         XCTAssertEqual(controller.rowParts.map { $0.row }, expected.map { $0.0 })
@@ -1771,7 +1851,7 @@ final class MousePreferencesViewControllerTests: XCTestCase {
         let lines: [(PreferencesGroupRow, Int)] = [
             (controller.trackingSpeedRow, 2), (controller.pointerAccelerationRow, 1),
             (controller.managedRow, 2), (controller.pointerSpeedRow, 2), (controller.wheelModeRow, 1),
-            (controller.sensitivityRow, 1), (controller.firmnessRow, 1), (controller.hapticsRow, 1),
+            (controller.sensitivityRow, 1), (controller.firmnessRow, 1), (controller.highResolutionRow, 2), (controller.hapticsRow, 1),
             // One line each at 520 pt: no word left alone on a second line.
             (controller.strengthRow, 1), (controller.pressForceRow, 1),
         ]
@@ -1839,7 +1919,7 @@ final class MousePreferencesViewControllerTests: XCTestCase {
         XCTAssertEqual(MousePaneModel.share(of: 6872, in: 4134...6872), 100)
         XCTAssertEqual(MousePaneModel.share(of: 5167, in: 4134...6872), 38)
         XCTAssertEqual(MouseText.dpi(1000), "1000 DPI")
-        XCTAssertEqual(MouseSetting.allCases.map(\.part), [.body, .wheel, .wheel, .wheel, .thumbPanel, .thumbPanel, .thumbPanel])
+        XCTAssertEqual(MouseSetting.allCases.map(\.part), [.body, .wheel, .wheel, .wheel, .wheel, .thumbPanel, .thumbPanel, .thumbPanel])
     }
 }
 
