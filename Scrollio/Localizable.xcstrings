@@ -7244,6 +7244,30 @@
         }
       }
     },
+    "general-settings-import-kept-one": {
+      "comment": "Sheet of \"Restore…\": an entry a newer version of Scrollio had stored comes back unchanged",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 entry this version of Scrollio does not know is kept as it is."
+          }
+        }
+      }
+    },
+    "general-settings-import-kept-other": {
+      "comment": "Sheet of \"Restore…\": entries a newer version of Scrollio had stored come back unchanged; %d = how many",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d entries this version of Scrollio does not know are kept as they are."
+          }
+        }
+      }
+    },
     "general-settings-import-confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -8209,6 +8233,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@ (named “%@”)"
+          }
+        }
+      }
+    },
+    "general-settings-import-action-unknown": {
+      "comment": "Import sheet: in the place of an action's name, one a newer version of Scrollio had stored and this one does not run",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown action"
           }
         }
       }
@@ -11221,6 +11257,54 @@
         }
       }
     },
+    "general-options-plus-instead": {
+      "comment": "Import sheet for Logi Options+: at the end of a line, %1$@ = the action or value that comes over, %2$@ = the one it takes the place of (\"Lock Screen, instead of Find\"); where a button had several, a list of them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, instead of %2$@"
+          }
+        }
+      }
+    },
+    "general-options-plus-gestures-button": {
+      "comment": "Import sheet for Logi Options+: before a colon and what changes about the gestures of a button's own; %@ = the button (\"Back button\", an app's own \"Back button in Notes\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures with %@"
+          }
+        }
+      }
+    },
+    "general-options-plus-gestures-app": {
+      "comment": "Import sheet for Logi Options+: before a colon and what changes about an app's own gestures; %@ = the app (\"Notes\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures in %@"
+          }
+        }
+      }
+    },
+    "general-options-plus-invert-off": {
+      "comment": "Import sheet for Logi Options+: after \"Gestures: \" or \"Gestures in Notes: \"; Invert left and right is the switch under Gestures (gesture-invert-horizontal)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invert left and right is turned off"
+          }
+        }
+      }
+    },
     "general-options-plus-launch-hint": {
       "comment": "Import sheet for Logi Options+: under the title of the box with the actions that open an app, a file or an address",
       "extractionState": "manual",
@@ -11240,7 +11324,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These settings are added to the ones on this Mac. Your current settings are saved first, so you can go back."
+            "value": "Buttons, gestures and values set in Logi Options+ replace the ones here. Everything else stays as it is. Your current settings are saved first, so you can go back."
           }
         }
       }
@@ -11313,6 +11397,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@: not on this Mac"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-unknown-app": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": %@ = an app whose settings on this Mac a newer version of Scrollio stored; they stay as they are",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: this version of Scrollio does not know its settings here"
           }
         }
       }

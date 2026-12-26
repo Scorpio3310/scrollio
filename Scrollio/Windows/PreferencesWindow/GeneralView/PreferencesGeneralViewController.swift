@@ -1133,7 +1133,7 @@ class PreferencesGeneralViewController: NSViewController {
     /// One of the kept settings, chosen in "Restore…": asked about with the import's sheet.
     @objc func restoreBackupChosen(_ sender: NSMenuItem) {
         guard let url = sender.representedObject as? URL else { return }
-        offerImport(of: url)
+        offerImport(of: url, from: .thisMac)
     }
 
     /// "Show in Finder": the kept settings, selected in their folder.
@@ -1148,8 +1148,9 @@ class PreferencesGeneralViewController: NSViewController {
 
     /// Reads the file and shows the sheet about it: what it holds, with "Import", or why
     /// it cannot be used. Nothing changes before "Import" is clicked there.
-    func offerImport(of url: URL) {
-        switch settingsFiles.read(url) {
+    /// `source`: whose settings they are (`.thisMac`: one of "Restore…").
+    func offerImport(of url: URL, from source: SettingsFile.Source = .file) {
+        switch settingsFiles.read(url, from: source) {
         case .failure(let problem):
             showSettingsSheet(.problem(
                 title: text("general-settings-problem-import-title"),

@@ -622,18 +622,24 @@ extension Options {
     private func saveButtonBindingsData() {
         do {
             let knownData = try encoder.encode(buttons.binding)
-            guard var merged = try JSONSerialization.jsonObject(with: knownData) as? [Any] else {
+            guard let mergedData = Self.bindingsDataForSaving(known: knownData, preservedUnknown: preservedUnknownBindings) else {
                 AppSystemLog.problem("Settings: the button bindings could not be written; the stored ones stay as they were")
                 return
             }
-            // 把保留的未知元素拼回去 (放在末尾, 不影响已知 bindings 顺序)
-            merged.append(contentsOf: preservedUnknownBindings)
-            let mergedData = try JSONSerialization.data(withJSONObject: merged)
             defaults.set(mergedData, forKey: OptionItem.Button.Bindings)
         } catch {
             AppSystemLog.problem("Settings: the button bindings could not be written (\(type(of: error))); "
                 + "the stored ones stay as they were")
         }
+    }
+
+    /// The bindings as they are saved: those this version knows, then the entries kept from
+    /// loading, as they were stored.
+    static func bindingsDataForSaving(known: Data, preservedUnknown: [Any]) -> Data? {
+        guard var merged = (try? JSONSerialization.jsonObject(with: known)) as? [Any] else { return nil }
+        // 把保留的未知元素拼回去 (放在末尾, 不影响已知 bindings 顺序)
+        merged.append(contentsOf: preservedUnknown)
+        return try? JSONSerialization.data(withJSONObject: merged)
     }
 
     // 加载滚动热键

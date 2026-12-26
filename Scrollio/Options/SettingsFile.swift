@@ -59,6 +59,12 @@
 //  `applicationGestures`), the gestures of a button's own inside its binding (`gestureSet`)
 //  and an app's own thumb wheel (`applicationThumbWheels`).
 //
+//  All that is for a file from anywhere. The settings of this Mac itself, that is a backup
+//  "Restore…" brings back and the settings an import from Logi Options+ adds to, are taken
+//  as the launch takes them (`Source.thisMac`): what this version cannot read or does not
+//  run stays as it is stored, for the version that knows it, and no number is changed. They
+//  were here before, and nothing in them is new to this Mac.
+//
 //  Importing (`apply`): the settings come in group by group (OptionsGroup). A group the
 //  file holds replaces that group as a whole: a name of the group that the file does not
 //  have reads as it does at launch (a switch or a number is the default, a hold key is
@@ -240,6 +246,15 @@ enum SettingsFile {
         return leftOut.contains { $0.isPrefix ? key.hasPrefix($0.key) : key == $0.key }
     }
 
+    /// Whose settings are read.
+    enum Source {
+        /// A file from anywhere: only what this version understands comes in, in range.
+        case file
+        /// This Mac's own, taken as the launch takes them: what this version does not know
+        /// stays as stored, and no number is changed.
+        case thisMac
+    }
+
     // MARK: - What a file was found to hold
 
     /// The lines of a file above its settings. For the reader only: nothing is decided by them.
@@ -312,6 +327,13 @@ enum SettingsFile {
         /// Numbers of Scrolling, the file's or an app's own, that were out of range and
         /// were brought into it.
         var correctedValues = 0
+        /// Of this Mac's own settings (`Source.thisMac`): the entries of the two lists this
+        /// version cannot read, as stored. They go into the store behind the others.
+        var unreadBindings: [Any] = []
+        var unreadApplications: [Any] = []
+        /// How many entries and actions of them this version does not know, all of them kept:
+        /// what would be left out of a file (`leftOutCount`).
+        var keptUnknown = 0
 
         /// Every button and key of the file with its action: those of every app first,
         /// then each app's own (with the app they belong to).
@@ -428,8 +450,8 @@ enum SettingsFile {
     /// (so it cannot be swapped between the question and the read). A named pipe called
     /// "settings.json" held a plain open, on the main thread, until somebody wrote to it;
     /// a device would be read without end. A file's size is known before a byte is read.
-    static func read(contentsOf url: URL) -> Result<Contents, Problem> {
-        return data(ofFileAt: url).flatMap(read)
+    static func read(contentsOf url: URL, from source: Source = .file) -> Result<Contents, Problem> {
+        return data(ofFileAt: url).flatMap { read($0, from: source) }
     }
 
     /// The bytes of the file at `url`, under the rules of `read(contentsOf:)`: a regular
@@ -475,7 +497,7 @@ enum SettingsFile {
     }
 
     /// Checks `data` and decodes what is on the allow-list. Pure: nothing is changed.
-    static func read(_ data: Data) -> Result<Contents, Problem> {
+    static func read(_ data: Data, from source: Source = .file) -> Result<Contents, Problem> {
         guard data.count <= maximumFileSize else { return .failure(.tooLarge) }
         guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
               root[Field.format] as? String == formatName else {
@@ -499,10 +521,13 @@ enum SettingsFile {
         contents.header = header(of: root)
         for key in exportedKeys {
             guard let value = settings[key.name] else { continue }
-            guard take(value, for: key, into: &contents) else {
+            guard take(value, for: key, from: source, into: &contents) else {
                 return .failure(.damaged(key.name))
             }
             contents.groups.insert(key.group)
+        }
+        if source == .thisMac, case .success(let understood) = read(data) {
+            contents.keptUnknown = max(0, understood.leftOutCount - contents.leftOutCount)
         }
         guard !contents.groups.isEmpty else { return .failure(.nothingToImport) }
         // Each app's own buttons count with the others.
@@ -511,7 +536,7 @@ enum SettingsFile {
     }
 
     /// Puts the value of one allow-listed name into `contents`. False: not of its type.
-    private static func take(_ value: Any, for key: Key, into contents: inout Contents) -> Bool {
+    private static func take(_ value: Any, for key: Key, from source: Source, into contents: inout Contents) -> Bool {
         switch key.kind {
         case .bool:
             guard let flag = bool(value) else { return false }
@@ -522,7 +547,7 @@ enum SettingsFile {
             }
         case .number:
             guard let number = number(value) else { return false }
-            let kept = inRange(number, scrollNumber: key.name)
+            let kept = source == .thisMac ? number : inRange(number, scrollNumber: key.name)
             contents.scrollNumbers[key.name] = kept
             if kept != number { contents.correctedValues += 1 }
         case .hotkey:
@@ -530,12 +555,26 @@ enum SettingsFile {
             contents.scrollHotkeys[key.name] = hotkey
         case .bindings:
             guard let entries = value as? [Any] else { return false }
+            guard source == .file else {
+                let list: StoredList<ButtonBinding> = storedList(entries)
+                contents.bindings = list.read
+                contents.unreadBindings = list.unread
+                contents.unreadableEntries += list.lost
+                break
+            }
             var counts = EntryCounts()
             contents.bindings = decodedEntries(entries.compactMap { bindingEntry($0, counts: &counts) })
             contents.unreadableEntries += counts.unreadable
             contents.unknownActions += counts.unknownActions
         case .applications:
             guard let entries = value as? [Any] else { return false }
+            guard source == .file else {
+                let list: StoredList<Application> = storedList(entries)
+                contents.applications = list.read
+                contents.unreadApplications = list.unread
+                contents.unreadableEntries += list.lost
+                break
+            }
             var applications: [Application] = []
             for entry in entries {
                 var counts = EntryCounts()
@@ -551,7 +590,7 @@ enum SettingsFile {
             contents.unreadableEntries += entries.count - applications.count
         case .gesture:
             guard var gesture: MouseGestureSettings = decoded(value) else { return false }
-            contents.unknownActions += blankUnknownActions(of: &gesture)
+            if source == .file { contents.unknownActions += blankUnknownActions(of: &gesture) }
             contents.gesture = gesture
         case .logiWheel:
             guard let wheel: LogiWheelSettings = decoded(value) else { return false }
@@ -570,6 +609,10 @@ enum SettingsFile {
                 object["places"] = Array(places.prefix(ShortcutRingSettings.placeCount))
             }
             guard let ring: ShortcutRingSettings = decoded(object) else { return false }
+            guard source == .file else {
+                contents.ring = ring
+                break
+            }
             // A place whose action this version does not run comes in empty.
             let kept = ring.keepingOnlyWhatRuns()
             contents.unknownActions += kept.emptied
@@ -768,6 +811,29 @@ enum SettingsFile {
         return entries.compactMap { decoded($0) }
     }
 
+    /// A list of this Mac's own settings, as the launch reads it.
+    private struct StoredList<Value> {
+        var read: [Value] = []
+        /// Entries the model's decoder cannot read, as stored.
+        var unread: [Any] = []
+        /// What is no entry of any version (a number, null): the launch drops it too.
+        var lost = 0
+    }
+
+    private static func storedList<Value: Decodable>(_ entries: [Any]) -> StoredList<Value> {
+        var list = StoredList<Value>()
+        for entry in entries {
+            if let value: Value = decoded(entry) {
+                list.read.append(value)
+            } else if JSONSerialization.isValidJSONObject(entry) {
+                list.unread.append(entry)
+            } else {
+                list.lost += 1
+            }
+        }
+        return list
+    }
+
     private static func header(of root: [String: Any]) -> Header {
         var header = Header()
         header.appVersion = versionText(root[Field.appVersion])
@@ -950,10 +1016,16 @@ enum SettingsFile {
                 values[OptionItem.Application.Allowlist] = allowlist
             }
             if let applications = contents.applications {
-                values[OptionItem.Application.Applications] = try encoder.encode(applications)
+                guard let list = Options.applicationsDataForSaving(
+                    known: try encoder.encode(applications), preservedUnknown: contents.unreadApplications
+                ) else { return nil }
+                values[OptionItem.Application.Applications] = list
             }
             if let bindings = contents.bindings {
-                values[OptionItem.Button.Bindings] = try encoder.encode(bindings)
+                guard let list = Options.bindingsDataForSaving(
+                    known: try encoder.encode(bindings), preservedUnknown: contents.unreadBindings
+                ) else { return nil }
+                values[OptionItem.Button.Bindings] = list
             }
             if let gesture = contents.gesture {
                 values[OptionItem.Gesture.Settings] = try encoder.encode(gesture)
