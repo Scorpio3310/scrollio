@@ -34,7 +34,7 @@
 //    every other copy one line that says why it does not update itself.
 //  - "Settings file": "Export…" writes all settings to a file the user names, "Import…"
 //    reads such a file, says in a sheet what it holds and asks before anything changes
-//    (SettingsFile, SettingsFileCenter, SettingsImportSheet). Under it, once an import
+//    (SettingsFile, SettingsFileCenter, SettingsImportFlow, SettingsImportSheet). Under it, once an import
 //    was made, "Settings from before an import" with "Restore…": a pull-down of the
 //    backups the imports wrote (the last five, newest first, by their local date and
 //    time), then "Show in Finder"; the chosen one goes through the same sheet. The panels
@@ -127,21 +127,7 @@ class PreferencesGeneralViewController: NSViewController {
     var hasOptionsPlusSettings: () -> Bool = { LogiCenter.hasOptionsPlusSettings }
     /// Reads them, off the main thread, and answers on it. Under XCTest nothing is there
     /// unless a test says so.
-    ///
-    /// The answer comes from a timer, not from the block of the main queue: a sheet opens
-    /// with it, and what the queue has to do must not wait behind that.
-    var readOptionsPlus: (@escaping (Result<OptionsPlusDocument, OptionsPlusProblem>) -> Void) -> Void = AppRuntime.isRunningXCTest
-        ? { $0(.failure(.notFound)) }
-        : { completion in
-            DispatchQueue.global(qos: .userInitiated).async {
-                let document = LogiCenter.optionsPlusDocument().flatMap { data in
-                    Result { try OptionsPlusDocument(data) }.mapError { $0 as? OptionsPlusProblem ?? .notUnderstood }
-                }
-                DispatchQueue.main.async {
-                    _ = CommonModesTimer.scheduled(withTimeInterval: 0, repeats: false) { _ in completion(document) }
-                }
-            }
-        }
+    var readOptionsPlus = SettingsImportFlow.readOptionsPlus
     /// Asks where the exported file goes, as a sheet on the window, with the name offered;
     /// nil when cancelled. Under XCTest nothing is asked unless a test answers.
     var chooseExportFile: (NSWindow?, String, @escaping (URL?) -> Void) -> Void = AppRuntime.isRunningXCTest
@@ -184,13 +170,8 @@ class PreferencesGeneralViewController: NSViewController {
     }
     /// Shows the sheet about a file (what it holds, or why it cannot be used) on the
     /// pane's window, and takes it away again.
-    var presentSettingsSheet: (SettingsImportSheetViewController, NSViewController) -> Void = { sheet, pane in
-        guard pane.view.window != nil else { return }
-        pane.presentAsSheet(sheet)
-    }
-    var dismissSettingsSheet: (SettingsImportSheetViewController) -> Void = { sheet in
-        sheet.presentingViewController?.dismiss(sheet)
-    }
+    var presentSettingsSheet = SettingsImportFlow.present
+    var dismissSettingsSheet = SettingsImportFlow.dismiss
     /// One of Scrollio's notices: an export or an import is done. Nothing under XCTest.
     var showNotice: (String, Toast.Style) -> Void = AppRuntime.isRunningXCTest ? { _, _ in } : { text, style in
         Toast.show(text, style: style)
@@ -247,9 +228,11 @@ class PreferencesGeneralViewController: NSViewController {
     /// "Restore…": the kept settings by their local date and time, then "Show in Finder".
     private(set) var restoreSettingsPullDown: RestorePullDown!
     /// The sheet about a file while it is up.
-    private(set) var settingsSheet: SettingsImportSheetViewController?
-    /// The undo manager of the window the sheet went up on (`showSettingsSheet`).
-    private weak var settingsSheetUndoManager: UndoManager?
+    var settingsSheet: SettingsImportSheetViewController? {
+        return importFlow.sheet
+    }
+    /// From "Import…" and "Restore…" to imported settings (the Welcome Guide has one too).
+    private lazy var importFlow = SettingsImportFlow(owner: self)
 
     private(set) var welcomeGuideRow: PreferencesGroupRow!
     private(set) var welcomeGuideButton: NSButton!
@@ -1179,7 +1162,7 @@ class PreferencesGeneralViewController: NSViewController {
         chooseExportFile(view.window, SettingsFile.defaultFileName()) { [weak self] url in
             guard let self, let url else { return }
             if let problem = self.settingsFiles.export(to: url) {
-                self.showSettingsSheet(.problem(
+                self.importFlow.show(.problem(
                     title: self.text("general-settings-problem-export-title"),
                     text: SettingsFileText.explanation(of: problem)
                 ))
@@ -1219,120 +1202,13 @@ class PreferencesGeneralViewController: NSViewController {
     /// it cannot be used. Nothing changes before "Import" is clicked there.
     /// `source`: whose settings they are (`.thisMac`: one of "Restore…").
     func offerImport(of url: URL, from source: SettingsFile.Source = .file) {
-        switch settingsFiles.read(url, from: source) {
-        case .failure(let problem):
-            showSettingsSheet(.problem(
-                title: text("general-settings-problem-import-title"),
-                text: SettingsFileText.explanation(of: problem) + " " + text("general-settings-problem-unchanged")
-            ))
-        case .success(let contents):
-            let sheet = showSettingsSheet(.confirm(contents, fileName: url.lastPathComponent))
-            sheet.onImport = { [weak self] in
-                self?.importConfirmed(contents)
-            }
-        }
+        importFlow.offerImport(of: url, from: source)
     }
 
-    // MARK: - Settings from Logi Options+
-
-    /// "Import…" of that row: reads the settings and shows the sheet about them, or why there
-    /// is nothing to import. The button is off while they are read (a tenth of a second).
+    /// "Import…" of "Settings from Logi Options+": reads the settings and shows the sheet
+    /// about them, or why there is nothing to import.
     @objc func importOptionsPlusClicked(_ sender: NSButton) {
-        guard importOptionsPlusButton.isEnabled else { return }
-        importOptionsPlusButton.isEnabled = false
-        readOptionsPlus { [weak self] document in
-            guard let self else { return }
-            self.importOptionsPlusButton.isEnabled = true
-            // (Another panel was opened meanwhile: that one stays.)
-            guard self.view.window?.attachedSheet == nil else { return }
-            switch document {
-            case .success(let document): self.offerOptionsPlus(document)
-            case .failure(let problem): self.showOptionsPlusProblem(problem)
-            }
-        }
-    }
-
-    /// The sheet with what comes over for one mouse. Another one is chosen in the sheet.
-    private func offerOptionsPlus(_ document: OptionsPlusDocument) {
-        let preview: OptionsPlusPreview
-        switch settingsFiles.previewOptionsPlus(document, mouse: nil) {
-        case .success(let first): preview = first
-        case .failure(let problem): return showOptionsPlusProblem(problem)
-        }
-        var selected = preview.selected
-        let sheet = showSettingsSheet(.optionsPlus(preview))
-        sheet.onChooseMouse = { [weak self, weak sheet] index in
-            guard case .success(let other)? = self?.settingsFiles.previewOptionsPlus(document, mouse: index) else { return }
-            selected = other.selected
-            sheet?.show(.optionsPlus(other))
-        }
-        sheet.onImport = { [weak self] in
-            guard let self else { return }
-            // Merged again with the settings as they are at the click: the menu bar can have
-            // changed one while the sheet was open.
-            switch self.settingsFiles.previewOptionsPlus(document, mouse: selected) {
-            case .success(let now): self.importConfirmed(now.merged)
-            case .failure(let problem): self.showOptionsPlusProblem(problem)
-            }
-        }
-    }
-
-    private func showOptionsPlusProblem(_ problem: OptionsPlusProblem) {
-        settingsFiles.noteOptionsPlus(problem)
-        showSettingsSheet(.problem(
-            title: text("general-options-plus-problem-title"), text: SettingsFileText.explanation(of: problem)
-        ))
-        // The row goes when nothing is there any more.
-        refreshSettingsFileState()
-    }
-
-    // MARK: - The sheet
-
-    @discardableResult
-    private func showSettingsSheet(_ content: SettingsImportSheetViewController.Content) -> SettingsImportSheetViewController {
-        closeSettingsSheet()
-        let sheet = SettingsImportSheetViewController(content: content)
-        sheet.onClose = { [weak self] in
-            self?.closeSettingsSheet()
-        }
-        settingsSheet = sheet
-        // The window's Undo as the sheet goes up: an import clears it, also should the
-        // pane be out of the window by then.
-        settingsSheetUndoManager = view.window?.undoManager
-        presentSettingsSheet(sheet, self)
-        return sheet
-    }
-
-    private func closeSettingsSheet() {
-        guard let sheet = settingsSheet else { return }
-        settingsSheet = nil
-        settingsSheetUndoManager = nil
-        dismissSettingsSheet(sheet)
-    }
-
-    /// "Import" of the sheet: the current settings are saved, then the file's are in
-    /// effect everywhere. What the pane itself shows follows here; the other panes read
-    /// the settings when they are shown.
-    private func importConfirmed(_ contents: SettingsFile.Contents) {
-        switch settingsFiles.importSettings(contents) {
-        case .failure(let problem):
-            // The same sheet says why; "OK" closes it. The file was fine: it is the
-            // import that could not be made.
-            settingsSheet?.onImport = nil
-            settingsSheet?.show(.problem(
-                title: text("general-settings-problem-not-imported-title"),
-                text: SettingsFileText.explanation(of: problem)
-            ))
-        case .success:
-            // An Undo of "Remove Button" or "Remove App" would put an entry of the old
-            // settings into the new ones.
-            let undoManager = settingsSheetUndoManager ?? view.window?.undoManager
-            closeSettingsSheet()
-            undoManager?.removeAllActions()
-            syncViewWithOptions()
-            refreshSettingsFileState()
-            showNotice(text("general-settings-file-imported"), .success)
-        }
+        importFlow.offerOptionsPlus()
     }
 
     // MARK: - Welcome Guide
@@ -1365,6 +1241,29 @@ extension PreferencesGeneralViewController {
         showInMenuBarRow.isOn = !isMenuBarIconHidden()
         // The approval row came or went.
         PreferencesForm.fitToContent(self)
+    }
+}
+
+// MARK: - Around an import
+
+extension PreferencesGeneralViewController: SettingsImportOwner {
+
+    /// The button is off while the settings of Logi Options+ are read (a tenth of a second).
+    func optionsPlusReadingDidChange() {
+        importOptionsPlusButton.isEnabled = !importFlow.isReading
+    }
+
+    /// The row goes when nothing is there any more.
+    func optionsPlusWasNotUsable() {
+        refreshSettingsFileState()
+    }
+
+    /// What the pane itself shows follows here; the other panes read the settings when they
+    /// are shown.
+    func settingsWereImported(_ contents: SettingsFile.Contents) {
+        syncViewWithOptions()
+        refreshSettingsFileState()
+        showNotice(text("general-settings-file-imported"), .success)
     }
 }
 
