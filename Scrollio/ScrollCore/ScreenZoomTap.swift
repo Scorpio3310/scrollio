@@ -1,21 +1,29 @@
 //
 //  ScreenZoomTap.swift
 //  Scrollio
-//  "Reverse screen zoom" (Scrolling › Advanced): turns round the zoom macOS makes while a key
-//  is held and the wheel turned (System Settings › Accessibility › Zoom).
+//  The zoom macOS makes while a key is held and the wheel turned (System Settings ›
+//  Accessibility › Zoom): "Reverse screen zoom" (Scrolling › Advanced) turns it round, and a
+//  wheel in its high-resolution mode (Mouse › Scroll wheel) zooms by its clicks.
 //
 //  While that key is held macOS sends the wheel as an event of its own kind (`NX_ZOOM`), and
 //  no scroll event at all: the scroll tap never sees it, and "Reverse wheel direction" does
 //  nothing to the zoom. macOS decides which key it is and when it zooms, so nothing here asks
 //  for a key. Only a tap at the HID place changes the zoom; at the two session places the
 //  event can be changed as well, and the zoom stays as it was (measured on macOS 26.6 and
-//  27.3). So this is a small tap of its own, there only while the switch is on and the cores
-//  run: with the switch off nothing is made.
+//  27.3). So this is a small tap of its own, there only while the cores run and either the
+//  switch is on or a connected wheel is in the mode: for everybody else nothing is made.
 //
-//  The trap in the event: the fixed-point delta of this kind of event is read and written as
-//  an integer. Its Double accessors give and take the raw number here (786432 for 12), and
-//  written back that way it ends at the limit of its type. `ScrollEvent.reverseY` does
-//  exactly that, rightly so for a scroll event, and cannot be used here.
+//  macOS knows nothing of the mode and zooms by a click, or more, for each count of such a
+//  wheel. Its events are put together to whole clicks here (`FineWheelReader`): what is under
+//  a click is dropped, and a dropped event zooms nothing.
+//
+//  Two traps in the event:
+//  - The fixed-point delta of this kind of event is read and written as an integer. Its
+//    Double accessors give and take the raw number here (786432 for 12), and written back that
+//    way it ends at the limit of its type. `ScrollEvent.reverseY` and `writeWholeClicks` do
+//    exactly that, rightly so for a scroll event, and cannot be used here.
+//  - At the HID place its timestamp is in ticks of the mach clock, not in the nanoseconds it
+//    has at the session places. When it comes is taken from the clock instead.
 //
 
 import Cocoa
@@ -29,16 +37,23 @@ final class ScreenZoomTap {
     static let eventType: UInt32 = 28
     static let eventMask = CGEventMask(1) << CGEventMask(eventType)
 
-    /// Whether the user turned the switch on. Tests give their own.
-    var isWanted: () -> Bool = { Options.shared.reversesScreenZoom }
+    /// Whether there is something to do: the user turned the switch on, or a connected wheel is
+    /// in its high-resolution mode. (A mouse that sleeps in the mode is no reason: the tap comes
+    /// back with it, as soon as macOS lists it again.) Tests give their own.
+    var isWanted: () -> Bool = { Options.shared.reversesScreenZoom || MouseEventGate.fineWheels.areConnected }
     /// Makes the tap, started. Under XCTest one that listens to nothing.
     var makeTap: () throws -> PointerMotionTap = AppRuntime.isRunningXCTest
         ? { InertPointerMotionTap() }
         : { try ScreenZoomTap.makeSystemTap() }
 
-    /// The tap while there is one: the switch is on and the cores run.
+    /// The tap while there is one: it is wanted and the cores run.
     private(set) var tap: PointerMotionTap?
     private var coresRun = false
+    /// Puts the counts of a wheel in its high-resolution mode together. One of its own: a turn
+    /// that began as scrolling is no part of a zoom.
+    private var fineWheel = FineWheelReader()
+    /// When an event comes (s). Tests give their own.
+    var clock: () -> TimeInterval = { Double(ScrollEventClock.uptimeNanoseconds()) / 1_000_000_000 }
 
     /// The cores started (`ScrollCore.enable`).
     func start() {
@@ -64,6 +79,7 @@ final class ScreenZoomTap {
             // Off at once, let go on the next turn of the main queue: when a restart after a
             // timeout finds the Accessibility access gone, this runs inside the tap's callback.
             tap = nil
+            fineWheel.reset()
             running.stop()
             DispatchQueue.main.async {
                 withExtendedLifetime(running) {}
@@ -101,12 +117,50 @@ final class ScreenZoomTap {
                 (ScreenZoomTap.shared.tap as? Interceptor)?.restartUnlessThrottled()
             }
         } else if type.rawValue == ScreenZoomTap.eventType {
-            ScreenZoomTap.reverse(event)
+            guard ScreenZoomTap.shared.goesOn(event) else { return nil }
         }
         return Unmanaged.passUnretained(event)
     }
 
     // MARK: - The event
+
+    /// Makes of a zoom event what macOS is to zoom by. false: it is dropped, because a wheel in
+    /// its high-resolution mode completed no click with it. No allocation, no log.
+    func goesOn(_ event: CGEvent) -> Bool {
+        guard !MouseEventGate.isLeftToMacOS(event) else { return true }
+        if let multiplier = MouseEventGate.fineMultiplier(event) {
+            // ("Scrolling speed" as the scroll tap has it: it is never read for an event.)
+            fineWheel.scaling = ScrollCore.shared.fineWheel.scaling
+            switch fineWheel.read(event, multiplier: multiplier, at: clock()) {
+            case .notTheWheel:
+                break
+            case .held:
+                return false
+            case .turned(let turn, let acrossAxis2):
+                guard let clicks = turn.wholeClicks else { return false }
+                Self.write(clicks, to: event, acrossAxis2: acrossAxis2)
+            }
+        }
+        if Options.shared.reversesScreenZoom {
+            Self.reverse(event)
+        }
+        return true
+    }
+
+    /// The deltas of whole clicks, as macOS writes those of an ordinary wheel into this kind of
+    /// event. The line delta first: writing it writes the other two as well.
+    private static func write(_ clicks: (lines: Int64, points: Double, fixedPoint: Double), to event: CGEvent, acrossAxis2: Bool) {
+        let points = Int64(clicks.points), fixedPoint = Int64((clicks.fixedPoint * 65536).rounded())
+        if acrossAxis2 {
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: clicks.lines)
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis2, value: points)
+            event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2, value: fixedPoint)
+        } else {
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: clicks.lines)
+            event.setIntegerValueField(.scrollWheelEventPointDeltaAxis1, value: points)
+            event.setIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1, value: fixedPoint)
+        }
+    }
 
     /// Turns a zoom event round, unless it comes from a mouse left to macOS (Mouse › Mice) or
     /// has the form of a trackpad's or a Magic Mouse's. The zoom follows the line delta; the

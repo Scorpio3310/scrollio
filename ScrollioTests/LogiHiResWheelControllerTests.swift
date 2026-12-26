@@ -64,8 +64,10 @@ final class LogiHiResWheelControllerTests: XCTestCase {
     private var logs: [String] = []
     private var changes = 0
     private var may = true
-    /// What the session manager remembers of the mouse; it outlives a controller.
-    private var owes = false
+    /// What the session manager remembers of the mouse, the mode it was last seen in; it
+    /// outlives a controller.
+    private var remembered: UInt8?
+    private var owes: Bool { return remembered != nil }
     private var scheduled: [() -> Void] = []
 
     override func setUp() {
@@ -79,7 +81,7 @@ final class LogiHiResWheelControllerTests: XCTestCase {
         logs = []
         changes = 0
         may = true
-        owes = false
+        remembered = nil
         scheduled = []
     }
 
@@ -99,7 +101,7 @@ final class LogiHiResWheelControllerTests: XCTestCase {
             schedule: { [unowned self] _, work in self.scheduled.append(work) },
             mayUse: { [unowned self] in self.may },
             route: { [unowned self] multiplier in self.steps.append(.route(multiplier)) },
-            owesIt: (get: { [unowned self] in self.owes }, set: { [unowned self] in self.owes = $0 }),
+            owesIt: (get: { [unowned self] in self.remembered }, set: { [unowned self] in self.remembered = $0 }),
             onChange: { [unowned self] in self.changes += 1 },
             log: { [unowned self] in self.logs.append($0) }
         )
@@ -310,6 +312,29 @@ final class LogiHiResWheelControllerTests: XCTestCase {
         XCTAssertEqual(writes, [.write(0x04)])
     }
 
+    /// Regression: let go right after it came back, before its mode was read, a mouse was left
+    /// in the mode. It gets the ordinary one, with the other two bits as they were last seen.
+    func testLetGoBeforeTheModeWasRead() {
+        for (lastSeen, ordinary) in [(UInt8(0x02), UInt8(0x00)), (0x06, 0x04)] {
+            startOver()
+            connected(settings(true), mode: lastSeen).refresh()
+            XCTAssertEqual(remembered, lastSeen)
+            // It went away in the mode, and comes back.
+            steps = []
+            let again = makeController()
+            again.start(desired: settings(true))
+            again.giveBack()
+            XCTAssertEqual(steps, [.readCapability, .write(ordinary), .route(nil)])
+            XCTAssertTrue(owes, "nobody saw the answer")
+        }
+        // A mouse whose mode Scrollio never used: nothing is written, whatever it is in.
+        startOver()
+        let other = makeController()
+        other.start(desired: settings(true))
+        other.giveBack()
+        XCTAssertEqual(writes, [])
+    }
+
     func testPausedWhileTheWriteIsOnItsWay() {
         let wheel = connected(settings(true), mode: 0x00)
         XCTAssertEqual(writes, [.write(0x02)])
@@ -425,7 +450,7 @@ final class LogiHiResWheelControllerTests: XCTestCase {
     /// The mouse came back and is looked at before its buttons; at the end of the optional
     /// features it is started once more: a read, and no second write.
     func testStartedTwice_writesOnce() {
-        owes = true
+        remembered = 0x02
         let wheel = connected(settings(true), mode: 0x00)
         XCTAssertEqual(writes, [.write(0x02)])
         wheel.start(desired: settings(true))
@@ -543,7 +568,7 @@ final class LogiHiResWheelSessionTests: XCTestCase {
 
     private let manager = LogiSessionManager.shared
     private var savedSettings = LogiWheelSettings.default
-    private var savedUsed: Set<String> = []
+    private var savedUsed: [String: LogiUsedHiResWheel] = [:]
     private var savedMayUse: ((LogiDeviceSession) -> Bool)!
     private var savedChanged: ((LogiDeviceSession, Int?) -> Void)!
     /// What the event taps heard: the counts in one click, or that the wheel is an ordinary one.
@@ -564,7 +589,7 @@ final class LogiHiResWheelSessionTests: XCTestCase {
         savedUsed = manager.usedHighResolution
         savedMayUse = manager.mayUseFineWheel
         savedChanged = manager.fineWheelChanged
-        manager.usedHighResolution = []
+        manager.usedHighResolution = [:]
         manager.mayUseFineWheel = { _ in true }
         manager.fineWheelChanged = { [weak self] _, counts in self?.taps.append(counts) }
         taps = []
@@ -647,7 +672,7 @@ final class LogiHiResWheelSessionTests: XCTestCase {
                 XCTAssertFalse(taps.contains { $0 != nil }, name)
             }
         }
-        XCTAssertEqual(manager.usedHighResolution, [])
+        XCTAssertEqual(manager.usedHighResolution, [:])
     }
 
     /// Switched on: read, the event taps told, written, read back.
@@ -673,14 +698,14 @@ final class LogiHiResWheelSessionTests: XCTestCase {
             let state = try XCTUnwrap(session.wheelDeviceStates().first)
             XCTAssertTrue(state.supportsHighResolution, name)
             XCTAssertNil(state.highResolution.mismatch, name)
-            XCTAssertEqual(manager.usedHighResolution, [state.id], name)
+            XCTAssertEqual(manager.usedHighResolution, [state.id: LogiUsedHiResWheel(featureIndex: 0x0E, mode: 0x02)], name)
 
             // The switch goes off while the mouse is there.
             session.applyWheelSettings(settings(managed: true, false))
             wait("\(name): off") { session.wheelDeviceStates().first?.highResolution.onMouse == false }
             XCTAssertEqual(mouse.wheelMode, 0x00, name)
             XCTAssertEqual(taps.last, .some(nil), name)
-            XCTAssertEqual(manager.usedHighResolution, [], name)
+            XCTAssertEqual(manager.usedHighResolution, [:], name)
             letGo(of: mouse, session)
         }
     }
@@ -723,13 +748,13 @@ final class LogiHiResWheelSessionTests: XCTestCase {
             XCTAssertEqual(mouse.asked.count, before, "\(name): nothing is written to a mouse that is gone")
             XCTAssertEqual(mouse.wheelMode, 0x02, name)
             XCTAssertEqual(taps.last, 15, name)
-            XCTAssertEqual(manager.usedHighResolution, [id], name)
+            XCTAssertEqual(Array(manager.usedHighResolution.keys), [id], name)
 
             manager.wheelSettings = settings(managed: false, true)
             let again = connect(mouse)
             wait("\(name): given back") { again.wheelDeviceStates().first?.highResolution.onMouse == false }
             XCTAssertEqual(mouse.wheelMode, 0x00, name)
-            XCTAssertEqual(manager.usedHighResolution, [], name)
+            XCTAssertEqual(manager.usedHighResolution, [:], name)
             XCTAssertEqual(taps.last, .some(nil), name)
             XCTAssertEqual(mouse.asked.first, .wheelCapability, "\(name): the wheel is looked at first")
             letGo(of: mouse, again)
@@ -756,7 +781,7 @@ final class LogiHiResWheelSessionTests: XCTestCase {
             letGo(of: mouse, again)
         }
         // A mouse Scrollio never used the mode on: its buttons first, as they always were.
-        manager.usedHighResolution = []
+        manager.usedHighResolution = [:]
         let mouse = makeMouse(.bluetooth)
         let session = connect(mouse)
         XCTAssertEqual(mouse.asked.first, .buttonCount)
@@ -821,5 +846,82 @@ final class LogiHiResWheelSessionTests: XCTestCase {
         letGo(of: first, session)
         XCTAssertEqual(first.wheelMode, 0x00)
         XCTAssertEqual(manager.usedHighResolution.count, 1, "nobody saw the answer")
+    }
+
+    /// Regression: a mouse on a receiver that woke up in the mode was let go within half a
+    /// second (Pause, Quit), before its features were looked up again: nothing was written, and
+    /// its wheel raced until Scrollio ran again. Over Bluetooth the same right at the connect.
+    func testAMouseLetGoRightAfterItWokeUpGetsItsOrdinaryMode() throws {
+        for (name, link) in Self.links {
+            var isBluetooth = false
+            if case .bluetooth = link { isBluetooth = true }
+            for after in [0.0, 0.05, 0.3, 0.6] {
+                let label = "\(name), \(after) s after it woke up"
+                manager.usedHighResolution = [:]
+                manager.wheelSettings = settings(managed: true, true)
+                let mouse = makeMouse(link)
+                var session = connect(mouse)
+                wait("\(label): on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+                if isBluetooth {
+                    letGo(of: mouse, session, deviceGone: true)
+                    session = mouse.connect(featureCache: TestDefaults.make(for: self))
+                } else {
+                    mouse.isConnected = false
+                    mouse.receiverTellsOfTheLink()
+                    settle(session)
+                    mouse.isConnected = true
+                    mouse.receiverTellsOfTheLink()
+                }
+                XCTAssertEqual(mouse.wheelMode, 0x02, "\(label): it kept the mode")
+                RunLoop.main.run(until: Date().addingTimeInterval(after))
+                letGo(of: mouse, session)
+                XCTAssertEqual(mouse.wheelMode, 0x00, label)
+                XCTAssertEqual(taps.last, .some(nil), label)
+            }
+        }
+    }
+
+    /// Regression: a mouse came back in the mode and two look-ups of its wheel got no answer.
+    /// That was taken for "it has no such wheel": the event taps took each count for a click,
+    /// nobody looked again, and a pause left the mode on. The taps go on reading the counts,
+    /// and the wheel is looked up again.
+    func testALookUpWithoutAnAnswerIsNoAnswer() throws {
+        for (name, link) in [Self.links[0], Self.links[2]] {
+            manager.usedHighResolution = [:]
+            manager.wheelSettings = settings(managed: true, true)
+            let mouse = makeMouse(link)
+            let session = connect(mouse)
+            wait("\(name): on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+            letGo(of: mouse, session, deviceGone: true)
+            mouse.lostLookUps = [LogiHiResWheelProtocol.featureId: 2]
+            taps = []
+            let again = mouse.connect(featureCache: TestDefaults.make(for: self))
+            wait("\(name): looked up again", seconds: 25) { again.wheelDeviceStates().first?.highResolution.onMouse == true }
+            XCTAssertEqual(mouse.lostLookUps, [LogiHiResWheelProtocol.featureId: 0], name)
+            XCTAssertFalse(taps.contains(nil), "\(name): never an ordinary wheel meanwhile: \(taps)")
+            letGo(of: mouse, again)
+            XCTAssertEqual(mouse.wheelMode, 0x00, name)
+        }
+    }
+
+    /// The mouse itself says that it has no such wheel (another one of the model, or in the same
+    /// slot): the taps know at once, nothing is written to it and nobody looks again.
+    func testAMouseThatSaysItHasNoSuchWheel() {
+        for (name, link) in Self.links {
+            manager.usedHighResolution = [:]
+            manager.wheelSettings = settings(managed: true, true)
+            let mouse = makeMouse(link)
+            let session = connect(mouse)
+            wait("\(name): on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+            letGo(of: mouse, session, deviceGone: true)
+            mouse.features[LogiHiResWheelProtocol.featureId] = nil
+            taps = []
+            let again = mouse.connect(featureCache: TestDefaults.make(for: self))
+            wait("\(name): an ordinary wheel") { self.taps.last == .some(nil) }
+            XCTAssertEqual(manager.usedHighResolution, [:], name)
+            wait("\(name): its buttons") { again.debugReprogInitComplete }
+            letGo(of: mouse, again)
+            XCTAssertEqual(wheelWrites(mouse), [], name)
+        }
     }
 }

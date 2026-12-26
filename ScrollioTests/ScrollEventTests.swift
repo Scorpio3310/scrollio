@@ -2827,7 +2827,8 @@ final class ScreenZoomTapTests: XCTestCase {
 
     /// What macOS is asked for. The place is the point: at the session places, where the
     /// other taps sit, the event can be changed too and the zoom stays as it was. The
-    /// callback turns zoom events round and gives back every event it gets.
+    /// callback turns zoom events round while the switch is on, and gives back every event it
+    /// gets.
     func testTheSystemTapSitsAtTheHIDPlaceAndGivesEveryEventBack() throws {
         let fake = FakeEventTapSystem()
         var asked: [(place: CGEventTapLocation, options: CGEventTapOptions, mask: CGEventMask)] = []
@@ -2849,6 +2850,13 @@ final class ScreenZoomTapTests: XCTestCase {
 
         let handle = try XCTUnwrap(callback)
         let proxy = try XCTUnwrap(CGEventTapProxy(bitPattern: 1))
+        let reversed = Options.shared.reversesScreenZoom
+        defer { Options.shared.reversesScreenZoom = reversed }
+        Options.shared.reversesScreenZoom = false
+        let plain = try zoomEvent(lines: 12)
+        XCTAssertTrue(handle(proxy, plain.type, plain, nil)?.takeUnretainedValue() === plain)
+        XCTAssertEqual(deltas(plain), deltas(try zoomEvent(lines: 12)), "the switch is off")
+        Options.shared.reversesScreenZoom = true
         let zoom = try zoomEvent(lines: 12)
         XCTAssertTrue(handle(proxy, zoom.type, zoom, nil)?.takeUnretainedValue() === zoom)
         XCTAssertEqual(zoom.getIntegerValueField(.scrollWheelEventDeltaAxis1), -12)
@@ -2858,9 +2866,10 @@ final class ScreenZoomTapTests: XCTestCase {
         XCTAssertEqual(last.getIntegerValueField(.scrollWheelEventDeltaAxis1), 12)
     }
 
-    private func makeZoomTap(isWanted: @escaping () -> Bool) -> ScreenZoomTap {
+    /// `isWanted` nil: as the app's own tap decides it.
+    private func makeZoomTap(isWanted: (() -> Bool)? = nil) -> ScreenZoomTap {
         let zoomTap = ScreenZoomTap()
-        zoomTap.isWanted = isWanted
+        if let isWanted { zoomTap.isWanted = isWanted }
         zoomTap.makeTap = { [unowned self] in
             let tap = CountedTap()
             made.append(tap)
@@ -2921,6 +2930,153 @@ final class ScreenZoomTapTests: XCTestCase {
         XCTAssertNotNil(zoomTap.tap)
         zoomTap.stop()
         XCTAssertEqual(made.map(\.stops), [1])
+    }
+
+    // MARK: A wheel in its high-resolution mode
+
+    /// A zoom event as macOS makes it for `counts` of such a wheel: the counts in its hardware
+    /// record, deltas that take each of them for several lines, and at the HID place a time in
+    /// ticks of the mach clock (elsewhere: nanoseconds).
+    private func fineZoomEvent(_ counts: Double, at seconds: Double, sender: Int64 = 9_001) throws -> CGEvent {
+        let record = try XCTUnwrap(ScrollHardwareRecord.load().calls)
+        let event = try zoomEvent(lines: Int32(counts * 4), sender: sender)
+        let made = try XCTUnwrap(record.createScroll(nil, mach_absolute_time(), 0, counts, 0, 0))
+        record.set(event, made)
+        Unmanaged<AnyObject>.fromOpaque(made).release()
+        event.timestamp = UInt64(seconds / ScrollEventClock.secondsPerTick)
+        return event
+    }
+
+    /// The callback macOS gets for the app's tap.
+    private func systemCallback() throws -> CGEventTapCallBack {
+        var callback: CGEventTapCallBack?
+        var system = FakeEventTapSystem().system
+        let create = system.create
+        system.create = { location, placement, options, mask, handler in
+            callback = handler
+            return create(location, placement, options, mask, handler)
+        }
+        try ScreenZoomTap.makeSystemTap(system: system).stop()
+        return try XCTUnwrap(callback)
+    }
+
+    /// Regression: macOS's own zoom took each count of such a wheel for a click and ran away.
+    /// The counts of a click zoom as far as one slow click of an ordinary wheel, a line, the way
+    /// the event says, and the other way with "Reverse screen zoom".
+    func testFifteenCountsZoomAsFarAsOneClick() throws {
+        let handle = try systemCallback()
+        let proxy = try XCTUnwrap(CGEventTapProxy(bitPattern: 1))
+        MouseEventGate.setFineWheels(.init(senders: [9_001: 15]))
+        let reversed = Options.shared.reversesScreenZoom
+        defer {
+            MouseEventGate.setFineWheels(.init())
+            Options.shared.reversesScreenZoom = reversed
+        }
+        for isReversed in [false, true] {
+            Options.shared.reversesScreenZoom = isReversed
+            for way in [1.0, -1.0] {
+                let events = try (0..<15).map { try fineZoomEvent(way, at: 5_000 + Double($0) * 0.02) }
+                let on = events.compactMap { handle(proxy, $0.type, $0, nil)?.takeUnretainedValue() }
+                let sign: Int64 = (way > 0) != isReversed ? 1 : -1
+                XCTAssertEqual(on.map(deltas), [[sign, sign * 6554, sign]], "\(way), reversed: \(isReversed)")
+                XCTAssertEqual(on.first?.type.rawValue, ScreenZoomTap.eventType)
+            }
+        }
+    }
+
+    /// The pace is that of the clock and not of the event's own time, which is in ticks here:
+    /// taken for nanoseconds, slow clicks were quick ones and a click zoomed by many lines.
+    func testSlowClicksZoomByALineEach_quickOnesByMore() throws {
+        MouseEventGate.setFineWheels(.init(senders: [9_001: 15]))
+        defer { MouseEventGate.setFineWheels(.init()) }
+        func lines(every gap: Double) throws -> [Int64] {
+            let zoomTap = ScreenZoomTap()
+            var now = 5_000.0
+            zoomTap.clock = { now }
+            var lines: [Int64] = []
+            for _ in 0..<(15 * 12) {
+                now += gap / 15
+                let event = try fineZoomEvent(1, at: now)
+                if zoomTap.goesOn(event) { lines.append(event.getIntegerValueField(.scrollWheelEventDeltaAxis1)) }
+            }
+            return lines
+        }
+        XCTAssertEqual(try lines(every: 0.3), [Int64](repeating: 1, count: 12))
+        let quick = try lines(every: 0.03)
+        XCTAssertEqual(quick.count, 12)
+        // What macOS gives an ordinary wheel at this pace, in lines.
+        let points = WheelAcceleration.points(interval: 30, clicks: FineWheel.remembered - 1, scaling: WheelAcceleration.defaultScaling)
+        XCTAssertEqual(quick.last, Int64((points / 10).rounded()))
+        XCTAssertGreaterThan(try XCTUnwrap(quick.last), 4)
+    }
+
+    /// Shift held as well: macOS puts the turn on the other axis, and there it stays.
+    func testAWholeClickOnTheOtherAxis() throws {
+        MouseEventGate.setFineWheels(.init(senders: [9_001: 15]))
+        defer { MouseEventGate.setFineWheels(.init()) }
+        let zoomTap = ScreenZoomTap()
+        let record = try XCTUnwrap(ScrollHardwareRecord.load().calls)
+        var on: [CGEvent] = []
+        for _ in 0..<15 {
+            let event = try zoomEvent(lines: 0, sideways: 4, sender: 9_001)
+            let made = try XCTUnwrap(record.createScroll(nil, mach_absolute_time(), 0, 1, 0, 0))
+            record.set(event, made)
+            Unmanaged<AnyObject>.fromOpaque(made).release()
+            if zoomTap.goesOn(event) { on.append(event) }
+        }
+        XCTAssertEqual(on.map(sidewaysDeltas), [[1, 6554, 1]])
+        XCTAssertEqual(on.map(deltas), [[0, 0, 0]])
+    }
+
+    /// Every other mouse zooms as it did: one beside such a wheel, one left to macOS, and all of
+    /// them while no wheel is in the mode. The switch alone turns the first round.
+    func testOtherMiceZoomAsTheyDid() throws {
+        let zoomTap = ScreenZoomTap()
+        let reversed = Options.shared.reversesScreenZoom
+        defer {
+            MouseEventGate.setFineWheels(.init())
+            Options.shared.reversesScreenZoom = reversed
+        }
+        for isReversed in [false, true] {
+            Options.shared.reversesScreenZoom = isReversed
+            for wheels in [MouseEventGate.FineWheels(), .init(senders: [9_001: 15])] {
+                MouseEventGate.setFineWheels(wheels)
+                let other = try fineZoomEvent(3, at: 5_000, sender: 77)
+                let before = deltas(other)
+                XCTAssertTrue(zoomTap.goesOn(other))
+                XCTAssertEqual(deltas(other), isReversed ? before.map { -$0 } : before)
+            }
+            MouseEventGate.setLeftOutSenders([9_001])
+            let leftOut = try fineZoomEvent(3, at: 5_000)
+            let before = deltas(leftOut)
+            XCTAssertTrue(zoomTap.goesOn(leftOut))
+            XCTAssertEqual(deltas(leftOut), before)
+            MouseEventGate.setLeftOutSenders([])
+        }
+    }
+
+    /// The tap is there for such a wheel without the switch, from the moment the wheel is in the
+    /// mode; it goes when the wheel does, and with the cores.
+    func testTheTapIsThereWhileAConnectedWheelIsInTheMode() {
+        let zoomTap = makeZoomTap()
+        XCTAssertFalse(Options.shared.reversesScreenZoom, "the switch is off")
+        defer { MouseEventGate.setFineWheels(.init()) }
+        func now(_ wheels: MouseEventGate.FineWheels) -> Bool {
+            MouseEventGate.setFineWheels(wheels)
+            zoomTap.refresh()
+            return zoomTap.tap != nil
+        }
+        XCTAssertFalse(now(.init(senders: [9_001: 15])), "the cores do not run")
+        zoomTap.start()
+        XCTAssertNotNil(zoomTap.tap)
+        XCTAssertFalse(now(.init(away: 15, known: [77])), "the mouse went away")
+        XCTAssertTrue(now(.init(senders: [9_002: 15])), "and is back")
+        XCTAssertFalse(now(.init()), "an ordinary wheel again")
+        XCTAssertTrue(now(.init(senders: [9_002: 15])))
+        zoomTap.stop()
+        XCTAssertNil(zoomTap.tap, "Pause, sleep, Quit")
+        XCTAssertFalse(now(.init(senders: [9_002: 15])))
+        XCTAssertEqual(made.map(\.stops), [1, 1, 1])
     }
 
     // MARK: The setting

@@ -34,6 +34,30 @@ struct FineWheelTurn: Equatable {
     var points = 0.0
     /// Clicks a second over the last clicks (at most three); 0 before the first whole click.
     var pace = 0.0
+
+    /// The least macOS gives a click of an ordinary wheel, in points, however slow it is.
+    static let leastPoints = 1.0
+
+    /// How far one click goes at this pace, before Speed: Step or what macOS gives it,
+    /// whichever is more, as for an ordinary wheel.
+    func distancePerClick(step: Double) -> Double {
+        return max(step, points, Self.leastPoints)
+    }
+
+    /// What macOS writes into the event of an ordinary wheel for the whole clicks this turn
+    /// completed (signed): at least one line and one point for each, and a tenth of a line in
+    /// the fixed-point delta. nil: no click is complete.
+    var wholeClicks: (lines: Int64, points: Double, fixedPoint: Double)? {
+        guard whole != 0 else { return nil }
+        let sign: Double = whole > 0 ? 1 : -1
+        let clicks = Double(whole.magnitude)
+        let fixedPoint = clicks * max(Self.leastPoints, points) / 10
+        return (
+            lines: Int64(sign * max(clicks, fixedPoint.rounded())),
+            points: sign * clicks * max(Self.leastPoints, points.rounded()),
+            fixedPoint: sign * fixedPoint
+        )
+    }
 }
 
 /// How far macOS lets one click of an ordinary wheel go: its scroll acceleration, as Apple
@@ -245,7 +269,8 @@ enum WheelCounts {
     }
 }
 
-/// The scroll tap's reader for the wheel events of a mouse in its high-resolution mode.
+/// A tap's reader for the wheel events of a mouse in its high-resolution mode: the scroll
+/// tap's, and one of the screen zoom's tap (`ScreenZoomTap`).
 struct FineWheelReader {
 
     /// What an event was.
@@ -268,7 +293,7 @@ struct FineWheelReader {
     /// mode is of no use. Called once, on the next turn of the main queue.
     var unreadable: () -> Void = {}
     /// "Scrolling speed" in System Settings, as last read (`readScaling`).
-    private(set) var scaling = WheelAcceleration.defaultScaling
+    var scaling = WheelAcceleration.defaultScaling
 
     private var wheel = FineWheel()
     private var sender: UInt64 = 0
@@ -296,8 +321,9 @@ struct FineWheelReader {
     }
 
     /// One event of a mouse whose wheel is in its high-resolution mode (`multiplier`: the
-    /// counts in one click).
-    mutating func read(_ event: CGEvent, multiplier: Double) -> Reading {
+    /// counts in one click). `time`: when it came (s); nil: its own timestamp says it, in the
+    /// nanoseconds an event has at the session's taps.
+    mutating func read(_ event: CGEvent, multiplier: Double, at time: TimeInterval? = nil) -> Reading {
         var turned = 1.0
         if let count = WheelCounts.read?(event) ?? nil {
             eventsWithoutARecord = 0
@@ -317,7 +343,7 @@ struct FineWheelReader {
         }
         let turn = wheel.turn(
             turned.magnitude * way.sign, multiplier: multiplier, scaling: scaling,
-            at: Double(event.timestamp) / 1_000_000_000
+            at: time ?? Double(event.timestamp) / 1_000_000_000
         )
         return turn.clicks == 0 ? .held : .turned(turn, acrossAxis2: way.acrossAxis2)
     }

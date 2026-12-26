@@ -802,7 +802,8 @@ its settings:
 - Scroll wheel: Wheel mode (SmartShift, Ratchet or Free-spin), SmartShift sensitivity,
   Click firmness and, on mice whose wheel has such a mode, High-resolution wheel (Beta):
   the page follows small turns of the wheel, and one click scrolls as far as before.
-  Trackpad-style scrolling, scrolling that is not smoothed, and Shift with the wheel count
+  Trackpad-style scrolling, scrolling that is not smoothed, Shift with the wheel, and the
+  zoom macOS makes while you hold a key (System Settings › Accessibility › Zoom) count
   whole clicks. It is off until you turn it on, and it stays off while two mice are
   connected to one receiver, or two receivers of one model to the Mac: macOS does not tell
   their wheels apart.

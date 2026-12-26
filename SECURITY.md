@@ -22,11 +22,11 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 
 - With Accessibility access, scroll and mouse button events pass through Scrollio while
   it runs and is not paused. It changes scroll events (and, while "Reverse screen zoom"
-  is on, the zoom macOS makes of the wheel and a held key), takes the buttons and keys you
-  gave an action, and posts the events those actions make. The four halves of Move &
-  Resize also press the menu item of the app in front, or set the place and size of its
-  window, through the same access ([docs/privacy.md](docs/privacy.md) says what they
-  read).
+  is on or a mouse has its wheel in the high-resolution mode, the zoom macOS makes of the
+  wheel and a held key), takes the buttons and keys you gave an action, and posts the
+  events those actions make. The four halves of Move & Resize also press the menu item of
+  the app in front, or set the place and size of its window, through the same access
+  ([docs/privacy.md](docs/privacy.md) says what they read).
 - Key presses pass through Scrollio only while a key is bound to an action (in Buttons,
   or among an app's own buttons under Apps: then in every app, not only in that one, and
   until a key that started an action is up), while a button you hold stands for a
@@ -65,11 +65,11 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   › Mice), Scrollio reads from each wheel event and from each press and release of an
   extra button which device sent it (field 87 of the event); where macOS does not fill it
   in, Scrollio takes the event as any other mouse's. While a wheel is in its high-resolution
-  mode it reads the same from each wheel event. While Zoom is held, by its key or a
-  button, it reads from each wheel event whether macOS turned it round for Natural
-  scrolling (field 137), and so from an event of a high-resolution wheel that carries no
-  distance. And before a half of Move & Resize sets a window's place, it asks
-  whether that window is in full screen (`AXFullScreen`).
+  mode it reads the same from each wheel event, also from those macOS zooms the screen
+  with. While Zoom is held, by its key or a button, it reads from each wheel event whether
+  macOS turned it round for Natural scrolling (field 137), and so from an event of a
+  high-resolution wheel that carries no distance. And before a half of Move & Resize sets
+  a window's place, it asks whether that window is in full screen (`AXFullScreen`).
 - Zoom and Smart Zoom send the gesture events of a trackpad (two fingers that spread or
   close, and their double-tap), whose type and fields are in no public header. An app that
   does not know them does nothing.

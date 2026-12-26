@@ -20,7 +20,9 @@
 //    giving back means the ordinary mode, which is how a mouse comes (`giveBack`, at a
 //    pause, at quit, when the mouse is left to macOS and before Easy-Switch; and a write
 //    with a read-back when the switch or "Let Scrollio manage this mouse" goes off). `owesIt`
-//    remembers that, in memory, also for a mouse that is away meanwhile. After a crash
+//    remembers that, in memory, also for a mouse that is away meanwhile, with the mode it was
+//    last seen in: a mouse that is let go right after it came back, before anything was read
+//    from it, gets the ordinary mode too. After a crash
 //    nothing is remembered: the next start finds the mode on, uses it, and gives it back.
 //  - A mode the user never set is left as it is, unless Scrollio used it.
 //  - One read is on its way at a time, each with a timeout. A write is followed by a
@@ -30,6 +32,15 @@
 //
 
 import Foundation
+
+/// A wheel whose high-resolution mode Scrollio used, as it was last seen. In memory only, by
+/// `LogiDeviceSession.deviceId` (`LogiSessionManager.usedHighResolution`).
+struct LogiUsedHiResWheel: Equatable {
+    /// The index of 0x2121 on that mouse, as the mouse itself said it.
+    let featureIndex: UInt8
+    /// The mode byte.
+    let mode: UInt8
+}
 
 final class LogiHiResWheelController {
 
@@ -49,9 +60,10 @@ final class LogiHiResWheelController {
     private let mayUse: () -> Bool
     /// The counts in one click for the event taps; nil: an ordinary wheel.
     private let route: (Int?) -> Void
-    /// Scrollio used the mode on this mouse and has not seen it switched off since. Kept
+    /// Scrollio used the mode on this mouse and has not seen it switched off since: the mode
+    /// byte it was last seen with (for the other two bits); nil: nothing is owed. Kept
     /// outside: the mouse may be away, and this object with it.
-    private let owesIt: (get: () -> Bool, set: (Bool) -> Void)
+    private let owesIt: (get: () -> UInt8?, set: (UInt8?) -> Void)
     private let onChange: () -> Void
     private let log: (String) -> Void
 
@@ -97,7 +109,7 @@ final class LogiHiResWheelController {
         schedule: @escaping Schedule,
         mayUse: @escaping () -> Bool,
         route: @escaping (Int?) -> Void,
-        owesIt: (get: () -> Bool, set: (Bool) -> Void),
+        owesIt: (get: () -> UInt8?, set: (UInt8?) -> Void),
         onChange: @escaping () -> Void,
         log: @escaping (String) -> Void = { _ in }
     ) {
@@ -176,13 +188,9 @@ final class LogiHiResWheelController {
         waitToken += 1
         outstanding = nil
         readsAgain = false
-        if owesIt.get() {
-            if let mode = mode {
-                log("Given back: writing the ordinary mode")
-                write(LogiHiResWheelProtocol.mode(mode, highResolution: false))
-            } else {
-                log("Let go before the mode was read: nothing written")
-            }
+        if let lastSeen = owesIt.get() {
+            log("Given back: writing the ordinary mode\(mode == nil ? " (the mouse just came back)" : "")")
+            write(LogiHiResWheelProtocol.mode(mode ?? lastSeen, highResolution: false))
         }
         setRoute(nil)
     }
@@ -282,7 +290,7 @@ final class LogiHiResWheelController {
         if desired.highResolution != nil { outcome = .unanswered }
         if failed == .readBack(on: true), writeWasRefused {
             // (The mouse said no to the write, so the wheel is an ordinary one still.)
-            owesIt.set(false)
+            owesIt.set(nil)
             setRoute(nil)
         }
         onChange()
@@ -322,7 +330,7 @@ final class LogiHiResWheelController {
             if isUndecided || isRouted { log("The wheel reports to another program: left alone") }
             isUndecided = false
             outcome = nil
-            owesIt.set(false)
+            owesIt.set(nil)
             setRoute(nil)
             return
         }
@@ -344,7 +352,7 @@ final class LogiHiResWheelController {
                 waitToUse()
             }
         case (true, false):
-            owesIt.set(false)
+            owesIt.set(nil)
             setRoute(nil)
             // Not when the mouse refused it or did not keep it, nor when another program
             // switched it off: "Send Again" and the next connect write it.
@@ -359,11 +367,11 @@ final class LogiHiResWheelController {
             write(on: true, from: read)
         case (false, true):
             let isSetOff = desired.managedByScrollio && desired.highResolution == false
-            guard afterAWrite == nil, owesIt.get() || (isUndecided && isSetOff) else {
+            guard afterAWrite == nil, owesIt.get() != nil || (isUndecided && isSetOff) else {
                 if isUndecided { log("High-resolution mode: on, not Scrollio's to change; left alone") }
                 isUndecided = false
                 // (After a write the mouse did not take, the taps go on reading its counts.)
-                if !owesIt.get() { setRoute(nil) }
+                if owesIt.get() == nil { setRoute(nil) }
                 return
             }
             log("High-resolution mode: on, wanted off; writing off")
@@ -373,7 +381,7 @@ final class LogiHiResWheelController {
             if isUndecided { log("High-resolution mode: off; no write") }
             isUndecided = false
             if desired.highResolution == false { outcome = .taken }
-            owesIt.set(false)
+            owesIt.set(nil)
             setRoute(nil)
         }
     }
@@ -395,7 +403,7 @@ final class LogiHiResWheelController {
     }
 
     private func use() {
-        owesIt.set(true)
+        owesIt.set(mode)
         setRoute(multiplier)
     }
 
@@ -437,7 +445,7 @@ final class LogiHiResWheelController {
     // MARK: - Log text
 
     private func describeWish() -> String {
-        guard desired.managedByScrollio else { return owesIt.get() ? "not managed, but Scrollio used the mode" : "not managed, reading only" }
+        guard desired.managedByScrollio else { return owesIt.get() != nil ? "not managed, but Scrollio used the mode" : "not managed, reading only" }
         return "managed, high-resolution mode \(desired.highResolution.map { $0 ? "wanted on" : "wanted off" } ?? "not set by the user")"
     }
 

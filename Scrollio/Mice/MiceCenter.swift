@@ -75,11 +75,13 @@ final class MiceCenter {
     var choicesChanged: () -> Void = {}
     /// Writes a line to the app's log. Tests give their own.
     var log: (String) -> Void = { AppSystemLog.note($0) }
-    /// Where the wheels in their high-resolution mode go. The shared center: the scroll tap's
-    /// gate, and "Scrolling speed" is read for its arithmetic. Tests give their own.
+    /// Where the wheels in their high-resolution mode go. The shared center: the taps' gate, and
+    /// "Scrolling speed" is read for the arithmetic; the tap of the screen zoom is there while
+    /// such a wheel is. Tests give their own.
     var applyFineWheels: (MouseEventGate.FineWheels) -> Void = { wheels in
         MouseEventGate.setFineWheels(wheels)
         if !wheels.isEmpty { ScrollCore.shared.fineWheel.readScaling() }
+        ScreenZoomTap.shared.refresh()
     }
     /// Whether the counts of a wheel event can be read on this macOS. Tests give their own.
     var countsAreReadable: () -> Bool = { WheelCounts.isReadable }

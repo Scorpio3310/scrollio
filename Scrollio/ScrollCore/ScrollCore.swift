@@ -408,7 +408,7 @@ class ScrollCore: ScrollActionPort {
         if shouldSmoothVertical {
             if let turn = fineTurn {
                 // The same distance a click, shared out over its counts.
-                scrollEvent.Y.usableValue *= max(step, turn.points)
+                scrollEvent.Y.usableValue *= turn.distancePerClick(step: step)
             } else if scrollEvent.Y.usableValue.magnitude < step {
                 ScrollEvent.normalizeY(scrollEvent, step)
             }
@@ -555,7 +555,7 @@ class ScrollCore: ScrollActionPort {
         let gain = speed * dash * sidewaysSpeed
         var input = ScrollPosterInput(y: smoothedY * gain, x: smoothedX * gain, notch: step * gain, duration: duration)
         if let fine = fine {
-            input.wheelSpeed = abs(fine.pace * max(step, fine.points) * gain)
+            input.wheelSpeed = abs(fine.pace * fine.distancePerClick(step: step) * gain)
             input.fineClicks = fine.clicks.magnitude
         }
         return input

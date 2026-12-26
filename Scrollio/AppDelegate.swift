@@ -291,7 +291,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         LogiCenter.shared.installBridge(LogiIntegrationBridge.shared)
         // A Logitech mouse left to macOS (Mouse › Mice) gets no session.
         MiceCenter.shared.connectToLogitech()
-        // "Reverse screen zoom": its event tap comes and goes with the switch.
+        // "Reverse screen zoom": its event tap comes and goes with the switch. (And with a wheel
+        // in its high-resolution mode: `MiceCenter`.)
         ScreenZoomTap.shared.followSettings()
         Self.connectParts()
         // The apps on the list are known by their identifiers too (an update may move them).

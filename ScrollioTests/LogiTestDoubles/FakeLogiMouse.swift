@@ -42,6 +42,8 @@ final class FakeLogiMouse {
     var remapped: [UInt16: UInt16] = [:]
     /// Controls whose GetControlInfo the mouse does not answer.
     var silent: Set<UInt16> = []
+    /// How many of the next look-ups of a feature (IRoot getFeature) get no answer.
+    var lostLookUps: [UInt16: Int] = [:]
     /// SetControlReporting requests in the order they came: control, flags.
     private(set) var writes: [(cid: UInt16, flags: UInt8)] = []
     /// The wheel's mode (0x2121: bit 1 the high-resolution mode); it stays until the mouse is
@@ -167,6 +169,10 @@ final class FakeLogiMouse {
                 report([0x11, index, 0x00, echo, 4, 5, request.count > 6 ? request[6] : 0])
             } else {
                 let feature = UInt16(request[4]) << 8 | UInt16(request[5])
+                if let lost = lostLookUps[feature], lost > 0 {
+                    lostLookUps[feature] = lost - 1
+                    return
+                }
                 report([0x11, index, 0x00, echo, features[feature] ?? 0])
             }
             return

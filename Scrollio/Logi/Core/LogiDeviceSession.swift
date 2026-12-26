@@ -71,7 +71,8 @@ struct LogiButtonStateTracker {
 ///   whatever the switch says: when Scrollio pauses or quits, when the mouse is left to macOS,
 ///   when either switch goes off, before Easy-Switch, when a second mouse connects to the same
 ///   receiver, and when a mouse comes back that was away meanwhile (macOS takes every count of
-///   such a wheel for a whole click). `teardown` gives it back before the buttons.
+///   such a wheel for a whole click). `teardown` gives it back before the buttons, also to a
+///   mouse that came back a moment ago and whose features are still being looked up.
 /// - **A haptic pulse** for a gesture cue or for the Shortcut Ring (a place lights, an
 ///   action runs; the ring asks for the same two cues, for a button that arrived over
 ///   HID++), and switching the haptics on for it after a fresh read of their state, unless
@@ -1849,7 +1850,7 @@ class LogiDeviceSession {
     /// it did not, its wheel stands nearly still until the mode was read, so that comes before
     /// the buttons, not at the end of the optional features. (It is looked at again there.)
     private func fineWheelIsLookedAtFirst(slot: UInt8) -> Bool {
-        return LogiSessionManager.shared.usedHighResolution.contains(deviceId(slot: slot))
+        return usedHiResWheel(slot: slot) != nil
     }
 
     /// 置 handshake 终态并通知 sidebar 刷新.
@@ -3690,8 +3691,8 @@ class LogiDeviceSession {
         // The other computer gets an ordinary wheel. (Should the mouse stay here after all,
         // its wheel is looked at again.)
         let slot = deviceIndex
+        giveBackHighResolution(slot: slot)
         if let wheel = hiResWheelControllers[slot] {
-            wheel.giveBack()
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.hostSwitchTakes) { [weak self, weak wheel] in
                 guard let self, let wheel, self.hiResWheelControllers[slot] === wheel else { return }
                 wheel.start(desired: LogiSessionManager.shared.wheelSettings)
@@ -4138,6 +4139,8 @@ class LogiDeviceSession {
     private func dropAllWheelControllers() {
         wheelRefreshWorkItems.values.forEach { $0.cancel() }
         wheelRefreshWorkItems.removeAll()
+        hiResLookUps.values.forEach { $0.next?.cancel() }
+        hiResLookUps.removeAll()
         guard !wheelSlots.isEmpty else { return }
         wheelControllers.removeAll()
         hiResWheelControllers.removeAll()
@@ -4151,9 +4154,24 @@ class LogiDeviceSession {
     /// event source for all the mice of a receiver.)
     private var fineWheelSlot: UInt8?
 
+    /// Look-ups of 0x2121 that got no answer, by slot: how many were made since, and the next
+    /// one (`lookUpHiResWheelAgain`).
+    private var hiResLookUps: [UInt8: (made: Int, next: DispatchWorkItem?)] = [:]
+    /// The wait before a look-up is made again (s), twice as long each time, and how often. (A
+    /// look-up itself waits `discoveryTimeout`.) After that the next connect looks.
+    private static let hiResLookUpPause: TimeInterval = 1
+    private static let hiResLookUpsAgain = 6
+
+    /// What Scrollio still owes the mouse in a slot: it used the mode, and has not seen it
+    /// switched off since.
+    private func usedHiResWheel(slot: UInt8) -> LogiUsedHiResWheel? {
+        return LogiSessionManager.shared.usedHighResolution[deviceId(slot: slot)]
+    }
+
     /// Forgets what is known of the mode. The mouse keeps it and the event taps go on reading
     /// it: the slot disconnected, or its features are looked up anew.
     private func dropHiResWheelController(slot: UInt8) {
+        hiResLookUps.removeValue(forKey: slot)?.next?.cancel()
         guard hiResWheelControllers.removeValue(forKey: slot) != nil else { return }
         LogiSessionManager.shared.notifyWheelStateChanged()
     }
@@ -4161,11 +4179,18 @@ class LogiDeviceSession {
     /// Built with the wheel controller, and started again like it.
     private func resolveHiResWheelController(slot: UInt8) {
         guard let index = slotStates[slot]?.featureIndex[Self.featureHiResWheel] else {
+            guard usedHiResWheel(slot: slot) == nil else {
+                // Scrollio used this mouse's mode, so it has such a wheel: its answer was lost.
+                // It may be in the mode still, and the taps go on reading its counts.
+                lookUpHiResWheelAgain(slot: slot)
+                return
+            }
             // No such wheel: what the taps may still believe of an earlier mouse ends.
             dropHiResWheelController(slot: slot)
             routeFineWheel(slot: slot, multiplier: nil)
             return
         }
+        hiResLookUps.removeValue(forKey: slot)?.next?.cancel()
         let desired = LogiSessionManager.shared.wheelSettings
         if let existing = hiResWheelControllers[slot], existing.featureIndex == index {
             existing.start(desired: desired)
@@ -4189,15 +4214,12 @@ class LogiDeviceSession {
             },
             owesIt: (
                 get: { [weak self] in
-                    guard let self else { return false }
-                    return LogiSessionManager.shared.usedHighResolution.contains(self.deviceId(slot: slot))
+                    self?.usedHiResWheel(slot: slot)?.mode
                 },
-                set: { [weak self] owes in
+                set: { [weak self] mode in
                     guard let self else { return }
-                    if owes {
-                        LogiSessionManager.shared.usedHighResolution.insert(self.deviceId(slot: slot))
-                    } else {
-                        LogiSessionManager.shared.usedHighResolution.remove(self.deviceId(slot: slot))
+                    LogiSessionManager.shared.usedHighResolution[self.deviceId(slot: slot)] = mode.map {
+                        LogiUsedHiResWheel(featureIndex: index, mode: $0)
                     }
                 }
             ),
@@ -4252,9 +4274,60 @@ class LogiDeviceSession {
     }
 
     private func giveBackHighResolution() {
-        for slot in hiResWheelControllers.keys.sorted() {
-            hiResWheelControllers[slot]?.giveBack()
+        let slots: [UInt8] = connectionMode == .receiver ? Array(1...6) : [deviceIndex]
+        for slot in slots {
+            giveBackHighResolution(slot: slot)
         }
+    }
+
+    /// The mouse in `slot` is let go. One that came back a moment ago may have no controller
+    /// yet: its features are still looked up, or the look-up got no answer. If Scrollio used its
+    /// mode, the ordinary one is written where its wheel was last found. (A mouse that is not
+    /// connected gets nothing, and the taps go on knowing its wheel.)
+    private func giveBackHighResolution(slot: UInt8) {
+        if let wheel = hiResWheelControllers[slot] {
+            wheel.giveBack()
+            return
+        }
+        guard connectionMode != .unsupported, let used = usedHiResWheel(slot: slot), hasMouse(onSlot: slot) else { return }
+        LogiSystemLog.note("\(logTag(slot: slot)) Wheel: Given back: writing the ordinary mode (the mouse just came back)")
+        sendWheelRequest(
+            slot: slot, featureIndex: used.featureIndex, functionId: LogiHiResWheelProtocol.writeModeFunction,
+            params: [LogiHiResWheelProtocol.mode(used.mode, highResolution: false)]
+        )
+        routeFineWheel(slot: slot, multiplier: nil)
+    }
+
+    /// The look-up of 0x2121 got no answer although the mouse has the feature: it is made again
+    /// a moment later, alone, as every look-up. Nothing polls: after a few tries that all go
+    /// unanswered the next connect looks, and until then the taps read the wheel by its counts.
+    private func lookUpHiResWheelAgain(slot: UInt8) {
+        let made = hiResLookUps[slot]?.made ?? 0
+        hiResLookUps.removeValue(forKey: slot)?.next?.cancel()
+        guard hasMouse(onSlot: slot) else { return }
+        guard made < Self.hiResLookUpsAgain else {
+            LogiSystemLog.note("\(logTag(slot: slot)) Wheel: Feature 0x2121: no answer after \(made) more look-ups; the next connect looks again")
+            return
+        }
+        if made == 0 {
+            LogiSystemLog.note("\(logTag(slot: slot)) Wheel: Feature 0x2121: no answer, looking it up again")
+        }
+        let next = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            // Something else is looked up now, or a sweep runs: a moment later.
+            guard self.receiverDiscoveryIsIdle else { return self.lookUpHiResWheelAgain(slot: slot) }
+            self.hiResLookUps[slot]?.next = nil
+            self.forEachSlot([slot]) {
+                self.discoverFeature(featureId: Self.featureHiResWheel) { [weak self] index in
+                    guard let self else { return }
+                    if let index { self.recordWheelFeatureIndex(Self.featureHiResWheel, index: index, slot: slot) }
+                    self.resolveHiResWheelController(slot: slot)
+                    self.pumpPendingDivertQueue()
+                }
+            }
+        }
+        hiResLookUps[slot] = (made + 1, next)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.hiResLookUpPause * pow(2, Double(made)), execute: next)
     }
 
     /// See `LogiSessionManager.reconsiderFineWheels`.
@@ -4273,7 +4346,11 @@ class LogiDeviceSession {
             completion()
             return
         }
-        guard pendingDiscovery.isEmpty else { completion(); return }
+        guard pendingDiscovery.isEmpty else {
+            if fineWheelIsLookedAtFirst(slot: slot) { lookUpHiResWheelAgain(slot: slot) }
+            completion()
+            return
+        }
         discoverFeature(featureId: Self.featureHiResWheel) { [weak self] idx in
             guard let self = self else { return }
             if let idx = idx {
@@ -5476,6 +5553,10 @@ class LogiDeviceSession {
             // is fn1, another client's answer has its own id); see LogiFeatureDiscoveryQueue.
             if let (entry, discoveredIndex) = pendingDiscovery.takeAnswer(report) {
                 LogiDebugPanel.log("[\(deviceInfo.name)] IRoot response: \(String(format: "0x%04X", entry.featureId)) at index \(discoveredIndex.map { String(format: "0x%02X", $0) } ?? "none")")
+                if entry.featureId == Self.featureHiResWheel, discoveredIndex == nil {
+                    // The mouse says so itself: whatever was remembered was another mouse's.
+                    LogiSessionManager.shared.usedHighResolution[deviceId(slot: entry.deviceIndex)] = nil
+                }
                 finishDiscovery(entry, featureIndex: discoveredIndex)
             }
             return
