@@ -293,10 +293,11 @@ class ScrollCore: ScrollActionPort {
         }
         // The Zoom key: the main wheel pinches instead of scrolling, whatever smoothing, the
         // reverse and the other keys say. The thumb wheel keeps its own function. Two
-        // comparisons per wheel event while nothing zooms.
+        // comparisons per wheel event while nothing zooms. (A wheel in its high-resolution mode
+        // zooms by parts of a click: its deltas take every count for a whole one.)
         if ScrollCore.shared.zoomScroll || ScrollCore.shared.zoomTurnAt != nil,
            !sideways, hasVerticalDelta || hasHorizontalDelta,
-           ScrollCore.shared.takesForZoom(event) {
+           ScrollCore.shared.takesForZoom(event, fineClicks: fineTurn?.clicks) {
             return nil
         }
         // 平滑/翻转

@@ -431,6 +431,38 @@ final class FineWheelCallbackTests: XCTestCase {
     /// The wheel rests (`FineWheel.restAfter`).
     private func rest() { now += 1 }
 
+    /// The key "Zoom" and such a wheel: the counts of a click zoom as far as one slow click of
+    /// an ordinary wheel, and nothing scrolls. (By the deltas each count would be a click or
+    /// two.) With Natural scrolling and with Shift held as well.
+    func testFifteenCountsWithZoomHeldZoomAsFarAsOneClick() throws {
+        let world = PinchZoomControllerTests.World()
+        PinchZoomController.setTestingShared(world.controller)
+        ScrollCore.shared.zoomClock = { world.now }
+        ScrollCore.shared.handleScrollAction(role: .zoom, isDown: true)
+        defer {
+            ScrollCore.shared.handleScrollAction(role: .zoom, isDown: false)
+            ScrollCore.shared.settingsWereReplaced()   // no turn remembered
+            ScrollCore.shared.zoomClock = { ScrollPoster.monotonicNow() }
+            PinchZoomController.setTestingShared(nil)
+        }
+        XCTAssertTrue(tap([try ordinaryClick()]).isEmpty)
+        world.run(frames: 60)
+        let one = world.scale
+        XCTAssertEqual(one, pow(2, 1.0 / 6), accuracy: 1e-9)
+
+        for (natural, shift) in [(false, false), (true, false), (false, true)] {
+            rest()
+            world.posts = []
+            for _ in 0..<15 {
+                XCTAssertTrue(tap([try event(1, natural: natural, shift: shift)]).isEmpty)
+                world.run(frames: 1)
+            }
+            world.run(frames: 60)
+            XCTAssertEqual(world.scale, one, accuracy: 1e-9, "Natural scrolling: \(natural), Shift: \(shift)")
+        }
+        XCTAssertTrue(inputs.isEmpty, "nothing scrolls")
+    }
+
     private func oneClick(_ way: Double = 1, natural: Bool = false, shift: Bool = false) throws -> [CGEvent] {
         return try (0..<15).map { _ in try event(way, natural: natural, shift: shift) }
     }
