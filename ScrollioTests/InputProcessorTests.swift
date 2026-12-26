@@ -1237,6 +1237,28 @@ final class InputProcessorTests: XCTestCase {
         XCTAssertEqual(ScrollCore.shared.dashAmplification, 1.0)
     }
 
+    /// A button macOS sees, held for a scroll action: turns of the wheel do not end it while
+    /// the hardware says the button is down. AppKit does not count it (ButtonCore swallowed
+    /// its press), and only AppKit was asked: the action ended at the first turn.
+    func testScrollCore_scrollWheelKeepsTheScrollActionOfAButtonThatIsStillDown() throws {
+        let hardware = Hardware()
+        InputProcessor.shared.setTestingHeldInputProbe(hardware.probe)
+        defer { InputProcessor.shared.setTestingHeldInputProbe(nil) }
+        for (action, isHeld) in [
+            ("scrollDash", { ScrollCore.shared.dashScroll }), ("scrollZoom", { ScrollCore.shared.zoomScroll }),
+        ] as [(String, () -> Bool)] {
+            bind([(2, action)])
+            hardware.buttonsDown = [2]
+            XCTAssertEqual(InputProcessor.shared.process(nativeButton(2, .otherMouseDown)), .consumed)
+            for _ in 0..<3 { InputProcessor.shared.releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp() }
+            XCTAssertTrue(isHeld(), action)
+            // Its release was lost: the next turn lets it go.
+            hardware.buttonsDown = []
+            InputProcessor.shared.releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp()
+            XCTAssertFalse(isHeld(), action)
+        }
+    }
+
     func testProcess_scrollActionCGMouseTapWithPointerMove_doesNotReplayOriginalMouseClick() {
         let trigger = RecordedEvent(type: .mouse, code: 2, modifiers: 0, displayComponents: ["🖱M"], deviceFilter: nil)
         let binding = ButtonBinding(triggerEvent: trigger, systemShortcutName: "scrollDash", isEnabled: true)
