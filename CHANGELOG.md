@@ -19,8 +19,8 @@ gestures of its own, and bring your settings over from Logi Options+.
   around the pointer. Choose the key, or a mouse button, in Scrolling under "While you hold
   a key".
 - **Each button can have its own gestures.** With two buttons for gestures, one can move
-  windows and the other switch desktops. Choose "Own Gestures…" in the button's menu under
-  Buttons, also for one app.
+  windows and the other switch desktops. Under Buttons, give a button Gesture Navigation,
+  then choose "Own Gestures…" in the same menu. It works for one app too.
 - **Smart Zoom.** A button, a key, a gesture or the Shortcut Ring can zoom in on what is
   under the pointer, and out again the next time, as a double-tap with two fingers does on
   a trackpad. Choose it under Navigation. It works in apps that know it, such as Safari,
