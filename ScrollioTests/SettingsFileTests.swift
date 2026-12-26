@@ -845,6 +845,41 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(target.options.gesture, .default, "the gestures every button shares are another setting")
     }
 
+    /// In "Follow the hand" the desktop follows a sideways hand, and Left and Right run
+    /// nothing, whatever is stored for them: the sheet names no such action, of the shared
+    /// gestures, a button's set or an app's. (An app's set without a mode runs the file's
+    /// shared one; a button's runs that of the app in front, so its actions are named.)
+    func testTheSheetNamesNoLeftAndRightWhereTheDesktopFollowsTheHand() throws {
+        let sideways = #""upAction":"copy","leftAction":"undo","rightAction":"custom::15:1179648""#
+        func file(shared: String?, set: String?) throws -> SettingsFile.Contents {
+            let mode = set.map { #","mode":"\#($0)""# } ?? ""
+            let button = #"{"id":"00000000-0000-0000-0000-000000000003","triggerEvent":{"type":"mouse","code":3,"modifiers":0},"#
+                + #""isEnabled":true,"createdAt":0,"systemShortcutName":"mouseGestureNavigation","gestures":{"# + sideways + mode + "}}"
+            let gestures = shared.map { #""mouseGestureSettings":{"# + sideways + #","mode":"\#($0)"},"# } ?? ""
+            return try Fixture.contents(gestures + #""buttonBindings":["# + button + #"],"applications":[{"path":"/Applications/A.app","#
+                + #""gestures":{"inherit":false,"# + sideways + mode + "}}]")
+        }
+        let names = ButtonTriggerNaming.Logitech(role: { _ in nil }, name: { _ in nil })
+        let shared = "Gesture ", own = "Gesture with Back button, ", app = "Gesture in A, "
+        func named(_ contents: SettingsFile.Contents, canFollow: Bool = true) -> [String] {
+            return SettingsFileText.gestureLines(of: contents, logitech: names, canFollowTheHand: canFollow)
+                .map { String($0.prefix { $0 != ":" }) }
+        }
+        let all = ["Up", "Left", "Right"]
+        XCTAssertEqual(named(try file(shared: "interactive", set: "interactive")), [shared + "Up", own + "Up", app + "Up"])
+        XCTAssertEqual(named(try file(shared: "discrete", set: "discrete")), all.map { shared + $0 } + all.map { own + $0 } + all.map { app + $0 })
+        XCTAssertEqual(named(try file(shared: "discrete", set: "interactive")), all.map { shared + $0 } + [own + "Up", app + "Up"])
+        XCTAssertEqual(named(try file(shared: "interactive", set: "discrete")), [shared + "Up"] + all.map { own + $0 } + all.map { app + $0 })
+        XCTAssertEqual(named(try file(shared: "interactive", set: nil)), [shared + "Up"] + all.map { own + $0 } + [app + "Up"])
+        XCTAssertEqual(
+            named(try file(shared: "interactive", set: "interactive"), canFollow: false),
+            all.map { shared + $0 } + all.map { own + $0 } + all.map { app + $0 },
+            "where this macOS cannot follow the hand they run"
+        )
+        // Neither the set nor the file says: they may run on this Mac, so they are named.
+        XCTAssertEqual(named(try file(shared: nil, set: nil)), all.map { own + $0 } + all.map { app + $0 })
+    }
+
     /// The checks of a button's own gestures in a file from elsewhere are an app's own
     /// gestures': an action this version (or a gesture) does not run is taken out and
     /// counted, what is no set is left out and counted while the button stays, and a set on
