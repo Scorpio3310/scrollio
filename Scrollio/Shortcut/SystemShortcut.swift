@@ -325,6 +325,7 @@ struct SystemShortcut {
 
     // FIX: Back/Forward - Use Command + Arrow Keys
     // Replaces Brackets (33/30) which are broken on German keyboards.
+    // Finder and a few more apps get the keys of their own menu (`BackForwardKeys`).
     static let navigateBack = Shortcut("navigateBack", 123, .command)  // Command-LeftArrow
     static let navigateForward = Shortcut("navigateForward", 124, .command)  // Command-RightArrow
     // Next / Previous Tab: Control-Tab and Control-Shift-Tab, the tab keys of every app with

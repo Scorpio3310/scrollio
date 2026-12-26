@@ -527,6 +527,84 @@ final class KeyboardLayoutKeysTests: XCTestCase {
 
 // MARK: - The executor: Logitech actions, retired and unknown actions, apps, scripts
 
+/// Back and Forward in the apps that do not know ⌘← and ⌘→.
+final class BackForwardKeysTests: XCTestCase {
+
+    /// The keys of a German keyboard: ⌘Ö and ⌘Ä.
+    private let german = BackForwardKeys.Codes(back: 41, forward: 39)
+
+    private func keysPosted(_ name: String, inFront app: String?, keys: BackForwardKeys) -> [CGKeyCode] {
+        let executor = ShortcutExecutor()
+        var events: [CGEvent] = []
+        executor.post = { events.append($0) }
+        executor.frontAppIdentifier = { app }
+        executor.backForwardKeys = keys
+        executor.execute(named: name)
+        let downs = events.filter { $0.type == .keyDown }
+        XCTAssertTrue(downs.allSatisfy { $0.flags.contains(.maskCommand) }, name)
+        return downs.map { CGKeyCode($0.getIntegerValueField(.keyboardEventKeycode)) }
+    }
+
+    /// Finder's Go menu has ⌘[ and ⌘], on a German keyboard ⌘Ö and ⌘Ä. Back and Forward
+    /// pressed ⌘← and ⌘→ there, which only choose another item.
+    func testFinderGetsTheKeysOfItsMenu() {
+        let us = BackForwardKeys(layoutID: { nil })
+        XCTAssertEqual(keysPosted("navigateBack", inFront: "com.apple.finder", keys: us), [33])
+        XCTAssertEqual(keysPosted("navigateForward", inFront: "com.apple.finder", keys: us), [30])
+        let onGerman = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        XCTAssertEqual(keysPosted("navigateBack", inFront: "com.apple.finder", keys: onGerman), [41])
+        XCTAssertEqual(keysPosted("navigateForward", inFront: "com.apple.finder", keys: onGerman), [39])
+    }
+
+    /// Browsers know ⌘← and ⌘→ on every layout. In Xcode ⌘[ moves lines to the left: an app
+    /// that is not on the list never gets it.
+    func testEveryOtherAppKeepsTheArrows() {
+        let onGerman = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        for app in ["com.apple.Safari", "com.google.Chrome", "com.apple.dt.Xcode", "com.apple.Notes", nil] {
+            XCTAssertEqual(keysPosted("navigateBack", inFront: app, keys: onGerman), [123], app ?? "none")
+            XCTAssertEqual(keysPosted("navigateForward", inFront: app, keys: onGerman), [124], app ?? "none")
+        }
+    }
+
+    func testOnlyTheTwoActionsChangeAndNothingElseAsksForTheApp() {
+        let keys = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        var asked = 0
+        func app() -> String? { asked += 1; return "com.apple.finder" }
+        for name in SystemShortcut.allShortcuts.keys where !["navigateBack", "navigateForward"].contains(name) {
+            XCTAssertNil(keys.keyCode(for: name, inApp: app()), name)
+        }
+        XCTAssertEqual(asked, 0)
+        XCTAssertEqual(keys.keyCode(for: "navigateBack", inApp: app()), 41)
+        XCTAssertEqual(asked, 1)
+    }
+
+    func testTheKeysAreReadOncePerLayoutAndAgainWithoutAnAnswer() {
+        var layout = "US", reads = 0
+        var answer: BackForwardKeys.Codes? = BackForwardKeys.usCodes
+        let keys = BackForwardKeys(layoutID: { layout }, read: { reads += 1; return answer })
+        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes)
+        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes)
+        XCTAssertEqual(reads, 1)
+        layout = "German"
+        answer = nil
+        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes, "macOS did not say: the US keys for now")
+        answer = german
+        XCTAssertEqual(keys.codes(), german)
+        XCTAssertEqual(keys.codes(), german)
+        XCTAssertEqual(reads, 3)
+    }
+
+    /// What macOS itself says, on the layout of the Mac the tests run on: where a layout
+    /// types the brackets with ⌘ alone, they are the keys.
+    func testMacOSSaysWhichKeysChooseTheMenuItems() throws {
+        let typed = SystemKeyboardLayoutSource().currentCommandCharacters()
+        guard typed[33] == "[", typed[30] == "]" else { throw XCTSkip("the layout in use has the brackets elsewhere") }
+        let start = ProcessInfo.processInfo.systemUptime
+        XCTAssertEqual(BackForwardKeys(layoutID: { "in use" }).codes(), BackForwardKeys.usCodes)
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 0.25, "it runs at launch")
+    }
+}
+
 final class ShortcutExecutorFixesTests: XCTestCase {
 
     // MARK: Logitech actions
