@@ -537,6 +537,160 @@ final class ReleaseReadinessTests: XCTestCase {
                        "https://github.com/Scorpio3310/scrollio/releases/download/v1.0.1/Scrollio-1.0.1.dmg")
     }
 
+    /// `write_cask` and `homebrew_macos` of scripts/release-lib.sh, run for real. The text
+    /// is compared as a whole: this is the one Homebrew's style check and audit accepted,
+    /// and the one that was installed, upgraded and removed with Homebrew 7.0 on macOS 26.
+    func testTheReleaseLibraryWritesTheHomebrewCask() throws {
+        let sum = "17299c73be04d1532d69087cfc4aff1b8047a22c54a1dbf461e36acd3c50662f"
+        let written = try homebrewCask(version: "1.2.2", sum: sum, minimum: "14.0.0")
+        XCTAssertEqual(written.status, 0, written.output)
+        XCTAssertEqual(written.output, "", "it says nothing when all is well")
+        XCTAssertEqual(written.cask, #"""
+        cask "scrollio" do
+          version "1.2.2"
+          sha256 "17299c73be04d1532d69087cfc4aff1b8047a22c54a1dbf461e36acd3c50662f"
+
+          url "https://github.com/Scorpio3310/scrollio/releases/download/v#{version}/Scrollio-#{version}.dmg"
+          name "Scrollio"
+          desc "Smooth scrolling and shortcuts for any mouse"
+          homepage "https://scrollio.klemenc.dev/"
+
+          livecheck do
+            url "https://github.com/Scorpio3310/scrollio/releases/latest/download/appcast.xml"
+            strategy :sparkle, &:short_version
+          end
+
+          auto_updates true
+          depends_on macos: :sonoma
+
+          app "Scrollio.app"
+
+          uninstall quit:       "com.nikklemenc.Scrollio",
+                    login_item: "Scrollio"
+
+          zap trash: [
+            "~/Library/Application Support/com.nikklemenc.Scrollio",
+            "~/Library/Caches/com.nikklemenc.Scrollio",
+            "~/Library/HTTPStorages/com.nikklemenc.Scrollio",
+            "~/Library/HTTPStorages/com.nikklemenc.Scrollio.binarycookies",
+            "~/Library/Preferences/com.nikklemenc.Scrollio.plist",
+            "~/Library/Preferences/com.nikklemenc.Scrollio.toast.plist",
+          ]
+        end
+
+        """#)
+
+        for (minimum, name) in [("15.0.0", "sequoia"), ("26.0.0", "tahoe")] {
+            let later = try homebrewCask(version: "1.2.2", sum: sum, minimum: minimum)
+            XCTAssertEqual(later.status, 0, later.output)
+            XCTAssertEqual(later.cask?.contains("\n  depends_on macos: :\(name)\n"), true, minimum)
+        }
+
+        // A sum that is none, and a macOS without a name, end the run and leave no file.
+        let noSum = try homebrewCask(version: "1.2.2", sum: "nonsense", minimum: "14.0.0")
+        XCTAssertNotEqual(noSum.status, 0)
+        XCTAssertTrue(noSum.output.contains("FAIL: \"nonsense\" is not the SHA-256 of a disk image"), noSum.output)
+        XCTAssertNil(noSum.cask)
+        let noName = try homebrewCask(version: "1.2.2", sum: sum, minimum: "13.0.0")
+        XCTAssertNotEqual(noName.status, 0, "fail ends only the $( ) it is called in: write_cask has to end the run")
+        XCTAssertTrue(noName.output.contains("does not know what Homebrew calls macOS 13.0.0"), noName.output)
+        XCTAssertNil(noName.cask)
+    }
+
+    /// The cask says things that are also said elsewhere. What `brew uninstall --zap`
+    /// removes is what "Uninstall" tells a reader to delete by hand: that list lacked
+    /// `HTTPStorages/com.nikklemenc.Scrollio.binarycookies`, which a released app leaves.
+    func testTheCaskFitsTheAppAndTheUninstallSteps() throws {
+        let project = try text("Scrollio.xcodeproj/project.pbxproj")
+        let target = try XCTUnwrap(project.range(of: #"(?<=MACOSX_DEPLOYMENT_TARGET = )[0-9.]+(?=;)"#, options: .regularExpression))
+        let result = try homebrewCask(version: "9.9.9", sum: String(repeating: "0a", count: 32), minimum: String(project[target]))
+        XCTAssertEqual(result.status, 0, "\(result.output) (the project's oldest macOS needs its Homebrew name in homebrew_macos)")
+        let cask = try XCTUnwrap(result.cask)
+
+        let zapStart = try XCTUnwrap(cask.range(of: "zap trash: ["))
+        let zapEnd = try XCTUnwrap(cask.range(of: "]", range: zapStart.upperBound..<cask.endIndex))
+        let zapped = cask[zapStart.upperBound..<zapEnd.lowerBound].components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: " \",")) }
+            .filter { !$0.isEmpty }
+        for path in zapped {
+            XCTAssertTrue(path.hasPrefix("~/Library/"), path)
+            XCTAssertFalse(path.contains("*") || path.contains(".debug"), "a Scrollio Debug keeps its own files: \(path)")
+        }
+
+        let guide = try text("docs/troubleshooting.md")
+        let start = try XCTUnwrap(guide.range(of: "\n## Uninstall\n"))
+        let end = try XCTUnwrap(guide.range(of: "\nWhat stays", range: start.upperBound..<guide.endIndex))
+        var byHand: [String] = []
+        for line in guide[start.upperBound..<end.lowerBound].components(separatedBy: "\n").map({ $0.trimmingCharacters(in: .whitespaces) }) {
+            if line.hasPrefix("defaults delete ") {
+                byHand.append("~/Library/Preferences/\(line.dropFirst("defaults delete ".count)).plist")
+            } else if line.hasPrefix("rm -rf ") {
+                // A space inside a path is written "\ ".
+                byHand += line.dropFirst("rm -rf ".count).replacingOccurrences(of: "\\ ", with: "\u{0}")
+                    .components(separatedBy: " ").map { $0.replacingOccurrences(of: "\u{0}", with: " ") }
+            }
+        }
+        XCTAssertEqual(byHand.sorted(), zapped.sorted(), "docs/troubleshooting.md, \"Uninstall\", and write_cask name the same files")
+
+        XCTAssertTrue(cask.contains("\n  desc \"\(NSLocalizedString("about-tagline", comment: "").dropLast())\"\n"), "the app's tagline, without its full stop")
+        XCTAssertTrue(NSLocalizedString("about-tagline", comment: "").hasSuffix("."))
+        XCTAssertTrue(cask.contains("\n  uninstall quit:       \"com.nikklemenc.Scrollio\",\n"))
+        XCTAssertTrue(project.contains("PRODUCT_BUNDLE_IDENTIFIER = com.nikklemenc.Scrollio;"))
+        // It looks for new versions where the installed copies do.
+        let script = try text("scripts/release.sh")
+        let feed = try XCTUnwrap(script.range(of: #"(?<=\nUPDATE_FEED=")[^"]+(?="\n)"#, options: .regularExpression))
+        XCTAssertTrue(cask.contains("\n    url \"\(script[feed])\"\n"), String(script[feed]))
+        XCTAssertTrue(script.contains("\nRELEASES_URL=\"\(Self.releasesURL)\"\n"), "what the cask is written with here is what release.sh gives it")
+        XCTAssertTrue(try text("README.md").contains("\nbrew install --cask scorpio3310/tap/scrollio\n"))
+    }
+
+    /// The cask names the sum of the finished image and gets its name with it, last; a macOS
+    /// Homebrew's name is not known for stops the run before Apple is asked.
+    func testTheReleaseScriptLeavesTheCaskWithTheImage() throws {
+        let script = try text("scripts/release.sh")
+        func position(_ needle: String, file: StaticString = #filePath, line: UInt = #line) throws -> String.Index {
+            return try XCTUnwrap(script.range(of: needle), "scripts/release.sh no longer has: \(needle)", file: file, line: line).lowerBound
+        }
+        let earlier = try position("\"$DERIVED/appcast.xml\" \"$DERIVED/scrollio.rb\"\n")
+        let build = try position("SCROLLIO_UPDATE_FEED=\"$UPDATE_FEED\"")
+        XCTAssertTrue(earlier < build, "the cask of an earlier run goes first")
+        let named = try position("\nhomebrew_macos \"$MINIMUM_SYSTEM\" > /dev/null\n")
+        let notarized = try position("\nnotarize \"$ZIP\"\n")
+        XCTAssertTrue(build < named && named < notarized)
+        let stapled = try position("xcrun stapler validate \"$UNFINISHED_DMG\"")
+        let summed = try position("\nSHA=\"$(shasum -a 256 \"$UNFINISHED_DMG\" | cut -d' ' -f1)\"\n")
+        let written = try position("\nwrite_cask \"$WORK/scrollio.rb\" \"$VERSION\" \"$SHA\" \"$MINIMUM_SYSTEM\"\n")
+        let imageNamed = try position("\nmv \"$UNFINISHED_DMG\" \"$DMG\"\n")
+        let caskNamed = try position("\nmv \"$WORK/scrollio.rb\" \"$CASK\"\n")
+        XCTAssertTrue(notarized < stapled && stapled < summed && summed < written && written < imageNamed && imageNamed < caskNamed)
+        XCTAssertTrue(script.contains("\nCASK=\"$DERIVED/scrollio.rb\"\n"))
+        // --check writes one too, to see that it can be written, and leaves none.
+        let tried = try position("\n    write_cask \"$DERIVED/cask-check.rb\"")
+        let removed = try position("\n    rm -f \"$DERIVED/appcast-check.xml\" \"$DERIVED/cask-check.rb\"")
+        XCTAssertTrue(named < tried && tried < removed && removed < notarized)
+    }
+
+    private static let releasesURL = "https://github.com/Scorpio3310/scrollio/releases"
+
+    /// The cask `write_cask` writes for a version: how it ended, what it printed, and the
+    /// file, or nil when it left none.
+    private func homebrewCask(version: String, sum: String, minimum: String) throws -> (status: Int32, output: String, cask: String?) {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ScrollioCask-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let program = """
+        set -euo pipefail
+        fail() { echo "FAIL: $*" >&2; exit 1; }
+        APP_NAME="Scrollio"; RELEASES_URL="$2"
+        . "$1"
+        write_cask "$3" "$4" "$5" "$6"
+        """
+        let file = folder.appendingPathComponent("scrollio.rb")
+        let run = try bash(program, [Self.root.appendingPathComponent("scripts/release-lib.sh").path, Self.releasesURL,
+                                     file.path, version, sum, minimum])
+        return (run.status, run.output, try? String(contentsOf: file, encoding: .utf8))
+    }
+
     /// The key helper never writes the private key into the repository.
     func testTheKeyHelperKeepsTheKeyFileOutOfTheRepository() throws {
         let script = try text("scripts/update-key.sh")

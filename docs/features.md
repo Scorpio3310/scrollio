@@ -1032,6 +1032,11 @@ get the next version by hand, once.
   same Developer ID as the installed app), and that is checked before the image is
   opened. The app in it is signed with that Developer ID and notarized, like the
   download. macOS keeps the Accessibility permission across an update.
+- Installed with [Homebrew](../README.md#install), Scrollio updates itself in the same
+  way, and `brew upgrade` brings a new version too: it quits Scrollio, replaces it and
+  opens it again. When Scrollio updated itself first, Homebrew leaves it as it is. To
+  hand a Scrollio that is already in Applications to Homebrew, add `--adopt` to the
+  install command.
 - A check asks GitHub for one small file that names the newest version. What that
   request shows is under [Privacy](privacy.md#privacy).
 - A copy built from source does not update itself and asks nobody; neither does a copy

@@ -92,6 +92,10 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   preferences file sends nothing either.
 - The app in an update is signed with the Developer ID and notarized like a download,
   and Sparkle's helper programs inside the app carry the same signature.
+- `brew upgrade` is a second way to a new version, for a copy installed with Homebrew.
+  Homebrew compares the disk image with the SHA-256 in the cask (the repository
+  `Scorpio3310/homebrew-tap`), and macOS checks its notarization; the update key is not
+  looked at. So this way trusts the author's GitHub account, as a first download does.
 
 ## What to know before you rely on it
 
