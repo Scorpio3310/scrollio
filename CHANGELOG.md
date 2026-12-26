@@ -8,6 +8,44 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**More from the wheel and every button:** zoom with a key and the wheel, give each button
+gestures of its own, and bring your settings over from Logi Options+.
+
+### New
+
+- **Zoom.** Hold a key and turn the wheel: web pages, maps, photos and PDFs zoom smoothly
+  around the pointer. Choose the key, or a mouse button, in Scrolling under "While you hold
+  a key".
+- **Each button can have its own gestures.** With two buttons for gestures, one can move
+  windows and the other switch desktops. Choose "Own Gestures…" in the button's menu under
+  Buttons, also for one app.
+- **Smart Zoom.** A button, a key, a gesture or the Shortcut Ring can zoom in on what is
+  under the pointer, and out again the next time, as a double-tap with two fingers does on
+  a trackpad. Choose it under Navigation. It works in apps that know it, such as Safari,
+  Chrome and Preview.
+- **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
+  buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
+  everything first, and Restore… takes you back.
+- **Reverse screen zoom.** Scrolling › Advanced can turn round the zoom macOS makes while
+  you hold a key and turn the wheel. Scrolling keeps its direction.
+- **MX Master 2S.** Its buttons are listed in Buttons in the order they sit on the mouse,
+  each with its action or "Default", next to a drawing of that mouse. You no longer have
+  to record them first.
+- **Install Scrollio with Homebrew.** `brew install --cask scorpio3310/tap/scrollio` puts
+  it in Applications, and it goes on updating itself.
+
+### Fixed
+
+- **A button that another app takes is no longer met with silence.** Press "+" and then a
+  button that another mouse app keeps for itself, and Scrollio says so, with the app's
+  name when it can tell.
+- **Back and Forward on a Logitech mouse** run their action also when the mouse still
+  sent them to another app, such as Logi Options+. Before, such a button could do nothing.
+- **Scroll actions on a button last while you hold it.** Scroll Faster and the others on
+  the middle, Back or Forward button stopped at the first turn of the wheel.
+
 ## 1.2.2
 
 **Your mouse wheel can scroll like a trackpad:** pages glide on and bounce softly at

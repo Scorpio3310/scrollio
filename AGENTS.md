@@ -108,9 +108,9 @@ scripts/update-key.sh          # shows whether the update key in the keychain is
 
 - Always use the shared scheme `Debug`. Never build with `-target Scrollio`.
 - `-only-testing:ScrollioTests/<name>` takes a test class, not a file. A name that is no
-  class runs nothing and still ends "TEST SUCCEEDED", and eleven test files hold classes
+  class runs nothing and still ends "TEST SUCCEEDED", and many test files hold classes
   under other names (`MousePreferencesTests.swift`, `PreferencesWindowTests.swift`,
-  `SettingsFileTests.swift`, `ShortcutRingTests.swift` among them:
+  `SettingsFileTests.swift`, `OptionsPlusTests.swift`, `ShortcutRingTests.swift` among them:
   `grep -h "^final class" ScrollioTests/<file>` lists a file's classes). After a narrow
   run, see in its output that the suites you meant ran (`Test Suite '<Class>' passed`).
   A test class this file names is one: `ReleaseReadinessTests` checks it.
@@ -234,9 +234,9 @@ See `.agents/docs/code-map.md` for the map. The rules:
 - Diagnostics go to the system log (`ScrollSystemLog`, category `scroll`; `LogiSystemLog`,
   category `logi`; `AppSystemLog`, category `app`: the app's own health: starts and stops,
   event taps that macOS turned off or that could not be created, recoveries): state
-  changes, decisions and one line per scroll (or per roll of the thumb wheel, per hold
-  of a gesture button the mouse tracks, per action a gesture runs, or two or three per
-  use of the Shortcut Ring),
+  changes, decisions and one line per scroll (or per roll of the thumb wheel, per pinch of
+  the Zoom key, per hold of a gesture button the mouse tracks, per action a gesture runs,
+  per recording, or two or three per use of the Shortcut Ring),
   never a line per wheel, pointer or key event, and
   no string built per event. Nothing a user types, and no path of a user's file, goes
   into a log. Use these, not `NSLog`: only they write to the app's subsystem.
@@ -253,7 +253,9 @@ See `.agents/docs/code-map.md` for the map. The rules:
   or that an app sets to "Default", is diverted or given back as that app comes to or
   leaves the front (so is raw XY tracking of a gesture button; `LogiUsageBootstrap`),
   and a diverted button that is down stays diverted until
-  it is up (one that is down while the mouse handles it is diverted mid-press); a
+  it is up (one that is down while the mouse handles it is diverted mid-press); a middle,
+  Back or Forward button that is set under its standard number and that the mouse sends to
+  another app is told to be an ordinary button again; a
   Logitech button action writes when its button is pressed; a cue of a gesture or of the
   Shortcut Ring plays a pulse and may switch the haptics on. Reading needs no switch. The header of
   `LogiDeviceSession` has the whole list; the Logitech Diagnostics window writes in debug
