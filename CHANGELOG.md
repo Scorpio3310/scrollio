@@ -27,7 +27,7 @@ gestures of its own, and bring your settings over from Logi Options+.
   Chrome and Preview.
 - **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
   buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
-  everything first, and Restore… takes you back.
+  everything first, and Restore… takes you back. The Welcome Guide offers it too.
 - **High-resolution wheel (Beta).** On Logitech mice that have it, the page can follow
   small turns of the wheel, not only whole clicks. One click still scrolls as far. Turn it
   on in Mouse › Scroll wheel.

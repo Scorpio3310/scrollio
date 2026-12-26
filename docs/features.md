@@ -978,7 +978,10 @@ them, while it runs, and again when a mouse comes or goes.
   nothing and no Logitech mouse is recognized); Mouse, Buttons and the Welcome Guide's
   permission step say it too. Most people never see it
   ([Troubleshooting](troubleshooting.md#keys-do-nothing-or-a-logitech-mouse-is-not-recognized-although-general-says-allowed)).
-- The Welcome Guide (at the first launch, and General › Welcome Guide) ends with
+- The Welcome Guide (at the first launch, and General › Welcome Guide) has one more step,
+  "Coming from Logi Options+?", on a Mac with settings of that app: "Import…" brings them
+  over as General does ([From Logi Options+](#from-logi-options)), and "Continue" goes on
+  without it. It ends with
   "Scrollio is ready": "Open at login" and three rows that lead on, each with the
   sidebar's symbol and a line, to Buttons ("Give any button its own action."), Gestures
   ("Hold a button and move the mouse.") and Shortcut Ring ("Eight shortcuts around the
@@ -1079,7 +1082,9 @@ move to another Mac, to keep a copy, or to pass a setup on.
 On a Mac with settings of Logi Options+, General has one more row, "Settings from Logi
 Options+". Its "Import…" reads them and shows what comes over before anything changes. (The
 row also shows after Logi Options+ was removed, as long as its settings are still there, in
-`~/Library/Application Support/LogiOptionsPlus`.)
+`~/Library/Application Support/LogiOptionsPlus`.) The Welcome Guide has the same row on a step
+of its own, "Coming from Logi Options+?", after the permission; everything below holds for
+both.
 
 - What comes over: the actions of the buttons, the gestures of the gesture button (and
   those of a second button, as its own when they differ), the thumb wheel's action, the
