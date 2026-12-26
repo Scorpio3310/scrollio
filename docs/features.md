@@ -1009,7 +1009,8 @@ row also shows after Logi Options+ was removed, as long as its settings are stil
   3 and 3S), the wheel mode, the SmartShift sensitivity and the click firmness, and for each
   app what you set differently there. The Actions Ring button opens the
   [Shortcut Ring](#shortcut-ring), "Pan" becomes Drag to Scroll, and App Exposé and Look
-  Up come over as the keys macOS has for them (⌃↓ and ⌃⌘D).
+  Up come over as the keys macOS has for them, ⌃↓ and ⌃⌘D (where you changed one of them in
+  System Settings, record yours instead).
 - What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
   "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, the gestures
   of a second button when they differ, and apps that are not on this Mac. Scroll direction
