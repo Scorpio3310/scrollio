@@ -16,7 +16,7 @@
 //  the names of the gesture settings (`GestureActions`, `MouseGestureSettings`):
 //
 //      {"id": …, "triggerEvent": {…}, "systemShortcutName": "mouseGestureNavigation", …,
-//       "gestures": {"upAction": "windowZoom", "downAction": "custom::46:1048576",
+//       "gestures": {"upAction": "windowFill", "downAction": "custom::46:1048576",
 //                    "downLabel": {"name": "Minimize"}, "leftAction": …, "rightAction": …,
 //                    "clickAction": …, "mode": "discrete", "actionsFollowHand": false}}
 //

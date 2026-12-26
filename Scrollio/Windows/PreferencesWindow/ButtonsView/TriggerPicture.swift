@@ -7,9 +7,9 @@
 //
 //  The picture shows one trigger, the first one the pane's row names (the one its "Change"
 //  selects in Buttons); the row lists the rest. In Gestures a button with gestures of its
-//  own comes last: the preview shows the pane's, which another button runs. While only an app's own trigger does it,
-//  that app's first one, with the app's icon on a chip. With none, the default picture:
-//  nothing in the accent colour (the accent means "yours").
+//  own comes last: the preview shows the pane's, which another button runs. While only an
+//  app's own trigger does it, that app's first one, with the app's icon on a chip. With
+//  none, the default picture: nothing in the accent colour (the accent means "yours").
 //
 //  A mouse button is resolved against the drawing of the shown mouse by
 //  `ButtonTriggerPicture.make`, as the Buttons pane's rows are: a part the drawing has
