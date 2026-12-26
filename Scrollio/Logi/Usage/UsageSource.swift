@@ -3,6 +3,9 @@ import Foundation
 
 public enum UsageSource: Hashable {
     case buttonBinding
+    /// The standard middle, back and forward buttons (2, 3, 4) that are set under that number.
+    /// Nothing is diverted for them; a divert that is not Scrollio's is taken back.
+    case standardButtons
     case globalScroll(ScrollRole)
     /// `key` is the stable identity used by Scrollio for the per-app entry.
     /// Currently `Application.path`. UsageSource does not require migration

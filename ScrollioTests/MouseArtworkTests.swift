@@ -25,7 +25,10 @@ final class MouseArtworkTests: XCTestCase {
             ("MX Master 3 for Mac", .mxMaster3),
             ("Wireless Mouse MX Master 3", .mxMaster3),
             ("mx master 3s", .mxMaster3),
-            ("MX Master 2S", .generic),
+            ("MX Master 2S", .mxMaster2S),
+            ("Wireless Mouse MX Master 2S", .mxMaster2S),
+            ("MX Master 2", .generic),
+            ("MX Master 25", .generic),
             ("MX Master", .generic),
             ("MX Anywhere 2S", .generic),
             ("MX Master 45", .generic),
@@ -264,6 +267,56 @@ final class MouseArtworkTests: XCTestCase {
             XCTAssertFalse(views.hasClearRim)
             let above = try XCTUnwrap(MouseArtworkShapes(model: .mxMaster3, schematic: schematic).views)
             XCTAssertEqual(above.restRidge != nil, !schematic)
+        }
+    }
+
+    /// The MX Master 2S is another body than the MX Master 3. From above: a front that runs
+    /// to a point at the split, the wheel and the button behind it in one spine between the
+    /// two buttons, the thumb rest as the gesture button, and no thumb wheel (it is under
+    /// the overhang). From the thumb side: Forward and Back right behind the thumb wheel, one
+    /// over the other, Forward above; not a row under it.
+    func testTheMasterTwoS() throws {
+        XCTAssertEqual(MouseArtworkModel.mxMaster2S.parts, MouseArtworkModel.mxMaster3.parts, "the same controls as the MX Master 3")
+        XCTAssertEqual(MouseArtworkModel.mxMaster2S.sideParts, [.thumbWheel, .forward, .back])
+        for schematic in [false, true] {
+            let above = MouseArtworkShapes(model: .mxMaster2S, schematic: schematic)
+            for hidden in [MouseArtworkPart.back, .forward, .thumbWheel, .thumbPanel] {
+                XCTAssertNil(above.shape(of: hidden), "\(hidden) does not show from above")
+            }
+            XCTAssertNil(above.views?.roller, "no thumb wheel is painted from above")
+            let left = try XCTUnwrap(above.shape(of: .left)).bounds
+            let right = try XCTUnwrap(above.shape(of: .right)).bounds
+            let wheel = try XCTUnwrap(above.shape(of: .wheel)).bounds
+            let modeShift = try XCTUnwrap(above.shape(of: .modeShift)).bounds
+            let rest = try XCTUnwrap(above.shape(of: .gesture))
+            XCTAssertEqual(left.maxX, right.minX, accuracy: 0.5, "one split")
+            XCTAssertEqual(left.minY, right.minY, accuracy: 0.5, "the front runs to a point there")
+            XCTAssertEqual(wheel.midX, left.maxX, accuracy: 0.5)
+            XCTAssertEqual(modeShift.midX, wheel.midX, accuracy: 0.5)
+            XCTAssertGreaterThan(modeShift.minY, wheel.maxY, "behind the wheel")
+            XCTAssertLessThan(modeShift.midY, left.maxY, "between the two buttons, not behind them")
+            XCTAssertLessThan(rest.bounds.midX, left.minX, "on the wing")
+            XCTAssertTrue(rest.cgPath.subtracting(above.outline().cgPath).isEmpty, "on the mouse")
+
+            let side = MouseArtworkShapes(model: .mxMaster2S, schematic: schematic, viewpoint: .thumbSide)
+            for hidden in [MouseArtworkPart.left, .right, .wheel, .modeShift, .gesture, .thumbPanel] {
+                XCTAssertNil(side.shape(of: hidden), "\(hidden) does not light from the side")
+            }
+            let thumbWheel = try XCTUnwrap(side.shape(of: .thumbWheel))
+            let forward = try XCTUnwrap(side.shape(of: .forward))
+            let back = try XCTUnwrap(side.shape(of: .back))
+            for (name, button) in [("Forward", forward), ("Back", back)] {
+                XCTAssertGreaterThan(button.bounds.midX, thumbWheel.bounds.maxX, "\(name) behind the thumb wheel, not under it")
+                XCTAssertTrue(button.cgPath.intersection(thumbWheel.cgPath).isEmpty, "\(name) apart from the thumb wheel")
+                XCTAssertTrue(button.cgPath.subtracting(side.outline().cgPath).isEmpty, "\(name) on the mouse")
+            }
+            XCTAssertLessThan(forward.bounds.midY, back.bounds.midY, "Forward above Back")
+            XCTAssertTrue(forward.cgPath.intersection(back.cgPath).isEmpty, "apart")
+            if schematic {
+                let unit = ButtonsMouseMiniature.mouseHeight / MouseArtworkShapes.grid.height
+                XCTAssertGreaterThanOrEqual(hypot(forward.bounds.midX - back.bounds.midX, forward.bounds.midY - back.bounds.midY) * unit, 3,
+                                            "above and below apart in the small pictures")
+            }
         }
     }
 

@@ -141,6 +141,10 @@ enum LogiUsageBootstrap {
         keptWhileHeld = kept
         lastButtonBindingCodes = codes
         LogiCenter.shared.setUsage(source: .buttonBinding, codes: codes)
+        let ofTheApp = ApplicationButtons.usable(entry?.ownButtonBindings ?? [], general: general)
+        LogiCenter.shared.setUsage(source: .standardButtons, codes: standardButtonCodes(
+            bindings: ApplicationButtons.merged(general: general, own: ofTheApp), holdKeys: holdKeys()
+        ))
 
         // One line when what the apps' own bindings change is not what the last line said
         // (counts over the list, never which app, whatever app is in front: a change of the
@@ -223,6 +227,32 @@ enum LogiUsageBootstrap {
             codes.insert(binding.triggerEvent.code)
         }
         return codes
+    }
+
+    /// The keys of Scrolling › While you hold a key: the general ones and those of every app
+    /// with Scrolling settings of its own. `keys` lists every key of While you hold a key: a
+    /// button that is a key missing here would never be taken back from another app.
+    private static func holdKeys() -> [ScrollHotkey] {
+        func keys(_ scroll: OPTIONS_SCROLL_DEFAULT) -> [ScrollHotkey] {
+            return [scroll.dash, scroll.slow, scroll.toggle, scroll.block].compactMap { $0 }
+        }
+        let applications = Options.shared.application.applications
+        return keys(Options.shared.scroll) + (0..<applications.count).compactMap { applications.get(by: $0) }
+            .filter { !$0.inherit }.flatMap { keys($0.scroll) }
+    }
+
+    /// The standard middle, back and forward buttons that have an action, or are a key of
+    /// Scrolling › While you hold a key, under their standard number (as they are recorded
+    /// over Bluetooth). Such a button is only heard while the mouse sends it as one: a mouse
+    /// that has it diverted for another app, or still from one that is gone, is told to let
+    /// go of it (the header of the device session says when).
+    static func standardButtonCodes(bindings: [ButtonBinding], holdKeys: [ScrollHotkey]) -> Set<UInt16> {
+        let standard: ClosedRange<UInt16> = 2...4
+        let bound = bindings.filter {
+            $0.isEnabled && $0.triggerEvent.type == .mouse && !$0.systemShortcutName.isEmpty
+        }.map(\.triggerEvent.code)
+        let held = holdKeys.filter { $0.type == .mouse }.map(\.code)
+        return Set((bound + held).filter(standard.contains))
     }
 
     static func globalScrollCodes(role: ScrollRole) -> Set<UInt16> {

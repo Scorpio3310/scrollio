@@ -330,6 +330,14 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(pane.list.groupTitles[AnyHashable(added[0].id)]?.title, "Other buttons and keys")
         XCTAssertEqual(pane.list.groupTitles.count, 1)
 
+        // The MX Master 2S has the same buttons, on a body of its own.
+        deviceName = "MX Master 2S"
+        NotificationCenter.default.post(name: LogiCenter.mouseStateChanged, object: nil)
+        XCTAssertEqual(pane.headerView.artwork.model, .mxMaster2S)
+        XCTAssertEqual(pane.rows.map(\.title), ["Middle button", "Mode shift button", "Forward button", "Back button", "Gesture button",
+                                                "⌥ Back button", "⌃ K"])
+        XCTAssertEqual(pane.list.rows.map(\.title)[2], "Thumb wheel")
+
         deviceName = nil
         NotificationCenter.default.post(name: LogiCenter.mouseStateChanged, object: nil)
         XCTAssertEqual(pane.rows.map(\.title), ["⌥ Back button", "⌃ K"])
@@ -357,7 +365,7 @@ final class PreferencesButtonsTests: XCTestCase {
     func testTheThumbWheelHasARowOfItsOwnAfterTheModeShiftButton() throws {
         let bindings = [binding(1001, "copy"), binding(3, "paste", modifiers: option), binding(40, "copy", modifiers: control, type: .keyboard)]
         let roles: (UInt16) -> LogiControlRole? = { $0 == 1001 ? .modeShift : nil }
-        for name in ["MX Master 4", "MX Master 3", "MX Master 3S", "MX Master 3S for Mac"] {
+        for name in ["MX Master 4", "MX Master 3", "MX Master 3S", "MX Master 3S for Mac", "MX Master 2S", "Wireless Mouse MX Master 2S"] {
             let mouse = MouseArtworkModel.model(forDeviceName: name)
             let layout = ButtonsListLayout.make(bindings: bindings, mouse: mouse, logitechRole: roles)
             XCTAssertTrue(layout.hasThumbWheel, name)

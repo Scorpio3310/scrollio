@@ -2746,16 +2746,17 @@ final class PreferencesWindowRenderTests: XCTestCase {
         }
     }
 
-    /// The MX Anywhere 3 and the MX Vertical for looking at (`<mouse>-sheet.png`, three
-    /// times the cards' size, light above dark): both views plain, then each part lit in
+    /// The mice drawn without having them, the MX Anywhere 3, the MX Vertical and the MX
+    /// Master 2S, for looking at (`<mouse>-sheet.png`, three times the cards' size, light
+    /// above dark): both views plain, then each part lit in
     /// the view it lights in, as the cards light it; and under them the rows' pictures of
     /// its buttons and of nothing lit, on the card's colour and on the selection. And the
     /// Buttons pane as it shows with that mouse connected: nothing chosen, the Forward
     /// button's row chosen (the card turns to the thumb side), and the second row chosen
     /// (`pane-buttons-<mouse>[-forward|-second]-<appearance>.png`).
-    func testRenderAnywhereAndVertical() throws {
+    func testRenderAnywhereVerticalAndMaster2S() throws {
         let mice: [(model: MouseArtworkModel, deviceName: String)] = [
-            (.mxAnywhere3, "MX Anywhere 3S"), (.mxVertical, "MX Vertical"),
+            (.mxAnywhere3, "MX Anywhere 3S"), (.mxVertical, "MX Vertical"), (.mxMaster2S, "MX Master 2S"),
         ]
         for mouse in mice {
             let name = Self.shortName(of: mouse.model)
@@ -2785,7 +2786,9 @@ final class PreferencesWindowRenderTests: XCTestCase {
         var tiles: [(title: String, viewpoint: MouseArtworkViewpoint, lit: MouseArtworkPart?)] = [
             ("from above", .above, nil), ("from the thumb side", .thumbSide, nil),
         ]
-        let order: [MouseArtworkPart] = [.left, .right, .wheel, .modeShift, .pointerSpeed, .forward, .back, .body]
+        let order: [MouseArtworkPart] = [
+            .left, .right, .wheel, .modeShift, .pointerSpeed, .thumbWheel, .forward, .back, .gesture, .body,
+        ]
         for part in order where model.has(part) {
             tiles.append(("\(part)", model.viewpoint(lighting: part), part))
         }
@@ -3050,6 +3053,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         switch model {
         case .mxMaster4: return "mx4"
         case .mxMaster3: return "mx3"
+        case .mxMaster2S: return "mx2s"
         case .mxAnywhere3: return "anywhere"
         case .mxVertical: return "vertical"
         case .generic: return "generic"

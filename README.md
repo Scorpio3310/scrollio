@@ -154,7 +154,7 @@ An app follows your settings or has its own: scrolling (or left to macOS), butto
 
 ### Logitech MX mice
 
-See the battery, and set the pointer speed, the wheel's mode and the haptics. Scrollio changes nothing on the mouse until you turn on **Let Scrollio manage this mouse**. The drawings show your model: MX Master 4, MX Master 3 and 3S, MX Anywhere 3 and 3S or MX Vertical, and a plain mouse for any other. [More on MX mice](docs/features.md#logitech-mx-mice).
+See the battery, and set the pointer speed, the wheel's mode and the haptics. Scrollio changes nothing on the mouse until you turn on **Let Scrollio manage this mouse**. The drawings show your model: MX Master 4, MX Master 3 and 3S, MX Master 2S, MX Anywhere 3 and 3S or MX Vertical, and a plain mouse for any other. [More on MX mice](docs/features.md#logitech-mx-mice).
 
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/mouse-dark.png">

@@ -5,17 +5,19 @@
 //  painter, the bar its rollers and side buttons are made of, and the painter, which draws
 //  either view in the ink, strokes and fills of the other drawings. The shapes are in one
 //  file per mouse (MouseArtworkMaster4.swift, MouseArtworkMaster3.swift,
-//  MouseArtworkAnywhere3.swift, MouseArtworkVertical.swift): both views of a mouse on the
-//  grid of MouseArtwork.swift, the same mouse at the same size (the MX Masters 117 units
-//  long, the other two 114), so the drawing can turn from one to the other in place.
+//  MouseArtworkMaster2S.swift, MouseArtworkAnywhere3.swift, MouseArtworkVertical.swift):
+//  both views of a mouse on the grid of MouseArtwork.swift, the same mouse at the same size
+//  (the MX Masters 117 units long, the other two 114), so the drawing can turn from one to
+//  the other in place.
 //
 //  From above (front at the top, thumb side on the left) such a drawing has the two
-//  buttons, the wheel and the button behind it, and on an MX Master the thumb wheel at the
-//  shoulder; what the thumb works is under the body's overhang. From the thumb side (front
-//  to the left, the mouse on its base, wider than the grid: MouseArtworkShapes.canvas) it
-//  has the side buttons, and on an MX Master the thumb wheel over them and the thumb rest
-//  beneath. A mouse without a thumb wheel or a thumb rest (the MX Anywhere 3, the MX
-//  Vertical) leaves them out.
+//  buttons, the wheel and the button behind it, and on an MX Master 4 or 3 the thumb wheel
+//  at the shoulder; what the thumb works is under the body's overhang. From the thumb side
+//  (front to the left, the mouse on its base, wider than the grid:
+//  MouseArtworkShapes.canvas) it has the side buttons, and on an MX Master the thumb wheel
+//  over them (on the MX Master 2S in front of them) and the thumb rest beneath. A mouse
+//  without a thumb wheel or a thumb rest (the MX Anywhere 3, the MX Vertical) leaves them
+//  out.
 //
 
 import Cocoa
@@ -48,7 +50,7 @@ protocol MouseArtworkTwoViews {
     var badgeCentre: NSPoint { get }
 
     /// The part that is the tinted area of the thumb rest, drawn under everything else:
-    /// the MX Master 4's thumb panel, the MX Master 3's gesture pad. A mouse without one
+    /// the MX Master 4's thumb panel, the MX Master 3's and 2S's gesture pad. A mouse without one
     /// names a part it does not have (it has no shape, so nothing is drawn).
     var restPart: MouseArtworkPart { get }
     /// A tinted area of the body that is no part and never lights, drawn inside the
@@ -184,8 +186,8 @@ extension MouseArtworkPainter {
             NSGraphicsContext.restoreGraphicsState()
         }
 
-        // The thumb rest's part (the MX Master 4's thumb panel, the MX Master 3's gesture
-        // pad), under everything else, with its marks.
+        // The thumb rest's part (the MX Master 4's thumb panel, the MX Master 3's and 2S's
+        // gesture pad), under everything else, with its marks.
         let rest = art.restPart
         if let panel = art.shape(of: rest) {
             drawPart(panel, lit: lit == rest, fill: ink.panel, opaque: false, ink: ink, unit: unit)

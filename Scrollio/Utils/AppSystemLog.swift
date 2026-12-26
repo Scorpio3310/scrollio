@@ -58,6 +58,9 @@ enum EventTapKind: String, CaseIterable {
     case screenZoom = "screen zoom"
     /// The key recorder's tap, while a recording runs.
     case recorder = "recorder"
+    /// The recorder's listener in front of other apps' taps (`KeyRecorder.makeListener`):
+    /// the extra mouse buttons going down, nothing else.
+    case recorderListener = "recorder listening"
     case other = "other"
 
     /// The kind of a tap from its event mask (ScrollCore, ButtonCore, the gesture motion
@@ -73,6 +76,7 @@ enum EventTapKind: String, CaseIterable {
         if has(.leftMouseDown) && has(.keyDown) { return .recorder }
         if has(.flagsChanged) { return .scrollKeys }
         if has(.otherMouseDown) && has(.keyDown) { return .buttonsAndKeys }
+        if mask == CGEventMask(1 << CGEventType.otherMouseDown.rawValue) { return .recorderListener }
         if has(.otherMouseDown) { return .buttons }
         if has(.keyDown) { return .keys }
         if has(.leftMouseDown) && has(.rightMouseDown) { return .autoScrollClicks }
