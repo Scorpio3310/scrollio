@@ -205,6 +205,8 @@ class InputProcessor: ModifierFlagsProviding {
     /// Held gesture buttons that read pointer movement, the only ones that need the motion
     /// tap. A hold the mouse tracks itself gets its movement from `handleDeviceGestureMovement`.
     private var pointerTrackedGestureCount = 0
+    /// The gesture holds begun so far (`ActiveMouseGestureSession.number`).
+    private var mouseGestureHoldCount: UInt64 = 0
 
     var hasPointerTrackedMouseGestureSessions: Bool {
         return pointerTrackedGestureCount > 0
@@ -227,11 +229,16 @@ class InputProcessor: ModifierFlagsProviding {
 
     private final class ActiveMouseGestureSession {
         /// Snapshot at button-down, so editing settings mid-hold cannot mix two configurations,
-        /// and a change of the app in front cannot either: the general settings, or those
-        /// with the own set of the app in front at the press (`MouseGestureChoice`).
+        /// and a change of the app in front cannot either: the general settings, with the own
+        /// set of the app in front at the press, or of the button, in them (`MouseGestureChoice`).
         let settings: MouseGestureSettings
         /// The set is the own one of the app in front (for the log, which never names an app).
         let isAppsOwn: Bool
+        /// The set is the button's own (`ButtonGestures`).
+        let isButtonsOwn: Bool
+        /// Counts the holds in the order they began: of two held buttons the one pressed first
+        /// runs its gesture (`takesTheMovement`).
+        let number: UInt64
         /// Fixed for the whole hold: movement from the other source never reaches it.
         let movementSource: MouseGestureMovementSource
         /// The button to name when asking for a haptic cue: set for buttons that arrive
@@ -249,6 +256,9 @@ class InputProcessor: ModifierFlagsProviding {
         var swipeNumber = 0
         /// The motion this hold drives up or down, in numbers, for its line in the log.
         var followed: DockFollowedMotion?
+        /// The gesture of another held button took the movement this one read too: this hold
+        /// runs no direction any more.
+        var gaveWay = false
         /// Gives up on the hold when its button-up never arrives.
         var watchdog: DispatchWorkItem?
         /// The watchdog gave up on this hold. It stays in the table, so a late button-up is
@@ -256,12 +266,19 @@ class InputProcessor: ModifierFlagsProviding {
         var isAbandoned = false
 
         init(
-            settings: MouseGestureSettings, isAppsOwn: Bool, movementSource: MouseGestureMovementSource, hapticCode: UInt16?
+            choice: MouseGestureChoice, number: UInt64, movementSource: MouseGestureMovementSource, hapticCode: UInt16?
         ) {
-            self.settings = settings
-            self.isAppsOwn = isAppsOwn
+            self.settings = choice.settings
+            self.isAppsOwn = choice.isAppsOwn
+            self.isButtonsOwn = choice.isButtonsOwn
+            self.number = number
             self.movementSource = movementSource
             self.hapticCode = hapticCode
+        }
+
+        /// One action per hold, and no direction has locked in yet.
+        var waitsForADirection: Bool {
+            return interactive == nil && !isAbandoned && !gaveWay && recognizer.recognizedDirection == nil
         }
 
         /// The pointer is only frozen for holds that read it: a mouse that tracks the hold
@@ -273,7 +290,8 @@ class InputProcessor: ModifierFlagsProviding {
 
     // MARK: - Interactive Gesture State
     /// The hold that drives the interactive swipe. Only one swipe can run at a time, so a
-    /// second gesture button pressed meanwhile behaves like the discrete mode. (Nil again
+    /// second gesture button pressed meanwhile behaves like the discrete mode, and runs
+    /// nothing while both read the same movement (`takesTheMovement`). (Nil again
     /// once the hold's swipe was taken back or could not begin, while its button is still
     /// down: that hold reads no more movement.)
     private var interactiveGestureKey: TriggerKey?
@@ -727,7 +745,7 @@ class InputProcessor: ModifierFlagsProviding {
         }
         if binding.systemShortcutName == SystemShortcut.mouseGestureNavigation.identifier {
             guard event.type == .mouse else { return .passthrough }
-            beginMouseGesture(key: key, event: event)
+            beginMouseGesture(key: key, event: event, own: binding.gestures)
             return .consumed
         }
 
@@ -1280,7 +1298,7 @@ class InputProcessor: ModifierFlagsProviding {
                 if let direction = travel.recognizedDirection {
                     let action = session.settings.action(for: direction)
                     playLockInHaptic(for: session, action: action)
-                    executeMouseGestureAction(action, part: .direction(direction), appsOwn: session.isAppsOwn)
+                    executeMouseGestureAction(action, part: .direction(direction), of: session)
                 }
             }
         } else if case .pointerScroll(kind: .drag)? = activeBindings[key]?.action,
@@ -1339,7 +1357,8 @@ class InputProcessor: ModifierFlagsProviding {
 
     // MARK: - Mouse Gesture Navigation
 
-    private func beginMouseGesture(key: TriggerKey, event: InputEvent) {
+    /// `own`: the gestures of the button's own, of the binding the press goes by.
+    private func beginMouseGesture(key: TriggerKey, event: InputEvent, own: ButtonGestures?) {
         if let existing = activeMouseGestures[key] {
             // A duplicate down for a held button keeps the running gesture.
             guard existing.isAbandoned || existing.interactive?.phase == .finished else { return }
@@ -1351,16 +1370,18 @@ class InputProcessor: ModifierFlagsProviding {
         let choice = MouseGestureChoice.make(
             front: mouseGestureFrontApplication(),
             applications: Options.shared.application.applications,
-            general: Options.shared.gesture
+            general: Options.shared.gesture,
+            button: own
         )
         let settings = choice.settings
         var hapticCode: UInt16?
         if settings.hapticFeedback, case .hidPP = event.source {
             hapticCode = event.code
         }
+        mouseGestureHoldCount &+= 1
         let session = ActiveMouseGestureSession(
-            settings: settings,
-            isAppsOwn: choice.isAppsOwn,
+            choice: choice,
+            number: mouseGestureHoldCount,
             // The event says what the mouse does for this hold; the setting only decides
             // whether the mouse was asked to (LogiUsageBootstrap).
             movementSource: event.tracksMovementOnDevice ? .device : .pointer,
@@ -1419,7 +1440,7 @@ class InputProcessor: ModifierFlagsProviding {
         } else if session.recognizer.shouldReplayClick {
             // A plain click without movement runs the click action (Mission Control by
             // default, like the gesture button in Logi Options+).
-            executeMouseGestureAction(session.settings.actions.click, part: .click, appsOwn: session.isAppsOwn)
+            executeMouseGestureAction(session.settings.actions.click, part: .click, of: session)
         }
         MouseInteractionSessionController.shared.refreshMotionTapState()
         return true
@@ -1440,20 +1461,30 @@ class InputProcessor: ModifierFlagsProviding {
         }
         guard delta != .zero else { return }
 
-        var recognized: (action: GestureAction, direction: MouseGestureDirection, appsOwn: Bool)?
         for session in activeMouseGestures.values
         where session.interactive == nil && session.movementSource == .pointer && !session.isAbandoned {
-            if let direction = session.recognizer.append(deltaX: delta.x, deltaY: delta.y) {
-                let action = session.settings.action(for: direction)
-                playLockInHaptic(for: session, action: action)
-                if recognized == nil {
-                    recognized = (action, direction, session.isAppsOwn)
-                }
-            }
+            guard let direction = session.recognizer.append(deltaX: delta.x, deltaY: delta.y),
+                  takesTheMovement(session) else { continue }
+            let action = session.settings.action(for: direction)
+            playLockInHaptic(for: session, action: action)
+            executeMouseGestureAction(action, part: .direction(direction), of: session)
         }
-        if let recognized {
-            executeMouseGestureAction(recognized.action, part: .direction(recognized.direction), appsOwn: recognized.appsOwn)
-        }
+    }
+
+    /// Whether `session`, whose direction has just locked in, runs it. One movement runs one
+    /// gesture, also while two buttons are held that read it: that of the button pressed
+    /// first (each can have gestures of its own, and the hand moves a little between the two
+    /// presses, so either could lock in first, and both would run). The others then run no
+    /// direction any more; so does one that locks in while an earlier one still waits, or
+    /// while a "follow the hand" hold drives a swipe with that movement.
+    private func takesTheMovement(_ session: ActiveMouseGestureSession) -> Bool {
+        guard !session.gaveWay, interactiveGestureKey == nil || interactiveGestureSource != session.movementSource else { return false }
+        // (Nearly always the one held button.)
+        guard activeMouseGestures.count > 1 else { return true }
+        let others = activeMouseGestures.values.filter { $0 !== session && $0.movementSource == session.movementSource }
+        guard !others.contains(where: { $0.number < session.number && $0.waitsForADirection }) else { return false }
+        others.forEach { $0.gaveWay = true }
+        return true
     }
 
     /// Feeds movement a mouse reports itself (Logitech raw XY, in sensor counts) into the
@@ -1474,10 +1505,11 @@ class InputProcessor: ModifierFlagsProviding {
             return
         }
         guard session.interactive == nil,
-              let direction = session.recognizer.append(deltaX: deltaX, deltaY: deltaY) else { return }
+              let direction = session.recognizer.append(deltaX: deltaX, deltaY: deltaY),
+              takesTheMovement(session) else { return }
         let action = session.settings.action(for: direction)
         playLockInHaptic(for: session, action: action)
-        executeMouseGestureAction(action, part: .direction(direction), appsOwn: session.isAppsOwn)
+        executeMouseGestureAction(action, part: .direction(direction), of: session)
     }
 
     // MARK: - Haptic cues
@@ -1544,10 +1576,11 @@ class InputProcessor: ModifierFlagsProviding {
 
     /// The one line a gesture's action leaves in the log: what it did, a listed action by
     /// its identifier, a recorded key combination by its kind, and whether it was of the
-    /// own gestures of the app in front. Never its keys, never the name the user gave it,
-    /// never the app's name.
+    /// button's own gestures or of those of the app in front. Never its keys, never the name
+    /// the user gave it, never the app's name.
     static func mouseGestureRunLine(
-        _ action: GestureAction, part: MouseGesturePart, appsOwn: Bool = false, outcome: MouseGestureOutcome = .ran
+        _ action: GestureAction, part: MouseGesturePart, appsOwn: Bool = false, buttonsOwn: Bool = false,
+        outcome: MouseGestureOutcome = .ran
     ) -> String {
         let what: String
         switch outcome {
@@ -1559,7 +1592,9 @@ class InputProcessor: ModifierFlagsProviding {
         case .sentNothing(.notOnThisMacOS):
             what = "sent nothing: \(action.logName) needs a newer macOS"
         }
-        return "Gestures: \(part.logName) \(what)" + (appsOwn ? ", the app in front has its own gestures" : "")
+        let whose = buttonsOwn ? ", the button has its own gestures"
+            : appsOwn ? ", the app in front has its own gestures" : ""
+        return "Gestures: \(part.logName) \(what)" + whose
     }
 
     /// Runs one gesture action as a single press (`ShortcutExecutor.executeOnePress`, the
@@ -1570,14 +1605,15 @@ class InputProcessor: ModifierFlagsProviding {
     ///
     /// Posts after the CGEvent tap callback returns. Posting a synthetic event from inside
     /// the callback re-enters the event pipeline and can time out the tap.
-    private func executeMouseGestureAction(_ gestureAction: GestureAction, part: MouseGesturePart, appsOwn: Bool) {
+    private func executeMouseGestureAction(_ gestureAction: GestureAction, part: MouseGesturePart, of session: ActiveMouseGestureSession) {
         guard !gestureAction.isEmpty else { return }
+        let appsOwn = session.isAppsOwn, buttonsOwn = session.isButtonsOwn
         let log = mouseGestureLog
         DispatchQueue.main.async {
             guard let action = gestureAction.resolvedAction else { return }
             let result = ShortcutExecutor.shared.executeOnePress(action)
             log(InputProcessor.mouseGestureRunLine(
-                gestureAction, part: part, appsOwn: appsOwn, outcome: MouseGestureOutcome(action, result)
+                gestureAction, part: part, appsOwn: appsOwn, buttonsOwn: buttonsOwn, outcome: MouseGestureOutcome(action, result)
             ))
         }
     }
@@ -1587,8 +1623,12 @@ class InputProcessor: ModifierFlagsProviding {
     private func beginInteractiveGestureIfEnabled(_ session: ActiveMouseGestureSession, key: TriggerKey) {
         guard session.settings.mode == .interactive,
               interactiveGestureKey == nil,
-              DockSwipeSynthesizer.shared.isAvailable else {
-            // Not available (or already driven by another button): the hold stays discrete.
+              DockSwipeSynthesizer.shared.isAvailable,
+              !activeMouseGestures.values.contains(where: {
+                  $0 !== session && $0.movementSource == session.movementSource && $0.waitsForADirection
+              }) else {
+            // Not available, already driven by another button, or the movement is that of a
+            // button pressed before this one: the hold stays discrete.
             return
         }
         let environment = interactiveEnvironment
@@ -1851,7 +1891,7 @@ class InputProcessor: ModifierFlagsProviding {
                     finishFollowedMotion(of: session, .flick(velocity: velocity))
                     executeMouseGestureAction(
                         session.settings.action(for: motion.toggledByAFlick), part: .direction(motion.direction),
-                        appsOwn: session.isAppsOwn
+                        of: session
                     )
                     continue
                 }
@@ -1875,9 +1915,9 @@ class InputProcessor: ModifierFlagsProviding {
                     noteMouseGesture { DockFollowHold.ranOnceLine(direction, insteadOf: part, reason: reason, appsOwn: appsOwn) }
                 }
                 playLockInHaptic(for: session, action: action)
-                executeMouseGestureAction(action, part: .direction(direction), appsOwn: session.isAppsOwn)
+                executeMouseGestureAction(action, part: .direction(direction), of: session)
             case .click:
-                executeMouseGestureAction(session.settings.actions.click, part: .click, appsOwn: session.isAppsOwn)
+                executeMouseGestureAction(session.settings.actions.click, part: .click, of: session)
             }
         }
     }
@@ -1917,7 +1957,7 @@ class InputProcessor: ModifierFlagsProviding {
             }
         }
         playLockInHaptic(for: session, action: action)
-        executeMouseGestureAction(action, part: .direction(direction), appsOwn: session.isAppsOwn)
+        executeMouseGestureAction(action, part: .direction(direction), of: session)
     }
 
     /// A hold began a motion: for Up and Down its numbers are kept for the log (the

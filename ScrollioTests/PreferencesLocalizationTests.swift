@@ -113,6 +113,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "buttons-trigger-placed", "buttons-header-place-this-one", "buttons-place-title", "buttons-place-help",
         "buttons-press-click", "buttons-press-double-click", "buttons-press-hold", "buttons-trigger-press-kind",
         "buttons-undo-press-kind",
+        "buttons-own-gestures", "buttons-note-gesture-navigation-own", "buttons-undo-own-gestures",
         "buttons-place-gesture", "buttons-place-thumb-panel", "buttons-place-back", "buttons-place-forward",
         "buttons-place-mode-shift", "buttons-place-middle", "buttons-place-none", "buttons-place-used-by",
         "buttons-place-in-list", "buttons-header-not-on-this-mouse", "buttons-note-key-gesture-navigation",
@@ -189,6 +190,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "gesture-follow-actions-hint-none", "gesture-follow-actions-hint-discrete",
         "gesture-follow-action-value", "gesture-follow-apps-value",
         "gesture-follow-once-macos", "gesture-follow-once-gesture-off", "gesture-follow-once-show-desktop-off",
+        // A button's own gestures: "Button to hold" and the sheet "Own Gestures…"
+        "gestures-trigger-choice-own", "gestures-own-offer", "gestures-own-it", "gestures-own-each",
+        "gestures-own-one", "gestures-own-several", "gestures-own-title", "gestures-own-title-app",
+        "gestures-own-shared", "gestures-own-shared-on", "gestures-own-shared-off", "gestures-own-place-app",
+        "gestures-own-note", "gestures-own-cancel", "gestures-own-done",
     ]
 
     /// Apps pane and an app's page.
@@ -202,6 +208,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "apps-detail-part-gestures", "apps-mark-gestures",
         "apps-detail-gestures-general", "apps-detail-gestures-general-on", "apps-detail-gestures-general-off",
         "apps-buttons-empty", "apps-buttons-list-label", "apps-buttons-note", "apps-buttons-note-empty", "apps-buttons-everywhere",
+        "apps-buttons-everywhere-own-gestures",
         "apps-buttons-add-mouse", "apps-buttons-add-record", "apps-buttons-add-general", "apps-buttons-add-general-item",
         "apps-detail-allowlist-note",
         "apps-buttons-undo-remove-thumb-wheel", "apps-buttons-undo-add-thumb-wheel",
@@ -394,6 +401,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-app-gestures-one", "general-settings-import-app-gestures-other",
         "general-settings-import-gesture-line-app", "general-settings-import-launch-trigger-app",
         "general-settings-import-gesture-defaults-app", "general-settings-import-gesture-invert-app",
+        "general-settings-import-gesture-line-button", "general-settings-import-gesture-defaults-button",
         "ring-undo-reset",
         "ring-panel-label-app",
         // Round 4 D6: the drawing as an editor ("Swap With", "Clear", "Undo Swap")
@@ -529,11 +537,14 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-launch-trigger-app": "@@",
         "general-settings-import-gesture-defaults-app": "@",
         "general-settings-import-gesture-invert-app": "@",
+        "general-settings-import-gesture-line-button": "@@@",
+        "general-settings-import-gesture-defaults-button": "@",
         "general-settings-import-precise-pointer": "@",
         // An app's page
         "apps-buttons-note": "@",
         "apps-buttons-note-empty": "@",
         "apps-buttons-everywhere": "@",
+        "apps-buttons-everywhere-own-gestures": "@",
         "apps-buttons-add-general-item": "@@",
         // The trigger pull-down of the Gestures and Shortcut Ring panes
         "buttons-trigger-choice-item": "@@",
@@ -541,6 +552,16 @@ final class PreferencesLocalizationTests: XCTestCase {
         "ring-trigger-bound": "@",
         "ring-trigger-apps": "@",
         "ring-trigger-named": "@",
+        // A button's own gestures
+        "gestures-trigger-choice-own": "@",
+        "gestures-own-one": "@",
+        "gestures-own-several": "@",
+        "gestures-own-title": "@",
+        "gestures-own-title-app": "@@",
+        "gestures-own-shared": "@",
+        "gestures-own-shared-on": "@",
+        "gestures-own-place-app": "@@",
+        "gestures-own-note": "@",
         "general-settings-problem-damaged": "@",
         "general-settings-problem-too-many": "d",
         // Welcome Guide

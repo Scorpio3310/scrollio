@@ -12903,6 +12903,258 @@
           }
         }
       }
+    },
+    "buttons-own-gestures": {
+      "comment": "Menu of a button's row in Buttons and on an app's page, under Gesture Navigation while the button has it: opens the sheet for gestures of the button's own; ticked while it has them",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own Gestures…"
+          }
+        }
+      }
+    },
+    "buttons-note-gesture-navigation-own": {
+      "comment": "Buttons pane: under a button with Gesture Navigation that has gestures of its own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hold and move the mouse. It has its own gestures."
+          }
+        }
+      }
+    },
+    "buttons-undo-own-gestures": {
+      "comment": "Edit menu: Undo of a change in the sheet \"Own Gestures…\" of a button (\"Undo Change Own Gestures\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Own Gestures"
+          }
+        }
+      }
+    },
+    "apps-buttons-everywhere-own-gestures": {
+      "comment": "An app's page, Buttons: the line under a button with Gesture Navigation that has gestures of its own in the app; %@ is what the button does in every other app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own gestures. In other apps: %@"
+          }
+        }
+      }
+    },
+    "gestures-trigger-choice-own": {
+      "comment": "Gestures pane: item of the \"Button to hold\" menu that opens the sheet for a button's own gestures; %@ is the button (\"Back button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Own Gestures for %@…"
+          }
+        }
+      }
+    },
+    "gestures-own-offer": {
+      "comment": "Gestures pane: under \"Button to hold\" after the names of two or more buttons, while none has gestures of its own; the menu is the pull-down beside it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The menu can give each its own gestures."
+          }
+        }
+      }
+    },
+    "gestures-own-it": {
+      "comment": "Gestures pane and an app's Gestures part: under \"Button to hold\", after the line about the one button that is held",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "It has its own gestures."
+          }
+        }
+      }
+    },
+    "gestures-own-one": {
+      "comment": "Gestures pane and an app's Gestures part: under \"Button to hold\", after the names of several buttons; %@ is the one of them (\"Back button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has its own gestures."
+          }
+        }
+      }
+    },
+    "gestures-own-several": {
+      "comment": "Gestures pane and an app's Gestures part: under \"Button to hold\", after the names of three or more buttons; %@ are some of them (\"Back button and Middle button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ have their own gestures."
+          }
+        }
+      }
+    },
+    "gestures-own-each": {
+      "comment": "Gestures pane and an app's Gestures part: under \"Button to hold\", after the names of several buttons that all have gestures of their own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each has its own gestures."
+          }
+        }
+      }
+    },
+    "gestures-own-title": {
+      "comment": "Title of the sheet \"Own Gestures…\"; %@ is the button (\"Back button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures for %@"
+          }
+        }
+      }
+    },
+    "gestures-own-title-app": {
+      "comment": "Title of the sheet \"Own Gestures…\" on an app's page; %1$@ is the button (\"Back button\"), %2$@ the app (\"Figma\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures for %1$@ in %2$@"
+          }
+        }
+      }
+    },
+    "gestures-own-shared": {
+      "comment": "The sheet \"Own Gestures…\": the switch that lets the button follow the gestures of a pane; %@ is \"Gestures\", or \"Figma › Gestures\" for an app's own",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use settings from %@"
+          }
+        }
+      }
+    },
+    "gestures-own-shared-on": {
+      "comment": "The sheet \"Own Gestures…\": under the switch while it is on; %@ is the place in the switch's title",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Changes under %@ apply to this button too."
+          }
+        }
+      }
+    },
+    "gestures-own-shared-off": {
+      "comment": "The sheet \"Own Gestures…\": under the switch while it is off",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This button keeps its own gestures below."
+          }
+        }
+      }
+    },
+    "gestures-own-place-app": {
+      "comment": "The sheet \"Own Gestures…\": an app's place inside Settings (\"Figma › Gestures\"); %1$@ is the app, %2$@ the part of its page",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ › %2$@"
+          }
+        }
+      }
+    },
+    "gestures-own-note": {
+      "comment": "The sheet \"Own Gestures…\": the line at the bottom, about what a button cannot have of its own; %@ is the place in the switch's title, Behavior the title of a box there",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The settings under %@ › Behavior apply to every button."
+          }
+        }
+      }
+    },
+    "gestures-own-cancel": {
+      "comment": "The sheet \"Own Gestures…\": push button that closes it and changes nothing",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "gestures-own-done": {
+      "comment": "The sheet \"Own Gestures…\": push button that stores what the sheet shows",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "general-settings-import-gesture-line-button": {
+      "comment": "Import sheet: one direction of a button's own gestures, %1$@ = the button (\"Back button\", an app's own \"Back button in Notes\"), %2$@ = the direction (\"Up\"), %3$@ = its action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesture with %1$@, %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "general-settings-import-gesture-defaults-button": {
+      "comment": "Import sheet: a button's own gestures that hold the default actions, %@ = the button (\"Back button\", an app's own \"Back button in Notes\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gestures with %@: the default actions"
+          }
+        }
+      }
     }
   },
   "version": "1.1"

@@ -159,8 +159,9 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   missionControl`; "asked for" a Logitech action; "sent nothing" and why for an action
   that sent nothing, such as a Spaces action whose shortcut is off in System Settings;
   a key combination only as "a recorded key combination", never its
-  keys or its name; ", the app in front has its own gestures" when the set was an app's
-  own, never which app), one line for each hold whose Up or Down followed the hand
+  keys or its name; ", the button has its own gestures" when the set was the button's,
+  ", the app in front has its own gestures" when it was an app's own, never which app),
+  one line for each hold whose Up or Down followed the hand
   ("Up and Down follow the hand too"), written when its last event went out
   (`Gestures: up followed the hand: missionControl, vertical +, began after 48 ms, 37
   updates, furthest 0.82, released at 0.74, 1.9/s: ended, expected to open`: the view by

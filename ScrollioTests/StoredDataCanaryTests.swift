@@ -3,7 +3,8 @@ import XCTest
 
 /// What the settings are stored under and how a removed item comes back. The redesign of
 /// General, Buttons and Apps changed none of it; "Which button is this?" added one optional
-/// field to a binding's trigger, on purpose, and the Welcome Guide one Int of its own. The
+/// field to a binding's trigger, "Own Gestures…" one to a binding, on purpose, and the
+/// Welcome Guide one Int of its own. The
 /// keys and values below are frozen, never derive them from production code. ("Show in
 /// menu bar" over `hideStatusItem`:
 /// PreferencesGeneralTests; bindings: PreferencesButtonsTests
@@ -121,6 +122,35 @@ final class StoredDataCanaryTests: XCTestCase {
             XCTAssertTrue(result.unknownElements.isEmpty, strange)
             XCTAssertNil(result.bindings[0].triggerEvent.mousePart, strange)
             XCTAssertEqual(String(decoding: try encoder.encode(result.bindings), as: UTF8.self), old, strange)
+        }
+    }
+
+    // MARK: - A button's own gestures ("Own Gestures…")
+
+    /// The one field gestures of a button's own added to a stored binding, deliberately: the
+    /// optional "gestures", only on a binding of Gesture Navigation, in the names of the
+    /// general gesture entry. Read the way Options reads the bindings, it comes back byte
+    /// for byte, and what cannot be read of it takes no binding away (none is set aside).
+    func testAButtonsOwnGesturesAreOneOptionalFieldWithFrozenNames() throws {
+        func bindings(_ gestures: String) -> String {
+            return #"[{"createdAt":700000000,"# + gestures + #""id":"0B9C2C9E-6C51-4A57-9C2E-8E2B1E4C1A11","isEnabled":true,"#
+                + #""systemShortcutName":"mouseGestureNavigation","triggerEvent":{"code":3,"modifiers":0,"type":"mouse"}}]"#
+        }
+        let stored = bindings(
+            #""gestures":{"actionsFollowHand":false,"clickAction":"","downAction":"custom::15:1179648","#
+                + #""downLabel":{"name":"Reload","symbol":"arrow.clockwise"},"leftAction":"windowLeftHalf","mode":"discrete","#
+                + #""rightAction":"windowRightHalf","upAction":"windowFill"},"#
+        )
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        let result = Options.decodeButtonBindingsWithUnknowns(from: Data(stored.utf8))
+        XCTAssertTrue(result.unknownElements.isEmpty)
+        XCTAssertEqual(result.bindings.first?.gestures?.actions.down.label?.name, "Reload")
+        XCTAssertEqual(String(decoding: try encoder.encode(result.bindings), as: UTF8.self), stored)
+        for strange in ["7", #""own""#, "[]", "null"] {
+            let read = Options.decodeButtonBindingsWithUnknowns(from: Data(bindings(#""gestures":"# + strange + ",").utf8))
+            XCTAssertTrue(read.unknownElements.isEmpty, strange)
+            XCTAssertEqual(String(decoding: try encoder.encode(read.bindings), as: UTF8.self), bindings(""), strange)
         }
     }
 

@@ -55,8 +55,9 @@
 //  a button, a key or a place of the Shortcut Ring would open or run). An app's own
 //  Shortcut Ring, stored inside the app's
 //  entry, is checked and shown as the general ring is (`applicationRing`,
-//  `applicationRings`), and so are an app's own gestures (`applicationGestures`) and its
-//  own thumb wheel (`applicationThumbWheels`).
+//  `applicationRings`), and so are an app's own gestures (`gestureSet`,
+//  `applicationGestures`), the gestures of a button's own inside its binding (`gestureSet`)
+//  and an app's own thumb wheel (`applicationThumbWheels`).
 //
 //  Importing (`apply`): the settings come in group by group (OptionsGroup). A group the
 //  file holds replaces that group as a whole: a name of the group that the file does not
@@ -529,11 +530,10 @@ enum SettingsFile {
             contents.scrollHotkeys[key.name] = hotkey
         case .bindings:
             guard let entries = value as? [Any] else { return false }
-            let readable: [ButtonBinding] = decodedEntries(entries)
-            let bindings = readable.filter(StoredAction.isKnown)
-            contents.bindings = bindings
-            contents.unreadableEntries += entries.count - readable.count
-            contents.unknownActions += readable.count - bindings.count
+            var counts = EntryCounts()
+            contents.bindings = decodedEntries(entries.compactMap { bindingEntry($0, counts: &counts) })
+            contents.unreadableEntries += counts.unreadable
+            contents.unknownActions += counts.unknownActions
         case .applications:
             guard let entries = value as? [Any] else { return false }
             var applications: [Application] = []
@@ -623,7 +623,7 @@ enum SettingsFile {
     /// - of its own buttons, those that cannot be read or whose action this version does
     ///   not run are left out, one by one (as a whole they would take the app with them);
     /// - its own Shortcut Ring is checked as the ring of every app is (`applicationRing`);
-    /// - its own gestures are checked as those of every app are (`applicationGestures`);
+    /// - its own gestures are checked as those of every app are (`gestureSet`);
     /// - its own thumb wheel keeps only a function this version knows (`applicationThumbWheel`).
     /// Anything else is left for the decoder to judge. `counts` says what was changed.
     private static func applicationEntry(_ entry: Any, counts: inout EntryCounts) -> Any {
@@ -641,29 +641,36 @@ enum SettingsFile {
             object["scroll"] = scroll
         }
         if var buttons = object["buttons"] as? [String: Any], let entries = buttons["binding"] as? [Any] {
-            var kept: [Any] = []
-            for entry in entries {
-                guard let binding: ButtonBinding = decoded(entry) else {
-                    counts.unreadable += 1
-                    continue
-                }
-                guard StoredAction.isKnown(binding) else {
-                    counts.unknownActions += 1
-                    continue
-                }
-                kept.append(entry)
-            }
-            buttons["binding"] = kept
+            buttons["binding"] = entries.compactMap { bindingEntry($0, counts: &counts) }
             object["buttons"] = buttons
         }
         if let ring = object["ring"] {
             object["ring"] = applicationRing(ring, counts: &counts)
         }
         if let gestures = object["gestures"] {
-            object["gestures"] = applicationGestures(gestures, counts: &counts)
+            object["gestures"] = gestureSet(gestures, actions: { (decoded($0) as ApplicationGestures?)?.actions }, counts: &counts)
         }
         if let thumbWheel = object["thumbWheel"] {
             object["thumbWheel"] = applicationThumbWheel(thumbWheel, counts: &counts)
+        }
+        return object
+    }
+
+    /// A button or key as it goes to the decoder, of Buttons or of an app's own: one that
+    /// cannot be read, or whose action this version does not run, is left out and counted;
+    /// the gestures of a button's own are checked as an app's own are (`gestureSet`).
+    private static func bindingEntry(_ entry: Any, counts: inout EntryCounts) -> Any? {
+        guard let binding: ButtonBinding = decoded(entry), var object = entry as? [String: Any] else {
+            counts.unreadable += 1
+            return nil
+        }
+        guard StoredAction.isKnown(binding) else {
+            counts.unknownActions += 1
+            return nil
+        }
+        // (On another action than Gesture Navigation the decoder keeps none.)
+        if let gestures = object["gestures"], binding.systemShortcutName == SystemShortcut.mouseGestureNavigation.identifier {
+            object["gestures"] = gestureSet(gestures, actions: { (decoded($0) as ButtonGestures?)?.actions }, counts: &counts)
         }
         return object
     }
@@ -684,13 +691,16 @@ enum SettingsFile {
         return object
     }
 
-    /// An app's own gestures as they go to the decoder, checked as the general gestures
-    /// are: a direction (or the click) whose action this version does not run gets none,
-    /// and its label goes with it; each is counted. What is no set (no object, or one the
-    /// decoder cannot read) is left out and counted as an entry that cannot be read: the app
-    /// then uses the general gestures.
-    private static func applicationGestures(_ value: Any, counts: inout EntryCounts) -> Any? {
-        guard var object = value as? [String: Any], let gestures: ApplicationGestures = decoded(object) else {
+    /// An app's or a button's own gestures as they go to the decoder, checked as the general
+    /// gestures are: a direction (or the click) whose action this version does not run gets
+    /// none, and its label goes with it; each is counted. What is no set (no object, or one
+    /// the decoder cannot read) is left out and counted as an entry that cannot be read: the
+    /// app or the button then uses the general gestures. `actions`: those of the set, as its
+    /// model decodes them.
+    private static func gestureSet(
+        _ value: Any, actions: ([String: Any]) -> GestureActions?, counts: inout EntryCounts
+    ) -> Any? {
+        guard var object = value as? [String: Any], let held = actions(object) else {
             counts.unreadable += 1
             return nil
         }
@@ -698,7 +708,7 @@ enum SettingsFile {
             ("upAction", "upLabel", \.up), ("downAction", "downLabel", \.down), ("leftAction", "leftLabel", \.left),
             ("rightAction", "rightLabel", \.right), ("clickAction", "clickLabel", \.click),
         ]
-        for key in keys where !StoredAction.isKnown(gestureAction: gestures.actions[keyPath: key.path].action) {
+        for key in keys where !StoredAction.isKnown(gestureAction: held[keyPath: key.path].action) {
             object[key.action] = ""
             object.removeValue(forKey: key.label)
             counts.unknownActions += 1

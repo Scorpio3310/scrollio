@@ -12,7 +12,9 @@
 //  own bindings can give the button that runs Gesture Navigation in Buttons the Shortcut
 //  Ring (which needs the pointer's movement), or run Gesture Navigation on a button of
 //  their own, and an app's own gestures have their own "Let the mouse track the gesture"
-//  (`ApplicationGestures`). A button that is down keeps what it has until it is up.
+//  (`ApplicationGestures`). A button that is down keeps what it has until it is up. The
+//  gestures of a button's own (`ButtonGestures`) change nothing here: they say what a
+//  direction does, not how the hold is tracked.
 //
 
 import Foundation

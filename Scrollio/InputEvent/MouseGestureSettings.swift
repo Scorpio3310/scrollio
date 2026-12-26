@@ -5,7 +5,9 @@
 //  User settings for the Gesture Navigation action: one action per direction plus click
 //  (`GestureActions`, with the name and icon of a recorded key combination), horizontal
 //  inversion, pointer freeze, the gesture mode and what a Logitech mouse may do itself
-//  (track the movement, play haptic cues). Shared by every Gesture Navigation binding.
+//  (track the movement, play haptic cues). Shared by every Gesture Navigation binding: an
+//  app can have all of it of its own (`ApplicationGestures`), a button the actions, the mode
+//  and "Up and Down follow the hand too" (`ButtonGestures`).
 //
 //  Stored as one JSON entry (UserDefaults key "mouseGestureSettings"): the actions' keys
 //  ("upAction" … "clickAction", and "upLabel" … only where a label is) beside the others.

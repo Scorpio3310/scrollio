@@ -55,14 +55,19 @@ final class ButtonBindingTests: XCTestCase {
         let item = try XCTUnwrap(gesture.gestureSettingsItem)
         XCTAssertFalse(item.isHidden)
         XCTAssertEqual(item.title, "Show in Gestures")
-        // Right under Gesture Navigation.
+        // Under Gesture Navigation, after "Own Gestures…".
         let gestureIndex = try XCTUnwrap(menu.items.firstIndex {
             ($0.representedObject as? SystemShortcut.Shortcut)?.identifier == SystemShortcut.mouseGestureNavigation.identifier
         })
-        XCTAssertEqual(menu.index(of: item), gestureIndex + 1)
+        let own = try XCTUnwrap(gesture.ownGesturesItem)
+        XCTAssertFalse(own.isHidden)
+        XCTAssertEqual(own.title, "Own Gestures…")
+        XCTAssertEqual(menu.index(of: own), gestureIndex + 1)
+        XCTAssertEqual(menu.index(of: item), gestureIndex + 2)
 
         let copy = makePullDown(binding: makeBinding(SystemShortcut.copy))
         XCTAssertEqual(copy.gestureSettingsItem?.isHidden, true)
+        XCTAssertEqual(copy.ownGesturesItem?.isHidden, true)
     }
 
     func testShowGestureSettings_asksForTheGesturesPaneWithoutChangingTheBinding() throws {

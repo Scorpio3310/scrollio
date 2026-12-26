@@ -121,7 +121,8 @@ class Options {
     var application = OPTIONS_APPLICATION_DEFAULT() {
         didSet { markChanged(.application) }
     }
-    // 手势导航 (所有 Gesture Navigation 绑定共用)
+    // 手势导航 (所有 Gesture Navigation 绑定共用). A button can have actions and a mode of its
+    // own (`ButtonGestures`, stored in its binding), an app all of it (`ApplicationGestures`).
     var gesture = MouseGestureSettings.default {
         didSet { markChanged(.gesture) }
     }

@@ -19,13 +19,19 @@
 //  pull-down, which says what the caught button or key loses ("Replaces: Copy",
 //  `TriggerChoiceMenu.replaced`); then "Show in Buttons", which says where it goes: "Show in Notes › Buttons" while only
 //  an app's own button or key does it, since it then shows that app's Buttons part. While
-//  two or more of Buttons' buttons or keys do it, the menu offers "Show in Buttons" only:
-//  which one to keep is decided there.
+//  two or more of Buttons' buttons or keys do it, no button can be chosen here: which one
+//  to keep is decided in Buttons. For the gestures the menu then offers each of them
+//  gestures of its own above "Show in Buttons" ("Own Gestures for Back button…", ticked on
+//  one that has them; also for a single button that has them): the pane shows the sheet
+//  (`ButtonGesturesSheetViewController`), and what it stores has its Undo here ("Undo
+//  Change Own Gestures").
 //
 //  Buttons stays the one place a button's action is stored: a choice writes the binding
 //  that pane writes for that row (an action for a button of the mouse that has none, the
 //  action replaced on one that has one) and takes the binding that did it until then
 //  away, as "Default" (or "−") there would, so that one button does it, as the title says.
+//  Gestures of that button's own go to the chosen one: the user changes the button, not
+//  what it does.
 //  Edit › Undo ("Undo Change Button to Hold", "Undo Change What Opens the Ring") puts back
 //  exactly the bindings the choice changed, by their ids, on the settings themselves
 //  (`Options.shared` is the target), so it works while another pane shows, and a change
@@ -95,7 +101,20 @@ struct TriggerChoiceMenu: Equatable {
     /// Empty while `title` is `.several`.
     let items: [Item]
 
-    /// Buttons can be chosen here (else only "Show in Buttons").
+    /// "Own Gestures for Back button…": a button that runs the gestures, by its binding.
+    struct OwnGestures: Equatable {
+        let id: UUID
+        /// As Buttons names it.
+        let title: String
+        /// It has gestures of its own (the item is ticked).
+        let isOn: Bool
+    }
+
+    /// The buttons that run the gestures, each with an item for gestures of its own: while
+    /// two or more run them, or the one that does has its own. None for the ring.
+    var ownGestures: [OwnGestures] = []
+
+    /// Buttons can be chosen here (else only "Own Gestures for …" and "Show in Buttons").
     var offersChoice: Bool {
         return title != .several
     }
@@ -120,7 +139,8 @@ struct TriggerChoiceMenu: Equatable {
         titles: ([RecordedEvent]) -> [String] = { ButtonTriggerNaming.titles(for: $0) },
         title: (RecordedEvent) -> String = { ButtonTriggerNaming.title(for: $0) }
     ) -> TriggerChoiceMenu {
-        guard triggerTitles.count < 2 else { return TriggerChoiceMenu(title: .several, items: []) }
+        let own = ownGestures(rule: rule, bindings: bindings, titles: titles)
+        guard triggerTitles.count < 2 else { return TriggerChoiceMenu(title: .several, items: [], ownGestures: own) }
         let layout = ButtonsListLayout.make(bindings: bindings, mouse: mouse, logitechRole: logitechRole)
         let names = Dictionary(
             zip(bindings.map(\.id), titles(bindings.map(\.triggerEvent))), uniquingKeysWith: { first, _ in first }
@@ -147,7 +167,17 @@ struct TriggerChoiceMenu: Equatable {
                 runsAction: runs
             )
         }
-        return TriggerChoiceMenu(title: triggerTitles.first.map(Title.trigger) ?? .choose, items: items)
+        return TriggerChoiceMenu(title: triggerTitles.first.map(Title.trigger) ?? .choose, items: items, ownGestures: own)
+    }
+
+    private static func ownGestures(
+        rule: ApplicationTriggerRule, bindings: [ButtonBinding], titles: ([RecordedEvent]) -> [String]
+    ) -> [OwnGestures] {
+        guard rule == .gestureNavigation else { return [] }
+        let names = titles(bindings.map(\.triggerEvent))
+        let found = zip(bindings, names).filter { rule.takes($0.0) }
+            .map { OwnGestures(id: $0.0.id, title: $0.1, isOn: $0.0.gestures != nil) }
+        return found.count > 1 || found.contains(where: \.isOn) ? found : []
     }
 
     /// What choosing `trigger` (a button or key "Record a Button…" caught) takes the place
@@ -238,19 +268,21 @@ enum TriggerChoiceEdit {
             existing = bindings.first { $0.triggerEvent == trigger }
         }
         let action = rule.action.identifier
+        // The gestures of a button's own go with the job: another button runs them now.
+        let gestures = bindings.first(where: rule.takes)?.gestures
         var result: [ButtonBinding] = []
         for binding in bindings {
             if binding.id == existing?.id {
                 result.append(rule.takes(binding) ? binding : ButtonBinding(
                     id: binding.id, triggerEvent: binding.triggerEvent, systemShortcutName: action,
-                    isEnabled: true, createdAt: binding.createdAt
+                    isEnabled: true, createdAt: binding.createdAt, gestures: gestures
                 ))
             } else if !rule.takes(binding) {
                 result.append(binding)
             }
         }
         if existing == nil {
-            result.append(ButtonBinding(triggerEvent: trigger, systemShortcutName: action, isEnabled: true))
+            result.append(ButtonBinding(triggerEvent: trigger, systemShortcutName: action, isEnabled: true, gestures: gestures))
         }
         return result == bindings ? nil : result
     }
@@ -349,6 +381,8 @@ final class TriggerChooser: NSObject, NSMenuDelegate, KeyRecorderDelegate {
     var undoManager: () -> UndoManager? = { nil }
     /// "Show in Buttons" (the pane knows where).
     var showInButtons: () -> Void = {}
+    /// "Own Gestures for Back button…": the pane shows the sheet for that binding.
+    var showOwnGestures: (UUID) -> Void = { _ in }
     /// A choice, or its Undo or Redo, changed the bindings: the pane shows them.
     var didChange: () -> Void = {}
     /// An Undo or Redo of a choice ran, maybe while another pane shows: the pane comes
@@ -459,6 +493,19 @@ final class TriggerChooser: NSObject, NSMenuDelegate, KeyRecorderDelegate {
             menu.addItem(record)
             menu.addItem(.separator())
         }
+        for own in menuModel.ownGestures {
+            let item = NSMenuItem(
+                title: String(format: text("gestures-trigger-choice-own"), own.title),
+                action: #selector(ownGesturesChosen(_:)), keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = own.id
+            item.state = own.isOn ? .on : .off
+            menu.addItem(item)
+        }
+        if !menuModel.ownGestures.isEmpty {
+            menu.addItem(.separator())
+        }
         let showTitle = ButtonActionPullDown.showInTitle(
             paneKey: "buttons-trigger-choice-show", part: .buttons, application: showsInApplication
         )
@@ -503,6 +550,11 @@ final class TriggerChooser: NSObject, NSMenuDelegate, KeyRecorderDelegate {
         choose(trigger)
     }
 
+    @objc func ownGesturesChosen(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? UUID else { return }
+        showOwnGestures(id)
+    }
+
     @objc func showChosen(_ sender: NSMenuItem) {
         showInButtons()
     }
@@ -531,6 +583,23 @@ final class TriggerChooser: NSObject, NSMenuDelegate, KeyRecorderDelegate {
     func choose(_ trigger: RecordedEvent) {
         let before = bindings()
         guard let after = TriggerChoiceEdit.choosing(trigger, for: rule, in: before, mouse: mouse) else { return }
+        change(
+            from: before, to: after,
+            undoName: text(rule == .shortcutRing ? "ring-undo-choose-trigger" : "gestures-undo-choose-button")
+        )
+    }
+
+    /// The gestures of the button's own of the binding `id` (nil: the shared ones), with
+    /// Undo ("Undo Change Own Gestures").
+    func setOwnGestures(_ gestures: ButtonGestures?, of id: UUID) {
+        let before = bindings()
+        let after = before.map { $0.id == id ? $0.withGestures(gestures) : $0 }
+        guard after != before else { return }
+        change(from: before, to: after, undoName: text("buttons-undo-own-gestures"))
+    }
+
+    /// Stores `after`, with Undo as `undoName`, and tells the pane.
+    private func change(from before: [ButtonBinding], to after: [ButtonBinding], undoName: String) {
         store(after)
         let patch = ButtonBindingsPatch(from: before, to: after)
         if let added = patch.inserted.first?.binding.triggerEvent, added.type == .mouse,
@@ -542,7 +611,7 @@ final class TriggerChooser: NSObject, NSMenuDelegate, KeyRecorderDelegate {
             let write = store
             Self.register(
                 patch,
-                name: text(rule == .shortcutRing ? "ring-undo-choose-trigger" : "gestures-undo-choose-button"),
+                name: undoName,
                 apply: { write($0.applied(to: read())) },
                 comeForward: { [weak self] in self?.comeForward() },
                 didChange: { [weak self] in self?.didChange() },

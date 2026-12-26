@@ -800,6 +800,81 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertFalse(older.bringsActions)
     }
 
+    /// Gestures of a button's own travel inside its binding, of Buttons and of an app's own
+    /// buttons: no new setting of the file, no other format version. What was exported comes
+    /// back and is in effect after the import, and the sheet names each direction whose
+    /// action is not the default one with its button, and the app it is the button of.
+    func testAButtonsOwnGesturesAreInTheFileAndListedBeforeTheImport() throws {
+        let gestures = SystemShortcut.mouseGestureNavigation.identifier
+        func button(_ code: UInt16, _ set: ButtonGestures?) -> ButtonBinding {
+            return ButtonBinding(
+                triggerEvent: RecordedEvent(type: .mouse, code: code, modifiers: 0, deviceFilter: nil), systemShortcutName: gestures, gestures: set
+            )
+        }
+        var windows = ButtonGestures(copying: .default)
+        windows.actions.up = GestureAction(action: "custom::15:1179648", label: ShortcutLabel(name: "Reload", icon: nil))
+        windows.actions.click = .none
+        windows.mode = .interactive
+        let source = makeSource()
+        source.options.buttons.binding = [button(3, windows), button(4, nil), button(5, ButtonGestures(actions: .default))]
+        let notes = try XCTUnwrap(source.options.application.applications.get(by: "/Applications/Notes.app"))
+        var inNotes = ButtonGestures(copying: .default)
+        inNotes.actions.down = GestureAction(SystemShortcut.paste)
+        notes.setOwnButtonBindings([button(3, inNotes)])
+        let data = try SettingsFile.export(from: source.options, now: Self.moment).get()
+
+        let contents = try SettingsFile.read(data).get()
+        XCTAssertEqual(contents.bindings, source.options.buttons.binding)
+        XCTAssertEqual(contents.applications?.first { $0.path == notes.path }?.ownButtonBindings, notes.ownButtonBindings)
+        XCTAssertEqual(contents.leftOutCount, 0)
+        XCTAssertTrue(contents.bringsActions)
+        let names = ButtonTriggerNaming.Logitech(role: { _ in nil }, name: { _ in nil })
+        let lines = SettingsFileText.gestureLines(of: contents, logitech: names)
+        XCTAssertEqual(lines.count, 4, "\(lines)")
+        XCTAssertTrue(lines[0].hasPrefix("Gesture with Back button, Up: ⇧⌘") && lines[0].hasSuffix("(named “Reload”)"), lines[0])
+        XCTAssertEqual(Array(lines.dropFirst()), [
+            "Gesture with Back button, Click: No Action", "Gestures with Button 5: the default actions",
+            "Gesture with Back button in Notes, Down: Paste",
+        ])
+
+        let target = OwnSettings(for: self)
+        target.options.readOptions()
+        XCTAssertTrue(SettingsFile.apply(contents, to: target.options))
+        XCTAssertEqual(target.options.buttons.binding, source.options.buttons.binding)
+        XCTAssertEqual(target.options.application.applications.get(by: notes.path)?.ownButtonBindings.first?.gestures, inNotes)
+        XCTAssertEqual(target.options.gesture, .default, "the gestures every button shares are another setting")
+    }
+
+    /// The checks of a button's own gestures in a file from elsewhere are an app's own
+    /// gestures': an action this version (or a gesture) does not run is taken out and
+    /// counted, what is no set is left out and counted while the button stays, and a set on
+    /// a button that does something else means nothing.
+    func testAForeignFilesOwnGesturesOfAButtonAreChecked() throws {
+        func button(_ id: Int, _ gestures: String, action: String = "mouseGestureNavigation") -> String {
+            return #"{"id":"00000000-0000-0000-0000-00000000000\#(id)","triggerEvent":{"type":"mouse","code":\#(id),"modifiers":0},"#
+                + #""isEnabled":true,"createdAt":0,"systemShortcutName":""# + action + #"","gestures":"# + gestures + "}"
+        }
+        let bad = #"{"upAction":"custom::56:0","upLabel":{"name":"Shift"},"downAction":"somethingNewer","#
+            + #""leftAction":"custom::mouse:5:0","rightAction":"copy","mode":"sideways"}"#
+        let list = [button(3, bad), button(4, #""up""#), button(5, bad, action: "copy")].joined(separator: ",")
+        let foreign = try Fixture.contents(
+            #""buttonBindings":["# + list + #"],"applications":[{"path":"/Applications/A.app","buttons":{"binding":["# + list + "]}}]"
+        )
+        let inApp = try XCTUnwrap(foreign.applications?.first?.ownButtonBindings)
+        for bindings in [try XCTUnwrap(foreign.bindings), inApp] {
+            XCTAssertEqual(bindings.map(\.systemShortcutName), ["mouseGestureNavigation", "mouseGestureNavigation", "copy"])
+            let own = try XCTUnwrap(bindings[0].gestures)
+            XCTAssertEqual([own.actions.up, own.actions.down, own.actions.left], [.none, .none, .none])
+            XCTAssertEqual(own.actions.right, GestureAction(SystemShortcut.copy))
+            XCTAssertEqual(own.actions.click, GestureActions.default.click, "a missing action is the default one")
+            XCTAssertNil(own.mode)
+            XCTAssertNil(bindings[1].gestures)
+            XCTAssertNil(bindings[2].gestures)
+        }
+        XCTAssertEqual(foreign.unknownActions, 6)
+        XCTAssertEqual(foreign.unreadableEntries, 2)
+    }
+
     /// The rest of an app's own gestures (the mode, the speed, the freeze, a Logitech
     /// mouse's switches) and its own ring's freeze switch travel with the app's entry, and
     /// an import puts them in effect. None of them is an action: the sheet lists nothing

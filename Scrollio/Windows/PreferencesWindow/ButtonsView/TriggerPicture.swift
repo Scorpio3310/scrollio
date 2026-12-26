@@ -6,9 +6,10 @@
 //  disagree. Pure: the panes and their tests share it.
 //
 //  The picture shows one trigger, the first one the pane's row names (the one its "Change"
-//  selects in Buttons); the row lists the rest. While only an app's own trigger does it,
-//  that app's first one, with the app's icon on a chip. With none, the default picture:
-//  nothing in the accent colour (the accent means "yours").
+//  selects in Buttons); the row lists the rest. In Gestures a button with gestures of its
+//  own comes last: the preview shows the pane's, which another button runs. While only an
+//  app's own trigger does it, that app's first one, with the app's icon on a chip. With
+//  none, the default picture: nothing in the accent colour (the accent means "yours").
 //
 //  A mouse button is resolved against the drawing of the shown mouse by
 //  `ButtonTriggerPicture.make`, as the Buttons pane's rows are: a part the drawing has
@@ -39,7 +40,8 @@ struct TriggerPictureSource: Equatable {
     static func make(
         rule: ApplicationTriggerRule, general: [ButtonBinding], onlyInApps: ApplicationTriggers?
     ) -> TriggerPictureSource {
-        if let binding = general.first(where: rule.takes) {
+        // (One with gestures of its own only while no other button runs the pane's.)
+        if let binding = general.first(where: { rule.takes($0) && $0.gestures == nil }) ?? general.first(where: rule.takes) {
             return TriggerPictureSource(event: binding.triggerEvent)
         }
         if let onlyInApps, let trigger = onlyInApps.trigger {

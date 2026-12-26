@@ -501,8 +501,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
 
     /// The pull-down that chooses the button (`trigger-choice-<case>-<appearance>.png`): the
     /// header and the first box of Gestures and of Shortcut Ring with nothing ("Choose"),
-    /// one button, a long name, a key (the ring's), two ("Multiple") and only in Notes; and
-    /// its open menu (`trigger-choice-menu-<case>-…`), drawn as a stand-in (a menu is a
+    /// one button, a long name, a key (the ring's), two ("Multiple"), two of which one or each
+    /// has gestures of its own, and only in Notes; and its open menu (`trigger-choice-menu-<case>-…`), drawn as a stand-in (a menu is a
     /// window of its own and is never opened here): the items with their titles in the
     /// menu's font and colours, the tick, the separators.
     func testRenderTriggerChoice() throws {
@@ -525,12 +525,15 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let copy = SystemShortcut.copy.identifier
         let notes = Application(path: "/System/Applications/Notes.app")
         notes.buttons = OPTIONS_BUTTONS_DEFAULT()
+        let own = ButtonGestures(copying: .default)
 
         let gestureCases: [(name: String, bindings: [ButtonBinding], onlyInNotes: Bool)] = [
             ("choose", [], false),
             ("one", [bind(logi(.gesture), gestures)], false),
             ("long-name", [bind(logi(.modeShift), gestures)], false),
             ("multiple", [bind(3, gestures), bind(4, gestures)], false),
+            ("own", [bind(3, gestures).withGestures(own), bind(4, gestures)], false),
+            ("each-its-own", [bind(3, gestures).withGestures(own), bind(logi(.modeShift), gestures).withGestures(own)], false),
             ("only-in-notes", [], true),
         ]
         for item in gestureCases {
@@ -599,6 +602,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let menus: [(name: String, items: [NSMenuItem])] = [
             ("gestures-mx3", try menuItems(gestures: true, mouse: "MX Master 3S",
                                           bindings: [bind(3, copy), bind(logi(.gesture), gestures)])),
+            ("gestures-own", try menuItems(gestures: true, mouse: "MX Master 3S",
+                                          bindings: [bind(3, gestures).withGestures(own), bind(4, gestures)])),
             ("ring-mx4", try menuItems(gestures: false, mouse: "MX Master 4",
                                       bindings: [bind(logi(.thumbPanel), ring), bind(3, copy), bind(logi(.gesture), gestures)])),
             ("ring-generic", try menuItems(gestures: false, mouse: "Mouse", bindings: [])),
@@ -909,26 +914,59 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 if let maximumHeight = item.maximumHeight {
                     sheet.maximumHeight = maximumHeight
                 }
-                let view = sheet.view
-                // A sheet is a window of its own: its content stands on the window colour.
-                let background = NSBox(frame: view.frame)
-                background.boxType = .custom
-                background.borderWidth = 0
-                background.cornerRadius = 0
-                background.contentViewMargins = .zero
-                background.fillColor = .windowBackgroundColor
-                let window = RenderWindow(
-                    contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [.titled], backing: .buffered, defer: true
+                try writeSheet(sheet.view, appearance: appearance, to: directory.appendingPathComponent("settings-import-\(item.name)-\(suffix).png"))
+            }
+        }
+    }
+
+    /// Draws a sheet: a window of its own, its content on the window colour.
+    private func writeSheet(_ view: NSView, appearance: NSAppearance, to url: URL) throws {
+        let background = NSBox(frame: view.frame)
+        background.boxType = .custom
+        background.borderWidth = 0
+        background.cornerRadius = 0
+        background.contentViewMargins = .zero
+        background.fillColor = .windowBackgroundColor
+        let window = RenderWindow(
+            contentRect: NSRect(origin: .zero, size: view.frame.size), styleMask: [.titled], backing: .buffered, defer: true
+        )
+        window.isReleasedWhenClosed = false
+        window.appearance = appearance
+        window.contentView = background
+        background.addSubview(view)
+        view.setFrameOrigin(.zero)
+        background.layoutSubtreeIfNeeded()
+        try write(background, appearance: appearance, to: url)
+        view.removeFromSuperview()
+        window.close()
+    }
+
+    /// The sheet "Own Gestures…" (`button-gestures-<case>-<appearance>.png`): the shared
+    /// gestures, dimmed; a set of the button's own; one that follows the hand; and a
+    /// button of an app whose name is long.
+    func testRenderTheSheetForAButtonsOwnGestures() throws {
+        var windows = ButtonGestures(copying: .default)
+        windows.actions = GestureActions(
+            up: GestureAction(SystemShortcut.windowFill), down: GestureAction(action: "custom::46:1048576", label: ShortcutLabel(name: "Minimize", icon: .symbol("arrow.down"))),
+            left: GestureAction(SystemShortcut.windowLeftHalf), right: GestureAction(SystemShortcut.windowRightHalf), click: .none
+        )
+        var follows = ButtonGestures(copying: .default)
+        follows.mode = .interactive
+        follows.actionsFollowHand = true
+        let cases: [(name: String, own: ButtonGestures?, application: String?)] = [
+            ("shared", nil, nil), ("own", windows, nil), ("follows-the-hand", follows, nil), ("app", windows, "Autodesk Fusion 360 for the Whole Family"),
+        ]
+        for item in cases {
+            for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+                let sheet = ButtonGesturesSheetViewController(
+                    binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(item.own), title: "Back button",
+                    shared: .default, application: item.application, appHasOwnGestures: item.application != nil,
+                    isInteractiveAvailable: { true }, followAvailability: { PreferencesGesturesTests.follows(apps: true) }
                 )
-                window.isReleasedWhenClosed = false
-                window.appearance = appearance
-                window.contentView = background
-                background.addSubview(view)
-                view.setFrameOrigin(.zero)
-                background.layoutSubtreeIfNeeded()
-                try write(background, appearance: appearance, to: directory.appendingPathComponent("settings-import-\(item.name)-\(suffix).png"))
-                view.removeFromSuperview()
-                window.close()
+                let view = sheet.view
+                view.setFrameSize(sheet.preferredContentSize)
+                try writeSheet(view, appearance: try XCTUnwrap(NSAppearance(named: appearanceName)),
+                               to: directory.appendingPathComponent("button-gestures-\(item.name)-\(suffix).png"))
             }
         }
     }

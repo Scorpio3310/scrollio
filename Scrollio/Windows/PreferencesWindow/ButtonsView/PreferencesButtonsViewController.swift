@@ -15,8 +15,8 @@
 //  This?"), and from then on it is named and lit as that part. "+" records a button (or a
 //  key with a modifier), "−" removes one (on a button of the mouse it clears the action:
 //  the row reads "Default"), and the window's Undo puts it back; a row's other changes
-//  (its action, the name or icon of its keys, "Which Button Is This?") have their Undo on
-//  the same manager (`ButtonRowChange`). Only
+//  (its action, the name or icon of its keys, a gesture button's "Own Gestures…", "Which
+//  Button Is This?") have their Undo on the same manager (`ButtonRowChange`). Only
 //  Options.shared.buttons.binding is edited, in the format it always had; a placed button
 //  adds the trigger's optional `mousePart`. The one row that is no button, the MX Master's
 //  thumb wheel (after the mode shift button), edits what the sideways wheel does instead
@@ -115,6 +115,8 @@ class PreferencesButtonsViewController: NSViewController {
         let below = anchor.isFlipped ? anchor.bounds.maxY + 4 : anchor.bounds.minY - 4
         menu.popUp(positioning: nil, at: NSPoint(x: anchor.bounds.minX, y: below), in: anchor)
     }
+    /// Shows the sheet of "Own Gestures…". Tests replace it.
+    var presentOwnGestures: (ButtonGesturesSheetViewController, NSViewController) -> Void = ButtonGesturesSheetViewController.present
     /// Shows another pane of the window (the Gestures pane, the Scrolling pane).
     var showPane: ((String) -> Void)?
     /// Takes Undo and Redo of a removal; the window's when nil.
@@ -627,6 +629,9 @@ class PreferencesButtonsViewController: NSViewController {
         pullDown.onGestureSettingsRequested = { [weak self] in
             self?.showGesturesPane()
         }
+        pullDown.onOwnGesturesRequested = { [weak self] in
+            self?.showOwnGestures(ofRow: rowID)
+        }
         pullDown.onRingSettingsRequested = { [weak self] in
             self?.showRingPane()
         }
@@ -661,7 +666,8 @@ class PreferencesButtonsViewController: NSViewController {
                 triggerEvent: old.triggerEvent,
                 systemShortcutName: shortcut?.identifier ?? "",
                 isEnabled: shortcut != nil,
-                createdAt: old.createdAt
+                createdAt: old.createdAt,
+                gestures: old.gestures
             )
         }
     }
@@ -1189,6 +1195,20 @@ class PreferencesButtonsViewController: NSViewController {
         reload()
         guard let binding = ringTriggerBinding else { return false }
         return selectRow(ofBinding: binding.id)
+    }
+
+    /// "Own Gestures…" of the row with `id`: the sheet; "Done" stores what it shows, with
+    /// Undo ("Undo Change Own Gestures").
+    func showOwnGestures(ofRow id: AnyHashable) {
+        guard let binding = storedBinding(ofRow: id) else { return }
+        let bindingID = binding.id
+        let sheet = ButtonGesturesSheetViewController(
+            binding: binding, title: title(for: binding.triggerEvent), shared: Options.shared.gesture
+        )
+        sheet.onDone = { [weak self] gestures in
+            self?.update(bindingID) { $0.withGestures(gestures) }
+        }
+        presentOwnGestures(sheet, self)
     }
 
     /// "Show in Gestures": the Gestures pane.

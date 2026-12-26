@@ -1244,7 +1244,7 @@ final class PreferencesGesturesTests: XCTestCase {
         summary = MouseGestureBindingSummary(hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: ["Back button", "Gesture button"])
         controller.reload()
         XCTAssertFalse(row.isHidden, "always shown")
-        XCTAssertEqual(row.explanation, "Back button and Gesture button.")
+        XCTAssertEqual(row.explanation, "Back button and Gesture button. The menu can give each its own gestures.")
         XCTAssertEqual(controller.gestureButtonButton.shownTitle, "Multiple", "two buttons: which one stays is chosen in Buttons")
         XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
         // The old line under the boxes is gone.
@@ -1300,6 +1300,104 @@ final class PreferencesGesturesTests: XCTestCase {
             XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
             XCTAssertFalse(controller.view.hasAmbiguousLayout)
         }
+    }
+
+    /// Every button that runs the gestures has its own: the pane's directions run nowhere and
+    /// fold, the rest stays (it is shared). Opened, they stay open through every refresh.
+    /// Regression: the section was made foldable anew at each refresh, the one its own click
+    /// causes too, so it folded again at once.
+    func testTheDirectionsFoldWhileEveryButtonHasItsOwnGestures() {
+        summary = MouseGestureBindingSummary(
+            hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: ["Back button"], ownTitles: ["Back button"],
+            runsPaneDirections: false
+        )
+        let controller = makeController()
+        controller.foldingSections.forEach { $0.prefersReducedMotion = { true } }
+        XCTAssertEqual(controller.gestureButtonRow.explanation, "Hold it and move the mouse. It has its own gestures.")
+        XCTAssertEqual(controller.foldingSections.map(\.isCollapsible), [true, false, false])
+        XCTAssertFalse(controller.directionsSection.showsBody)
+        XCTAssertTrue(controller.behaviourSection.showsBody)
+
+        XCTAssertTrue(controller.directionsSection.disclosure.accessibilityPerformPress())
+        XCTAssertTrue(controller.directionsSection.showsBody)
+        controller.reload()
+        XCTAssertTrue(controller.directionsSection.showsBody, "a refresh leaves it open")
+        XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
+
+        // Another button runs the pane's: a plain title, the rows in sight.
+        summary = MouseGestureBindingSummary(
+            hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: ["Back button", "Forward button"], ownTitles: ["Back button"]
+        )
+        controller.reload()
+        XCTAssertEqual(controller.gestureButtonRow.explanation, "Back button and Forward button. Back button has its own gestures.")
+        XCTAssertFalse(controller.directionsSection.isCollapsible)
+        XCTAssertTrue(controller.directionsSection.showsBody)
+    }
+
+    /// "Swipe speed" is shared: a button that follows the hand by gestures of its own uses it
+    /// while the pane's mode is "One action per hold", so the row can be set then.
+    func testTheSwipeSpeedCountsForAButtonThatFollowsTheHandOnItsOwn() {
+        func binding(_ code: UInt16, _ mode: MouseGestureMode?) -> ButtonBinding {
+            return ButtonBinding(
+                triggerEvent: RecordedEvent(type: .mouse, code: code, modifiers: 0, deviceFilter: nil),
+                systemShortcutName: SystemShortcut.mouseGestureNavigation.identifier,
+                gestures: mode.map { ButtonGestures(actions: .default, mode: $0) }
+            )
+        }
+        func summary(_ bindings: [ButtonBinding], _ applications: [Application] = []) -> MouseGestureBindingSummary {
+            return MouseGestureBindingSummary(bindings: bindings, applications: applications, isLogitechCode: { _ in false })
+        }
+        self.summary = summary([binding(3, .discrete), binding(4, nil)])
+        let controller = makeController()
+        XCTAssertFalse(controller.trackingSpeedRow.isEnabled)
+        XCTAssertEqual(controller.trackingSpeedRow.explanation, text("gesture-tracking-speed-hint-discrete"))
+        self.summary = summary([binding(3, .interactive), binding(4, nil)])
+        controller.reload()
+        XCTAssertTrue(controller.trackingSpeedRow.isEnabled)
+        XCTAssertEqual(controller.trackingSpeedRow.explanation, text("gesture-tracking-speed-hint"))
+        isInteractiveAvailable = false
+        controller.reload()
+        XCTAssertFalse(controller.trackingSpeedRow.isEnabled, "nothing can follow the hand on this Mac")
+
+        // An app's button counts while that app uses the pane's gestures.
+        let notes = Application(path: "/Applications/Notes.app")
+        notes.setOwnButtonBindings([binding(3, .interactive)])
+        XCTAssertTrue(summary([], [notes]).buttonFollowsTheHand)
+        XCTAssertFalse(summary([], [notes]).runsPaneDirections)
+        notes.setUsesGeneralGestures(false, general: .default)
+        XCTAssertFalse(summary([], [notes]).buttonFollowsTheHand, "the app's own speed counts there")
+    }
+
+    /// Who has gestures of its own, in the line's words; a sentence that would take a third
+    /// line beside the pull-down is left out.
+    func testTheLineSaysWhichButtonsHaveTheirOwnGestures() {
+        func line(_ titles: [String], _ own: [String], width: CGFloat? = 348) -> String {
+            return MouseGestureBindingSummary(
+                hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: titles, ownTitles: own
+            ).gestureButtonLine(fittingTwoLinesOf: width)
+        }
+        let three = ["Back button", "Forward button", "Middle button"]
+        XCTAssertEqual(line(["Back button"], []), "Hold it and move the mouse.")
+        XCTAssertEqual(line(["Back button"], ["Back button"]), "Hold it and move the mouse. It has its own gestures.")
+        XCTAssertEqual(line(three, []), "Back button, Forward button, and Middle button. The menu can give each its own gestures.")
+        XCTAssertEqual(line(three, ["Middle button"]), "Back button, Forward button, and Middle button. Middle button has its own gestures.")
+        XCTAssertEqual(line(three, ["Back button", "Middle button"]),
+                       "Back button, Forward button, and Middle button. Back button and Middle button have their own gestures.")
+        XCTAssertEqual(line(three, three), "Back button, Forward button, and Middle button. Each has its own gestures.")
+
+        // (348 pt: beside "Multiple", the narrowest the line gets with two buttons or more.)
+        let count = ApplicationPagePart.LineCount(width: 348, font: PreferencesGroupedForm.explanationFont)
+        let long = ["Gesture button (button 6)", "Back button · Double Click", "⌃⌥ Mode shift button", "Pointer speed button", "Thumb panel (button 5)"]
+        for titles in (2...long.count).map({ Array(long.prefix($0)) }) {
+            for own in [[], [titles[0]], Array(titles.dropLast()), titles] {
+                let whole = line(titles, own, width: nil)
+                let shown = line(titles, own)
+                let names = InterfaceList.joined(titles) + "."
+                XCTAssertEqual(shown, count.of(whole) <= 2 ? whole : names)
+                XCTAssertLessThanOrEqual(count.of(shown), max(2, count.of(names)), shown)
+            }
+        }
+        XCTAssertEqual(line(long, [long[0]]), InterfaceList.joined(long) + ".", "no room for more")
     }
 
     /// Each title opens its own section, with its muted line, and what opens is edited as
