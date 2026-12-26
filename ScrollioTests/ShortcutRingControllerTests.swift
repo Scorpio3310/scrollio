@@ -357,6 +357,47 @@ final class ShortcutRingControllerTests: XCTestCase {
         XCTAssertEqual(harness.logLines.last, "Shortcut Ring: closed, ran smartZoom")
     }
 
+    // MARK: The Back and Forward clicks
+
+    /// They go to what is under the pointer, as Smart Zoom does, and were lost the same way:
+    /// sent on the turn after the panel went, the window server gave the click to the panel,
+    /// and the app got no mouse event at all. Held or left open, they are sent once the panel
+    /// is gone, and to where the ring was opened.
+    func testTheBackAndForwardClicksWaitUntilThePanelIsGoneAndGoWhereTheRingWasOpened() {
+        for click in [SystemShortcut.mouseBackClick, SystemShortcut.mouseForwardClick] {
+            for isHeld in [true, false] {
+                let harness = RingHarness()
+                let controller = harness.controller!
+                harness.ring[5] = ShortcutRingPlace(click)
+                let label = "\(click.identifier), \(isHeld ? "held" : "left open")"
+                if isHeld {
+                    controller.triggerPressed(by: RingHarness.button(.down))
+                    harness.runScheduled()
+                    harness.moveHand(by: CGPoint(x: -50, y: 50))
+                    harness.clearLog()
+                    controller.triggerReleased(isMadeUp: false)
+                } else {
+                    harness.tap()
+                    harness.pointer = harness.place(5)
+                    harness.now += 0.5
+                    controller.tick()
+                    harness.clearLog()
+                    harness.presenter.onButton?(0, true, harness.place(5))
+                    harness.presenter.onButton?(0, false, harness.place(5))
+                }
+                harness.runScheduled()
+                harness.runDelayed()
+                XCTAssertEqual(harness.log, ["hide"], "\(label): not on the next turn")
+                harness.now += ShortcutRingController.clearOfThePanel
+                harness.runDelayed()
+                XCTAssertEqual(harness.log, ["hide", "run \(click.identifier)"], label)
+                XCTAssertEqual(harness.ranAt, [CGPoint(x: 700, y: 500)], label)
+                XCTAssertNotEqual(harness.pointer, CGPoint(x: 700, y: 500), "\(label): the pointer went to the place")
+                XCTAssertEqual(harness.logLines.last, "Shortcut Ring: closed, ran \(click.identifier)", label)
+            }
+        }
+    }
+
     // MARK: Freeze pointer while the ring is held
 
     /// The ring's own switch: the pointer is kept still from the press to the release and

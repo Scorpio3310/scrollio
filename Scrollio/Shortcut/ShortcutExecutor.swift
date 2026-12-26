@@ -714,8 +714,8 @@ class ShortcutExecutor {
         _ = execute(action: action, phase: phase, inputModifiers: inputModifiers)
     }
 
-    /// `pointer`: where an action that is aimed at the pointer (Smart Zoom) goes, in event
-    /// coordinates; nil: where the pointer is.
+    /// `pointer`: where an action that is aimed at the pointer (Smart Zoom, a listed click)
+    /// goes, in event coordinates; nil: where the pointer is.
     @discardableResult
     func execute(
         action: ResolvedAction,
@@ -744,7 +744,8 @@ class ShortcutExecutor {
                     kind,
                     phase: phase,
                     mouseSessionID: mouseSessionID,
-                    inputModifiers: inputModifiers
+                    inputModifiers: inputModifiers,
+                    pointer: pointer
                 )
             )
         case .pointerScroll(let kind):
@@ -788,7 +789,7 @@ class ShortcutExecutor {
         }
         let result = execute(action: action, phase: .down, pointer: pointer)
         if action.executionMode == .stateful {
-            execute(action: action, phase: .up, mouseSessionID: result.mouseSessionID)
+            execute(action: action, phase: .up, mouseSessionID: result.mouseSessionID, pointer: pointer)
         }
         return result
     }
@@ -1048,10 +1049,11 @@ class ShortcutExecutor {
         _ kind: MouseButtonActionKind,
         phase: InputPhase,
         mouseSessionID: UUID?,
-        inputModifiers: CGEventFlags?
+        inputModifiers: CGEventFlags?,
+        pointer: CGPoint?
     ) -> UUID? {
         guard let source = CGEventSource(stateID: .hidSystemState) else { return nil }
-        let point = currentMouseLocationForCGEvent()
+        let point = pointer ?? currentMouseLocationForCGEvent()
         let spec = mouseEventSpec(for: kind, phase: phase)
         guard let event = CGEvent(
             mouseEventSource: source,

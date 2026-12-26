@@ -564,7 +564,9 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   screenshots, navigation), the Back or Forward click, a key combination you record
   ("Keyboard Shortcut…"), an app, a file or a script to open ("Open App or File…"), a web
   address to open ("Open Web Address…") or a shortcut of the Shortcuts app to run ("Run
-  Shortcut"); or nothing. An address and a shortcut show their symbol in the ring, as a
+  Shortcut"); or nothing. The Back or Forward click goes to what was under the pointer
+  when you opened the ring, not where your hand ended up, and the pointer is there again
+  afterwards. An address and a shortcut show their symbol in the ring, as a
   row does. A change, in the
   pane or an app's own ring, can be undone as a direction of Gestures can. An app shows its
   icon in the ring, a key combination its keys, and the drop in the middle of the ring

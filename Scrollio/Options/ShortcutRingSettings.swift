@@ -221,10 +221,12 @@ struct ShortcutRingPlace: Codable, Equatable {
         return content != .nothing
     }
 
-    /// Whether what the place runs is aimed at the pointer (Smart Zoom): it goes where the
-    /// pointer was when the ring opened, not where choosing left it.
+    /// Whether what the place runs is aimed at the pointer (Smart Zoom, the Back and Forward
+    /// clicks): it goes where the pointer was when the ring opened, not where choosing left
+    /// it.
     var isAimedAtThePointer: Bool {
-        return shortcut?.identifier == SystemShortcut.smartZoom.identifier
+        guard let identifier = shortcut?.identifier else { return false }
+        return identifier == SystemShortcut.smartZoom.identifier || Self.allowedClicks.contains(identifier)
     }
 
     // MARK: As a button's action
