@@ -98,6 +98,13 @@ class Interceptor {
         // 创建拦截层
         kind = EventTapKind.of(mask: mask)
         self.system = system
+        // Not even made without the access: macOS takes the making of a tap for a request to
+        // listen, and an app it refuses once can stay switched off in Input Monitoring after
+        // the access is given (`InputMonitoringAccess`).
+        guard system.isTrusted() else {
+            NotificationCenter.default.post(name: .scrollioAccessibilityPermissionLost, object: nil)
+            throw InterceptorError.eventTapEnableFailed
+        }
         guard let tap = system.create(eventTap, eventPlace, behaver, mask, eventHandler) else {
             AppSystemLog.problem("Could not create the \(kind.rawValue) event tap")
             noteIfListeningIsOff()

@@ -30,6 +30,10 @@ what this page describes and nothing else.
   next to Scrollio in the list has a "Live Activity" switch (it asks for your password):
   off, macOS no longer highlights the icon with a count, but the icon and its list stay.
 
+- **Input Monitoring** (another list in Privacy & Security) is normally covered by this
+  permission, and Scrollio never asks for it. Only when macOS has Scrollio switched off
+  there does Scrollio say so and lead you to that list.
+
 Left Half, Right Half, Top Half and Bottom Half of Move & Resize use the same permission,
 when such an action runs and only in the app in front. Scrollio looks through that
 app's menus for the item of Window › Move & Resize and presses it. It knows the item by

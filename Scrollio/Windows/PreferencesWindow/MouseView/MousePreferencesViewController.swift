@@ -263,6 +263,13 @@ final class MousePreferencesViewController: NSViewController {
             name: LogiCenter.otherAppsChanged,
             object: nil
         )
+        // The same line: Scrollio was switched on or off in the Input Monitoring list.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(otherAppsDidChange(_:)),
+            name: InputMonitoringAccess.didChangeNotification,
+            object: nil
+        )
         NotificationCenter.default.addObserver(
             self,
             selector: #selector(miceDidChange(_:)),
@@ -278,6 +285,7 @@ final class MousePreferencesViewController: NSViewController {
         // one of Logitech's own apps may have started without a word.
         macPointer = pointerSettings.read()
         deviceSource.lookForOtherApps()
+        InputMonitoringAccess.shared.refresh()
         reloadDevices()
         deviceSource.refresh()
         miceSource.refresh()
@@ -286,6 +294,7 @@ final class MousePreferencesViewController: NSViewController {
     /// Back from System Settings, say: the pane shows what macOS has now.
     @objc private func applicationDidBecomeActive(_ notification: Notification) {
         guard isViewLoaded, view.window != nil else { return }
+        InputMonitoringAccess.shared.refresh()
         reloadMacPointerSettings()
     }
 
@@ -359,7 +368,7 @@ final class MousePreferencesViewController: NSViewController {
         headerView.content = model.header
         otherAppsLine.show(names: OtherLogitechApps.shownNames(
             running: deviceSource.otherApps(), logitechMouseConnected: model.hasMouse
-        ))
+        ), inputMonitoringIsOff: deviceSource.inputMonitoringIsOff())
         applyMacPointer(MacPointerPaneModel(macPointer))
         managedSection.isHidden = !model.hasMouse
         managedRow.isOn = model.managed

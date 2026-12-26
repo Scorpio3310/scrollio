@@ -60,6 +60,11 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     }
     /// Opens System Settings › Privacy & Security › Accessibility. Inert under XCTest.
     var openAccessibilitySettings: () -> Void = IntroductionViewController.openAccessibilityPane
+    /// System Settings › Privacy & Security › Input Monitoring, while Scrollio is switched
+    /// off there.
+    var openInputMonitoringSettings: () -> Void = IntroductionViewController.openInputMonitoringPane
+    /// Reads that list again; the answer arrives as `InputMonitoringAccess.didChangeNotification`.
+    var lookAtInputMonitoring: () -> Void = { InputMonitoringAccess.shared.refresh() }
     /// Selects the app in Finder, so it can be dragged into the Accessibility list. Inert
     /// under XCTest.
     var revealApplication: () -> Void = {
@@ -185,7 +190,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     }()
 
     private(set) lazy var accessStep: WelcomeGuideAccessStep = {
-        let step = WelcomeGuideAccessStep(target: self, helpAction: #selector(helpButtonClicked(_:)))
+        let step = WelcomeGuideAccessStep(target: self, helpAction: #selector(helpButtonClicked(_:)),
+        inputMonitoringAction: #selector(inputMonitoringButtonClicked(_:)))
         step.artwork.prefersReducedMotion = reducedMotion
         step.statusBox.prefersReducedMotion = reducedMotion
         step.show(accessState, context: accessContext)
@@ -329,6 +335,10 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             self, selector: #selector(runStateDidChange(_:)),
             name: AppRunController.didChangeNotification, object: nil
         )
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(runStateDidChange(_:)),
+            name: InputMonitoringAccess.didChangeNotification, object: nil
+        )
         shownStepView?.setShown(true)
     }
 
@@ -337,6 +347,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         stopPolling()
         NotificationCenter.default.removeObserver(self, name: NSApplication.didBecomeActiveNotification, object: nil)
         NotificationCenter.default.removeObserver(self, name: AppRunController.didChangeNotification, object: nil)
+        NotificationCenter.default.removeObserver(self, name: InputMonitoringAccess.didChangeNotification, object: nil)
         shownStepView?.setShown(false)
     }
 
@@ -544,6 +555,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         isRefreshingAccess = true
         defer { isRefreshingAccess = false }
         let granted = isAccessGranted()
+        if granted { lookAtInputMonitoring() }
         let arrived = granted && !accessState.isGranted
         // The recovery timer's next look, now: the event taps start before the state is read.
         // Also once per run when the access was there before the guide but the taps have not
@@ -738,6 +750,10 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         setHelpShown(!isHelpShown)
     }
 
+    @objc func inputMonitoringButtonClicked(_ sender: Any?) {
+        openInputMonitoringSettings()
+    }
+
     /// The guide is finished.
     private func markGuideFinished() {
         progress.markFinished()
@@ -770,6 +786,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             // Running, but not smoothing: the menu's start problems, in its order.
             if !ScrollPoster.shared.canPostEvents { return .cannotPostEvents }
             if !ScrollPoster.shared.displaySendsFrames { return .noDisplayFrames }
+            // Not one of the menu's: scrolling is smoothed.
+            if InputMonitoringAccess.shared.isOff { return .cannotListen }
             return .running
         }
         if controller.isPaused { return .paused }
@@ -803,5 +821,14 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     static func openAccessibilityPane() {
         guard !AppRuntime.isRunningXCTest else { return }
         NSWorkspace.shared.open(accessibilityPaneURL)
+    }
+
+    /// System Settings › Privacy & Security › Input Monitoring.
+    static let inputMonitoringPaneURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!
+
+    /// "Open System Settings" of General › Input Monitoring. Inert under XCTest.
+    static func openInputMonitoringPane() {
+        guard !AppRuntime.isRunningXCTest else { return }
+        NSWorkspace.shared.open(inputMonitoringPaneURL)
     }
 }

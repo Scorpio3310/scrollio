@@ -50,6 +50,8 @@ private final class GuideWorld {
 
     var requests = 0
     var settingsOpened = 0
+    var inputMonitoringOpened = 0
+    var inputMonitoringLooks = 0
     var reveals = 0
     var grantsReported = 0
     var appSettingsOpened = 0
@@ -75,6 +77,8 @@ private final class GuideWorld {
         controller.runState = { self.run }
         controller.requestAccess = { self.requests += 1 }
         controller.openAccessibilitySettings = { self.settingsOpened += 1 }
+        controller.openInputMonitoringSettings = { self.inputMonitoringOpened += 1 }
+        controller.lookAtInputMonitoring = { self.inputMonitoringLooks += 1 }
         controller.revealApplication = { self.reveals += 1 }
         controller.accessWasGranted = {
             self.grantsReported += 1
@@ -268,7 +272,9 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(WelcomeGuideAccessState(granted: false, run: .cannotPostEvents), .missing)
         XCTAssertEqual(WelcomeGuideAccessState(granted: true, run: .noDisplayFrames), .noDisplayFrames)
         XCTAssertEqual(WelcomeGuideAccessState(granted: false, run: .noDisplayFrames), .missing)
-        XCTAssertEqual(WelcomeGuideAccessState.allReady, [.running, .paused, .cannotPostEvents, .noDisplayFrames])
+        XCTAssertEqual(WelcomeGuideAccessState.allReady, [.running, .paused, .cannotPostEvents, .noDisplayFrames, .cannotListen])
+        XCTAssertEqual(WelcomeGuideAccessState(granted: true, run: .cannotListen), .cannotListen)
+        XCTAssertEqual(WelcomeGuideAccessState(granted: false, run: .cannotListen), .missing)
     }
 
     func testTheTryAreaIsSmoothedAsTheEngineDecidesForScrollio() {
@@ -605,6 +611,40 @@ final class IntroductionWindowTests: XCTestCase {
         controller.runStateDidChange(nil)
         XCTAssertEqual(controller.accessState, .running)
         XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed")
+    }
+
+    /// The first permission is there and scrolling is smooth, but macOS has Scrollio switched
+    /// off in Input Monitoring: the guide said "Allowed" and went on, and later no key worked
+    /// and no Logitech mouse showed. Now it asks for that switch, only then, with a link to
+    /// the list; Continue stays on.
+    func testTheStepAsksForInputMonitoringOnlyWhileItIsOff() {
+        world.runAfterGrant = .running
+        let controller = makeAccessController()
+        XCTAssertEqual(world.inputMonitoringLooks, 0, "one permission at a time")
+        XCTAssertTrue(controller.accessStep.inputMonitoringButton.isHidden)
+        world.accessGranted = true
+        controller.accessibilityPermissionsChecker(nil)
+        XCTAssertEqual(controller.accessState, .running)
+        XCTAssertGreaterThan(world.inputMonitoringLooks, 0)
+        XCTAssertTrue(controller.accessStep.inputMonitoringButton.isHidden, "nobody else hears of it")
+
+        world.run = .cannotListen
+        controller.runStateDidChange(nil)
+        let step = controller.accessStep
+        XCTAssertEqual(controller.accessState, .cannotListen)
+        XCTAssertEqual(step.statusBox.titleLabel.stringValue, "One more switch: Input Monitoring")
+        XCTAssertEqual(step.statusBox.iconView.contentTintColor, .systemOrange)
+        XCTAssertFalse(step.inputMonitoringButton.isHidden)
+        XCTAssertTrue(step.helpButton.isHidden)
+        XCTAssertTrue(controller.primaryButton.isEnabled)
+        step.inputMonitoringButton.performClick(nil)
+        XCTAssertEqual(world.inputMonitoringOpened, 1)
+        XCTAssertEqual(world.settingsOpened, 0)
+
+        world.run = .running
+        controller.runStateDidChange(nil)
+        XCTAssertEqual(controller.accessState, .running)
+        XCTAssertTrue(step.inputMonitoringButton.isHidden)
     }
 
     /// The Accessibility step alone says where Scrollio lives (in the whole guide the last step does).
@@ -2707,7 +2747,7 @@ private final class GuideEventWindow: NSWindow {
 
 private extension WelcomeGuideAccessState {
     static var allReady: [WelcomeGuideAccessState] {
-        return [WelcomeGuideAccessState.missing, .starting, .running, .paused, .couldNotStart, .cannotPostEvents, .noDisplayFrames]
+        return [WelcomeGuideAccessState.missing, .starting, .running, .paused, .couldNotStart, .cannotPostEvents, .noDisplayFrames, .cannotListen]
             .filter(\.isReady)
     }
 }
@@ -2826,6 +2866,11 @@ final class WelcomeGuideRenderTests: XCTestCase {
             controller.accessibilityPermissionsChecker(nil)
         }
         try render("guide-2-access-cannot-post-events", configure: { $0.runAfterGrant = .cannotPostEvents }) { controller, world in
+            self.toStep(.access, in: controller)
+            world.accessGranted = true
+            controller.accessibilityPermissionsChecker(nil)
+        }
+        try render("guide-2-access-cannot-listen", configure: { $0.runAfterGrant = .cannotListen }) { controller, world in
             self.toStep(.access, in: controller)
             world.accessGranted = true
             controller.accessibilityPermissionsChecker(nil)

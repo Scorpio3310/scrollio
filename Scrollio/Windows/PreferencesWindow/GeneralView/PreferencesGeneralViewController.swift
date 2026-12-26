@@ -23,7 +23,9 @@
 //    that) and "Show in menu bar";
 //  - "Permissions": whether Scrollio has Accessibility access, with a way to System
 //    Settings when it has not (the row then says "Not allowed." in its line under the
-//    title, so the orange sign and the button leave that line room for two lines).
+//    title, so the orange sign and the button leave that line room for two lines). A second
+//    row, "Input Monitoring", only while macOS has Scrollio switched off in that list
+//    although it has the Accessibility access (`InputMonitoringAccess`).
 //  - "Updates": in a copy that updates itself (a released one, UpdateCenter) the two
 //    switches "Check for updates automatically" and "Install updates automatically", and
 //    a row with "Check Now" and the time of the last check, which says "Scrollio 1.1.0 is
@@ -72,6 +74,10 @@ class PreferencesGeneralViewController: NSViewController {
     var isAccessForSomeAppsOnly: () -> Bool = { Utils.accessibilityAccess() == .someApps }
     /// System Settings › Privacy & Security › Accessibility.
     var openAccessibilitySettings: () -> Void = IntroductionViewController.openAccessibilityPane
+    /// Scrollio is switched off in the Input Monitoring list, by the last reading.
+    var isInputMonitoringOff: () -> Bool = { InputMonitoringAccess.shared.isOff }
+    /// System Settings › Privacy & Security › Input Monitoring.
+    var openInputMonitoringSettings: () -> Void = IntroductionViewController.openInputMonitoringPane
     /// The stored "hide the menu bar icon" (`hideStatusItem`); the switch shows its opposite.
     var isMenuBarIconHidden: () -> Bool = { Options.shared.general.hideStatusItem }
     var setMenuBarIconHidden: (Bool) -> Void = { Options.shared.general.hideStatusItem = $0 }
@@ -209,6 +215,8 @@ class PreferencesGeneralViewController: NSViewController {
     private(set) var accessibilityStatusIcon: NSImageView!
     private(set) var accessibilityStatusLabel: NSTextField!
     private(set) var openAccessibilitySettingsButton: NSButton!
+    private(set) var inputMonitoringRow: PreferencesGroupRow!
+    private(set) var openInputMonitoringSettingsButton: NSButton!
 
     private(set) var updatesSection: PreferencesGroupSection!
     private(set) var updatesAutomaticRow: PreferencesSwitchRow!
@@ -290,7 +298,8 @@ class PreferencesGeneralViewController: NSViewController {
             makeLaunchOnLoginRow(), makeLoginApprovalRow(), makeShowInMenuBarRow(),
         ])
         let permissions = PreferencesGroupSection(
-            title: text("general-permissions-header"), width: width, rows: [makeAccessibilityRow()]
+            title: text("general-permissions-header"), width: width,
+            rows: [makeAccessibilityRow(), makeInputMonitoringRow()]
         )
         let updates = PreferencesGroupSection(
             title: text("general-updates-header"), width: width, rows: [
@@ -415,6 +424,41 @@ class PreferencesGeneralViewController: NSViewController {
             controls: [button]
         )
         accessibilityRow = row
+        return row
+    }
+
+    /// "Input Monitoring": an orange sign, what does not work and what to do, and "Open
+    /// System Settings". Hidden while there is nothing to say.
+    private func makeInputMonitoringRow() -> PreferencesGroupRow {
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: "exclamationmark.triangle.fill", accessibilityDescription: nil)
+        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: NSFont.systemFontSize, weight: .regular)
+        icon.contentTintColor = .systemOrange
+        icon.imageScaling = .scaleNone
+        icon.setContentHuggingPriority(.required, for: .horizontal)
+        // The line under the title says it.
+        icon.setAccessibilityElement(false)
+
+        let button = PreferencesGroupedForm.makePushButton(
+            title: text("general-accessibility-open-settings"),
+            target: self,
+            action: #selector(openInputMonitoringSettingsClicked(_:))
+        )
+        openInputMonitoringSettingsButton = button
+
+        let accessory = NSStackView(views: [icon, button])
+        accessory.orientation = .horizontal
+        accessory.alignment = .centerY
+        accessory.spacing = 10
+
+        let row = PreferencesGroupRow(
+            title: text("general-input-monitoring"),
+            explanation: text("general-input-monitoring-hint"),
+            accessory: accessory,
+            controls: [button]
+        )
+        row.isHidden = true
+        inputMonitoringRow = row
         return row
     }
 
@@ -693,6 +737,10 @@ class PreferencesGeneralViewController: NSViewController {
             // Display links sent no frame, or one did again: "no display frames".
             center.addObserver(forName: ScrollPoster.displayFramesDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
+            },
+            // Scrollio was switched on or off in the Input Monitoring list.
+            center.addObserver(forName: InputMonitoringAccess.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+                self?.syncInputMonitoringRow()
             },
             // A check started or ended, an update was found or answered, or Sparkle's own
             // question about automatic checks was answered.
@@ -1003,6 +1051,22 @@ class PreferencesGeneralViewController: NSViewController {
             accessibilityRow.explanation = explanation
         }
         PreferencesForm.fitToContent(self)
+        syncInputMonitoringRow()
+        InputMonitoringAccess.shared.refresh()
+    }
+
+    /// Shows the row while Scrollio is switched off in that list; without the Accessibility
+    /// access the row above asks for that one first.
+    func syncInputMonitoringRow() {
+        guard isViewLoaded else { return }
+        let hidden = !(hasAccess && isInputMonitoringOff())
+        guard inputMonitoringRow.isHidden != hidden else { return }
+        inputMonitoringRow.isHidden = hidden
+        PreferencesForm.fitToContent(self)
+    }
+
+    @objc func openInputMonitoringSettingsClicked(_ sender: NSButton) {
+        openInputMonitoringSettings()
     }
 
     /// The line under the permission's row. Pure.

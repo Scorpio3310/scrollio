@@ -973,7 +973,11 @@ them, while it runs, and again when a mouse comes or goes.
 - General also has "Open at login", the state of the Accessibility access (without it
   "Not allowed." with an orange sign; the way to System Settings is the row under the
   card's, the one "Open System Settings" on the pane), the [updates](#updates) and the
-  [settings file](#settings-file).
+  [settings file](#settings-file). A second row, "Input Monitoring", shows only while
+  macOS has Scrollio switched off in that list although it has the access (keys then do
+  nothing and no Logitech mouse is recognized); Mouse, Buttons and the Welcome Guide's
+  permission step say it too. Most people never see it
+  ([Troubleshooting](troubleshooting.md#keys-do-nothing-or-a-logitech-mouse-is-not-recognized-although-general-says-allowed)).
 - The Welcome Guide (at the first launch, and General › Welcome Guide) ends with
   "Scrollio is ready": "Open at login" and three rows that lead on, each with the
   sidebar's symbol and a line, to Buttons ("Give any button its own action."), Gestures

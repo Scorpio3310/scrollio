@@ -42,17 +42,23 @@ What stays, because it was never Scrollio's to keep:
   remove it.
 - "Tracking speed" and "Pointer acceleration" are macOS settings: System Settings › Mouse.
 
-## Keys do nothing, although General says "Allowed"
+## Keys do nothing, or a Logitech mouse is not recognized, although General says "Allowed"
 
-Seen on macOS 27.3: the wheel and the mouse buttons work, but the keys of "While you hold a
-key" in Scrolling do nothing as soon as another app is in front, nor does a mouse button
-set there, and neither does a key you set in Buttons. The menu bar icon may be dimmed, and
+Seen on macOS 27.3: the wheel is smooth and ordinary mouse buttons work, but the keys of
+"While you hold a key" in Scrolling do nothing as soon as another app is in front, nor does a
+mouse button set there, and neither does a key you set in Buttons. Mouse shows no Logitech
+mouse, although one is connected. The menu bar icon may be dimmed, and
 General may say "Scrollio couldn't start and is trying again", with "Allowed" under
 Permissions all the same: the access it shows is there, but macOS has a second list for apps
 that listen to the keyboard, and Scrollio is switched off in it.
 
-Open System Settings › Privacy & Security › Input Monitoring, switch Scrollio on, then quit
-Scrollio and open it again. Scrollio does not ask for this by itself, and macOS normally
+General then has a second row under Permissions, "Input Monitoring", with "Open System
+Settings"; Mouse and Buttons say it under their card, and the Welcome Guide in its permission
+step. Without that row this is not the cause.
+
+In System Settings › Privacy & Security › Input Monitoring switch Scrollio on (if it is not in
+the list, add it with +), then quit Scrollio and open it again. Scrollio does not ask for this
+by itself, and macOS normally
 needs no switch there: the access under Accessibility (System & App Protection Override)
 covers it. The `app` log (below) has one line about it, "macOS does not let Scrollio listen to
 the keyboard".

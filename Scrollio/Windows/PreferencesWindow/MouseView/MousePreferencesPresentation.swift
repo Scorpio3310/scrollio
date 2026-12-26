@@ -38,6 +38,8 @@ struct MouseDeviceSource {
     /// Looks again which of them run (the pane appears: an agent that started meanwhile
     /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
     var lookForOtherApps: () -> Void = {}
+    /// Scrollio is switched off in macOS's Input Monitoring list, by the last reading.
+    var inputMonitoringIsOff: () -> Bool = { false }
 
     static let live = MouseDeviceSource(
         deviceStates: { LogiCenter.shared.mouseDeviceStates() },
@@ -45,7 +47,8 @@ struct MouseDeviceSource {
         playHapticSample: { LogiCenter.shared.playHapticSample() },
         sendAgain: { LogiCenter.shared.sendMouseSettingsAgain() },
         otherApps: { LogiCenter.shared.otherLogitechAppNames() },
-        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() }
+        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() },
+        inputMonitoringIsOff: { InputMonitoringAccess.shared.isOff }
     )
 }
 

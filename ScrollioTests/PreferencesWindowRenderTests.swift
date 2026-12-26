@@ -793,6 +793,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("general-login-approval", true, .requiresApproval, false, plain),
             ("general-paused", true, .enabled, true, plain),
             ("general-build-stamp", true, .enabled, false, stamp),
+            ("general-input-monitoring-off", true, .enabled, false, plain),
         ]
         for item in cases {
             LoginItem.service = FixedLoginItem(item.login)
@@ -800,6 +801,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 guard let general = preferences.controller(for: PANEL_IDENTIFIER.general)
                     as? PreferencesGeneralViewController else { return }
                 general.isAccessGranted = { item.access }
+                general.isInputMonitoringOff = { item.name == "general-input-monitoring-off" }
                 general.isPaused = { item.paused }
                 general.resume = {}
                 general.isMenuBarIconHidden = { false }

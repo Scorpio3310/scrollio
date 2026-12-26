@@ -42,6 +42,9 @@ gestures of its own, and bring your settings over from Logi Options+.
 
 ### Fixed
 
+- **Scrollio says when Input Monitoring is off for it.** Keys then did nothing and a
+  Logitech mouse was not recognized, while General showed "Allowed". General, Mouse,
+  Buttons and the Welcome Guide now tell you, with the way to the switch.
 - **A button that another app takes is no longer met with silence.** Press "+" and then a
   button that another mouse app keeps for itself, and Scrollio says so, with the app's
   name when it can tell.

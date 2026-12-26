@@ -60,6 +60,9 @@ final class PreferencesGeneralTests: XCTestCase {
         var someAppsOnly = false
         var menuBarIconHidden = false
         var accessibilitySettingsOpened = 0
+        /// Switched off in the Input Monitoring list although the access above is there.
+        var inputMonitoringOff = false
+        var inputMonitoringSettingsOpened = 0
         var paused = false
         /// When the pause ends by itself; nil for one until Resume.
         var pauseEnd: Date?
@@ -106,6 +109,8 @@ final class PreferencesGeneralTests: XCTestCase {
         pane.isAccessGranted = { world.access }
         pane.isAccessForSomeAppsOnly = { world.someAppsOnly }
         pane.openAccessibilitySettings = { world.accessibilitySettingsOpened += 1 }
+        pane.isInputMonitoringOff = { world.inputMonitoringOff }
+        pane.openInputMonitoringSettings = { world.inputMonitoringSettingsOpened += 1 }
         pane.isMenuBarIconHidden = { world.menuBarIconHidden }
         pane.setMenuBarIconHidden = { world.menuBarIconHidden = $0 }
         pane.isPaused = { world.paused }
@@ -153,6 +158,65 @@ final class PreferencesGeneralTests: XCTestCase {
     func testTheStoryboardMakesTheGeneralPane() {
         let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: PreferencesSplitViewController.self))
         XCTAssertTrue(storyboard.instantiateController(withIdentifier: PANEL_IDENTIFIER.general) is PreferencesGeneralViewController)
+    }
+
+    // MARK: - Input Monitoring
+
+    /// macOS can keep Scrollio switched off in its Input Monitoring list although the
+    /// Accessibility access is there: keys then do nothing and no Logitech mouse is
+    /// recognized, while General said "Allowed" and nothing else.
+    func testInputMonitoringHasARowOnlyWhileItIsOff() throws {
+        let world = World()
+        let pane = try makePane(world)
+        pane.loadViewIfNeeded()
+        XCTAssertTrue(pane.inputMonitoringRow.isHidden)
+        let height = pane.view.frame.height
+
+        world.inputMonitoringOff = true
+        NotificationCenter.default.post(name: InputMonitoringAccess.didChangeNotification, object: nil)
+        XCTAssertFalse(pane.inputMonitoringRow.isHidden)
+        XCTAssertFalse(pane.accessibilityRow.isHidden)
+        XCTAssertEqual(pane.inputMonitoringRow.title, "Input Monitoring")
+        XCTAssertGreaterThan(pane.view.frame.height, height, "the pane makes room for it")
+        XCTAssertEqual(pane.view.frame.size, pane.view.fittingSize)
+
+        pane.openInputMonitoringSettingsButton.performClick(nil)
+        XCTAssertEqual(world.inputMonitoringSettingsOpened, 1)
+        XCTAssertEqual(world.accessibilitySettingsOpened, 0)
+
+        // Without the first access the second is missing too: one thing at a time.
+        world.access = false
+        pane.refreshAccessState()
+        XCTAssertTrue(pane.inputMonitoringRow.isHidden)
+
+        world.access = true
+        world.inputMonitoringOff = false
+        pane.refreshAccessState()
+        XCTAssertTrue(pane.inputMonitoringRow.isHidden)
+        XCTAssertEqual(pane.view.frame.height, height)
+    }
+
+    func testInputMonitoringIsOffOnlyWithTheAccessibilityAccess() {
+        let access = InputMonitoringAccess()
+        var hasAccess = true
+        access.hasAccess = { hasAccess }
+        var changes = 0
+        let observer = NotificationCenter.default.addObserver(
+            forName: InputMonitoringAccess.didChangeNotification, object: nil, queue: nil
+        ) { _ in changes += 1 }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        access.apply(canListen: true)
+        XCTAssertFalse(access.isOff)
+        XCTAssertEqual(changes, 0)
+        access.apply(canListen: false)
+        access.apply(canListen: false)
+        XCTAssertTrue(access.isOff)
+        XCTAssertEqual(changes, 1, "told once")
+        hasAccess = false
+        access.apply(canListen: false)
+        XCTAssertFalse(access.isOff, "General asks for the Accessibility access first")
+        XCTAssertEqual(changes, 2)
     }
 
     // MARK: - The app (what About showed)

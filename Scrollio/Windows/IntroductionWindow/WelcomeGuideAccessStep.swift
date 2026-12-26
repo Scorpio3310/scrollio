@@ -25,6 +25,9 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
     private(set) var textLabel: NSTextField!
     private(set) var statusBox: WelcomeGuideStatusBox!
     private(set) var helpButton: NSButton!
+    /// "Open Input Monitoring Settings", in the place of the help, while Scrollio is
+    /// switched off in that list.
+    private(set) var inputMonitoringButton: NSButton!
 
     private(set) var state: WelcomeGuideAccessState = .missing
     private(set) var context = Context()
@@ -42,7 +45,7 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         var someAppsOnly = false
     }
 
-    init(target: AnyObject, helpAction: Selector) {
+    init(target: AnyObject, helpAction: Selector, inputMonitoringAction: Selector) {
         let card = WelcomeGuideCardView(frame: NSRect(origin: .zero, size: WelcomeGuideLayout.pictureSize))
         artwork = WelcomeGuideAccessPicture(frame: card.bounds)
         artwork.autoresizingMask = [.width, .height]
@@ -57,7 +60,12 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         )
         help.setAccessibilityExpanded(false)
 
-        let (view, stack) = WelcomeGuideText.makeContent([title, text, status, help])
+        let inputMonitoring = PreferencesForm.makeLinkButton(
+            title: WelcomeGuideText.localized("intro-open-input-monitoring"), target: target, action: inputMonitoringAction
+        )
+        inputMonitoring.isHidden = true
+
+        let (view, stack) = WelcomeGuideText.makeContent([title, text, status, help, inputMonitoring])
         stack.setCustomSpacing(WelcomeGuideLayout.titleToText, after: title)
         stack.setCustomSpacing(WelcomeGuideLayout.textToControl, after: text)
         stack.setCustomSpacing(12, after: status)
@@ -67,6 +75,7 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         textLabel = text
         statusBox = status
         helpButton = help
+        inputMonitoringButton = inputMonitoring
         show(.missing, context: Context())
     }
 
@@ -84,6 +93,7 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         artwork.isAllowed = state.isGranted
         artwork.setAnimating(isShown && !state.isGranted)
         helpButton.isHidden = state.isGranted
+        inputMonitoringButton.isHidden = state != .cannotListen
         statusBox.show(state, texts: Self.statusTexts(for: state, context: context), waits: Self.waits(state, context: context))
     }
 
@@ -134,6 +144,13 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
             return (
                 WelcomeGuideText.localized("intro-access-no-display-frames-title"),
                 WelcomeGuideText.localized("general-no-display-frames-hint")
+            )
+        case .cannotListen:
+            // The wheel is smoothed, so nothing looks wrong until a key or the Logitech
+            // mouse is wanted: said here, where the first permission was given.
+            return (
+                WelcomeGuideText.localized("intro-access-cannot-listen-title"),
+                WelcomeGuideText.localized("intro-access-cannot-listen")
             )
         }
     }
@@ -230,7 +247,7 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
         case .missing, .starting: symbol = ("circle.dashed", .tertiaryLabelColor)
         case .running: symbol = ("checkmark.circle.fill", .systemGreen)
         case .paused: symbol = ("pause.circle.fill", .secondaryLabelColor)
-        case .couldNotStart, .cannotPostEvents, .noDisplayFrames: symbol = ("exclamationmark.circle.fill", .systemOrange)
+        case .couldNotStart, .cannotPostEvents, .noDisplayFrames, .cannotListen: symbol = ("exclamationmark.circle.fill", .systemOrange)
         }
         iconView.image = NSImage(systemSymbolName: symbol.name, accessibilityDescription: nil)
         iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 17, weight: .regular)

@@ -452,6 +452,7 @@ final class OtherLogitechAppsLineTests: XCTestCase {
     private var running: [String] = []
     private var devices: [LogiMouseDeviceState] = []
     private var deviceName: String?
+    private var inputMonitoringIsOff = false
     /// How often a pane asked for a fresh look, and what that look finds (nil: no change).
     private var looks = 0
     private var foundOnLook: [String]?
@@ -495,7 +496,8 @@ final class OtherLogitechAppsLineTests: XCTestCase {
             deviceStates: { [unowned self] in self.devices },
             refresh: {},
             otherApps: { [unowned self] in self.running },
-            lookForOtherApps: { [unowned self] in self.lookAgain() }
+            lookForOtherApps: { [unowned self] in self.lookAgain() },
+            inputMonitoringIsOff: { [unowned self] in self.inputMonitoringIsOff }
         )
         controller.pointerSettings = mac.settings
         controller.readbackSettleTime = 0
@@ -513,7 +515,8 @@ final class OtherLogitechAppsLineTests: XCTestCase {
             refresh: {},
             warnBluetoothButton: { _ in },
             otherApps: { [unowned self] in self.running },
-            lookForOtherApps: { [unowned self] in self.lookAgain() }
+            lookForOtherApps: { [unowned self] in self.lookAgain() },
+            inputMonitoringIsOff: { [unowned self] in self.inputMonitoringIsOff }
         )
         pane.scrollHoldKeys = { [] }
         pane.holdKeysThatCatch = { [] }
@@ -588,6 +591,28 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         XCTAssertEqual(content.customSpacing(after: controller.headerView), PreferencesGroupedForm.noteSpacing,
                        "close under the card, as a note under its box")
         XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
+    }
+
+    /// Input Monitoring is off for Scrollio: no Logitech mouse is recognized then, so the
+    /// line shows without one, and before what an app of Logitech's does.
+    func testTheLineSaysFirstThatInputMonitoringIsOff() throws {
+        inputMonitoringIsOff = true
+        let mouse = mousePane()
+        XCTAssertFalse(mouse.otherAppsLine.isHidden)
+        XCTAssertEqual(mouse.otherAppsLine.sentence, InputMonitoringAccess.sentence)
+        XCTAssertEqual(mouse.view.frame.size, mouse.view.fittingSize)
+        let buttons = buttonsPane()
+        XCTAssertEqual(buttons.otherAppsLine.sentence, InputMonitoringAccess.sentence)
+
+        running = ["Logi Options+"]
+        devices = [MouseDeviceFixtures.mxMaster4()]
+        XCTAssertEqual(mousePane().otherAppsLine.sentence, InputMonitoringAccess.sentence)
+
+        running = []
+        inputMonitoringIsOff = false
+        NotificationCenter.default.post(name: InputMonitoringAccess.didChangeNotification, object: nil)
+        XCTAssertTrue(mouse.otherAppsLine.isHidden, "switched on again")
+        XCTAssertTrue(buttons.otherAppsLine.isHidden)
     }
 
     func testTheMousePaneHasNoLineWithoutALogitechMouseOrWithoutTheApp() {
@@ -727,10 +752,14 @@ final class OtherLogitechAppsRenderTests: XCTestCase {
         Options.shared.logiWheel = LogiWheelSettings(managedByScrollio: true)
         Options.shared.buttons.binding = []
 
-        for (name, running) in [("one", ["Logi Options+"]), ("two", ["Logi Options+", "Logitech G HUB"])] {
+        for (name, running) in [("one", ["Logi Options+"]), ("two", ["Logi Options+", "Logitech G HUB"]), ("input-monitoring-off", [])] {
+            // (Without that right no Logitech mouse is recognized.)
+            let isOff = running.isEmpty
             let mouse = MousePreferencesViewController()
-            let devices = [MouseDeviceFixtures.mxMaster4()]
-            mouse.deviceSource = MouseDeviceSource(deviceStates: { devices }, refresh: {}, otherApps: { running })
+            let devices = isOff ? [] : [MouseDeviceFixtures.mxMaster4()]
+            mouse.deviceSource = MouseDeviceSource(
+                deviceStates: { devices }, refresh: {}, otherApps: { running }, inputMonitoringIsOff: { isOff }
+            )
             mouse.pointerSettings = mac.settings
             mouse.readbackSettleTime = 0
             _ = mouse.view
@@ -739,8 +768,8 @@ final class OtherLogitechAppsRenderTests: XCTestCase {
 
             let buttons = PreferencesButtonsViewController()
             buttons.deviceSource = ButtonsDeviceSource(
-                captureStatus: { _ in .normal }, deviceName: { "MX Master 4" }, isBusy: { false }, refresh: {},
-                warnBluetoothButton: { _ in }, otherApps: { running }
+                captureStatus: { _ in .normal }, deviceName: { isOff ? nil : "MX Master 4" }, isBusy: { false }, refresh: {},
+                warnBluetoothButton: { _ in }, otherApps: { running }, inputMonitoringIsOff: { isOff }
             )
             buttons.scrollHoldKeys = { [] }
             buttons.holdKeysThatCatch = { [] }

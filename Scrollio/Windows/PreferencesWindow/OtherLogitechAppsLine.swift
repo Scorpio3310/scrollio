@@ -8,6 +8,8 @@
 //  same buttons and settings, so they may not work as set here. Quit it, or leave the
 //  mouse to macOS under Mouse › Mice."
 //  With an orange sign before it, as a row's problem has (`ButtonBindingRow.noteText`).
+//  The same line says first of all that Input Monitoring is off for Scrollio
+//  (`InputMonitoringAccess`), with or without a mouse: then none is recognized.
 //  Scrollio never quits or changes that app; the line only says it. Which apps run comes
 //  from LogiCenter (`otherLogitechAppNames()`, `otherAppsChanged`); nothing is stored.
 //
@@ -76,11 +78,12 @@ final class OtherLogitechAppsLine: NSView {
         fatalError("OtherLogitechAppsLine is built in code")
     }
 
-    /// Shows the line for the apps `names` (none: hidden).
+    /// Shows the line for the apps `names` (none: hidden); while Input Monitoring is off,
+    /// that instead.
     /// - Returns: whether what the line shows changed (the pane then fits its height).
     @discardableResult
-    func show(names: [String]) -> Bool {
-        let sentence = OtherLogitechApps.sentence(names: names)
+    func show(names: [String], inputMonitoringIsOff: Bool = false) -> Bool {
+        let sentence = inputMonitoringIsOff ? InputMonitoringAccess.sentence : OtherLogitechApps.sentence(names: names)
         guard sentence != self.sentence else { return false }
         self.sentence = sentence
         isHidden = sentence == nil

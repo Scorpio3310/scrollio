@@ -4592,6 +4592,42 @@
         }
       }
     },
+    "general-input-monitoring": {
+      "comment": "General › Permissions: the row while Scrollio is switched off in System Settings › Privacy & Security › Input Monitoring. The name of that list as macOS writes it.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input Monitoring"
+          }
+        }
+      }
+    },
+    "general-input-monitoring-hint": {
+      "comment": "General › Permissions: the line under “Input Monitoring”, beside “Open System Settings”. It may take three lines.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off for Scrollio. Keys do nothing, and a Logitech mouse is not recognized. Switch Scrollio on there, then quit it and open it again."
+          }
+        }
+      }
+    },
+    "general-input-monitoring-off-line": {
+      "comment": "Under the card of Mouse and Buttons, with an orange sign: Scrollio is switched off in System Settings › Privacy & Security › Input Monitoring. “General” is the place in the sidebar.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Input Monitoring is off for Scrollio. Keys do nothing, and a Logitech mouse is not recognized. General shows how to switch it on."
+          }
+        }
+      }
+    },
     "status-menu-pause": {
       "extractionState": "manual",
       "localizations": {
@@ -12273,6 +12309,42 @@
           "stringUnit": {
             "state": "translated",
             "value": "Allowed, but smooth scrolling is off: no display frames"
+          }
+        }
+      }
+    },
+    "intro-access-cannot-listen-title": {
+      "comment": "Welcome Guide, access step, beside an orange sign: the first permission is there, but macOS has Scrollio switched off in Privacy & Security › Input Monitoring.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One more switch: Input Monitoring"
+          }
+        }
+      }
+    },
+    "intro-access-cannot-listen": {
+      "comment": "Welcome Guide, access step, the line under “One more switch: Input Monitoring”.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch Scrollio on there too, then quit it and open it again. Until then keys do nothing, and a Logitech mouse is not recognized."
+          }
+        }
+      }
+    },
+    "intro-open-input-monitoring": {
+      "comment": "Welcome Guide, access step: a link under the status line; opens System Settings › Privacy & Security › Input Monitoring.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Input Monitoring Settings"
           }
         }
       }

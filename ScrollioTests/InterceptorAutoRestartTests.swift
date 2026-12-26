@@ -208,17 +208,18 @@ final class InterceptorAutoRestartTests: XCTestCase {
         }
     }
 
-    /// `start()` checks the Accessibility access before it switches the tap on: an active
-    /// tap of an app without access swallows the events it listens to.
-    func testATapIsNotSwitchedOnWithoutAccessibilityAccess() {
+    /// Without the Accessibility access no tap is made at all: macOS takes the making of one
+    /// for a request to listen and can keep Scrollio switched off in Input Monitoring for it.
+    /// (`start()` checks again: an active tap of an app without access swallows events.)
+    func testATapIsNotMadeWithoutAccessibilityAccess() {
         let system = FakeEventTapSystem()
         system.isTrusted = false
         let lost = AccessLostCounter()
         XCTAssertThrowsError(try system.makeInterceptor()) { error in
             XCTAssertEqual(error as? Interceptor.InterceptorError, .eventTapEnableFailed)
         }
-        XCTAssertEqual(system.created, 1, "the tap was made")
-        XCTAssertFalse(system.switches.contains(true), "and never switched on")
+        XCTAssertEqual(system.created, 0, "macOS is not asked")
+        XCTAssertEqual(system.switches, [])
         XCTAssertEqual(lost.count, 1, "the app hears that the access is missing")
     }
 

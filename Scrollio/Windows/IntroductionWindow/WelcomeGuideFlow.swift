@@ -66,6 +66,9 @@ enum WelcomeGuideRunState: Equatable {
     /// The event taps run, but the display links send no frames
     /// (`ScrollPoster.displaySendsFrames`): nothing is smoothed.
     case noDisplayFrames
+    /// The event taps run and scrolling is smoothed, but macOS has Scrollio switched off in
+    /// Input Monitoring (`InputMonitoringAccess`): no keys, no Logitech mouse.
+    case cannotListen
     /// Not started (yet): the access is missing, or the start has not happened.
     case stopped
 }
@@ -86,6 +89,9 @@ enum WelcomeGuideAccessState: Equatable {
     case cannotPostEvents
     /// Allowed and Scrollio runs, but its display links send no frames: not "all is well".
     case noDisplayFrames
+    /// Allowed and Scrollio runs, but it is switched off in Input Monitoring: the step asks
+    /// for that one too. Most people never see this; macOS covers it with the first.
+    case cannotListen
 
     init(granted: Bool, run: WelcomeGuideRunState) {
         guard granted else {
@@ -98,6 +104,7 @@ enum WelcomeGuideAccessState: Equatable {
         case .retrying: self = .couldNotStart
         case .cannotPostEvents: self = .cannotPostEvents
         case .noDisplayFrames: self = .noDisplayFrames
+        case .cannotListen: self = .cannotListen
         case .stopped: self = .starting
         }
     }
@@ -110,7 +117,7 @@ enum WelcomeGuideAccessState: Equatable {
     /// Also without the right to post events or without display frames: Scrollio runs, and
     /// the way out (System Settings; quitting and reopening) is not in waiting here.
     var isReady: Bool {
-        return self == .running || self == .paused || self == .cannotPostEvents || self == .noDisplayFrames
+        return self == .running || self == .paused || self == .cannotPostEvents || self == .noDisplayFrames || self == .cannotListen
     }
 }
 

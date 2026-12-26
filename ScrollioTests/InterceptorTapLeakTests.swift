@@ -26,9 +26,11 @@ final class InterceptorTapLeakTests: XCTestCase {
             throw XCTSkip("CGGetEventTapList 调用失败")
         }
 
-        // init 在 start() 的辅助功能权限检查之前就已创建 tap, 所以即使 init 抛错
-        // (无权限环境, 例如 CI), tap 也已在 WindowServer 注册过、并已随抛错时的 deinit
-        // 销毁 —— 两条路径都必须回到基线, 泄漏断言对两者同样有效。
+        // Without the Accessibility access no tap is made (`Interceptor.init`), and none may be
+        // made here either: this is the only test with a real tap, and a run of it without the
+        // access is most likely what left Scrollio Debug switched off in Input Monitoring on
+        // two Macs with macOS 27.3 (`InputMonitoringAccess`).
+        try XCTSkipUnless(Utils.isHadAccessibilityPermissions(), "no Accessibility access: no real tap")
         let callback: CGEventTapCallBack = { _, _, event, _ in Unmanaged.passUnretained(event) }
         var interceptor: Interceptor?
         do {
@@ -43,7 +45,7 @@ final class InterceptorTapLeakTests: XCTestCase {
             // 连 tap 都创建不了 (受限沙箱等), 无法验证泄漏, 跳过而非误报
             throw XCTSkip("无法创建 event tap")
         } catch {
-            // 权限检查抛错: tap 曾被创建, deinit 已运行 —— 直接验证没有残留注册
+            // The access went in between: nothing may be left registered.
             XCTAssertEqual(baseline, ownTapCount())
             return
         }

@@ -52,6 +52,8 @@ struct ButtonsDeviceSource {
     /// Looks again which of them run (the pane appears: an agent that started meanwhile
     /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
     var lookForOtherApps: () -> Void = {}
+    /// Scrollio is switched off in macOS's Input Monitoring list, by the last reading.
+    var inputMonitoringIsOff: () -> Bool = { false }
 
     static let live = ButtonsDeviceSource(
         captureStatus: { code in
@@ -64,7 +66,8 @@ struct ButtonsDeviceSource {
         refresh: { LogiCenter.shared.refreshReportingStates() },
         warnBluetoothButton: { LogiCenter.shared.showBLEHIDPPUnstableToast(forScrollioCode: $0) },
         otherApps: { LogiCenter.shared.otherLogitechAppNames() },
-        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() }
+        lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() },
+        inputMonitoringIsOff: { InputMonitoringAccess.shared.isOff }
     )
 }
 
@@ -262,6 +265,15 @@ class PreferencesButtonsViewController: NSViewController {
         observers.append(center.addObserver(forName: LogiCenter.otherAppsChanged, object: nil, queue: .main) { [weak self] _ in
             self?.syncOtherAppsLine()
         })
+        // The same line: Scrollio was switched on or off in the Input Monitoring list, read
+        // again when Scrollio comes back to the front (from System Settings, say).
+        observers.append(center.addObserver(forName: InputMonitoringAccess.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.syncOtherAppsLine()
+        })
+        observers.append(center.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.isViewLoaded, self.view.window != nil else { return }
+            InputMonitoringAccess.shared.refresh()
+        })
         // What the thumb wheel does may change under Scrolling while this pane exists.
         thumbWheelObserver = ThumbWheelSettingsChange.addObserver { [weak self] in
             self?.syncThumbWheel()
@@ -284,6 +296,7 @@ class PreferencesButtonsViewController: NSViewController {
         // pull-down), and one of Logitech's own apps may have started without a word; then
         // ask the mice again.
         deviceSource.lookForOtherApps()
+        InputMonitoringAccess.shared.refresh()
         reload()
         deviceSource.refresh()
         syncBusy()
@@ -1304,7 +1317,7 @@ class PreferencesButtonsViewController: NSViewController {
             running: deviceSource.otherApps(),
             logitechMouseConnected: logitechMouseConnected ?? (deviceSource.deviceName() != nil)
         )
-        guard otherAppsLine.show(names: names) else { return }
+        guard otherAppsLine.show(names: names, inputMonitoringIsOff: deviceSource.inputMonitoringIsOff()) else { return }
         content.setCustomSpacing(
             otherAppsLine.isHidden ? PreferencesGroupedForm.boxSpacing : PreferencesGroupedForm.noteSpacing,
             after: headerView
