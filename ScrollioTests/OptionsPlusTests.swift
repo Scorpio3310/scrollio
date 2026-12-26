@@ -63,6 +63,9 @@ private enum Fixture {
     static let doNothing = card("do_nothing", "DONOTHING", ["type": "DO_NOTHING", "doNothing": JSON()])
     static let back = card("osx_back", "BACK", ["type": "MOUSE", "mouse": ["action": "OSX_GESTURE_BACK"]])
     static let forward = card("osx_forward", "FORWARD", ["type": "MOUSE", "mouse": ["action": "OSX_GESTURE_FORWARD"]])
+    /// Set in Options+ to the plain buttons: what the mouse does without any app.
+    static let plainBack = mouse("BUTTON", 4)
+    static let plainForward = mouse("BUTTON", 5)
     static let middle = card("middle_button", "MIDDLE_BUTTON", ["type": "MOUSE", "mouse": ["action": "BUTTON", "hidUsage": 3]])
     static let modeShift = card("mode_shift", "MODE_SHIFT", JSON())
     static let ring = card("show_radial_menu", "SHOW_RADIAL_MENU", ["type": "SYSTEM", "system": ["action": "SHOW_RADIAL_MENU"]])
@@ -388,6 +391,99 @@ final class OptionsPlusStoreTests: XCTestCase {
         }, .notUnderstood)
     }
 
+    /// The store is read on a dispatch queue, whose threads have a small stack: objects in
+    /// objects by the hundred ran over it before the parser's own limit, and took the app
+    /// with them. Such a document is refused before it is parsed, in the store and by itself.
+    func testADeeplyNestedDocumentIsRefusedOffTheMainThread() throws {
+        func nested(_ depth: Int, _ open: String = #"{"a":"#, _ close: String = "}") -> Data {
+            return Data((String(repeating: open, count: depth) + "{}" + String(repeating: close, count: depth)).utf8)
+        }
+        let store = store!
+        func offTheMainThread<Value>(_ body: @escaping () -> Value) -> Value {
+            let done = expectation(description: "read")
+            var value: Value!
+            DispatchQueue.global(qos: .userInitiated).async {
+                value = body()
+                DispatchQueue.main.async { done.fulfill() }
+            }
+            wait(for: [done], timeout: 30)
+            return value
+        }
+        let writer = Writer(folder)
+        for document in [nested(500), nested(100_000), nested(480, "[", "]")] {
+            writer.write(document)
+            XCTAssertEqual(failure(offTheMainThread { store.document() }), .notUnderstood)
+            let parsed = offTheMainThread { Result { try OptionsPlusDocument(document) } }
+            guard case .failure(OptionsPlusProblem.notUnderstood) = parsed else { return XCTFail("read by itself") }
+        }
+        writer.close()
+    }
+
+    /// The document is in a table. A view of that name computes what it gives, and one step
+    /// of it can take as long as it likes: this one ran for minutes.
+    func testAViewInThePlaceOfTheTableIsRefusedAtOnce() throws {
+        let writer = Writer(folder)
+        writer.run("DROP TABLE data")
+        writer.run("CREATE VIEW data AS WITH RECURSIVE r(_id) AS (SELECT 1 UNION ALL SELECT _id + 1 FROM r LIMIT 400) SELECT _id, randomblob(16000000) AS file FROM r")
+        writer.close()
+        let start = ProcessInfo.processInfo.systemUptime
+        XCTAssertEqual(failure(store.document()), .notUnderstood)
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 4)
+    }
+
+    /// A column that is computed is as good as a view, and so is a virtual table; a table by
+    /// the name in other letters is the table.
+    func testOnlyATableThatStoresItsDocumentIsRead() throws {
+        let cases: [(statements: [String], isRead: Bool)] = [
+            (["CREATE TABLE DATA(_id INTEGER PRIMARY KEY, file BLOB)", #"INSERT INTO data(file) VALUES (CAST('{"version":6}' AS BLOB))"#], true),
+            (["CREATE TABLE data(_id INTEGER PRIMARY KEY, a, file AS (CAST('{\"version\":6}' AS BLOB)))", "INSERT INTO data(a) VALUES (1)"], false),
+            (["CREATE TABLE data(_id INTEGER PRIMARY KEY, a, file AS (CAST('{\"version\":6}' AS BLOB)) STORED)", "INSERT INTO data(a) VALUES (1)"], false),
+            (["CREATE VIRTUAL TABLE data USING fts5(_id, file)", #"INSERT INTO data(_id, file) VALUES (1, '{"version":6}')"#], false),
+        ]
+        for (statements, isRead) in cases {
+            for name in try FileManager.default.contentsOfDirectory(atPath: folder.path) {
+                try FileManager.default.removeItem(at: folder.appendingPathComponent(name))
+            }
+            let writer = Writer(folder)
+            (["DROP TABLE data"] + statements).forEach { writer.run($0) }
+            writer.close()
+            if isRead {
+                XCTAssertEqual(try version(store.document()), 6, statements[0])
+            } else {
+                XCTAssertEqual(failure(store.document()), .notUnderstood, statements[0])
+            }
+        }
+    }
+
+    /// The queries end after two seconds, whatever is in the table. (Here after none: a table
+    /// without an index has to be gone through for its newest row.)
+    func testTheQueriesEndAfterTheirTime() throws {
+        let writer = Writer(folder)
+        writer.run("DROP TABLE data")
+        writer.run("CREATE TABLE data(_id, file)")
+        writer.run("WITH RECURSIVE r(n) AS (SELECT 1 UNION ALL SELECT n + 1 FROM r LIMIT 5000) INSERT INTO data SELECT n, CAST('{\"version\":' || n || '}' AS BLOB) FROM r")
+        writer.close()
+        XCTAssertEqual(store.maximumQueryTime, 2)
+        XCTAssertEqual(try version(store.document()), 5000)
+        store.maximumQueryTime = 0
+        XCTAssertEqual(failure(store.document()), .notUnderstood)
+    }
+
+    /// The levels are counted as the parser would meet them: not the brackets of a text, and
+    /// not in an encoding where a letter can look like a quotation mark.
+    func testTheLevelsOfADocumentAreCountedInItsBytes() {
+        func isRead(_ text: String) -> Bool { return OptionsPlusDocument.json(Data(text.utf8)) != nil }
+        func nested(_ depth: Int) -> String { return String(repeating: #"{"a":"#, count: depth) + "1" + String(repeating: "}", count: depth) }
+        XCTAssertTrue(isRead(nested(OptionsPlusDocument.maximumDepth)))
+        XCTAssertFalse(isRead(nested(OptionsPlusDocument.maximumDepth + 1)))
+        let brackets = String(repeating: "[{", count: 300)
+        XCTAssertTrue(isRead(#"{"a":"\#(brackets)","b":"\"\#(brackets)\\","c":[1]}"#))
+        XCTAssertFalse(isRead(#"{"a":"\"","b":\#(nested(200))}"#), "a quotation mark in a text ends none")
+        XCTAssertTrue(isRead("{" + (0..<500).map { #""k\#($0)":{"a":[]}"# }.joined(separator: ",") + "}"), "beside each other they are not in each other")
+        XCTAssertNotNil(try? JSONSerialization.jsonObject(with: XCTUnwrap(#"{"a":"∀"}"#.data(using: .utf16LittleEndian))), "the parser knows other encodings")
+        XCTAssertNil(OptionsPlusDocument.json(#"{"a":"∀"}"#.data(using: .utf16LittleEndian)!))
+    }
+
     /// The Mac the tests run on may have Options+: its settings are out of reach here.
     func testTheAppsOwnStoreIsOutOfReachUnderXCTest() {
         XCTAssertNil(LogiOptionsPlusStore.live.folder)
@@ -558,11 +654,12 @@ final class OptionsPlusTranslationTests: XCTestCase {
 
     // MARK: Cards
 
-    /// What a button does by itself is no setting of the user's; on another button it is.
+    /// What a button does by itself is no setting of the user's; on another button it is. Back
+    /// and Forward are not among it: the swipe they are comes from Options+.
     func testWhatTheMouseDoesByItselfIsNotBroughtOver() {
         let own: [(Int, JSON)] = [
-            (82, Fixture.middle), (82, Fixture.click("MIDDLE_CLICK")), (83, Fixture.back), (83, Fixture.mouse("BUTTON", 4)),
-            (86, Fixture.forward), (86, Fixture.mouse("BUTTON", 5)), (196, Fixture.modeShift),
+            (82, Fixture.middle), (82, Fixture.click("MIDDLE_CLICK")), (83, Fixture.plainBack), (86, Fixture.plainForward),
+            (196, Fixture.modeShift),
             (253, Fixture.card("change_pointer_speed", "CHANGE_POINTER_SPEED", JSON())),
             (237, Fixture.card("toggle_precision_mode", "PRECISION_MODE", JSON())),
             (91, Fixture.system("SCROLL_LEFT")), (93, Fixture.system("SCROLL_RIGHT")),
@@ -577,6 +674,18 @@ final class OptionsPlusTranslationTests: XCTestCase {
         ]
         for (card, name) in elsewhere {
             XCTAssertEqual(action(card), .action(name, nil), name)
+        }
+        // What Options+ itself does with a button nobody set: known on that button only.
+        let factory: [(Int, JSON)] = [
+            (83, Fixture.back), (86, Fixture.forward), (416, Fixture.ring), (195, Fixture.gestures(nil, Fixture.windowNavigation)),
+        ]
+        for (control, card) in factory {
+            XCTAssertTrue(OptionsPlusCard.isFactory(action(card, on: control), on: control), "\(control)")
+            XCTAssertFalse(OptionsPlusCard.isFactory(action(card, on: 82), on: 82), "\(control) on the middle button is set")
+        }
+        let changed = Fixture.gestures(nil, Fixture.windowNavigation.merging(["down": Fixture.quickLaunch("LAUNCHPAD")]) { $1 })
+        for (control, card) in [(83, Fixture.forward), (83, Fixture.system("COPY")), (195, changed), (195, Fixture.system("COPY"))] {
+            XCTAssertFalse(OptionsPlusCard.isFactory(action(card, on: control), on: control))
         }
     }
 
@@ -731,15 +840,20 @@ final class OptionsPlusTranslationTests: XCTestCase {
 
     // MARK: The mouse
 
-    /// A mouse nobody set up brings its gesture button, which does nothing without an app, and
-    /// nothing else.
-    func testTheDefaultsOfOptionsPlusBringOnlyTheGestures() throws {
-        XCTAssertTrue(try translation(Fixture.untouched).isEmpty)
+    /// A mouse nobody set up brings what ends with Options+, Back, Forward and its gesture
+    /// button, and nothing else.
+    func testTheDefaultsOfOptionsPlusBringOnlyWhatEndsWithIt() throws {
+        let plain = Fixture.untouched.merging(["c83": Fixture.plainBack, "c86": Fixture.plainForward]) { $1 }
+        XCTAssertTrue(try self.translation(plain).isEmpty)
+        let buttons = try self.translation(Fixture.untouched)
+        XCTAssertEqual(names(try contents(buttons).bindings), [1006: "navigateBack", 1007: "navigateForward"])
+        XCTAssertEqual([buttons.count, buttons.chosenCount], [2, 0])
         let translation = try translation(Fixture.untouched.merging(["c195": Fixture.gestures(nil, Fixture.windowNavigation)]) { $1 })
         XCTAssertEqual(translation.leftOut, [])
+        XCTAssertEqual([translation.count, translation.chosenCount], [4, 0])
         let contents = try contents(translation)
         XCTAssertEqual(contents.groups, [.buttons, .gesture])
-        XCTAssertEqual(names(contents.bindings), [1000: "mouseGestureNavigation"])
+        XCTAssertEqual(names(contents.bindings), [1000: "mouseGestureNavigation", 1006: "navigateBack", 1007: "navigateForward"])
         let actions = try XCTUnwrap(contents.gesture?.actions)
         XCTAssertEqual(actions.all.map(\.action), ["missionControl", "custom::125:8650752", "moveSpaceLeft", "moveSpaceRight", "missionControl"])
         XCTAssertEqual(actions.down.label?.name, "App Exposé")
@@ -771,11 +885,11 @@ final class OptionsPlusTranslationTests: XCTestCase {
 
     func testAGestureButtonWithNothingToDo() throws {
         let nothing = JSON(uniqueKeysWithValues: ["up", "down", "left", "right", "click"].map { ($0, Fixture.doNothing) })
-        XCTAssertEqual(try translation(["c83": Fixture.back, "c195": Fixture.gestures("custom_gesture", nothing)]).leftOut, ["Gesture button: Do Nothing"])
-        let zoom = try translation(["c83": Fixture.back, "c195": Fixture.gestures("zoom_rotate", nothing)])
+        XCTAssertEqual(try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("custom_gesture", nothing)]).leftOut, ["Gesture button: Do Nothing"])
+        let zoom = try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("zoom_rotate", nothing)])
         XCTAssertEqual(zoom.leftOut, ["Gesture button: Zoom and Rotate"])
         XCTAssertTrue(zoom.settings.isEmpty)
-        let drag = try translation(["c83": Fixture.back, "c195": Fixture.gestures("application_navigation", [
+        let drag = try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("application_navigation", [
             "left": ["id": "inner_card_an_left_application"], "right": ["id": "inner_card_an_right_application"],
         ])])
         XCTAssertEqual(try contents(drag).gesture?.actions.all.map(\.action), ["", "", "switchAppReverse", "switchApp", ""])
@@ -787,11 +901,11 @@ final class OptionsPlusTranslationTests: XCTestCase {
             ("osx_swipe_pages", .backForward), ("osx_volume_control", .volume),
         ]
         for (id, function) in known {
-            let translation = try translation(["c83": Fixture.back, "thumb_wheel_adapter": Fixture.thumbWheel(id, "X")])
+            let translation = try translation(["c83": Fixture.plainBack, "thumb_wheel_adapter": Fixture.thumbWheel(id, "X")])
             XCTAssertEqual(try contents(translation).thumbWheel?.function, function, id)
         }
         XCTAssertEqual(OptionsPlusCard.thumbWheel(["gestureInfo": ["implementation": "CUSTOM_VOLUME_CONTROL"]]), .function(.volume))
-        let brightness = try translation(["c83": Fixture.back, "thumb_wheel_adapter": Fixture.thumbWheel("osx_brightness_up_down", "BRIGHTNESS_UP_DOWN")])
+        let brightness = try translation(["c83": Fixture.plainBack, "thumb_wheel_adapter": Fixture.thumbWheel("osx_brightness_up_down", "BRIGHTNESS_UP_DOWN")])
         XCTAssertEqual(brightness.leftOut, ["Thumb wheel: Brightness"])
         XCTAssertTrue(brightness.settings.isEmpty)
     }
@@ -799,7 +913,7 @@ final class OptionsPlusTranslationTests: XCTestCase {
     /// The slider of Options+ as the DPI it gives the mouse.
     func testThePointerSpeed() throws {
         func dpi(_ value: Double?, _ prefix: String, highResolution: Bool = false) throws -> Int? {
-            let translation = try translation(["c83": Fixture.back, "mouse_settings": Fixture.pointer(value, highResolution: highResolution)], prefix: prefix)
+            let translation = try translation(["c83": Fixture.plainBack, "mouse_settings": Fixture.pointer(value, highResolution: highResolution)], prefix: prefix)
             return translation.settings.isEmpty ? nil : try contents(translation).logiMouse?.pointerDPI
         }
         XCTAssertEqual(try dpi(0.4, Fixture.master3), 1750)
@@ -815,15 +929,15 @@ final class OptionsPlusTranslationTests: XCTestCase {
         XCTAssertNil(try dpi(-0.00124389806, Fixture.master3))
         XCTAssertEqual(try dpi(nil, Fixture.master3S, highResolution: true), 2000)
         // A mouse whose range is not known: no guess.
-        let vertical = try translation(["c83": Fixture.back, "mouse_settings": Fixture.pointer(0.4)], prefix: "mx-vertical-eb020")
+        let vertical = try translation(["c83": Fixture.plainBack, "mouse_settings": Fixture.pointer(0.4)], prefix: "mx-vertical-eb020")
         XCTAssertTrue(vertical.settings.isEmpty)
         XCTAssertEqual(vertical.leftOut, ["Pointer speed: set it under Mouse"])
-        XCTAssertTrue(try translation(["c83": Fixture.back, "mouse_settings": Fixture.pointer(nil)], prefix: "mx-vertical-eb020").isEmpty)
+        XCTAssertTrue(try translation(["c83": Fixture.plainBack, "mouse_settings": Fixture.pointer(nil)], prefix: "mx-vertical-eb020").isEmpty)
     }
 
     func testTheScrollWheel() throws {
         func wheel(_ smartShift: JSON, _ prefix: String = Fixture.master3) throws -> LogiWheelSettings? {
-            let translation = try translation(["c83": Fixture.back, "mouse_scroll_wheel_settings": Fixture.wheel(smartShift)], prefix: prefix)
+            let translation = try translation(["c83": Fixture.plainBack, "mouse_scroll_wheel_settings": Fixture.wheel(smartShift)], prefix: prefix)
             return translation.settings.isEmpty ? nil : try contents(translation).logiWheel
         }
         XCTAssertNil(try wheel(["isEnabled": true, "mode": "RATCHET", "sensitivity": 83]))
@@ -931,14 +1045,15 @@ final class OptionsPlusTranslationTests: XCTestCase {
             "mouse_settings": Fixture.pointer(1), "c195": Fixture.gestures("media_control", Fixture.mediaControl),
             "thumb_wheel_adapter": Fixture.thumbWheel("osx_horizontal_scroll", "HORIZONTAL_SCROLL"),
         ]) { $1 }
-        let mail = general.merging(["c83": Fixture.back, "c86": Fixture.doNothing]) { $1 }
+        let mail = general.merging(["c83": Fixture.plainBack, "c86": Fixture.doNothing]) { $1 }
         let translation = try translation(general, apps: [
             ("/System/Applications/Music.app", music), ("/Applications/Same.app", general), ("/System/Applications/Mail.app", mail),
+            ("/System/Applications/Preview.app", general.merging(["c83": Fixture.back]) { $1 }),
         ])
         let contents = try contents(translation)
         XCTAssertNil(contents.logiMouse, "the pointer has one speed for every app")
         let apps = Dictionary(uniqueKeysWithValues: (contents.applications ?? []).map { (SettingsFileText.name(of: $0), $0) })
-        XCTAssertEqual(Set(apps.keys), ["Music", "Mail"])
+        XCTAssertEqual(Set(apps.keys), ["Music", "Mail", "Preview"])
         // The middle button does by itself what it does there, and nothing of it came over.
         XCTAssertEqual(names(apps["Music"]?.buttons?.binding), [1006: "mediaPreviousTrack", 1007: "mediaNextTrack"])
         XCTAssertEqual(apps["Music"]?.gestures?.inherit, false)
@@ -948,13 +1063,15 @@ final class OptionsPlusTranslationTests: XCTestCase {
         // Copy came over for every app; in Mail the button goes back by itself: "Default".
         XCTAssertEqual(names(apps["Mail"]?.buttons?.binding), [1006: ""])
         XCTAssertNil(apps["Mail"]?.gestures)
+        // Options+ sends its swipe there.
+        XCTAssertEqual(names(apps["Preview"]?.buttons?.binding), [1006: "navigateBack"])
         XCTAssertEqual(translation.leftOut, ["Middle button: Sleep", "Forward button in Mail: Do Nothing"])
     }
 
     func testAnAppThatIsNotOnThisMacIsNamed() throws {
         world.appExists = { $0 != "/Applications/WezTerm.app" }
-        let translation = try translation(["c83": Fixture.back], apps: [
-            ("/Applications/WezTerm.app", ["c83": Fixture.ring]), ("/Applications/Same.app", ["c83": Fixture.back]), ("", ["c83": Fixture.key(4)]),
+        let translation = try translation(["c83": Fixture.plainBack], apps: [
+            ("/Applications/WezTerm.app", ["c83": Fixture.ring]), ("/Applications/Same.app", ["c83": Fixture.plainBack]), ("", ["c83": Fixture.key(4)]),
         ])
         XCTAssertTrue(translation.settings.isEmpty)
         XCTAssertEqual(translation.leftOut, ["WezTerm: not on this Mac"], "and nothing about its ring")
@@ -1037,6 +1154,23 @@ final class OptionsPlusMergeTests: XCTestCase {
         return #"{"id":"00000000-0000-0000-0000-00000000000\#(id)","triggerEvent":{\#(trigger),"modifiers":0},"systemShortcutName":"\#(action)","isEnabled":true,"createdAt":\#(id)}"#
     }
 
+    /// "Restore…" of the newest kept settings, as a click in General does it.
+    private func restore(_ own: OwnSettings) throws {
+        let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: PreferencesGeneralViewController.self))
+        let pane = try XCTUnwrap(storyboard.instantiateController(withIdentifier: PANEL_IDENTIFIER.general) as? PreferencesGeneralViewController)
+        pane.settingsFiles = own.center
+        var sheet: SettingsImportSheetViewController?
+        pane.presentSettingsSheet = { shown, _ in sheet = shown }
+        pane.dismissSettingsSheet = { _ in }
+        pane.showNotice = { _, _ in }
+        _ = pane.view
+        let item = NSMenuItem()
+        item.representedObject = try XCTUnwrap(own.center.latestBackup()).url
+        pane.restoreBackupChosen(item)
+        try XCTUnwrap(sheet).importClicked(nil)
+        XCTAssertNil(pane.settingsSheet, "imported")
+    }
+
     /// The settings of somebody who set Scrollio up before.
     private func own() throws -> OwnSettings {
         let own = try OwnSettings(for: self)
@@ -1060,7 +1194,7 @@ final class OptionsPlusMergeTests: XCTestCase {
     func testWhatWasSetUpBeforeStays() throws {
         let own = try own()
         try own.bring([
-            "c83": Fixture.key(80, [227]), "c195": Fixture.gestures(nil, Fixture.windowNavigation),
+            "c83": Fixture.key(80, [227]), "c195": Fixture.gestures(nil, Fixture.windowNavigation.merging(["up": Fixture.media("MUTE")]) { $1 }),
             "thumb_wheel_adapter": Fixture.thumbWheel("osx_volume_control", "X"), "mouse_settings": Fixture.pointer(0.4),
             "mouse_scroll_wheel_settings": Fixture.wheel(["isEnabled": true, "sensitivity": 50, "mode": "RATCHET"]),
         ], apps: [
@@ -1074,6 +1208,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         // stored under; its Double Click and its Hold, the key and button 5 stay.
         XCTAssertEqual(options.buttons.binding.map(\.systemShortcutName), ["copy", "custom::123:9437184", "undo", "redo", "cut", "mouseGestureNavigation"])
         XCTAssertEqual(options.buttons.binding[1].triggerEvent.code, 1006)
+        XCTAssertEqual(options.gesture.actions.up.action, "volumeMute")
         XCTAssertEqual(options.gesture.actions.down.label?.name, "App Exposé")
         XCTAssertEqual(options.gesture.trackingSpeed, 2)
         XCTAssertFalse(options.gesture.freezePointer)
@@ -1095,7 +1230,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         XCTAssertEqual(safari.ring?.places.first?.action, "copy")
         XCTAssertEqual(safari.buttons?.binding.map(\.systemShortcutName), ["selectAll", "copy", "paste"])
         let vlc = try XCTUnwrap(options.application.applications.get(by: "/Applications/VLC.app"))
-        XCTAssertTrue(vlc.inherit)
+        XCTAssertEqual(vlc.scrollingChoice, .leftToMacOS, "scrolling is changed only in the apps that were listed")
         XCTAssertEqual(vlc.bundleID, "org.videolan.vlc")
     }
 
@@ -1131,8 +1266,16 @@ final class OptionsPlusMergeTests: XCTestCase {
                 + #""systemShortcutName":"mouseGestureNavigation","isEnabled":true,"createdAt":\#(id),"gestures":{"upAction":"\#(up)","mode":"interactive"}}"#
         }
         try own.take(#""buttonBindings":[\#([gesture(1, 1005, "copy"), gesture(2, 1000, "paste"), gesture(3, 5, "cut")].joined(separator: ","))]"#)
+        // (What Options+ does by itself with the gesture button leaves that button's set alone,
+        // and the shared one.)
+        let shared = own.options.gesture
+        try own.bring(["c82": Fixture.gestures("media_control", Fixture.mediaControl), "c195": Fixture.gestures(nil, Fixture.windowNavigation)])
+        XCTAssertEqual(own.options.buttons.binding.map { $0.gestures?.actions.up.action }, ["volumeUp", "paste", "cut"])
+        XCTAssertEqual(own.options.gesture, shared)
+
         let slots: JSON = [
-            "c82": Fixture.gestures("media_control", Fixture.mediaControl), "c195": Fixture.gestures(nil, Fixture.windowNavigation),
+            "c82": Fixture.gestures("media_control", Fixture.mediaControl),
+            "c195": Fixture.gestures(nil, Fixture.windowNavigation.merging(["down": Fixture.media("MUTE")]) { $1 }),
         ]
         try own.bring(slots)
         let bindings = own.options.buttons.binding
@@ -1152,7 +1295,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         try own.bring(["c83": Fixture.system("COPY"), "c195": Fixture.gestures("media_control", Fixture.mediaControl)])
         XCTAssertNotEqual(try own.settings(), before)
         let backup = try XCTUnwrap(own.center.latestBackup())
-        _ = try own.center.importSettings(own.center.read(backup.url).get()).get()
+        _ = try own.center.importSettings(own.center.read(backup.url, from: .thisMac).get()).get()
         XCTAssertEqual(try own.settings(), before)
     }
 
@@ -1165,7 +1308,9 @@ final class OptionsPlusMergeTests: XCTestCase {
             try own.bring(["c83": Fixture.back, "c195": Fixture.gestures("custom_gesture", cards)])
             return own.options.gesture
         }
-        XCTAssertEqual(try mode(Fixture.windowNavigation).mode, .interactive, "Left and Right move the desktops: nothing is lost")
+        let chosen = Fixture.windowNavigation.merging(["click": Fixture.media("MUTE")]) { $1 }
+        XCTAssertEqual(try mode(chosen).mode, .interactive, "Left and Right move the desktops: nothing is lost")
+        XCTAssertEqual(try mode(chosen).actions.click.action, "volumeMute")
         let media = try mode(Fixture.mediaControl)
         XCTAssertEqual(media.mode, .discrete)
         XCTAssertTrue(media.actionsFollowHand, "kept for the day the mode comes back")
@@ -1208,13 +1353,182 @@ final class OptionsPlusMergeTests: XCTestCase {
         XCTAssertNil(merged[OptionItem.Scroll.Speed], "a group nothing comes for is not in it: the import leaves it alone")
     }
 
+    // MARK: What Options+ does by itself
+
+    private static let ownGestures = #""mouseGestureSettings":{"upAction":"copy","downAction":"selectAll","leftAction":"undo","rightAction":"redo","#
+        + #""clickAction":"paste","mode":"interactive","invertHorizontal":true}"#
+
+    /// The gestures Options+ gives the gesture button by itself are nobody's choice: they do
+    /// not take the place of gestures that were set up here. The button runs these.
+    func testTheFactoryGesturesDoNotReplaceTheOnesSetUpHere() throws {
+        let own = try OwnSettings(for: self)
+        try own.take(Self.ownGestures + #","buttonBindings":["# + binding(1, #""type":"mouse","code":5"#, "mouseGestureNavigation") + "]")
+        let before = own.options.gesture
+        try own.bring(Fixture.untouched.merging(["c83": Fixture.system("LOCK"), "c195": Fixture.gestures(nil, Fixture.windowNavigation)]) { $1 })
+        XCTAssertEqual(own.options.gesture, before)
+        let bindings = own.options.buttons.binding
+        XCTAssertEqual(bindings.map(\.triggerEvent.code), [5, 1006, 1007, 1000])
+        XCTAssertEqual(bindings.map(\.systemShortcutName), ["mouseGestureNavigation", "lockScreen", "navigateForward", "mouseGestureNavigation"])
+        XCTAssertNil(bindings[3].gestures)
+    }
+
+    /// Where another button was given Options+'s gestures, it keeps them as its own; an action
+    /// the gesture button has here stays; and a set somebody changed does replace.
+    func testWhatWasChosenInOptionsPlusReplacesWhatIsHere() throws {
+        func bring(_ slots: JSON, here: String = "") throws -> (gesture: MouseGestureSettings, bindings: [UInt16: ButtonBinding]) {
+            let own = try OwnSettings(for: self)
+            try own.take(Self.ownGestures + here)
+            try own.bring(slots)
+            return (own.options.gesture, Dictionary(uniqueKeysWithValues: own.options.buttons.binding.map { ($0.identity.code, $0) }))
+        }
+        let factory = Fixture.gestures(nil, Fixture.windowNavigation)
+        let middle = try bring(["c82": factory])
+        XCTAssertEqual(middle.gesture.actions.up.action, "copy")
+        XCTAssertEqual(middle.bindings[1005]?.gestures?.actions, OptionsPlusCard.factoryGestures)
+        XCTAssertEqual(middle.bindings[1005]?.gestures?.mode, .discrete)
+        let taken = try bring(["c82": Fixture.system("LOCK"), "c195": factory], here: #","buttonBindings":[\#(binding(1, #""type":"mouse","code":1000"#, "find"))]"#)
+        XCTAssertEqual(taken.bindings[1000]?.systemShortcutName, "find")
+        XCTAssertEqual(taken.gesture.actions.up.action, "copy")
+        let changed = try bring(["c83": Fixture.plainBack, "c195": Fixture.gestures(nil, Fixture.windowNavigation.merging(["up": Fixture.media("MUTE")]) { $1 })])
+        XCTAssertEqual(changed.gesture.actions.all.map(\.action), ["volumeMute", "custom::125:8650752", "moveSpaceLeft", "moveSpaceRight", "missionControl"])
+        XCTAssertFalse(changed.gesture.invertHorizontal)
+
+        // The gestures Scrollio starts with are nobody's either: they become Options+'s.
+        let own = try OwnSettings(for: self)
+        try own.take(#""buttonBindings":[\#(binding(1, #""type":"mouse","code":1000"#, "mouseGestureNavigation"))]"#)
+        try own.bring(["c83": Fixture.plainBack, "c195": factory])
+        XCTAssertEqual(own.options.gesture.actions, OptionsPlusCard.factoryGestures)
+        XCTAssertEqual(own.options.buttons.binding.count, 1)
+    }
+
+    /// The same inside one app: its own action on Back and its own gestures stay, where
+    /// Options+ only has its own there.
+    func testWhatOptionsPlusDoesByItselfLeavesAnAppsOwnAlone() throws {
+        let own = try OwnSettings(for: self)
+        try own.take(#""applications":[{"path":"/Applications/Own.app","gestures":{"inherit":false,"upAction":"paste"},"buttons":{"binding":["#
+            + binding(1, #""type":"mouse","code":3"#, "undo") + "]}}]")
+        let general: JSON = [
+            "c83": Fixture.system("COPY"), "c195": Fixture.gestures("media_control", Fixture.mediaControl),
+        ]
+        let factory: JSON = ["c83": Fixture.back, "c195": Fixture.gestures(nil, Fixture.windowNavigation)]
+        try own.bring(general, apps: [
+            .init(path: "/Applications/Own.app", slots: [Fixture.master3: factory]), .init(path: "/Applications/New.app", slots: [Fixture.master3: factory]),
+        ])
+        let applications = own.options.application.applications
+        let kept = try XCTUnwrap(applications.get(by: "/Applications/Own.app"))
+        XCTAssertEqual(kept.ownGestures?.actions.up.action, "paste")
+        XCTAssertEqual(kept.ownButtonBindings.map(\.systemShortcutName), ["undo", "mouseGestureNavigation"])
+        XCTAssertEqual(kept.ownButtonBindings.last?.gestures?.actions, OptionsPlusCard.factoryGestures, "the gesture button does there what it did")
+        let new = try XCTUnwrap(applications.get(by: "/Applications/New.app"))
+        XCTAssertEqual(new.ownGestures?.actions, OptionsPlusCard.factoryGestures)
+        XCTAssertEqual(new.ownButtonBindings.map(\.systemShortcutName), ["navigateBack"])
+    }
+
+    /// An app's own gestures are no concern of an import that brings only a button for it.
+    func testAnAppsOwnGesturesStayWhenOnlyItsButtonsDiffer() throws {
+        let own = try OwnSettings(for: self)
+        try own.take(#""applications":[{"path":"/Applications/Own.app","gestures":{"inherit":false,"upAction":"paste"}}]"#)
+        let general: JSON = ["c83": Fixture.plainBack, "c195": Fixture.gestures("media_control", Fixture.mediaControl)]
+        try own.bring(general, apps: [
+            .init(path: "/Applications/Own.app", slots: [Fixture.master3: general.merging(["c83": Fixture.system("COPY")]) { $1 }]),
+        ])
+        let kept = try XCTUnwrap(own.options.application.applications.get(by: "/Applications/Own.app"))
+        XCTAssertEqual(kept.ownGestures?.actions.up.action, "paste")
+        XCTAssertEqual(kept.ownButtonBindings.map(\.systemShortcutName), ["copy"])
+        XCTAssertEqual(own.options.gesture.actions.up.action, "volumeUp")
+    }
+
+    /// Back and Forward on their own buttons are a swipe that only Options+ sends. Without it
+    /// they are ordinary mouse buttons, which Safari ignores: so they come over as actions,
+    /// but not in the place of an action that is here.
+    func testBackAndForwardComeOverUnlessTheirButtonHasAnActionHere() throws {
+        func bindings(_ slots: JSON, here: [String] = []) throws -> [UInt16: String] {
+            let own = try OwnSettings(for: self)
+            if !here.isEmpty { try own.take(#""buttonBindings":["# + here.joined(separator: ",") + "]") }
+            try own.bring(slots.merging(["c82": Fixture.system("LOCK")]) { $1 })
+            return Dictionary(uniqueKeysWithValues: own.options.buttons.binding.map { ($0.identity.code, $0.systemShortcutName) })
+        }
+        XCTAssertEqual(try bindings(Fixture.untouched), [1005: "lockScreen", 1006: "navigateBack", 1007: "navigateForward"])
+        XCTAssertEqual(
+            try bindings(Fixture.untouched, here: [binding(1, #""type":"mouse","code":3"#, "find"), binding(2, #""type":"mouse","code":1007"#, "")]),
+            [1005: "lockScreen", 1006: "find", 1007: "navigateForward"], "an action stays; Default is none"
+        )
+        // The plain buttons 4 and 5: the mouse does that by itself.
+        let plain: JSON = ["c83": Fixture.mouse("BUTTON", 4), "c86": Fixture.mouse("BUTTON", 5)]
+        XCTAssertEqual(try bindings(plain), [1005: "lockScreen"])
+    }
+
+    // MARK: What stays
+
+    /// What this version does not know was stored by a newer one: an import adds to the
+    /// settings and leaves it as it is, and so does "Restore…".
+    func testEntriesOfANewerVersionSurviveTheImportAndTheWayBack() throws {
+        let own = try OwnSettings(for: self)
+        let unreadable = #"{"future":"binding","triggerEvent":7}"#
+        let laterApp = #"{"path":"/Applications/Later.app","inherit":true,"scroll":{"glide":"later"},"future":[1,2]}"#
+        let notes = #"{"path":"/Applications/Notes.app","inherit":true,"thumbWheel":{"function":"teleport"},"#
+            + #""buttons":{"binding":["# + binding(3, #""type":"mouse","code":9"#, "appFutureAction") + "," + unreadable + "]}}"
+        own.options.defaults.set("optionsExist", forKey: "optionsExist")
+        own.options.defaults.set(
+            Data(("[" + binding(1, #""type":"mouse","code":9"#, "futureAction") + "," + unreadable + "]").utf8), forKey: "buttonBindings"
+        )
+        own.options.defaults.set(Data("[\(notes),\(laterApp)]".utf8), forKey: "applications")
+        own.options.defaults.set(Data(#"{"upAction":"futureGesture"}"#.utf8), forKey: "mouseGestureSettings")
+        own.options.readOptions()
+        func stored() throws -> String {
+            let settings = try own.settings()
+            return String(decoding: try JSONSerialization.data(withJSONObject: settings, options: [.sortedKeys]), as: UTF8.self)
+        }
+        let before = try own.settings()
+        let slots: JSON = ["c83": Fixture.system("LOCK"), "c195": Fixture.gestures(nil, Fixture.windowNavigation)]
+        let copy = [Fixture.master3: ["c83": Fixture.system("COPY")] as JSON]
+        let apps = [Fixture.App(path: "/Applications/VLC.app", slots: copy), Fixture.App(path: "/Applications/Later.app", slots: copy)]
+        let preview = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: slots], apps: apps), mouse: nil).get()
+        XCTAssertEqual(preview.leftOut, ["Later: this version of Scrollio does not know its settings here"])
+        let sheet = SettingsImportSheetViewController(content: .optionsPlus(preview))
+        _ = sheet.view
+        XCTAssertNil(sheet.unreadableLabel, "nothing of what comes over is left out")
+        _ = try own.center.importSettings(preview.merged).get()
+        for name in ["futureAction", #""future":"binding""#, "teleport", "appFutureAction", #""glide":"later""#, "futureGesture", "lockScreen", "VLC.app"] {
+            XCTAssertTrue(try stored().contains(name), name)
+        }
+        XCTAssertEqual(try stored().components(separatedBy: #""future":"binding""#).count, 3, "of Buttons and of the app")
+        XCTAssertEqual(own.options.buttons.binding.map(\.systemShortcutName), ["futureAction", "lockScreen", "mouseGestureNavigation"])
+        try restore(own)
+        XCTAssertEqual(try own.settings(), before)
+    }
+
+    /// With "Change scrolling only in these apps" on, a new app on the list would be scrolled
+    /// by Scrollio from then on. Its buttons come over; its scrolling stays with macOS.
+    func testAnAppTheImportAddsGoesOnScrollingAsBefore() throws {
+        func applications(_ allowlist: Bool) throws -> EnhanceArray<Application> {
+            let own = try OwnSettings(for: self)
+            try own.take(#""allowlist":\#(allowlist),"applications":[{"path":"/Applications/Notes.app"}],"speed":3"#)
+            let copy = [Fixture.master3: ["c83": Fixture.system("COPY")] as JSON]
+            try own.bring(["c82": Fixture.system("LOCK")], apps: [
+                .init(path: "/Applications/VLC.app", slots: copy), .init(path: "/Applications/Notes.app", slots: copy),
+            ])
+            XCTAssertEqual(own.options.application.allowlist, allowlist)
+            return own.options.application.applications
+        }
+        let limited = try applications(true)
+        let added = try XCTUnwrap(limited.get(by: "/Applications/VLC.app"))
+        XCTAssertEqual(added.scrollingChoice, .leftToMacOS)
+        XCTAssertFalse(ScrollCore.zoomActs(in: added, onlyListedApps: true), "the Zoom key did nothing there either")
+        XCTAssertEqual(added.scroll.speed, 3, "for the day it gets settings of its own")
+        XCTAssertNil(added.scroll.thumbWheel, "the thumb wheel goes by Scrolling, as before")
+        XCTAssertEqual(added.buttons?.binding.count, 1)
+        XCTAssertEqual(limited.get(by: "/Applications/Notes.app")?.scrollingChoice, .sameAsScrolling, "it was on the list")
+        XCTAssertEqual(try applications(false).get(by: "/Applications/VLC.app")?.scrollingChoice, .sameAsScrolling)
+    }
+
     // MARK: The preview
 
     func testThePreviewStartsWithTheMouseThatBringsTheMost() throws {
         let own = try OwnSettings(for: self)
         let document = try Fixture.document([
             Fixture.master3: ["c83": Fixture.key(4)], Fixture.master3S: ["c83": Fixture.key(4), "c86": Fixture.key(5)],
-            "mx-anywhere-3-6b025": Fixture.untouched,
+            "mx-anywhere-3-6b025": ["c83": Fixture.plainBack, "c86": Fixture.plainForward],
         ])
         let first = try own.center.previewOptionsPlus(document, mouse: nil).get()
         XCTAssertEqual(first.mice.map(\.name), ["MX Master 3", "MX Master 3S"], "not one with nothing to bring")
@@ -1228,6 +1542,21 @@ final class OptionsPlusMergeTests: XCTestCase {
         XCTAssertTrue(own.options.buttons.binding.isEmpty, "nothing is changed by looking")
     }
 
+    /// What Options+ does by itself does not count for that: a mouse somebody set up comes
+    /// before one that only has more of Options+'s own.
+    func testAMouseThatWasSetUpComesFirst() throws {
+        let own = try OwnSettings(for: self)
+        let factory = Fixture.untouched.merging(["c195": Fixture.gestures(nil, Fixture.windowNavigation)]) { $1 }
+        let document = try Fixture.document([
+            Fixture.master3: factory, Fixture.master3S: factory, "mx-anywhere-3-6b025": ["c82": Fixture.key(4), "c83": Fixture.plainBack],
+        ])
+        let preview = try own.center.previewOptionsPlus(document, mouse: nil).get()
+        XCTAssertEqual(preview.mice.map(\.name), ["MX Anywhere 3", "MX Master 3", "MX Master 3S"])
+        XCTAssertEqual(preview.selected, 0)
+        let untouched = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: factory, Fixture.master3S: factory]), mouse: nil).get()
+        XCTAssertEqual(untouched.selected, 0, "the first of equals")
+    }
+
     func testNothingToBring() throws {
         let own = try OwnSettings(for: self)
         func problem(_ slots: [String: JSON]) throws -> OptionsPlusProblem? {
@@ -1235,8 +1564,11 @@ final class OptionsPlusMergeTests: XCTestCase {
             return problem
         }
         XCTAssertEqual(try problem([:]), .nothingToBring, "no mouse")
-        XCTAssertEqual(try problem([Fixture.master3: Fixture.untouched]), .nothingToBring)
+        XCTAssertEqual(try problem([Fixture.master3: ["c83": Fixture.plainBack, "c86": Fixture.plainForward]]), .nothingToBring)
         XCTAssertNil(try problem([Fixture.master3: ["c83": Fixture.doNothing]]), "something to say")
+        XCTAssertNil(try problem([Fixture.master3: Fixture.untouched]), "Back and Forward")
+        try own.take(#""buttonBindings":[\#(binding(1, #""type":"mouse","code":1006"#, "copy")),\#(binding(2, #""type":"mouse","code":4"#, "paste"))]"#)
+        XCTAssertEqual(try problem([Fixture.master3: Fixture.untouched]), .nothingToBring, "both buttons have an action here")
         let said = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: ["c83": Fixture.doNothing]]), mouse: nil).get()
         XCTAssertFalse(said.bringsSomething)
         XCTAssertEqual(said.leftOut, ["Back button: Do Nothing"])
@@ -1375,7 +1707,8 @@ final class OptionsPlusPaneTests: XCTestCase {
         ])
         XCTAssertEqual(lines(sheet.leftOutList), ["Forward button: Do Nothing"])
         XCTAssertEqual(sheet.leftOutList?.accessibilityLabel(), "Not brought over")
-        XCTAssertEqual(sheet.noteLabel?.stringValue, "These settings are added to the ones on this Mac. Your current settings are saved first, so you can go back.")
+        XCTAssertEqual(sheet.noteLabel?.stringValue, "Buttons, gestures and values set in Logi Options+ replace the ones here. "
+            + "Everything else stays as it is. Your current settings are saved first, so you can go back.")
         XCTAssertEqual(sheet.furtherNoteLabels.map(\.stringValue), [
             "Pointer speed and wheel settings reach the mouse only while “Let Scrollio manage this mouse” is on, under Mouse.",
         ])
@@ -1400,6 +1733,76 @@ final class OptionsPlusPaneTests: XCTestCase {
         XCTAssertNil(pane.settingsSheet)
         XCTAssertNotNil(own.center.latestBackup())
         XCTAssertFalse(pane.previousSettingsRow.isHidden, "and there is a way back")
+    }
+
+    /// Against the settings that are here, not against Scrollio's defaults: every direction
+    /// that changes, the mode, "Invert left and right", and an action that is replaced.
+    func testTheSheetNamesEveryChangeToWhatIsHere() throws {
+        let own = try OwnSettings(for: self)
+        func here(_ id: Int, _ code: Int, _ action: String, _ more: String = "") -> String {
+            return #"{"id":"00000000-0000-0000-0000-00000000000\#(id)","triggerEvent":{"type":"mouse","code":\#(code),"modifiers":0},"#
+                + #""systemShortcutName":"\#(action)","isEnabled":true,"createdAt":1\#(more)}"#
+        }
+        try own.take(#""mouseGestureSettings":{"upAction":"copy","rightAction":"redo","mode":"interactive","invertHorizontal":true},"#
+            + #""buttonBindings":["# + [here(1, 5, "mouseGestureNavigation"), here(2, 3, "find"), here(5, 1006, "paste"), here(3, 1005, "copy")].joined(separator: ",") + "],"
+            + #""thumbWheelSettings":{"function":"zoom"},"logiMouseSettings":{"pointerDPI":800},"#
+            + #""applications":[{"path":"/System/Applications/Music.app","buttons":{"binding":["# + here(4, 3, "undo") + "]}}]")
+        // Left and Click are not listed: Scrollio's defaults, which are here and stay.
+        let cards: JSON = [
+            "up": Fixture.quickLaunch("MISSION_CONTROL"), "down": Fixture.media("MUTE"), "left": Fixture.system("SWITCH_BETWEEN_DESKTOPS_LEFT"),
+            "right": Fixture.doNothing, "click": Fixture.quickLaunch("MISSION_CONTROL"),
+        ]
+        let preview = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: [
+            "c82": Fixture.system("COPY"), "c83": Fixture.system("LOCK"), "c195": Fixture.gestures("custom_gesture", cards),
+            "thumb_wheel_adapter": Fixture.thumbWheel("osx_volume_control", "X"), "mouse_settings": Fixture.pointer(0.4),
+        ]], apps: [.init(path: "/System/Applications/Music.app", slots: [Fixture.master3: [
+            "c83": Fixture.media("NEXT_TRACK"), "c195": Fixture.gestures("media_control", Fixture.mediaControl),
+        ]])]), mouse: nil).get()
+        let sheet = SettingsImportSheetViewController(content: .optionsPlus(preview))
+        _ = sheet.view
+        XCTAssertEqual(sheet.itemLabels.map(\.stringValue), [
+            "Thumb wheel: Volume, instead of Zoom", "3 button and key actions", "Gestures", "Pointer speed: 1750 DPI, instead of 800 DPI",
+            "1 app on the list", "1 app with buttons of its own", "1 app with gestures of its own",
+        ])
+        XCTAssertEqual(lines(sheet.actionList), [
+            "Middle button: Copy", "Back button: Lock Screen, instead of Find and Paste", "Gesture button: Gesture Navigation",
+            "Back button in Music: Next Track, instead of Undo",
+            "Gesture Up: Mission Control, instead of Copy", "Gesture Down: Mute", "Gesture Right: No Action, instead of Redo",
+            "Gestures: One action per hold, instead of Follow the hand", "Gestures: Invert left and right is turned off",
+            "Gesture in Music, Up: Volume Up", "Gesture in Music, Down: Volume Down", "Gesture in Music, Left: Previous Track",
+            "Gesture in Music, Right: Next Track", "Gesture in Music, Click: Play/Pause",
+            "Gestures in Music: One action per hold, instead of Follow the hand", "Gestures in Music: Invert left and right is turned off",
+        ])
+        XCTAssertEqual(
+            sheet.noteLabel?.stringValue,
+            "Buttons, gestures and values set in Logi Options+ replace the ones here. Everything else stays as it is. "
+                + "Your current settings are saved first, so you can go back."
+        )
+    }
+
+    /// The same for the gestures of a button's own: a new set is listed whole, and a button
+    /// that had its own and runs the shared ones now is not passed over.
+    func testTheSheetNamesTheGesturesAButtonLosesAndGets() throws {
+        let own = try OwnSettings(for: self)
+        func here(_ id: Int, _ code: Int, _ gestures: String) -> String {
+            return #"{"id":"00000000-0000-0000-0000-00000000000\#(id)","triggerEvent":{"type":"mouse","code":\#(code),"modifiers":0},"#
+                + #""systemShortcutName":"mouseGestureNavigation","isEnabled":true,"createdAt":1\#(gestures)}"#
+        }
+        try own.take(#""buttonBindings":[\#(here(1, 1000, #","gestures":{"upAction":"paste","mode":"interactive"}"#)),\#(here(2, 2, ""))]"#)
+        let preview = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: [
+            "c82": Fixture.gestures("media_control", Fixture.mediaControl),
+            "c195": Fixture.gestures(nil, Fixture.windowNavigation.merging(["down": Fixture.media("MUTE")]) { $1 }),
+        ]]), mouse: nil).get()
+        XCTAssertEqual(OptionsPlusChanges(preview).lines, [
+            "Middle button: Gesture Navigation", "Gesture button: Gesture Navigation", "Gesture Down: Mute",
+            "Gesture with Middle button, Up: Volume Up", "Gesture with Middle button, Down: Volume Down",
+            "Gesture with Middle button, Left: Previous Track", "Gesture with Middle button, Right: Next Track",
+            "Gesture with Middle button, Click: Play/Pause",
+            "Gesture with Gesture button, Up: Mission Control, instead of Paste", "Gesture with Gesture button, Down: Mute",
+            "Gestures with Gesture button: One action per hold, instead of Follow the hand",
+        ])
+        _ = try own.center.importSettings(preview.merged).get()
+        XCTAssertEqual(own.options.buttons.binding.map { $0.gestures == nil }, [true, false])
     }
 
     /// A button set in Buttons or the menu bar while the sheet was open is not undone by it.

@@ -905,9 +905,13 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 "Gesture Click: Eject", "Gesture with Middle button, Up: Sleep", "Forward button in Final Cut Pro: Do Nothing",
                 "Thumb wheel in Final Cut Pro: Brightness", "VLC: not on this Mac", "Back button in Music: Sleep",
             ]
+            let here = try SettingsFile.read(file(
+                #""buttonBindings":["# + binding(7, button(3), "find") + #"],"thumbWheelSettings":{"function":"zoom"},"logiMouseSettings":{"pointerDPI":800},"#
+                    + #""mouseGestureSettings":{"upAction":"copy","mode":"interactive"}"#
+            ), from: .thisMac).get()
             return OptionsPlusPreview(
                 mice: ["MX Master 3S", "MX Anywhere 3"].prefix(mice).map { .init(prefix: $0, name: $0, model: "") }, selected: 0,
-                brought: brought, merged: brought, leftOut: Array(lines.prefix(leftOut)), mouseIsManaged: mice == 1, optionsPlusRuns: mice > 1
+                here: here, brought: brought, merged: brought, leftOut: Array(lines.prefix(leftOut)), mouseIsManaged: mice == 1, optionsPlusRuns: mice > 1
             )
         }
 
