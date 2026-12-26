@@ -4,6 +4,8 @@ The pictures of the repository's `README.md`, and in `releases/<version>/` those
 version's release notes: `CHANGELOG.md` names them, the release's page and the update window
 load them from GitHub at the version's tag. `releases/card.swift` makes one from a capture of
 the render tests, `releases/<version>/make.sh` all of a version; keep each under 400 KB.
+The releases from 1.0.5 to 1.2.2 got theirs afterwards, drawn by the render tests of their own
+tags: `releases/earlier.sh`.
  Nothing here is loaded by the app: run-time
 images belong in `Scrollio/Assets.xcassets`, and the app icon is `Scrollio/AppIcon.icon`
 (an Icon Composer file).
