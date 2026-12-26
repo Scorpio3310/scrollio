@@ -12349,6 +12349,78 @@
         }
       }
     },
+    "intro-options-plus-title": {
+      "comment": "Welcome Guide, only on a Mac with settings of Logitech's app Logi Options+ (a product name): the title of the step where they can be brought over",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coming from Logi Options+?"
+          }
+        }
+      }
+    },
+    "intro-options-plus-text": {
+      "comment": "Welcome Guide, step “Coming from Logi Options+?”: under the title, above the row “Settings from Logi Options+” with “Import…”. General is the place in Scrollio's sidebar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio found its settings on this Mac and shows you what comes over before anything changes. You can also do this later, in General."
+          }
+        }
+      }
+    },
+    "intro-options-plus-text-done": {
+      "comment": "Welcome Guide, step “Coming from Logi Options+?”: under the title, once the settings were imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What came over is in Scrollio now. You can change it any time in Settings."
+          }
+        }
+      }
+    },
+    "intro-options-plus-done": {
+      "comment": "Welcome Guide, step “Coming from Logi Options+?”: beside a green check mark, once the settings were imported; VoiceOver hears it too",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings imported"
+          }
+        }
+      }
+    },
+    "intro-options-plus-done-detail": {
+      "comment": "Welcome Guide, step “Coming from Logi Options+?”: the line under “Settings imported”. Restore… is general-settings-file-restore, Settings file is general-settings-file",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To go back to the ones from before, choose Restore… under General › Settings file."
+          }
+        }
+      }
+    },
+    "intro-options-plus-picture": {
+      "comment": "Welcome Guide, step “Coming from Logi Options+?”: VoiceOver's description of the picture. Buttons, Gestures and Mouse are the places in Scrollio's sidebar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "A drawing of your mouse whose settings come over to Buttons, Gestures and Mouse."
+          }
+        }
+      }
+    },
     "intro-feel-no-display-frames": {
       "comment": "Welcome Guide, feel step: the line over the sample page while Scrollio's display links send no frames, so the page is not smoothed",
       "extractionState": "manual",

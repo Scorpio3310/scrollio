@@ -1586,6 +1586,21 @@ final class OptionsPlusMergeTests: XCTestCase {
     }
 }
 
+/// For the tests of the Welcome Guide, which imports the same way: settings of a test's own
+/// and a document of Options+ that brings something.
+enum OptionsPlusSample {
+
+    static func own(for test: XCTestCase) throws -> (options: Options, center: SettingsFileCenter) {
+        let own = try OwnSettings(for: test)
+        return (own.options, own.center)
+    }
+
+    /// Copy on the back button, and a pointer speed.
+    static func document() throws -> OptionsPlusDocument {
+        return try Fixture.document([Fixture.master3S: ["c83": Fixture.system("COPY"), "mouse_settings": Fixture.pointer(0.4)]])
+    }
+}
+
 // MARK: - The row and the sheet
 
 final class OptionsPlusPaneTests: XCTestCase {

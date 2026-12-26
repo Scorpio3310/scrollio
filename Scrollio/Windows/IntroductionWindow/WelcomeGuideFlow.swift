@@ -14,6 +14,8 @@
 //    Without the access the app opens the Accessibility step alone.
 //  - General › Welcome Guide and Help › Welcome Guide run the whole guide, the feel the
 //    user has chosen selected.
+//  - Someone with settings of Logi Options+ on the Mac gets one more step in the whole guide,
+//    where they can be brought over (WelcomeGuideOptionsPlusStep). Nobody else sees it.
 //
 
 import Foundation
@@ -22,23 +24,27 @@ import Foundation
 enum WelcomeGuideStep: Int, CaseIterable {
     case welcome
     case access
+    case optionsPlus
     case feel
     case finish
 }
 
 /// Which steps a run of the guide shows.
 enum WelcomeGuideFlow: Equatable {
-    /// Welcome, Accessibility (unless Scrollio already runs with it), feel, finish.
+    /// Welcome, Accessibility (unless Scrollio already runs with it), Logi Options+ (only with
+    /// settings of that app), feel, finish.
     case full
     /// The Accessibility step alone: someone who finished the guide lost the access.
     case accessOnly
 
-    /// - Parameter accessReady: the access is allowed and Scrollio runs (or the user paused
-    ///   it): the Accessibility step has nothing to ask.
-    func steps(accessReady: Bool) -> [WelcomeGuideStep] {
+    /// - Parameters:
+    ///   - accessReady: the access is allowed and Scrollio runs (or the user paused it): the
+    ///     Accessibility step has nothing to ask.
+    ///   - hasOptionsPlus: Logi Options+ keeps settings on this Mac.
+    func steps(accessReady: Bool, hasOptionsPlus: Bool) -> [WelcomeGuideStep] {
         switch self {
         case .full:
-            return accessReady ? [.welcome, .feel, .finish] : [.welcome, .access, .feel, .finish]
+            return [.welcome] + (accessReady ? [] : [.access]) + (hasOptionsPlus ? [.optionsPlus] : []) + [.feel, .finish]
         case .accessOnly:
             return [.access]
         }

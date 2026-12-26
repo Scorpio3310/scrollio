@@ -5,7 +5,8 @@
 //  The Welcome Guide (IntroductionViewController and the WelcomeGuide* steps): who sees
 //  which steps, the one stored value that says it was finished, the Accessibility step
 //  following the real permission and the start of the event taps, the feel step storing
-//  only the glide time, the bar (Back, dots, the main button) and a window that never
+//  only the glide time, the step that brings over settings of Logi Options+ (only where there
+//  are some), the bar (Back, dots, the main button) and a window that never
 //  changes its size. The permission, the app's run state, System Settings, Finder, the
 //  popover and VoiceOver are replaced; nothing is shown on screen (windows are created but
 //  never ordered in, except those that take real clicks: AppKit delivers mouse
@@ -63,6 +64,21 @@ private final class GuideWorld {
     /// macOS 27.3: allowed for some apps only ("Choose Apps").
     var someAppsOnly = false
 
+    /// Logi Options+ keeps settings on this Mac, and how often the guide looked.
+    var hasOptionsPlus = false
+    var optionsPlusLooks = 0
+    /// What reading them answers, at once or when the test calls what is in `waiting`.
+    var optionsPlus: Result<OptionsPlusDocument, OptionsPlusProblem> = .failure(.notFound)
+    var answersAtOnce = true
+    var optionsPlusReads = 0
+    var waiting: [() -> Void] = []
+    /// The settings an import goes to (`OptionsPlusSample.own`); nil: the app's, which are
+    /// closed to it under XCTest.
+    var settingsFiles: SettingsFileCenter?
+    var presentedSheets: [SettingsImportSheetViewController] = []
+    var dismissedSheets = 0
+    var settingsWindowRefreshes = 0
+
     /// The guide's stored value, in a store of this world's own (a temporary folder that
     /// goes with the world).
     private let store = TestDefaults()
@@ -95,6 +111,22 @@ private final class GuideWorld {
         controller.mouseSource = { self.mouse }
         controller.scrollOptions = { self.scroll }
         controller.tryAreaState = { self.tryArea }
+        controller.hasOptionsPlusSettings = {
+            self.optionsPlusLooks += 1
+            return self.hasOptionsPlus
+        }
+        controller.readOptionsPlus = { completion in
+            self.optionsPlusReads += 1
+            let answer = { completion(self.optionsPlus) }
+            if self.answersAtOnce { answer() } else { self.waiting.append(answer) }
+        }
+        if let settingsFiles { controller.settingsFiles = settingsFiles }
+        controller.presentSettingsSheet = { sheet, _ in
+            _ = sheet.view
+            self.presentedSheets.append(sheet)
+        }
+        controller.dismissSettingsSheet = { _ in self.dismissedSheets += 1 }
+        controller.refreshSettingsWindow = { self.settingsWindowRefreshes += 1 }
         controller.bringToFront = { _ in self.broughtToFront += 1 }
         controller.announce = { self.announcements.append($0) }
         controller.presentHelp = { popover, _ in self.presentedHelp.append(popover) }
@@ -209,11 +241,20 @@ final class IntroductionWindowTests: XCTestCase {
 
     // MARK: - Who sees which steps
 
-    func testTheWholeGuideHasFourStepsAndSkipsAccessWhenScrollioRuns() {
-        XCTAssertEqual(WelcomeGuideFlow.full.steps(accessReady: false), [.welcome, .access, .feel, .finish])
-        XCTAssertEqual(WelcomeGuideFlow.full.steps(accessReady: true), [.welcome, .feel, .finish])
-        XCTAssertEqual(WelcomeGuideFlow.accessOnly.steps(accessReady: false), [.access])
-        XCTAssertEqual(WelcomeGuideFlow.accessOnly.steps(accessReady: true), [.access])
+    func testTheWholeGuidesStepsFollowTheAccessAndOptionsPlus() {
+        func steps(_ flow: WelcomeGuideFlow, accessReady: Bool, hasOptionsPlus: Bool = false) -> [WelcomeGuideStep] {
+            return flow.steps(accessReady: accessReady, hasOptionsPlus: hasOptionsPlus)
+        }
+        XCTAssertEqual(steps(.full, accessReady: false), [.welcome, .access, .feel, .finish])
+        XCTAssertEqual(steps(.full, accessReady: true), [.welcome, .feel, .finish])
+        XCTAssertEqual(steps(.accessOnly, accessReady: false), [.access])
+        XCTAssertEqual(steps(.accessOnly, accessReady: true), [.access])
+        // With settings of Logi Options+ one more, between the permission and the feel; never
+        // in the run that only asks for the permission.
+        XCTAssertEqual(steps(.full, accessReady: false, hasOptionsPlus: true), [.welcome, .access, .optionsPlus, .feel, .finish])
+        XCTAssertEqual(steps(.full, accessReady: true, hasOptionsPlus: true), [.welcome, .optionsPlus, .feel, .finish])
+        XCTAssertEqual(steps(.accessOnly, accessReady: false, hasOptionsPlus: true), [.access])
+        XCTAssertEqual(steps(.accessOnly, accessReady: true, hasOptionsPlus: true), [.access])
         XCTAssertEqual(WelcomeGuideFlow.automatic(guideFinished: false), .full)
         XCTAssertEqual(WelcomeGuideFlow.automatic(guideFinished: true), .accessOnly)
     }
@@ -1008,9 +1049,10 @@ final class IntroductionWindowTests: XCTestCase {
     /// with Reduce Motion (the system says so through a notification, which calls `updateClock`).
     func testEveryPictureStandsStillWithReduceMotion() {
         world.runAfterGrant = .running
+        world.hasOptionsPlus = true
         let controller = world.makeController(flow: .full)
         _ = makeWindow(for: controller)
-        for step in [WelcomeGuideStep.welcome, .access, .feel, .finish] {
+        for step in WelcomeGuideStep.allCases {
             controller.go(by: controller.steps.firstIndex(of: step)! - controller.index)
             let picture = pictureClock(of: step, in: controller)
             picture.isWindowVisible = { _ in true }
@@ -1030,6 +1072,7 @@ final class IntroductionWindowTests: XCTestCase {
         switch step {
         case .welcome: return controller.welcomeStep.artwork
         case .access: return controller.accessStep.artwork
+        case .optionsPlus: return controller.optionsPlusStep.artwork
         case .feel: return controller.feelStep.artwork
         case .finish: return controller.finishStep.artwork
         }
@@ -1052,6 +1095,297 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.currentStep, .feel)
         XCTAssertFalse(picture.isDemoPaused)
         XCTAssertTrue(picture.isClockRunning, "the demo plays again")
+    }
+
+    // MARK: - Coming from Logi Options+?
+
+    /// The guide on its Logi Options+ step, Scrollio running, over settings of the test's own.
+    private func makeOptionsPlusController() throws -> (controller: IntroductionViewController, options: Options, center: SettingsFileCenter) {
+        let own = try OptionsPlusSample.own(for: self)
+        world.accessGranted = true
+        world.run = .running
+        world.hasOptionsPlus = true
+        world.settingsFiles = own.center
+        world.optionsPlus = .success(try OptionsPlusSample.document())
+        let controller = world.makeController(flow: .full)
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .optionsPlus)
+        return (controller, own.options, own.center)
+    }
+
+    /// The step is there while General's test for its row says so, and asked once per run;
+    /// nothing of the settings is read for it.
+    func testTheStepForOptionsPlusIsThereOnlyWithItsSettings() {
+        let without = world.makeController(flow: .full)
+        XCTAssertFalse(without.steps.contains(.optionsPlus))
+        XCTAssertEqual(without.dots.accessibilityLabel(), "Step 1 of 4")
+        XCTAssertEqual(world.optionsPlusLooks, 1)
+
+        world.hasOptionsPlus = true
+        let controller = world.makeController()
+        XCTAssertEqual(controller.steps, [.welcome, .access, .optionsPlus, .feel, .finish], "a new user")
+        XCTAssertEqual(controller.dots.accessibilityLabel(), "Step 1 of 5")
+        XCTAssertEqual(world.optionsPlusLooks, 2)
+
+        // By hand, with the access there; and gone with the settings.
+        world.accessGranted = true
+        world.run = .running
+        controller.begin(.full)
+        XCTAssertEqual(controller.steps, [.welcome, .optionsPlus, .feel, .finish])
+        XCTAssertEqual(controller.dots.accessibilityLabel(), "Step 1 of 4")
+        world.hasOptionsPlus = false
+        controller.begin(.full)
+        XCTAssertEqual(controller.steps, [.welcome, .feel, .finish])
+        XCTAssertEqual(world.optionsPlusReads, 0)
+
+        // The guide as the app makes it looks at nothing of this Mac under XCTest.
+        XCTAssertFalse(IntroductionViewController().hasOptionsPlusSettings())
+    }
+
+    func testContinueSkipsOptionsPlusWithoutAQuestion() throws {
+        let (controller, options, center) = try makeOptionsPlusController()
+        let step = controller.optionsPlusStep
+        XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
+        XCTAssertEqual(step.textLabel.stringValue, "Scrollio found its settings on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
+        XCTAssertEqual(step.importRow.title, "Settings from Logi Options+", "General's row")
+        XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
+        XCTAssertEqual(step.importButton.title, "Import…")
+        XCTAssertEqual(step.importButton.accessibilityLabel(), "Import…, Settings from Logi Options+")
+        XCTAssertEqual(step.importButton.keyEquivalent, "", "Return is Continue")
+        XCTAssertTrue(isShown(step.importBox))
+        XCTAssertFalse(isShown(step.doneBox))
+        XCTAssertEqual(controller.dots.accessibilityLabel(), "Step 2 of 4")
+        XCTAssertEqual(controller.primaryButton.title, "Continue")
+
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .feel)
+        XCTAssertEqual(world.optionsPlusReads, 0)
+        XCTAssertTrue(world.presentedSheets.isEmpty)
+        XCTAssertTrue(options.buttons.binding.isEmpty)
+        XCTAssertNil(center.latestBackup())
+        click(controller.backButton)
+        XCTAssertEqual(controller.currentStep, .optionsPlus)
+        click(controller.backButton)
+        XCTAssertEqual(controller.currentStep, .welcome)
+    }
+
+    /// "Import…" goes General's way: the sheet first, and nothing changes before "Import" in
+    /// it; then the step says what happened and where the way back is.
+    func testImportingInTheGuideShowsTheSheetFirstAndSaysWhatHappened() throws {
+        let (controller, options, center) = try makeOptionsPlusController()
+        let step = controller.optionsPlusStep
+        click(step.importButton)
+        XCTAssertEqual(world.optionsPlusReads, 1)
+        let sheet = try XCTUnwrap(world.presentedSheets.last)
+        XCTAssertEqual(sheet.titleLabel.stringValue, "Bring over these settings from Logi Options+?")
+        XCTAssertEqual(sheet.itemLabels.map(\.stringValue), ["1 button or key action", "Pointer speed: 1750 DPI"])
+        XCTAssertEqual(sheet.actionList?.string, "Back button: Copy")
+        XCTAssertTrue(options.buttons.binding.isEmpty, "nothing before Import in the sheet")
+        XCTAssertNil(center.latestBackup())
+
+        click(try XCTUnwrap(sheet.importButton))
+        XCTAssertEqual(options.buttons.binding.map(\.systemShortcutName), ["copy"])
+        XCTAssertEqual(options.logiMouse.pointerDPI, 1750)
+        XCTAssertFalse(options.logiMouseManaged, "never turned on by an import")
+        XCTAssertEqual(center.keptBackups().count, 1, "what Restore… goes back to")
+        XCTAssertNil(controller.importFlow.sheet)
+        XCTAssertEqual(world.dismissedSheets, 1)
+        XCTAssertEqual(world.settingsWindowRefreshes, 1, "an open Settings window shows the new ones")
+
+        XCTAssertEqual(controller.currentStep, .optionsPlus)
+        XCTAssertTrue(step.isImported)
+        XCTAssertEqual(step.imported, [.buttons, .logiMouse], "the check marks stand where something came")
+        XCTAssertFalse(isShown(step.importBox))
+        XCTAssertTrue(isShown(step.doneBox))
+        XCTAssertEqual(step.textLabel.stringValue, "What came over is in Scrollio now. You can change it any time in Settings.")
+        XCTAssertEqual(step.doneBox.titleLabel.stringValue, "Settings imported")
+        let wayBack = "To go back to the ones from before, choose Restore… under General › Settings file."
+        XCTAssertEqual(step.doneBox.detailLabel.stringValue, wayBack)
+        XCTAssertTrue(NSLocalizedString("general-settings-file-imported", comment: "").hasSuffix(wayBack), "General's notice says the same")
+        XCTAssertEqual(world.announcements, ["Settings imported. " + wayBack])
+        controller.importOptionsPlusClicked(nil)
+        XCTAssertEqual(world.optionsPlusReads, 1, "once is enough")
+
+        // On, back (it still says so), and a new run offers it again.
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .feel)
+        click(controller.backButton)
+        XCTAssertTrue(isShown(step.doneBox))
+        controller.begin(.full)
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .optionsPlus)
+        XCTAssertTrue(isShown(step.importBox))
+        XCTAssertFalse(isShown(step.doneBox))
+    }
+
+    func testCancelInTheGuidesSheetChangesNothing() throws {
+        let (controller, options, center) = try makeOptionsPlusController()
+        click(controller.optionsPlusStep.importButton)
+        click(try XCTUnwrap(world.presentedSheets.last?.closeButton))
+        XCTAssertNil(controller.importFlow.sheet)
+        XCTAssertEqual(world.dismissedSheets, 1)
+        XCTAssertTrue(options.buttons.binding.isEmpty)
+        XCTAssertNil(center.latestBackup())
+        XCTAssertFalse(controller.optionsPlusStep.isImported)
+        XCTAssertTrue(controller.optionsPlusStep.importButton.isEnabled)
+        XCTAssertTrue(world.announcements.isEmpty)
+        XCTAssertEqual(world.settingsWindowRefreshes, 0)
+        click(controller.optionsPlusStep.importButton)
+        XCTAssertEqual(world.presentedSheets.count, 2, "asked again")
+    }
+
+    /// The settings went away, cannot be read or hold nothing: the sheet says it in General's
+    /// words, the step stays and Continue goes on.
+    func testWhatCannotBeImportedIsSaidAndTheGuideGoesOn() throws {
+        let (controller, options, center) = try makeOptionsPlusController()
+        for problem in [OptionsPlusProblem.notFound, .cannotRead("Operation not permitted"), .notUnderstood, .nothingToBring] {
+            world.optionsPlus = .failure(problem)
+            click(controller.optionsPlusStep.importButton)
+            let sheet = try XCTUnwrap(world.presentedSheets.last)
+            XCTAssertEqual(sheet.titleLabel.stringValue, "Nothing was brought over from Logi Options+")
+            XCTAssertEqual(sheet.detailLabel.stringValue, SettingsFileText.explanation(of: problem))
+            XCTAssertNil(sheet.importButton)
+            click(sheet.closeButton)
+            XCTAssertNil(controller.importFlow.sheet)
+            XCTAssertFalse(controller.optionsPlusStep.isImported)
+        }
+        XCTAssertEqual(world.presentedSheets.count, 4)
+
+        // No backup, no import: the same sheet says so.
+        world.optionsPlus = .success(try OptionsPlusSample.document())
+        center.backups = SettingsBackups(directory: nil)
+        click(controller.optionsPlusStep.importButton)
+        let sheet = try XCTUnwrap(world.presentedSheets.last)
+        click(try XCTUnwrap(sheet.importButton))
+        XCTAssertTrue(controller.importFlow.sheet === sheet)
+        XCTAssertEqual(sheet.titleLabel.stringValue, NSLocalizedString("general-settings-problem-not-imported-title", comment: ""))
+        XCTAssertTrue(options.buttons.binding.isEmpty)
+        XCTAssertFalse(controller.optionsPlusStep.isImported)
+        click(sheet.closeButton)
+
+        XCTAssertEqual(controller.steps, [.welcome, .optionsPlus, .feel, .finish], "the dots stay as they are")
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .feel)
+    }
+
+    /// Pressed twice it reads once. Who goes on, starts the guide again or closes it while the
+    /// settings are read, or with the sheet up, is not asked any more.
+    func testAnImportIsGivenUpWhenTheStepIsLeft() throws {
+        let (controller, options, _) = try makeOptionsPlusController()
+        let button = try XCTUnwrap(controller.optionsPlusStep.importButton)
+        world.answersAtOnce = false
+        click(button)
+        XCTAssertFalse(button.isEnabled)
+        controller.importOptionsPlusClicked(button)
+        XCTAssertEqual(world.optionsPlusReads, 1, "one press")
+
+        // Continue while it reads: the answer comes to nobody.
+        click(controller.primaryButton)
+        XCTAssertEqual(controller.currentStep, .feel)
+        XCTAssertTrue(button.isEnabled)
+        world.waiting.removeFirst()()
+        XCTAssertTrue(world.presentedSheets.isEmpty)
+
+        // Asked, left, and asked again: only the second answer counts.
+        click(controller.backButton)
+        click(button)
+        click(controller.backButton)
+        click(controller.primaryButton)
+        click(button)
+        XCTAssertEqual(world.waiting.count, 2)
+        world.waiting.removeFirst()()
+        XCTAssertTrue(world.presentedSheets.isEmpty)
+        XCTAssertFalse(button.isEnabled, "still reading")
+        world.waiting.removeFirst()()
+        XCTAssertEqual(world.presentedSheets.count, 1)
+
+        // The guide starts again with the sheet up: it goes, as with Cancel.
+        controller.begin(.full)
+        XCTAssertNil(controller.importFlow.sheet)
+        XCTAssertEqual(world.dismissedSheets, 1)
+
+        // The window closes while it reads, and with the sheet up.
+        click(controller.primaryButton)
+        click(button)
+        controller.windowWillClose()
+        world.waiting.removeFirst()()
+        XCTAssertEqual(world.presentedSheets.count, 1)
+        world.answersAtOnce = true
+        click(button)
+        XCTAssertEqual(world.presentedSheets.count, 2)
+        controller.windowWillClose()
+        XCTAssertNil(controller.importFlow.sheet)
+        XCTAssertEqual(world.dismissedSheets, 2)
+        XCTAssertTrue(options.buttons.binding.isEmpty)
+        XCTAssertFalse(controller.optionsPlusStep.isImported)
+    }
+
+    /// The second click of the double-click that brought the step does not press "Import…".
+    func testImportTakesOnePressToo() throws {
+        let (controller, _, _) = try makeOptionsPlusController()
+        world.isClockHeld = true
+        controller.go(by: -1)
+        controller.go(by: 1)
+        controller.importOptionsPlusClicked(nil)
+        XCTAssertEqual(world.optionsPlusReads, 0)
+        world.uptime += IntroductionViewController.pressSettleTime + 0.01
+        controller.importOptionsPlusClicked(nil)
+        XCTAssertEqual(world.optionsPlusReads, 1)
+    }
+
+    /// The real sheet lies on the guide's window and goes when the window closes. (A window
+    /// nobody sees.)
+    func testTheRealSheetLiesOnTheGuidesWindow() throws {
+        let (controller, _, _) = try makeOptionsPlusController()
+        controller.presentSettingsSheet = { sheet, owner in
+            SettingsImportFlow.present(sheet, owner)
+            sheet.view.window?.alphaValue = 0
+            sheet.view.window?.ignoresMouseEvents = true
+        }
+        controller.dismissSettingsSheet = SettingsImportFlow.dismiss
+        let window = makeEventWindow(for: controller)
+        click(controller.optionsPlusStep.importButton)
+        let isUp = expectation(for: NSPredicate { _, _ in window.attachedSheet?.isVisible == true }, evaluatedWith: nil)
+        wait(for: [isUp], timeout: 10)
+        XCTAssertTrue(window.attachedSheet?.contentViewController === controller.importFlow.sheet)
+        XCTAssertEqual(window.contentRect(forFrameRect: window.frame).size, WelcomeGuideLayout.windowSize, "the guide keeps its size")
+        controller.windowWillClose()
+        let isGone = expectation(for: NSPredicate { _, _ in window.attachedSheet == nil }, evaluatedWith: nil)
+        wait(for: [isGone], timeout: 10)
+        XCTAssertNil(controller.importFlow.sheet)
+    }
+
+    /// The picture: a place comes over every 1.6 s while its part of the mouse is lit; imported,
+    /// everything is there and no display link ticks.
+    func testTheOptionsPlusPictureBringsOnePlaceAfterTheOther() throws {
+        let picture = WelcomeGuideOptionsPlusPicture(frame: NSRect(origin: .zero, size: WelcomeGuideLayout.pictureSize))
+        picture.model = .mxMaster4
+        XCTAssertEqual(picture.frame(at: 0).rows, [0, 0, 0])
+        for (place, time) in [(0, 1.5), (1, 3.1), (2, 4.7)] {
+            let frame = picture.frame(at: time)
+            XCTAssertEqual(frame.phase, place)
+            XCTAssertEqual(frame.rows, (0..<3).map { $0 <= place ? 1 : 0 })
+        }
+        XCTAssertEqual(picture.frame(at: 6.5).rows, [1, 1, 1])
+        XCTAssertEqual(picture.frame(at: 7.3).rows, [0, 0, 0], "faded before it begins again")
+        XCTAssertEqual(picture.parts(ofPhase: 1), [.gesture])
+        picture.model = .generic
+        XCTAssertEqual(picture.parts(ofPhase: 1), [.body], "a mouse without a gesture button")
+        XCTAssertEqual(WelcomeGuideOptionsPlusPicture.places.map(\.identifier).map { id in PreferencesPane.all.first { $0.identifier == id }?.title },
+                       ["Buttons", "Gestures", "Mouse"], "the places of the sidebar")
+
+        let (controller, _, _) = try makeOptionsPlusController()
+        _ = makeWindow(for: controller)
+        let artwork = controller.optionsPlusStep.artwork
+        artwork.isWindowVisible = { _ in true }
+        artwork.updateClock()
+        XCTAssertTrue(artwork.isClockRunning)
+        controller.optionsPlusStep.imported = [.buttons, .gesture, .logiMouse]
+        XCTAssertFalse(artwork.isClockRunning)
+        XCTAssertEqual(artwork.shownFrame, artwork.stillFrame)
+        controller.go(by: 1)
+        controller.go(by: -1)
+        XCTAssertFalse(artwork.isClockRunning)
     }
 
     // MARK: - One press per click, the lifecycle
@@ -1261,6 +1595,7 @@ final class IntroductionWindowTests: XCTestCase {
 
     /// Only the picture of the step on screen plays, and none once the window closes.
     func testOnlyTheShownStepsPictureMovesAndNoneAfterTheWindowCloses() {
+        world.hasOptionsPlus = true
         let controller = world.makeController(flow: .full)
         _ = makeWindow(for: controller)
         XCTAssertEqual(controller.steps, WelcomeGuideStep.allCases)
@@ -1489,6 +1824,7 @@ final class IntroductionWindowTests: XCTestCase {
     private func assertTheStepsShareOneGrid() throws {
         world.runAfterGrant = .running
         world.mouse = .mxMaster4
+        world.hasOptionsPlus = true
         let controller = world.makeController(flow: .full)
         _ = makeWindow(for: controller)
         let canvas = try XCTUnwrap(controller.contentHost.superview)
@@ -1511,11 +1847,16 @@ final class IntroductionWindowTests: XCTestCase {
             switch step {
             case .welcome: title = controller.welcomeStep.titleLabel
             case .access: title = controller.accessStep.titleLabel
+            case .optionsPlus: title = controller.optionsPlusStep.titleLabel
             case .feel: title = controller.feelStep.titleLabel
             case .finish: title = controller.finishStep.titleLabel
             }
             titleTops.append(frame(title).minY)
             assertClearOfTheBar(step)
+            if step == .optionsPlus {
+                controller.optionsPlusStep.imported = [.buttons, .gesture, .logiMouse]
+                assertClearOfTheBar(step, ", imported")
+            }
             if step == .welcome {
                 let features = controller.welcomeStep.features
                 let row = features.map(frame).reduce(NSRect.null) { $0.union($1) }
@@ -1932,6 +2273,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.runAfterGrant = .running
         // Steps change by a crossfade: nothing under the pointer slides while it clicks.
         world.reduceMotion = true
+        world.hasOptionsPlus = true
         let controller = world.makeController(flow: .full)
         _ = makeEventWindow(for: controller)
         /// A push button is clicked on its bezel, anything else on its bounds.
@@ -1986,9 +2328,18 @@ final class IntroductionWindowTests: XCTestCase {
         clickEverywhere(help.finderButton, "Show Scrollio in Finder") { _ in }
         XCTAssertEqual(world.reveals, 5)
 
-        // The feel step's switch.
+        // "Import…" of the Logi Options+ step.
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
+        controller.go(by: 1)
+        settle()
+        XCTAssertEqual(controller.currentStep, .optionsPlus)
+        clickEverywhere(controller.optionsPlusStep.importButton, "Import…") { spot in
+            XCTAssertEqual(self.world.presentedSheets.count, self.world.optionsPlusReads, spot)
+        }
+        XCTAssertEqual(world.optionsPlusReads, 5)
+
+        // The feel step's switch.
         controller.go(by: 1)
         settle()
         XCTAssertEqual(controller.currentStep, .feel)
@@ -2543,6 +2894,11 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertFalse(controller.welcomeStep.artwork.accessibilityLabel()?.isEmpty ?? true)
         XCTAssertEqual(controller.accessStep.artwork.accessibilityRole(), .image)
         XCTAssertTrue(controller.accessStep.artwork.accessibilityLabel()?.contains("Scrollio") ?? false)
+        XCTAssertEqual(controller.optionsPlusStep.artwork.accessibilityRole(), .image)
+        XCTAssertEqual(
+            controller.optionsPlusStep.artwork.accessibilityLabel(),
+            "A drawing of your mouse whose settings come over to Buttons, Gestures and Mouse."
+        )
         XCTAssertEqual(controller.finishStep.artwork.accessibilityRole(), .image)
         XCTAssertFalse(controller.finishStep.artwork.accessibilityLabel()?.isEmpty ?? true)
         XCTAssertFalse(controller.welcomeStep.iconView.isAccessibilityElement(), "decoration: the title names the app")
@@ -2585,9 +2941,20 @@ final class IntroductionWindowTests: XCTestCase {
         let finish = help.makeController(flow: .full)
         finish.go(by: 2)
         result.append(("finish", finish))
+        let options = GuideWorld()
+        options.accessGranted = true
+        options.run = .running
+        options.hasOptionsPlus = true
+        for imported in [false, true] {
+            let controller = options.makeController(flow: .full)
+            controller.go(by: 1)
+            controller.optionsPlusStep.imported = imported ? [.buttons] : nil
+            result.append((imported ? "Options+ imported" : "Options+", controller))
+        }
         addTeardownBlock {
             welcome.tearDown()
             help.tearDown()
+            options.tearDown()
         }
         return result
     }
@@ -2932,6 +3299,49 @@ final class WelcomeGuideRenderTests: XCTestCase {
             self.toStep(.access, in: controller)
             controller.primaryButtonClicked(nil)
             controller.accessStep.artwork.show(time: 2.2)
+        }
+    }
+
+    func testRenderOptionsPlus() throws {
+        func ready(_ mouse: MouseArtworkModel, reduceMotion: Bool = false) -> (GuideWorld) -> Void {
+            return { world in
+                world.accessGranted = true
+                world.run = .running
+                world.hasOptionsPlus = true
+                world.mouse = mouse
+                world.reduceMotion = reduceMotion
+            }
+        }
+        for (name, time) in [("buttons", 0.75), ("gestures", 3.0), ("mouse", 5.5)] {
+            try render("guide-3-options-plus-\(name)", configure: ready(.mxMaster3)) { controller, _ in
+                self.toStep(.optionsPlus, in: controller)
+                controller.optionsPlusStep.artwork.show(time: time)
+            }
+        }
+        try render("guide-3-options-plus-mx-master-4", configure: ready(.mxMaster4)) { controller, _ in
+            self.toStep(.optionsPlus, in: controller)
+            controller.optionsPlusStep.artwork.show(time: 3.0)
+        }
+        try render("guide-3-options-plus-generic", configure: ready(.generic)) { controller, _ in
+            self.toStep(.optionsPlus, in: controller)
+            controller.optionsPlusStep.artwork.show(time: 3.0)
+        }
+        try render("guide-3-options-plus-reduce-motion", configure: ready(.mxMaster3, reduceMotion: true)) { controller, _ in
+            self.toStep(.optionsPlus, in: controller)
+            controller.optionsPlusStep.artwork.updateClock()
+        }
+        try render("guide-3-options-plus-imported", configure: ready(.mxMaster3)) { controller, _ in
+            self.toStep(.optionsPlus, in: controller)
+            controller.optionsPlusStep.imported = [.buttons, .gesture, .logiMouse]
+        }
+        WelcomeGuideLayout.metrics = .tight
+        defer { WelcomeGuideLayout.metrics = .roomy }
+        for imported in [false, true] {
+            try render("guide-3-options-plus-tight\(imported ? "-imported" : "")", configure: ready(.generic)) { controller, _ in
+                self.toStep(.optionsPlus, in: controller)
+                controller.optionsPlusStep.artwork.show(time: 5.5)
+                controller.optionsPlusStep.imported = imported ? [.buttons, .logiMouse] : nil
+            }
         }
     }
 

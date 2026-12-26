@@ -169,7 +169,6 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
     private(set) var iconView: NSImageView!
     private(set) var spinner: NSProgressIndicator!
     private var animating = false
-    private var state: WelcomeGuideAccessState = .missing
 
     /// Reduce Motion: the spinner stands still as a dashed circle.
     var prefersReducedMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion }
@@ -233,8 +232,35 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
         fatalError("built in code")
     }
 
+    /// The symbol before the texts.
+    struct Sign {
+        let symbolName: String
+        let tint: NSColor
+
+        static let done = Sign(symbolName: "checkmark.circle.fill", tint: .systemGreen)
+
+        init(symbolName: String, tint: NSColor) {
+            self.symbolName = symbolName
+            self.tint = tint
+        }
+
+        init(_ state: WelcomeGuideAccessState) {
+            switch state {
+            case .missing, .starting: self.init(symbolName: "circle.dashed", tint: .tertiaryLabelColor)
+            case .running: self = .done
+            case .paused: self.init(symbolName: "pause.circle.fill", tint: .secondaryLabelColor)
+            case .couldNotStart, .cannotPostEvents, .noDisplayFrames, .cannotListen:
+                self.init(symbolName: "exclamationmark.circle.fill", tint: .systemOrange)
+            }
+        }
+    }
+
     func show(_ state: WelcomeGuideAccessState, texts: (title: String, detail: String), waits: Bool) {
-        self.state = state
+        show(Sign(state), texts: texts, waits: waits)
+    }
+
+    /// `waits`: a spinner in the place of the sign.
+    func show(_ sign: Sign, texts: (title: String, detail: String), waits: Bool = false) {
         titleLabel.stringValue = texts.title
         detailLabel.stringValue = texts.detail
         setAccessibilityLabel(texts.title + ". " + texts.detail)
@@ -242,16 +268,9 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
         let reduce = prefersReducedMotion()
         spinner.isHidden = !waits || reduce
         iconView.isHidden = waits && !reduce
-        let symbol: (name: String, tint: NSColor)
-        switch state {
-        case .missing, .starting: symbol = ("circle.dashed", .tertiaryLabelColor)
-        case .running: symbol = ("checkmark.circle.fill", .systemGreen)
-        case .paused: symbol = ("pause.circle.fill", .secondaryLabelColor)
-        case .couldNotStart, .cannotPostEvents, .noDisplayFrames, .cannotListen: symbol = ("exclamationmark.circle.fill", .systemOrange)
-        }
-        iconView.image = NSImage(systemSymbolName: symbol.name, accessibilityDescription: nil)
+        iconView.image = NSImage(systemSymbolName: sign.symbolName, accessibilityDescription: nil)
         iconView.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 17, weight: .regular)
-        iconView.contentTintColor = symbol.tint
+        iconView.contentTintColor = sign.tint
         updateSpinner()
     }
 
