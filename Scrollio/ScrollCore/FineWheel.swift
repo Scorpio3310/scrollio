@@ -213,7 +213,8 @@ struct FineWheel {
 /// Reads the counts a wheel sent from an event. macOS keeps the device's own report with the
 /// event (its hardware record, `ScrollHardwareRecord`) next to the deltas it worked out: the
 /// record's vertical value is the plain count, with the opposite sign under Natural scrolling.
-/// Two private functions that only read, resolved once; about 7 ns an event.
+/// Two private functions that only read, resolved once, when the first Logitech mouse asks for
+/// the mode; about 7 ns an event.
 /// (`ScrollHardwareRecord.system` is left alone: asking for it runs that file's self-test.)
 enum WheelCounts {
 
@@ -263,8 +264,6 @@ struct FineWheelReader {
     /// After this many events in a row without a record, `unreadable` is called.
     static let unreadableAfter = 3
 
-    /// Where the counts come from; nil: macOS cannot say (`WheelCounts.read`).
-    var counts: ((CGEvent) -> Double?)? = WheelCounts.read
     /// The events of a wheel that should be in its high-resolution mode carry no counts: the
     /// mode is of no use. Called once, on the next turn of the main queue.
     var unreadable: () -> Void = {}
@@ -300,7 +299,7 @@ struct FineWheelReader {
     /// counts in one click).
     mutating func read(_ event: CGEvent, multiplier: Double) -> Reading {
         var turned = 1.0
-        if let count = counts?(event) {
+        if let count = WheelCounts.read?(event) ?? nil {
             eventsWithoutARecord = 0
             guard count != 0, count.isFinite else { return .notTheWheel }
             turned = count

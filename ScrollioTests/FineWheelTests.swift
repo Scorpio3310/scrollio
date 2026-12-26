@@ -91,7 +91,7 @@ final class FineWheelTests: XCTestCase {
     // MARK: - One click scrolls as far
 
     /// The point of it all: a click is as long as without the mode, slow and fast, in notches
-    /// and spun freely, with both multipliers the sources name and any "Scrolling speed".
+    /// and spun freely, with 8 and with 15 counts to a click, and at any "Scrolling speed".
     func testAClickScrollsAsFarAsOneOfAnOrdinaryWheel() {
         for multiplier in [15.0, 8.0] {
             for push in [0.05, nil] {
@@ -660,11 +660,17 @@ final class FineWheelCallbackTests: XCTestCase {
         XCTAssertEqual(reads, 1)
     }
 
-    /// Two such mice do not mix their counts, and a stop of the tap forgets those it held.
+    /// Two such mice do not mix their counts.
     func testAnotherMouseStartsAnew() throws {
         MouseEventGate.setFineWheels(.init(senders: [mouse: 15, other: 8]))
         tap([try event(1), try event(1, sender: other), try event(1)])
         XCTAssertEqual(inputs.count, 0, "each at rest, each with one count")
+        // Nor does a count held before the tap was stopped (`ScrollCore.disable`) count after.
+        ScrollCore.shared.fineWheel.reset()
+        tap([try event(1)])
+        XCTAssertEqual(inputs.count, 0)
+        tap([try event(1)])
+        XCTAssertEqual(inputs.count, 1)
     }
 }
 
