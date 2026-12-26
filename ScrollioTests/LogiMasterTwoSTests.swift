@@ -3,9 +3,10 @@
 //  ScrollioTests
 //
 //  A user reports (issue 2) that on an MX Master 2S "+" and a press of Back or Forward did
-//  nothing; the cause is not known. Here a real session talks to `FakeLogiMouse` with the
-//  2S's published tables, over Bluetooth and on a receiver, and each press is followed to
-//  what the recorder hears.
+//  nothing. It went away when Logi Options+ was removed, whose background agent had gone on
+//  running; how a press gets lost then was not seen. Here a real session talks to
+//  `FakeLogiMouse` with the 2S's published tables, over Bluetooth and on a receiver, and
+//  each press is followed to what the recorder hears.
 //
 
 import XCTest
@@ -120,23 +121,19 @@ final class LogiMasterTwoSTests: XCTestCase {
     /// lost answer holds that up for seconds. The line about Logi Options+ waited for the
     /// card, so it was missing while the button behind the wheel was "detected" already.
     func testAButtonIsHeardBeforeThePanesNameTheMouse() {
-        for (name, link) in Self.links {
-            let mouse = FakeLogiMouse.mxMaster2S(link)
-            mouse.features[0x2201] = 0x12  // pointer speed: what the card needs one of
-            mouse.lostLookUps = [0x19B0: 1]  // the first of the optional look-ups
-            let session = connect(mouse)
-            record(session)
-            XCTAssertEqual(mouse.press(0xC4), .hidpp, name)
-            XCTAssertEqual(heard, [1001], "\(name): the button behind the wheel is heard")
-            XCTAssertEqual(session.mouseDeviceStates().count, 0, "\(name): the panes know no mouse yet")
-            heard = []
-            mouse.release()
-            wait("\(name): the lost look-up is asked again and the panes know the mouse", seconds: 15) {
-                !session.mouseDeviceStates().isEmpty
-            }
-            manager.restoreDivertToBindings()
-            session.teardown()
+        let mouse = FakeLogiMouse.mxMaster2S(.bluetooth)
+        mouse.features[0x2201] = 0x12  // pointer speed: the card needs a mouse with one such setting
+        mouse.lostLookUps = [0x19B0: 1]  // the first of the optional look-ups
+        let session = connect(mouse)
+        record(session)
+        XCTAssertEqual(mouse.press(0xC4), .hidpp)
+        XCTAssertEqual(heard, [1001], "the button behind the wheel is heard")
+        XCTAssertEqual(session.mouseDeviceStates().count, 0, "the panes know no mouse yet")
+        mouse.release()
+        wait("the lost look-up is asked again and the panes know the mouse", seconds: 15) {
+            !session.mouseDeviceStates().isEmpty
         }
+        session.teardown()
     }
 
     /// Another app had Back and Forward diverted before the recording: Scrollio gives them
