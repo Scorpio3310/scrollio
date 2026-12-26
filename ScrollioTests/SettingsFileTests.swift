@@ -846,39 +846,25 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(target.options.gesture, .default, "the gestures every button shares are another setting")
     }
 
-    /// In "Follow the hand" the desktop follows a sideways hand, and Left and Right run
-    /// nothing, whatever is stored for them: the sheet names no such action, of the shared
-    /// gestures, a button's set or an app's. (An app's set without a mode runs the file's
-    /// shared one; a button's runs that of the app in front, so its actions are named.)
-    func testTheSheetNamesNoLeftAndRightWhereTheDesktopFollowsTheHand() throws {
-        let sideways = #""upAction":"copy","leftAction":"undo","rightAction":"custom::15:1179648""#
-        func file(shared: String?, set: String?) throws -> SettingsFile.Contents {
-            let mode = set.map { #","mode":"\#($0)""# } ?? ""
-            let button = #"{"id":"00000000-0000-0000-0000-000000000003","triggerEvent":{"type":"mouse","code":3,"modifiers":0},"#
-                + #""isEnabled":true,"createdAt":0,"systemShortcutName":"mouseGestureNavigation","gestures":{"# + sideways + mode + "}}"
-            let gestures = shared.map { #""mouseGestureSettings":{"# + sideways + #","mode":"\#($0)"},"# } ?? ""
-            return try Fixture.contents(gestures + #""buttonBindings":["# + button + #"],"applications":[{"path":"/Applications/A.app","#
-                + #""gestures":{"inherit":false,"# + sideways + mode + "}}]")
-        }
-        let names = ButtonTriggerNaming.Logitech(role: { _ in nil }, name: { _ in nil })
-        let shared = "Gesture ", own = "Gesture with Back button, ", app = "Gesture in A, "
-        func named(_ contents: SettingsFile.Contents, canFollow: Bool = true) -> [String] {
-            return SettingsFileText.gestureLines(of: contents, logitech: names, canFollowTheHand: canFollow)
-                .map { String($0.prefix { $0 != ":" }) }
-        }
-        let all = ["Up", "Left", "Right"]
-        XCTAssertEqual(named(try file(shared: "interactive", set: "interactive")), [shared + "Up", own + "Up", app + "Up"])
-        XCTAssertEqual(named(try file(shared: "discrete", set: "discrete")), all.map { shared + $0 } + all.map { own + $0 } + all.map { app + $0 })
-        XCTAssertEqual(named(try file(shared: "discrete", set: "interactive")), all.map { shared + $0 } + [own + "Up", app + "Up"])
-        XCTAssertEqual(named(try file(shared: "interactive", set: "discrete")), [shared + "Up"] + all.map { own + $0 } + all.map { app + $0 })
-        XCTAssertEqual(named(try file(shared: "interactive", set: nil)), [shared + "Up"] + all.map { own + $0 } + [app + "Up"])
-        XCTAssertEqual(
-            named(try file(shared: "interactive", set: "interactive"), canFollow: false),
-            all.map { shared + $0 } + all.map { own + $0 } + all.map { app + $0 },
-            "where this macOS cannot follow the hand they run"
+    /// Left and Right are named in "Follow the hand" too, for the shared gestures, a button's
+    /// set and an app's: what is stored for them can still run there (a second gesture button
+    /// pressed while the first is down keeps one action per hold), and runs as soon as the
+    /// mode is changed. The sheet may say too much, never too little (SECURITY.md).
+    func testTheSheetNamesLeftAndRightInFollowTheHandToo() throws {
+        let set = #""leftAction":"lockScreen","rightAction":"custom::15:1179648","mode":"interactive""#
+        let contents = try Fixture.contents(
+            #""mouseGestureSettings":{"# + set + #"},"buttonBindings":[{"id":"00000000-0000-0000-0000-000000000003","#
+                + #""triggerEvent":{"type":"mouse","code":3,"modifiers":0},"isEnabled":true,"createdAt":0,"#
+                + #""systemShortcutName":"mouseGestureNavigation","gestures":{"# + set + #"}}],"#
+                + #""applications":[{"path":"/Applications/A.app","gestures":{"inherit":false,"# + set + "}}]"
         )
-        // Neither the set nor the file says: they may run on this Mac, so they are named.
-        XCTAssertEqual(named(try file(shared: nil, set: nil)), all.map { own + $0 } + all.map { app + $0 })
+        let names = ButtonTriggerNaming.Logitech(role: { _ in nil }, name: { _ in nil })
+        let lines = SettingsFileText.gestureLines(of: contents, logitech: names)
+        for place in ["Gesture ", "Gesture with Back button, ", "Gesture in A, "] {
+            for direction in ["Left", "Right"] {
+                XCTAssertEqual(lines.filter { $0.hasPrefix(place + direction + ":") }.count, 1, "\(place)\(direction): \(lines)")
+            }
+        }
     }
 
     /// The checks of a button's own gestures in a file from elsewhere are an app's own

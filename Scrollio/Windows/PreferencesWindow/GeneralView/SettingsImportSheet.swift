@@ -374,16 +374,8 @@ enum SettingsFileText {
     /// own gestures (a set kept for later too), with the app: "Gesture in Notes, Up: Reload".
     /// A set in use with only default actions says so (they replace the general ones for that
     /// button, or in that app), and an app's set with "Invert left and right" on says that too.
-    /// In "Follow the hand" Left and Right get no line where this Mac can follow it
-    /// (`canFollowTheHand`): the desktop moves there, and what is stored for them does not run.
-    static func gestureLines(
-        of contents: SettingsFile.Contents, logitech: ButtonTriggerNaming.Logitech = .live,
-        canFollowTheHand: Bool = DockSwipeSynthesizer.shared.isAvailable
-    ) -> [String] {
+    static func gestureLines(of contents: SettingsFile.Contents, logitech: ButtonTriggerNaming.Logitech = .live) -> [String] {
         let defaults = GestureActions.default
-        func runs(_ slot: MouseGestureSettingsControls.Slot, in mode: MouseGestureMode?) -> Bool {
-            return !(canFollowTheHand && mode == .interactive && slot.isHorizontal)
-        }
         func action(_ held: GestureAction) -> String {
             return held.isEmpty ? text("gesture-action-none") : actionName(of: held.asBinding())
         }
@@ -391,7 +383,7 @@ enum SettingsFileText {
         if let gesture = contents.gesture {
             lines += MouseGestureSettingsControls.Slot.allCases.compactMap { slot in
                 let held = slot.action(in: gesture)
-                guard held != defaults[keyPath: slot.path], runs(slot, in: gesture.mode) else { return nil }
+                guard held != defaults[keyPath: slot.path] else { return nil }
                 return String(format: text("general-settings-import-gesture-line"), text(slot.labelKey), action(held))
             }
         }
@@ -403,7 +395,7 @@ enum SettingsFileText {
             }
             let changed = MouseGestureSettingsControls.Slot.allCases.compactMap { slot -> String? in
                 let held = gestures.actions[keyPath: slot.path]
-                guard held != defaults[keyPath: slot.path], runs(slot, in: gestures.mode) else { return nil }
+                guard held != defaults[keyPath: slot.path] else { return nil }
                 return String(format: text("general-settings-import-gesture-line-button"), name, text(slot.labelKey), action(held))
             }
             lines += changed.isEmpty ? [String(format: text("general-settings-import-gesture-defaults-button"), name)] : changed
@@ -412,7 +404,7 @@ enum SettingsFileText {
             let name = name(of: entry.application)
             let changed = MouseGestureSettingsControls.Slot.allCases.compactMap { slot -> String? in
                 let held = entry.gestures.actions[keyPath: slot.path]
-                guard held != defaults[keyPath: slot.path], runs(slot, in: entry.gestures.mode ?? contents.gesture?.mode) else { return nil }
+                guard held != defaults[keyPath: slot.path] else { return nil }
                 return String(format: text("general-settings-import-gesture-line-app"), name, text(slot.labelKey), action(held))
             }
             lines += changed
