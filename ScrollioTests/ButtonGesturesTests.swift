@@ -736,8 +736,10 @@ final class ButtonGesturesSheetTests: XCTestCase {
         return views(in: sheet.view).compactMap { ($0 as? NSTextField)?.stringValue }
     }
 
-    /// The sheet keeps its size whatever the switch and the mode show, and a long name of an
-    /// app takes another line instead of making it wider.
+    /// The sheet keeps its size whatever the switch and the mode show. A long name of an app
+    /// takes another line of the title instead of making it wider, and is cut short where it
+    /// would push "› Gestures" out of the switch's title. Regression: the height was
+    /// measured before the texts knew their width, and the title "Mode" gave way.
     func testTheSheetKeepsItsSize() throws {
         let sheet = makeSheet(nil)
         let size = sheet.preferredContentSize
@@ -746,8 +748,25 @@ final class ButtonGesturesSheetTests: XCTestCase {
         XCTAssertEqual(sheet.view.fittingSize, size)
         try choose(.interactive, in: sheet)
         XCTAssertEqual(sheet.view.fittingSize, size)
-        let long = makeSheet(nil, application: "Autodesk Fusion 360 for the Whole Family and Friends", appHasOwnGestures: true)
-        XCTAssertEqual(long.preferredContentSize.width, size.width)
-        XCTAssertGreaterThan(long.preferredContentSize.height, size.height)
+        for name in ["Figma", "Adobe Photoshop 2026", "Autodesk Fusion 360 for the Whole Family and Friends"] {
+            let long = makeSheet(nil, application: name, appHasOwnGestures: true)
+            let window = NSWindow(
+                contentRect: NSRect(origin: .zero, size: long.preferredContentSize), styleMask: [.titled], backing: .buffered, defer: true
+            )
+            window.isReleasedWhenClosed = false
+            defer { window.close() }
+            window.contentView = long.view
+            window.contentView?.layoutSubtreeIfNeeded()
+            XCTAssertEqual(long.preferredContentSize.width, size.width, name)
+            XCTAssertEqual(long.view.fittingSize, long.preferredContentSize, name)
+            XCTAssertFalse(long.view.hasAmbiguousLayout, name)
+            for row in [long.sharedRow, long.modeRow, long.followRow] + long.directionRows as [PreferencesGroupRow] {
+                XCTAssertGreaterThanOrEqual(row.titleLabel.frame.height, row.titleLabel.intrinsicContentSize.height - 0.5, "\(name): \(row.title)")
+                XCTAssertGreaterThanOrEqual(row.titleLabel.frame.width + 0.5, row.titleLabel.intrinsicContentSize.width, "\(name): \(row.title)")
+            }
+            XCTAssertTrue(long.sharedRow.title.hasSuffix(" › Gestures"), long.sharedRow.title)
+            XCTAssertTrue(long.titleLabel.stringValue.hasSuffix(name), "whole in the sheet's title")
+            XCTAssertEqual(long.sharedRow.title.contains("…"), name.count > 30, long.sharedRow.title)
+        }
     }
 }

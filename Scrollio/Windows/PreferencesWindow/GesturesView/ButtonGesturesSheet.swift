@@ -114,10 +114,32 @@ final class ButtonGesturesSheetViewController: NSViewController {
     }
 
     /// Where the shared gestures are set: "Gestures", or an app's own "Figma › Gestures".
-    private var place: String {
+    private lazy var place: String = {
         let gestures = text("gestures-tab-title")
         guard let applicationName, appHasOwnGestures else { return gestures }
-        return String(format: text("gestures-own-place-app"), applicationName, gestures)
+        return String(format: text("gestures-own-place-app"), Self.name(applicationName, in: { name in
+            sharedTitle(place: String(format: text("gestures-own-place-app"), name, gestures))
+        }), gestures)
+    }()
+
+    private func sharedTitle(place: String) -> String {
+        return String(format: text("gestures-own-shared"), place)
+    }
+
+    /// `name` whole, or cut short at its end with "…", so that the switch's title around it
+    /// stays on its one line: a title that is too long loses its end, which is the place's
+    /// ("› Gestures"). The sheet's own title has the whole name.
+    private static func name(_ name: String, in title: (String) -> String) -> String {
+        let row = PreferencesGroupedForm.boxWidth(paneWidth: paneWidth) - 2 * PreferencesGroupedForm.rowHorizontalInset
+        let room = row - NSSwitch().fittingSize.width - PreferencesGroupedForm.controlSpacing
+        func fits(_ candidate: String) -> Bool {
+            let label = NSTextField(labelWithString: title(candidate))
+            label.font = PreferencesGroupedForm.titleFont
+            return label.fittingSize.width <= room
+        }
+        guard !fits(name) else { return name }
+        let cuts = (1..<max(2, name.count)).reversed().lazy.map { name.prefix($0).trimmingCharacters(in: .whitespaces) + "…" }
+        return cuts.first(where: fits) ?? name
     }
 
     override func loadView() {
@@ -135,10 +157,11 @@ final class ButtonGesturesSheetViewController: NSViewController {
         } ?? String(format: text("gestures-own-title"), buttonTitle))
         title.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         title.isSelectable = false
+        title.preferredMaxLayoutWidth = width
         titleLabel = title
 
         let shared = PreferencesSwitchRow(
-            title: String(format: text("gestures-own-shared"), place), explanation: "",
+            title: sharedTitle(place: place), explanation: "",
             target: self, action: #selector(sharedToggled(_:))
         )
         shared.toggle.identifier = Identifier.usesShared
@@ -152,6 +175,7 @@ final class ButtonGesturesSheetViewController: NSViewController {
         note.font = PreferencesGroupedForm.explanationFont
         note.textColor = PreferencesGroupedForm.explanationColor(enabled: true)
         note.isSelectable = false
+        note.preferredMaxLayoutWidth = width
         let cancel = PreferencesGroupedForm.makePushButton(title: text("gestures-own-cancel"), target: self, action: #selector(cancelClicked(_:)))
         cancel.identifier = Identifier.cancel
         cancel.keyEquivalent = "\u{1b}"
@@ -171,7 +195,10 @@ final class ButtonGesturesSheetViewController: NSViewController {
         ], to: content)
         view = root
         show()
+        // (The rows know the width of their texts once they are laid out.)
+        root.layoutSubtreeIfNeeded()
         preferredContentSize = root.fittingSize
+        root.setFrameSize(preferredContentSize)
     }
 
     private func sharedLine(on: Bool) -> String {
