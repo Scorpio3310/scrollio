@@ -4223,17 +4223,15 @@ class LogiDeviceSession {
     /// The event taps can read this wheel's counts and know them from every other mouse's: two
     /// mice of one receiver send macOS their events through one source.
     private func mayUseFineWheel(slot: UInt8) -> Bool {
-        let device: IOHIDDevice? = hidDevice
-        guard let device, !connectedMouseSlots.contains(where: { $0 != slot }),
-              !LogiSessionManager.shared.hasTwinWithoutASerialNumber(self) else { return false }
-        return LogiSessionManager.shared.mayUseFineWheel(device)
+        return !connectedMouseSlots.contains { $0 != slot }
+            && !LogiSessionManager.shared.hasTwinWithoutASerialNumber(self)
+            && LogiSessionManager.shared.mayUseFineWheel(self)
     }
 
     /// Whether macOS has a serial number for the device. Without one it is told apart by its
     /// model and name alone (`MouseIdentity`).
     private(set) lazy var hasSerialNumber: Bool = {
-        let device: IOHIDDevice? = hidDevice
-        guard let device, let serial = IOHIDDeviceGetProperty(device, kIOHIDSerialNumberKey as CFString) as? String else { return false }
+        guard let hidDevice, let serial = IOHIDDeviceGetProperty(hidDevice, kIOHIDSerialNumberKey as CFString) as? String else { return false }
         return !serial.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }()
 
@@ -4241,8 +4239,7 @@ class LogiDeviceSession {
         // Another mouse of the receiver that has nothing to say does not end this one's.
         guard multiplier != nil || fineWheelSlot == nil || fineWheelSlot == slot else { return }
         fineWheelSlot = multiplier == nil ? nil : slot
-        let device: IOHIDDevice? = hidDevice
-        if let device { LogiSessionManager.shared.fineWheelChanged(device, multiplier) }
+        LogiSessionManager.shared.fineWheelChanged(self, multiplier)
     }
 
     /// A mouse of the receiver went away in the mode, and another one is in use now: the taps

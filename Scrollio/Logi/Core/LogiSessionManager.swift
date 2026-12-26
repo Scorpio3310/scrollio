@@ -49,9 +49,10 @@ internal class LogiSessionManager {
 
     /// The high-resolution mode of the wheel (LogiHiResWheelController). Whether the event taps
     /// can read a device's wheel in it, and where a device goes whose wheel is in it (the
-    /// counts in one click) or no longer (nil). Set by the app through `LogiCenter.setFineWheels`.
-    var mayUseFineWheel: (IOHIDDevice) -> Bool = { _ in false }
-    var fineWheelChanged: (IOHIDDevice, Int?) -> Void = { _, _ in }
+    /// counts in one click) or no longer (nil). Set by the app through `LogiCenter.setFineWheels`,
+    /// and by a test, whose session has no device.
+    var mayUseFineWheel: (LogiDeviceSession) -> Bool = { _ in false }
+    var fineWheelChanged: (LogiDeviceSession, Int?) -> Void = { _, _ in }
     /// The mice (`LogiDeviceSession.deviceId`) whose high-resolution mode Scrollio used and has
     /// not seen switched off since. In memory only: "Let Scrollio manage this mouse" may be
     /// switched off while such a mouse is away, and it still gets its ordinary mode back.

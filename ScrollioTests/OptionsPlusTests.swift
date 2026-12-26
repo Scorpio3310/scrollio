@@ -1053,7 +1053,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         try own.take(#""buttonBindings":[\#(bindings)],"applications":[\#(safari)],"allowlist":true,"#
             + #""mouseGestureSettings":{"upAction":"copy","trackingSpeed":2,"freezePointer":false},"#
             + #""thumbWheelSettings":{"function":"zoom","speed":2,"swapsDirection":true},"logiMouseSettings":{"hapticsOn":false,"pointerDPI":800},"#
-            + #""logiWheelSettings":{"mode":"ratchet"},"speed":3"#)
+            + #""logiWheelSettings":{"mode":"ratchet","highResolution":true},"speed":3"#)
         return own
     }
 
@@ -1082,7 +1082,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         XCTAssertEqual(ThumbWheelFunction.allCases.map { options.thumbWheel.speeds[$0] }, Array(repeating: 2, count: 6))
         XCTAssertTrue(ThumbWheelFunction.allCases.allSatisfy { options.thumbWheel.reverses[$0] })
         XCTAssertEqual(options.logiMouse, LogiMouseSettings(pointerDPI: 1750, hapticsOn: false))
-        XCTAssertEqual(options.logiWheel, LogiWheelSettings(mode: .ratchet, smartShiftSensitivity: 34))
+        XCTAssertEqual(options.logiWheel, LogiWheelSettings(mode: .ratchet, smartShiftSensitivity: 34, highResolution: true))
         XCTAssertFalse(options.logiMouseManaged, "the switch is the user's")
         XCTAssertEqual(options.scroll.speed, 3)
 

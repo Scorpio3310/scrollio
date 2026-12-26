@@ -44,6 +44,25 @@ final class FakeLogiMouse {
     var silent: Set<UInt16> = []
     /// SetControlReporting requests in the order they came: control, flags.
     private(set) var writes: [(cid: UInt16, flags: UInt8)] = []
+    /// The wheel's mode (0x2121: bit 1 the high-resolution mode); it stays until the mouse is
+    /// switched off. Only a mouse with the feature in `features` has it.
+    var wheelMode: UInt8 = 0
+    /// How many counts its wheel sends for one click in the high-resolution mode.
+    var wheelCounts: UInt8 = 15
+    /// Every request to the wheel and to the buttons, in the order they came.
+    private(set) var asked: [Asked] = []
+    enum Asked: Equatable {
+        case wheelCapability, wheelMode, buttonCount
+        case setWheelMode(UInt8)
+        /// SetControlReporting that ends a divert.
+        case giveBack(UInt16)
+    }
+    /// The session listens no more (it was torn down): what the mouse says goes nowhere.
+    var isUnheard = false
+    /// Another mouse of the same receiver, in a slot of its own. It talks to this one's session.
+    var neighbour: FakeLogiMouse?
+    /// On a receiver: awake and in reach. (`receiverTellsOfTheLink` when it changes.)
+    var isConnected = true
     private(set) var session: LogiDeviceSession!
 
     /// The MX Master 2S as Solaar prints it: 8 controls, the same over Bluetooth
@@ -75,6 +94,8 @@ final class FakeLogiMouse {
 
     /// Makes the session and lets it discover the mouse.
     func connect(featureCache: UserDefaults) -> LogiDeviceSession {
+        asked = []
+        isUnheard = false
         let send: LogiReportWriter.Send = { [weak self] report in
             DispatchQueue.main.async { self?.receive(report) }
             return kIOReturnSuccess
@@ -91,8 +112,14 @@ final class FakeLogiMouse {
                 transport: "USB", usagePage: 0xFF00, usage: 0x0001, featureCache: featureCache, send: send
             )
         }
+        neighbour?.session = session
         session.setup()
         return session
+    }
+
+    /// The receiver's notification that the mouse connected or went away.
+    func receiverTellsOfTheLink() {
+        report([0x10, index, 0x41, 0x04, isConnected ? 0x02 : 0x42])
     }
 
     /// The button goes down.
@@ -113,6 +140,7 @@ final class FakeLogiMouse {
     // MARK: - The other end of the wire
 
     private func report(_ bytes: [UInt8]) {
+        guard !isUnheard else { return }
         let padded = bytes + [UInt8](repeating: 0, count: max(0, (bytes[0] == 0x10 ? 7 : 20) - bytes.count))
         padded.withUnsafeBufferPointer { session.handleInputReport($0) }
     }
@@ -127,7 +155,8 @@ final class FakeLogiMouse {
                     : [0x10, 0xFF, 0x8F, request[2], request[3], 0x02])
                 return
             }
-            guard request[1] == slot else {
+            if let neighbour, request[1] == neighbour.index { return neighbour.receive(request) }
+            guard request[1] == slot, isConnected else {
                 report([0x10, request[1], 0x8F, request[2], request[3], 0x08])
                 return
             }
@@ -142,6 +171,23 @@ final class FakeLogiMouse {
             }
             return
         }
+        if let wheel = features[0x2121], request[2] == wheel {
+            switch function {
+            case 0:
+                asked.append(.wheelCapability)
+                report([0x11, index, wheel, echo, wheelCounts, 0x0C])
+            case 1:
+                asked.append(.wheelMode)
+                report([0x11, index, wheel, echo, wheelMode])
+            case 2:
+                asked.append(.setWheelMode(request[4]))
+                wheelMode = request[4]
+                report([0x11, index, wheel, echo, wheelMode])
+            default:
+                report([0x11, index, 0xFF, wheel, echo, 0x07])
+            }
+            return
+        }
         guard request[2] == features[0x1B04] else {
             report([0x11, index, 0xFF, request[2], echo, 0x07])
             return
@@ -149,6 +195,7 @@ final class FakeLogiMouse {
         let cid = UInt16(request[4]) << 8 | UInt16(request[5])
         switch function {
         case 0:
+            asked.append(.buttonCount)
             report([0x11, index, request[2], echo, UInt8(controls.count)])
         case 1:
             let control = controls[Int(request[4])]
@@ -161,6 +208,7 @@ final class FakeLogiMouse {
                     UInt8(target >> 8), UInt8(target & 0xFF)])
         case 3:
             writes.append((cid, request[6]))
+            if request[6] & 0x03 == 0x02 { asked.append(.giveBack(cid)) }
             if request[6] & 0x02 != 0 {
                 if request[6] & 0x01 != 0 { diverted.insert(cid) } else { diverted.remove(cid) }
             }

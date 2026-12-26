@@ -255,8 +255,10 @@ final class LogiCenter {
         #if DEBUG
         precondition(Thread.isMainThread)
         #endif
-        manager.mayUseFineWheel = mayUse
-        manager.fineWheelChanged = changed
+        manager.mayUseFineWheel = { $0.hidDevice.map(mayUse) ?? false }
+        manager.fineWheelChanged = { session, multiplier in
+            if let device = session.hidDevice { changed(device, multiplier) }
+        }
     }
 
     /// `mayUse` may answer otherwise than before (the mice were read again). Main thread.

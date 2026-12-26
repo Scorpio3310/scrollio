@@ -535,3 +535,291 @@ final class LogiHiResWheelControllerTests: XCTestCase {
         XCTAssertTrue(logs.last?.contains("Given back") == true, "\(logs)")
     }
 }
+
+/// The same with a real session and a mouse on the other end of it (`FakeLogiMouse`), over
+/// Bluetooth and on a receiver: what the mouse is asked, in which order, and what it is left
+/// with.
+final class LogiHiResWheelSessionTests: XCTestCase {
+
+    private let manager = LogiSessionManager.shared
+    private var savedSettings = LogiWheelSettings.default
+    private var savedUsed: Set<String> = []
+    private var savedMayUse: ((LogiDeviceSession) -> Bool)!
+    private var savedChanged: ((LogiDeviceSession, Int?) -> Void)!
+    /// What the event taps heard: the counts in one click, or that the wheel is an ordinary one.
+    private var taps: [Int?] = []
+
+    private static let links: [(String, FakeLogiMouse.Link)] = [
+        ("Bluetooth", .bluetooth),
+        ("Unifying", .receiver(product: 0xC52B, slot: 1)),
+        ("Bolt", .receiver(product: 0xC548, slot: 2)),
+    ]
+
+    override func setUp() {
+        super.setUp()
+        LogiCenter.shared.installBridge(LogiIntegrationBridge.shared)
+        LogiCenter.shared.setUsage(source: .buttonBinding, codes: [])
+        LogiCenter.shared.setUsage(source: .standardButtons, codes: [])
+        savedSettings = manager.wheelSettings
+        savedUsed = manager.usedHighResolution
+        savedMayUse = manager.mayUseFineWheel
+        savedChanged = manager.fineWheelChanged
+        manager.usedHighResolution = []
+        manager.mayUseFineWheel = { _ in true }
+        manager.fineWheelChanged = { [weak self] _, counts in self?.taps.append(counts) }
+        taps = []
+        settle()
+    }
+
+    override func tearDown() {
+        manager.wheelSettings = savedSettings
+        manager.usedHighResolution = savedUsed
+        manager.mayUseFineWheel = savedMayUse
+        manager.fineWheelChanged = savedChanged
+        LogiCenter.shared.setUsage(source: .buttonBinding, codes: [])
+        LogiCenter.shared.installBridge(LogiNoOpBridge.shared)
+        super.tearDown()
+    }
+
+    private func wait(_ what: String, seconds: TimeInterval = 8, file: StaticString = #filePath, line: UInt = #line, until done: () -> Bool) {
+        let end = Date().addingTimeInterval(seconds)
+        while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        XCTAssertTrue(done(), what, file: file, line: line)
+    }
+
+    /// Lets what is queued happen: the writes of `session`, the mouse's answers and what they
+    /// lead to in turn.
+    private func settle(_ session: LogiDeviceSession? = nil) {
+        for _ in 0..<5 {
+            session?.reportWriter.drain(timeout: 5)
+            var turned = false
+            DispatchQueue.main.async { turned = true }
+            wait("the main queue") { turned }
+        }
+    }
+
+    private func makeMouse(_ link: FakeLogiMouse.Link) -> FakeLogiMouse {
+        let mouse = FakeLogiMouse.mxMaster2S(link)
+        mouse.features[LogiHiResWheelProtocol.featureId] = 0x0E
+        return mouse
+    }
+
+    /// Connects the mouse and waits until its wheel and its buttons are known.
+    private func connect(_ mouse: FakeLogiMouse) -> LogiDeviceSession {
+        let session = mouse.connect(featureCache: TestDefaults.make(for: self))
+        wait("the wheel") { session.wheelDeviceStates().first?.highResolution.onMouse != nil }
+        wait("the buttons") { session.debugReprogInitComplete }
+        settle(session)
+        return session
+    }
+
+    /// Pause, Quit: the session gives everything back, and the mouse gets it.
+    private func letGo(of mouse: FakeLogiMouse, _ session: LogiDeviceSession, deviceGone: Bool = false) {
+        mouse.isUnheard = true
+        session.teardown(deviceGone: deviceGone)
+        settle(session)
+    }
+
+    private func wheelWrites(_ mouse: FakeLogiMouse) -> [FakeLogiMouse.Asked] {
+        return mouse.asked.filter { if case .setWheelMode = $0 { return true } else { return false } }
+    }
+
+    private func settings(managed: Bool, _ highResolution: Bool?) -> LogiWheelSettings {
+        return LogiWheelSettings(managedByScrollio: managed, highResolution: highResolution)
+    }
+
+    /// A mouse that is not managed, and one whose user never set the mode, are read only: also
+    /// when another program left the mode on.
+    func testNothingIsWrittenUnlessTheUserSetItOnAManagedMouse() {
+        let cases: [(Bool, Bool?, UInt8)] = [(false, true, 0x00), (true, nil, 0x02), (false, nil, 0x02), (true, nil, 0x00), (true, false, 0x00)]
+        for (name, link) in Self.links {
+            var isBluetooth = false
+            if case .bluetooth = link { isBluetooth = true }
+            // (All of them once is enough: what is decided does not depend on the link.)
+            for (managed, wish, mode) in cases.prefix(isBluetooth ? cases.count : 2) {
+                manager.wheelSettings = settings(managed: managed, wish)
+                let mouse = makeMouse(link)
+                mouse.wheelMode = mode
+                let session = connect(mouse)
+                letGo(of: mouse, session)
+                XCTAssertEqual(wheelWrites(mouse), [], "\(name) \(managed) \(String(describing: wish)) \(mode)")
+                XCTAssertEqual(mouse.wheelMode, mode, name)
+                XCTAssertFalse(taps.contains { $0 != nil }, name)
+            }
+        }
+        XCTAssertEqual(manager.usedHighResolution, [])
+    }
+
+    /// Switched on: read, the event taps told, written, read back.
+    func testSwitchedOnItIsReadWrittenAndReadBack() throws {
+        for (name, link) in Self.links {
+            manager.wheelSettings = settings(managed: true, true)
+            taps = []
+            let mouse = makeMouse(link)
+            var tapsAtTheWrite: [Int?]?
+            manager.fineWheelChanged = { [weak self, unowned mouse] _, counts in
+                self?.taps.append(counts)
+                if counts != nil, tapsAtTheWrite == nil {
+                    XCTAssertEqual(mouse.wheelMode, 0x00, "\(name): the taps know before the mode is on")
+                    tapsAtTheWrite = self?.taps
+                }
+            }
+            let session = connect(mouse)
+            wait("\(name): the read-back") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+            let wheel = mouse.asked.filter { $0 != .buttonCount }
+            XCTAssertEqual(wheel, [.wheelCapability, .wheelMode, .setWheelMode(0x02), .wheelMode], name)
+            XCTAssertEqual(taps.last, 15, name)
+            XCTAssertNotNil(tapsAtTheWrite, name)
+            let state = try XCTUnwrap(session.wheelDeviceStates().first)
+            XCTAssertTrue(state.supportsHighResolution, name)
+            XCTAssertNil(state.highResolution.mismatch, name)
+            XCTAssertEqual(manager.usedHighResolution, [state.id], name)
+
+            // The switch goes off while the mouse is there.
+            session.applyWheelSettings(settings(managed: true, false))
+            wait("\(name): off") { session.wheelDeviceStates().first?.highResolution.onMouse == false }
+            XCTAssertEqual(mouse.wheelMode, 0x00, name)
+            XCTAssertEqual(taps.last, .some(nil), name)
+            XCTAssertEqual(manager.usedHighResolution, [], name)
+            letGo(of: mouse, session)
+        }
+    }
+
+    /// Pause and Quit give the ordinary mode back first, before the controllers that know of it
+    /// go and before the buttons: giving those back can take 200 ms, in which the wheel would
+    /// race.
+    func testTheOrdinaryModeIsGivenBackBeforeTheButtons() throws {
+        for (name, link) in Self.links {
+            manager.wheelSettings = settings(managed: true, true)
+            LogiCenter.shared.setUsage(source: .buttonBinding, codes: [1000, 1001])
+            settle()
+            let mouse = makeMouse(link)
+            let session = connect(mouse)
+            wait("\(name): on") { mouse.wheelMode == 0x02 && mouse.diverted.isSuperset(of: [0xC3, 0xC4]) }
+            settle(session)
+            let before = mouse.asked.count
+            letGo(of: mouse, session)
+            XCTAssertEqual(mouse.wheelMode, 0x00, name)
+            XCTAssertEqual(mouse.diverted, [], name)
+            let after = Array(mouse.asked[before...])
+            XCTAssertEqual(after.first, .setWheelMode(0x00), "\(name): \(after)")
+            XCTAssertEqual(Set(after.dropFirst().map { "\($0)" }), ["giveBack(195)", "giveBack(196)"], name)
+            XCTAssertEqual(taps.last, .some(nil), name)
+        }
+    }
+
+    /// A mouse that is gone gets nothing written, and the event taps go on knowing its wheel: it
+    /// may come back in the mode. "Let Scrollio manage this mouse" goes off meanwhile: back
+    /// again it gets its ordinary mode, before its buttons are looked at.
+    func testAMouseThatWasAwayWhileTheSwitchWentOffGetsItsOrdinaryMode() throws {
+        for (name, link) in Self.links {
+            manager.wheelSettings = settings(managed: true, true)
+            let mouse = makeMouse(link)
+            let session = connect(mouse)
+            wait("\(name): on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+            let id = try XCTUnwrap(session.wheelDeviceStates().first?.id)
+            let before = mouse.asked.count
+            letGo(of: mouse, session, deviceGone: true)
+            XCTAssertEqual(mouse.asked.count, before, "\(name): nothing is written to a mouse that is gone")
+            XCTAssertEqual(mouse.wheelMode, 0x02, name)
+            XCTAssertEqual(taps.last, 15, name)
+            XCTAssertEqual(manager.usedHighResolution, [id], name)
+
+            manager.wheelSettings = settings(managed: false, true)
+            let again = connect(mouse)
+            wait("\(name): given back") { again.wheelDeviceStates().first?.highResolution.onMouse == false }
+            XCTAssertEqual(mouse.wheelMode, 0x00, name)
+            XCTAssertEqual(manager.usedHighResolution, [], name)
+            XCTAssertEqual(taps.last, .some(nil), name)
+            XCTAssertEqual(mouse.asked.first, .wheelCapability, "\(name): the wheel is looked at first")
+            letGo(of: mouse, again)
+        }
+    }
+
+    /// Switched off and on the mouse lost the mode, while the event taps still read its wheel
+    /// by counts: it would stand nearly still. It is looked at before the buttons and gets the
+    /// mode again.
+    func testAMouseThatComesBackWithoutTheModeGetsItAgain() {
+        for (name, link) in Self.links {
+            manager.wheelSettings = settings(managed: true, true)
+            let mouse = makeMouse(link)
+            let session = connect(mouse)
+            wait("\(name): on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+            letGo(of: mouse, session, deviceGone: true)
+            mouse.wheelMode = 0x00
+            taps = []
+            let again = connect(mouse)
+            wait("\(name): on again") { again.wheelDeviceStates().first?.highResolution.onMouse == true }
+            XCTAssertEqual(mouse.wheelMode, 0x02, name)
+            XCTAssertEqual(taps.last, 15, name)
+            XCTAssertEqual(mouse.asked.first, .wheelCapability, "\(name): the wheel is looked at first")
+            letGo(of: mouse, again)
+        }
+        // A mouse Scrollio never used the mode on: its buttons first, as they always were.
+        manager.usedHighResolution = []
+        let mouse = makeMouse(.bluetooth)
+        let session = connect(mouse)
+        XCTAssertEqual(mouse.asked.first, .buttonCount)
+        letGo(of: mouse, session)
+    }
+
+    /// Two mice of one receiver send macOS their wheels through one source: a second one that
+    /// connects ends the mode of the first and never gets it, and the one that is left alone
+    /// may have it.
+    func testTwoMiceOfOneReceiverHaveOrdinaryWheels() {
+        manager.wheelSettings = settings(managed: true, true)
+        let first = makeMouse(.receiver(product: 0xC548, slot: 2)), second = makeMouse(.receiver(product: 0xC548, slot: 3))
+        second.isConnected = false
+        first.neighbour = second
+        let session = connect(first)
+        wait("on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+        XCTAssertEqual(taps.last, 15)
+
+        second.isConnected = true
+        second.receiverTellsOfTheLink()
+        wait("the second mouse", seconds: 20) { second.asked.contains(.buttonCount) && first.wheelMode == 0x00 }
+        settle(session)
+        XCTAssertEqual(taps.last, .some(nil))
+        XCTAssertEqual(wheelWrites(second), [])
+
+        first.isConnected = false
+        first.receiverTellsOfTheLink()
+        wait("the second one alone", seconds: 20) { second.wheelMode == 0x02 }
+        XCTAssertEqual(taps.last, 15)
+        first.isUnheard = true
+        letGo(of: second, session)
+        XCTAssertEqual(second.wheelMode, 0x00)
+    }
+
+    /// A mouse that goes away in the mode may come back in it, so the event taps go on reading
+    /// its wheel by counts, until another mouse of the receiver is in use: that one's wheel is
+    /// an ordinary one. Back again, the first has the mode as before.
+    func testAnotherMouseInPlaceOfTheOneThatWentAwayInTheMode() {
+        manager.wheelSettings = settings(managed: true, true)
+        let first = makeMouse(.receiver(product: 0xC548, slot: 2)), other = FakeLogiMouse.mxMaster2S(.receiver(product: 0xC548, slot: 3))
+        other.isConnected = false
+        first.neighbour = other
+        let session = connect(first)
+        wait("on") { session.wheelDeviceStates().first?.highResolution.onMouse == true }
+
+        first.isConnected = false
+        first.receiverTellsOfTheLink()
+        settle(session)
+        XCTAssertEqual(taps.last, 15, "it may come back in the mode")
+
+        other.isConnected = true
+        other.receiverTellsOfTheLink()
+        wait("the other mouse", seconds: 20) { self.taps.last == .some(nil) }
+        XCTAssertEqual(first.wheelMode, 0x02, "nobody could give it back")
+        XCTAssertEqual(manager.usedHighResolution.count, 1)
+
+        other.isConnected = false
+        other.receiverTellsOfTheLink()
+        first.isConnected = true
+        first.receiverTellsOfTheLink()
+        wait("the first one again", seconds: 20) { self.taps.last == 15 }
+        letGo(of: first, session)
+        XCTAssertEqual(first.wheelMode, 0x00)
+        XCTAssertEqual(manager.usedHighResolution.count, 1, "nobody saw the answer")
+    }
+}
