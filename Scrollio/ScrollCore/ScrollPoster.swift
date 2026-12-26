@@ -178,6 +178,8 @@ class ScrollPoster {
     private var heading = (y: 0.0, x: 0.0)
     private var buffer = (y: 0.0, x: 0.0)  // 滚动缓冲距离
     // 滚动配置
+    /// Whether the frames of the scroll that runs are turned sideways ("Scroll sideways" was
+    /// held when it began), or of the next one while none runs. Under stateLock.
     private var shifting = false
     private var duration = Options.shared.scroll.durationTransition
     // 本次滚动的统计, 结束时写入系统日志 (ScrollSystemLog)
@@ -236,9 +238,12 @@ class ScrollPoster {
     /// Whether the scroll that runs is a sideways one that for that reason carries no phases
     /// (`ConfigSnapshot.sideways`). Main thread, as `runningScrollHasPhases`.
     private var runningScrollIsSideways = false
-    /// The "scroll sideways" key is held: the main thread's own copy of `shifting`, read
-    /// without the lock when a wheel event's form is decided (`updateShifting`).
+    /// The "scroll sideways" key is held. Main thread, read without the lock when a wheel
+    /// event's form is decided (`updateShifting`).
     private var sidewaysKeyIsDown = false
+    /// The key went down or up in a scroll that keeps its direction (`updateShifting`): the
+    /// next event of the main wheel ends that scroll. Main thread.
+    private var nextTurnGoesAnotherWay = false
     /// When the line about closing frames that still waited was last written. Main thread.
     private var lastClosingFramesStillWaitLine: CFTimeInterval = -.infinity
     // 状态锁和投递上下文
@@ -440,6 +445,8 @@ extension ScrollPoster {
     ///   swallowed and nothing was posted.
     /// - it goes to another app than the scroll that runs: that scroll is ended first
     ///   (`endScroll(unlessFor:)`).
+    /// - "Scroll sideways" went down or up since the scroll that runs began, and this event
+    ///   turns with the key: that scroll is ended first (`updateShifting`).
     /// - its scroll goes out as gestures and the scroll that runs does not, or the other
     ///   way round (the switch, the app's own setting or "Reset to Defaults" changed in
     ///   mid-scroll; or the wheel turned from up-down to sideways or back, and a sideways
@@ -458,6 +465,9 @@ extension ScrollPoster {
         }
         let target = pid_t(event.getIntegerValueField(.eventTargetUnixProcessID))
         endScroll(unlessFor: target)
+        if nextTurnGoesAnotherWay && input.y != 0.0 {
+            stop(reason: .axisChanged)
+        }
         // The form of this event's scroll is read once the event is known to be taken, as it
         // always was. Only while a scroll runs it is read here, before: that scroll has to be
         // ended first when the two differ in whether they carry phases, and that has to
@@ -616,6 +626,12 @@ extension ScrollPoster {
         delta = (y: input.y, x: input.x)
     }
     /// The "scroll sideways" key went down or up. Main thread.
+    ///
+    /// A scroll that runs keeps its direction to its end: the glide after a turn with the key
+    /// held goes on sideways when the key is let go. (Its frames took the key's new state at
+    /// once: let go right after the last click, the rest of the way went up or down.) The
+    /// next event of the main wheel ends what is left of it and goes the new way. A scroll
+    /// that only the sideways wheel turned has nothing the key turns, and goes on.
     func updateShifting(enable: Bool) {
         if enable != sidewaysKeyIsDown && runningScrollHasPhases == true {
             // The frames of the scroll that runs would turn sideways (or back) with their
@@ -626,13 +642,17 @@ extension ScrollPoster {
         }
         sidewaysKeyIsDown = enable
         os_unfair_lock_lock(&stateLock)
-        shifting = enable
+        nextTurnGoesAnotherWay = runningScrollHasPhases != nil && heading.y != 0.0 && enable != shifting
+        if !nextTurnGoesAnotherWay {
+            shifting = enable
+        }
         os_unfair_lock_unlock(&stateLock)
     }
     /// A frame's sideways distance under this (px) is none: what the filter still holds of a
     /// sideways scroll that is over halves with every few frames and never reaches 0.
     static let sidewaysRest = 0.001
-    /// A frame's distance, turned sideways while "Scroll sideways" is held. Caller holds stateLock.
+    /// A frame's distance, turned sideways in a scroll with "Scroll sideways" held (`shifting`).
+    /// Caller holds stateLock.
     func shift(with nextValue: ( y: Double, x: Double )) -> (y: Double, x: Double) {
         // 如果按下 Shift, 则始终将滚动转为横向
         if shifting {
@@ -1151,6 +1171,9 @@ extension ScrollPoster {
         sessionLog = ScrollSystemLog.Session()
         // 重置参数 (不递增 generation, 保留本次收尾帧有效性)
         resetUnlocked()
+        // The next scroll goes the way the "scroll sideways" key says now.
+        shifting = sidewaysKeyIsDown
+        nextTurnGoesAnotherWay = false
         os_unfair_lock_unlock(&stateLock)
         // A frame that closes the gesture can also wait from before this stop: the last one of
         // a glide is queued by the display link's thread (it is kept, see `enqueue`).
