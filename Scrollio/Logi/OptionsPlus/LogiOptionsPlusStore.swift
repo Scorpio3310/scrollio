@@ -3,8 +3,9 @@
 //  Scrollio
 //
 //  Reads the settings Logi Options+ keeps on this Mac, for General › Settings from Logi
-//  Options+ and the Welcome Guide's step for them. The only file that knows where they are and the only one that opens them; what
-//  they mean is in `Scrollio/Options/OptionsPlusDocument.swift` and `OptionsPlusImport.swift`.
+//  Options+ and the Welcome Guide's step for them. The only file that knows where they are and
+//  the only one that opens them; what they mean is in
+//  `Scrollio/Options/OptionsPlusDocument.swift` and `OptionsPlusImport.swift`.
 //
 //  What is there: `settings.db` in ~/Library/Application Support/LogiOptionsPlus, an SQLite
 //  database. Its table `data` has one row, and the row's `file` is one JSON document with

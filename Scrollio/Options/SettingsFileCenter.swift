@@ -21,9 +21,9 @@
 //  the same way. It holds this Mac's own settings, so nothing of it is left out: what a
 //  newer version of Scrollio had stored comes back too (`SettingsFile.Source.thisMac`).
 //
-//  General's "Settings from Logi Options+", and the Welcome Guide's step for them, go the same way: what is brought over is made
-//  into the contents of a settings file and imported as one (`previewOptionsPlus`), so the
-//  checks, the backup and "Restore…" are the same.
+//  General's "Settings from Logi Options+", and the Welcome Guide's step for them, go the
+//  same way: what is brought over is made into the contents of a settings file and imported
+//  as one (`previewOptionsPlus`), so the checks, the backup and "Restore…" are the same.
 //
 //  Under XCTest nothing real is touched unless a test hands it in: the app's preferences
 //  are closed to settings files (`Options.writesToDefaults`), and `SettingsBackups.live`

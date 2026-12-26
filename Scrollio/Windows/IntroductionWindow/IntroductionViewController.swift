@@ -4,9 +4,9 @@
 //  The Welcome Guide, built in code (the storyboard scene is only a shell): one window of
 //  600 × 680 pt (620 on a short screen) that never changes its size, with up to five steps (Welcome, Allow
 //  Accessibility, Coming from Logi Options+? on a Mac with settings of that app, Choose how
-//  scrolling feels, Scrollio is ready). This controller owns the
-//  steps of a run (WelcomeGuideFlow), the bar under them (Back, the dots, the main button),
-//  the change from one step to the next, and everything about the permission:
+//  scrolling feels, Scrollio is ready). This controller owns the steps of a run
+//  (WelcomeGuideFlow), the bar under them (Back, the dots, the main button), the change from
+//  one step to the next, and everything about the permission:
 //
 //  - the main button of the Accessibility step asks macOS (which adds Scrollio to the
 //    Accessibility list, switched off, and may show its own alert) and opens the

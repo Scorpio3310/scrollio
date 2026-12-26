@@ -34,8 +34,8 @@
 //    every other copy one line that says why it does not update itself.
 //  - "Settings file": "Export…" writes all settings to a file the user names, "Import…"
 //    reads such a file, says in a sheet what it holds and asks before anything changes
-//    (SettingsFile, SettingsFileCenter, SettingsImportFlow, SettingsImportSheet). Under it, once an import
-//    was made, "Settings from before an import" with "Restore…": a pull-down of the
+//    (SettingsFile, SettingsFileCenter, SettingsImportFlow, SettingsImportSheet). Under it,
+//    once an import was made, "Settings from before an import" with "Restore…": a pull-down of the
 //    backups the imports wrote (the last five, newest first, by their local date and
 //    time), then "Show in Finder"; the chosen one goes through the same sheet. The panels
 //    and the sheet are sheets on the settings window, opened from the click; nothing here
