@@ -65,7 +65,7 @@ the keyboard".
 
 ## A button of a Logitech mouse does nothing, or "+" does not record it
 
-Look under the mouse's card in Buttons. If it says "Logi Options+ is running", that is most
+Look under the mouse's card in Buttons. If it says "Logi Options+ keeps running", that is most
 likely why, also when you quit Logi Options+: its background agent goes on running, takes
 the buttons, and comes back when you end it in Activity Monitor. One user with an MX Master
 2S could not record the two side buttons until Logi Options+ was gone.

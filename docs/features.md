@@ -818,7 +818,7 @@ run Logi Options+ at the same time.
 
 While Logi Options+, the older Logitech Options or Logitech G HUB runs and a Logitech
 mouse or receiver is connected, the Mouse and the Buttons pane say so under the mouse's
-card, with an orange sign: "Logi Options+ is running, even if you quit it, so a Logitech
+card, with an orange sign: "Logi Options+ keeps running after you quit it, so a Logitech
 mouse may not work as set. Turn it off in System Settings › General › Login Items &
 Extensions, then restart." This does not wait until Scrollio has recognized the mouse.
 Such an app takes the same buttons and writes the same settings, so the two take them from

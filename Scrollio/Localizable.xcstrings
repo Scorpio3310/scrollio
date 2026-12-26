@@ -12572,7 +12572,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is running, even if you quit it, so a Logitech mouse may not work as set. Turn it off in System Settings › General › Login Items & Extensions, then restart."
+            "value": "%@ keeps running after you quit it, so a Logitech mouse may not work as set. Turn it off in System Settings › General › Login Items & Extensions, then restart."
           }
         }
       }
@@ -12584,7 +12584,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ are running, even if you quit them, so a Logitech mouse may not work as set. Turn them off in System Settings › General › Login Items & Extensions, then restart."
+            "value": "%@ keep running after you quit them, so a Logitech mouse may not work as set. Turn them off in System Settings › General › Login Items & Extensions, then restart."
           }
         }
       }

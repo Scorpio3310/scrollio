@@ -547,12 +547,12 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         XCTAssertNil(OtherLogitechApps.sentence(names: []))
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+"]),
-            "Logi Options+ is running, even if you quit it, so a Logitech mouse may not work as set. "
+            "Logi Options+ keeps running after you quit it, so a Logitech mouse may not work as set. "
                 + "Turn it off in System Settings › General › Login Items & Extensions, then restart."
         )
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+", "Logitech G HUB"], locale: Locale(identifier: "en_US")),
-            "Logi Options+ and Logitech G HUB are running, even if you quit them, so a Logitech mouse may not work as set. "
+            "Logi Options+ and Logitech G HUB keep running after you quit them, so a Logitech mouse may not work as set. "
                 + "Turn them off in System Settings › General › Login Items & Extensions, then restart."
         )
     }
