@@ -47,7 +47,8 @@
   they spread or close: web pages, maps, photos and PDFs zoom smoothly, around the
   pointer. In Safari six slow clicks double the size, and about four undo it, because
   Safari zooms out faster than in (Maps and Photos zoom a little less); a fast turn
-  counts for more. Neither "Reverse wheel direction" nor macOS's Natural scrolling turns
+  counts for more (not with "High-resolution wheel (Beta)" on, which zooms by small turns
+  of the wheel). Neither "Reverse wheel direction" nor macOS's Natural scrolling turns
   the zoom round: the turn itself counts. Speed, Feel and the other keys do not change
   it. It zooms in the app in front, as macOS gives a pinch to no other: over a window
   behind it nothing happens until you click that window. An app that does not know the

@@ -52,7 +52,8 @@ https://github.com/jurplel/InstantSpaceSwitcher
 LinearMouse
 https://github.com/linearmouse/linearmouse
     With Mac Mouse Fix the reference for the gesture events of a trackpad that
-    Zoom and Smart Zoom send: the event's type and its fields (MIT licence).
+    Zoom and Smart Zoom send: the event's type and its fields; and, with Solaar
+    and logiops, for the high-resolution mode of a Logitech wheel (MIT licence).
 
 Solaar
 https://github.com/pwr-Solaar/Solaar

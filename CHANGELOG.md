@@ -28,6 +28,9 @@ gestures of its own, and bring your settings over from Logi Options+.
 - **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
   buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
   everything first, and Restore… takes you back.
+- **High-resolution wheel (Beta).** On Logitech mice that have it, the page can follow
+  small turns of the wheel, not only whole clicks. One click still scrolls as far. Turn it
+  on in Mouse › Scroll wheel.
 - **Reverse screen zoom.** Scrolling › Advanced can turn round the zoom macOS makes while
   you hold a key and turn the wheel. Scrolling keeps its direction.
 - **MX Master 2S.** Its buttons are listed in Buttons in the order they sit on the mouse,
