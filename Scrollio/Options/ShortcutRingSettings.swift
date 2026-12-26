@@ -168,8 +168,9 @@ struct ShortcutRingPlace: Codable, Equatable {
     ]
 
     /// The listed action a place with this name runs: a keyboard shortcut (or a special key
-    /// of Media and Display, `SystemShortcut.systemKeyCode`) that is not retired and that
-    /// the running macOS has, or the Back or Forward click. Nil for everything else.
+    /// of Media and Display, `SystemShortcut.systemKeyCode`, or Smart Zoom,
+    /// `SystemShortcut.gestureEventCode`) that is not retired and that the running macOS
+    /// has, or the Back or Forward click. Nil for everything else.
     static func shortcut(named action: String) -> SystemShortcut.Shortcut? {
         guard let shortcut = SystemShortcut.getShortcut(named: action),
               shortcut.code < firstPlaceholderCode || allowedClicks.contains(action),
@@ -218,6 +219,12 @@ struct ShortcutRingPlace: Codable, Equatable {
     /// Whether choosing this place does something.
     var runs: Bool {
         return content != .nothing
+    }
+
+    /// Whether what the place runs is aimed at the pointer (Smart Zoom): it goes where the
+    /// pointer was when the ring opened, not where choosing left it.
+    var isAimedAtThePointer: Bool {
+        return shortcut?.identifier == SystemShortcut.smartZoom.identifier
     }
 
     // MARK: As a button's action

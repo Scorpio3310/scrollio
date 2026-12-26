@@ -698,3 +698,170 @@ final class WindowTilingTests: XCTestCase {
         executor.execute(named: "windowLeftHalf")
     }
 }
+
+/// The trackpad's gesture events that Scrollio makes itself (`SyntheticGestureEvent`), read
+/// back by value. Nothing here is posted.
+final class SyntheticGestureEventTests: XCTestCase {
+
+    /// The values the apps read, seen to work on macOS 26.6 and 27.3: type 29 with field
+    /// 110 = 22, which AppKit gives a view as a smart magnify.
+    func testSmartZoomIsTheEventOfATrackpadsDoubleTap() throws {
+        let event = try XCTUnwrap(SyntheticGestureEvent.smartZoom())
+        XCTAssertEqual(event.type.rawValue, 29)
+        XCTAssertEqual(event.getIntegerValueField(SyntheticGestureEvent.field(110)), 22)
+        XCTAssertEqual(event.flags, [], "the modifier keys held belong to the trigger")
+        XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData), ScrollioEventMarker.syntheticCustom,
+                       "marked as Scrollio's own")
+        XCTAssertEqual(NSEvent(cgEvent: event)?.type, .smartMagnify)
+    }
+
+    /// The event's own location says what is zoomed: the point given, else the pointer's.
+    func testTheEventIsWhereItWasAskedForElseAtThePointer() throws {
+        let point = CGPoint(x: 321, y: 234)
+        XCTAssertEqual(try XCTUnwrap(SyntheticGestureEvent.smartZoom(at: point)).location, point)
+
+        let before = try XCTUnwrap(CGEvent(source: nil)).location
+        let event = try XCTUnwrap(SyntheticGestureEvent.smartZoom())
+        let after = try XCTUnwrap(CGEvent(source: nil)).location
+        XCTAssertTrue([before, after].contains(event.location), "\(event.location): the pointer is at \(before)")
+    }
+
+    /// Scrollio never hears its own gestures: none of its taps asks for their type.
+    func testNoEventTapOfScrollioListensToThem() {
+        let masks: [(String, CGEventMask)] = [
+            ("motion", MouseInteractionSessionController.motionEventMask),
+            ("buttons", ButtonCore.shared.dispatchEventMask),
+            ("keys", ButtonCore.shared.keyEventMask),
+            ("scroll", ScrollCore.shared.scrollEventMask),
+            ("hotkey", ScrollCore.shared.hotkeyEventMask),
+            ("left mouse", ScrollCore.shared.mouseLeftEventMask),
+            ("Auto Scroll clicks", AutoScrollClickTap.eventMask),
+        ]
+        for (name, mask) in masks {
+            XCTAssertNotEqual(mask, 0, name)
+            XCTAssertEqual(mask & (CGEventMask(1) << CGEventMask(SyntheticGestureEvent.eventType)), 0, name)
+        }
+    }
+}
+
+/// The listed action Smart Zoom: its stored name, the one event a press sends (through the
+/// executor's `post`, so nothing is posted on the Mac the tests run on), and where it is
+/// offered. A press through the buttons is in `ButtonPressKindInputTests`, one through the
+/// Shortcut Ring in `ShortcutRingControllerTests`.
+final class SmartZoomTests: XCTestCase {
+
+    private let trigger = RecordedEvent(type: .mouse, code: 3, modifiers: 0, deviceFilter: nil)
+
+    // MARK: Stored name
+
+    /// The identifier is stored in the buttons, the gestures, the rings and settings
+    /// files: it never changes.
+    func testTheStoredNameStays() throws {
+        let shortcut = try XCTUnwrap(SystemShortcut.getShortcut(named: "smartZoom"))
+        XCTAssertEqual(shortcut.identifier, "smartZoom")
+        XCTAssertEqual(shortcut.localizedName, "Smart Zoom")
+        XCTAssertEqual(shortcut.executionMode, .trigger, "one press, at the press")
+
+        let binding = ButtonBinding(triggerEvent: trigger, systemShortcutName: "smartZoom")
+        let data = try JSONEncoder().encode(binding)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(object["systemShortcutName"] as? String, "smartZoom")
+        XCTAssertEqual(Set(object.keys), ["id", "triggerEvent", "systemShortcutName", "isEnabled", "createdAt"],
+                       "stored as any listed action is")
+        XCTAssertEqual(try JSONDecoder().decode(ButtonBinding.self, from: data).systemShortcut?.identifier, "smartZoom")
+    }
+
+    /// It is no key: no other action equals it, a menu shows no key for it, and no recorded
+    /// key is taken for it (its placeholder code is the lowest of all, so the border in
+    /// `displayShortcut` had to move down to it).
+    func testItIsNoKeyAndNoOtherAction() {
+        let equal = SystemShortcut.allShortcuts.values.filter { $0 == SystemShortcut.smartZoom }
+        XCTAssertEqual(equal.map(\.identifier), ["smartZoom"])
+        XCTAssertEqual(SystemShortcut.smartZoom.keyEquivalent.keyEquivalent, "")
+        XCTAssertNil(SystemShortcut.smartZoom.letter)
+        XCTAssertLessThan(SystemShortcut.gestureEventCode, SystemShortcut.windowHalfCode)
+        // (A key by name: without "keyboard" a code this high is read as a mouse button.)
+        for code in SystemShortcut.gestureEventCode...UInt16(0xFFFA) {
+            XCTAssertNil(SystemShortcut.displayShortcut(matchingBindingName: "custom::keyboard:\(code):0"), "\(code)")
+        }
+        // By its own name it is found, as every stored action.
+        XCTAssertEqual(SystemShortcut.displayShortcut(matchingBindingName: "smartZoom")?.identifier, "smartZoom")
+    }
+
+    /// Its symbol exists and is not that of the retired Zoom In or Zoom Out.
+    func testItsSymbol() {
+        let symbol = SystemShortcut.smartZoom.symbolName
+        XCTAssertNotNil(NSImage(systemSymbolName: symbol, accessibilityDescription: nil), symbol)
+        let others = SystemShortcut.allShortcuts.values.filter { $0.identifier != "smartZoom" }.map(\.symbolName)
+        XCTAssertFalse(others.contains(symbol), "\(symbol) is another action's too")
+        XCTAssertNotEqual(symbol, "questionmark.circle")
+    }
+
+    // MARK: What a press sends
+
+    /// One event at the press, nothing at the release, and no key.
+    func testAPressSendsTheGestureOnce() throws {
+        let executor = ShortcutExecutor()
+        var events: [CGEvent] = []
+        executor.post = { events.append($0) }
+        executor.setTestingKeyboardShortcutObserver { _, _, _ in XCTFail("no key is sent") }
+        executor.tileWindow = { _ in XCTFail("no window is moved") }
+
+        let action = try XCTUnwrap(executor.resolveAction(named: "smartZoom"))
+        XCTAssertEqual(action.executionMode, .trigger)
+        XCTAssertNil(executor.execute(action: action, phase: .down).refusal)
+        XCTAssertEqual(events.count, 1)
+        executor.execute(action: action, phase: .up)
+        XCTAssertEqual(events.count, 1, "at the press only")
+        let event = try XCTUnwrap(events.first)
+        XCTAssertEqual(NSEvent(cgEvent: event)?.type, .smartMagnify)
+        XCTAssertEqual(event.flags, [])
+        XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData), ScrollioEventMarker.syntheticCustom)
+    }
+
+    /// Under a point it was given, and never on a version of macOS that would not take it:
+    /// it is offered on every one.
+    func testItGoesToThePointItWasGiven() throws {
+        let point = CGPoint(x: 700, y: 500)
+        for version in [14, 15, 26, 27] {
+            let executor = ShortcutExecutor()
+            executor.macOSMajorVersion = version
+            var events: [CGEvent] = []
+            executor.post = { events.append($0) }
+            let action = try XCTUnwrap(executor.resolveAction(named: "smartZoom"))
+            XCTAssertNil(executor.executeOnePress(action, pointer: point).refusal, "macOS \(version)")
+            XCTAssertEqual(events.map(\.location), [point], "macOS \(version)")
+        }
+    }
+
+    // MARK: Where it is offered
+
+    /// The last action of Navigation in the menus of the buttons, of the gestures and of a
+    /// place of the ring, on every macOS; an import keeps it.
+    func testItIsOfferedWhereverAListedActionIs() throws {
+        let target = ListedActionsMenuTarget()
+        for forRingPlace in [false, true] {
+            let menu = NSMenu()
+            ShortcutManager.buildShortcutMenu(into: menu, target: target, action: #selector(ListedActionsMenuTarget.noop(_:)),
+                                              forRingPlace: forRingPlace)
+            let navigation = try XCTUnwrap(menu.items.first { $0.title == "Navigation" }?.submenu)
+            XCTAssertEqual(navigation.items.last?.title, "Smart Zoom")
+            XCTAssertEqual((navigation.items.last?.representedObject as? SystemShortcut.Shortcut)?.identifier, "smartZoom")
+            XCTAssertNotNil(navigation.items.last?.image)
+        }
+        let gestures = MouseGestureSettingsControls.actionCategories(showLogiActions: false)
+        XCTAssertEqual(gestures.first { $0.category == "categoryNavigation" }?.shortcuts.last?.identifier, "smartZoom")
+        for version in [14, 15, 26, 27] {
+            let navigation = SystemShortcut.categories(onMacOS: version).first { $0.category == "categoryNavigation" }
+            XCTAssertEqual(navigation?.shortcuts.last?.identifier, "smartZoom", "macOS \(version)")
+        }
+
+        XCTAssertTrue(StoredAction.isKnown(ButtonBinding(triggerEvent: trigger, systemShortcutName: "smartZoom")))
+        XCTAssertTrue(StoredAction.isKnown(gestureAction: "smartZoom"))
+        XCTAssertTrue(ShortcutRingPlace(action: "smartZoom").runs)
+        XCTAssertTrue(ShortcutRingPlace(action: "smartZoom").isAimedAtThePointer)
+        for other in ["copy", "windowLeftHalf", "mediaPlayPause", "mouseBackClick", "custom::40:1179648", ""] {
+            XCTAssertFalse(ShortcutRingPlace(action: other).isAimedAtThePointer, other)
+        }
+    }
+}

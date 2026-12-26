@@ -140,6 +140,7 @@ struct SystemShortcut {
                 case "previousTab": return "rectangle.fill.on.rectangle.fill"
                 case "switchTabRight": return "arrow.right.circle"
                 case "switchTabLeft": return "arrow.left.circle"
+                case "smartZoom": return "arrow.up.left.and.down.right.magnifyingglass"
                 // 辅助功能
                 case "invertColors": return "circle.lefthalf.filled.inverse"
                 case "zoomIn": return "plus.magnifyingglass"
@@ -382,6 +383,12 @@ struct SystemShortcut {
     static let brightnessUp = Shortcut("brightnessUp", systemKeyCode, NSEvent.ModifierFlags(rawValue: 2))
     static let brightnessDown = Shortcut("brightnessDown", systemKeyCode, NSEvent.ModifierFlags(rawValue: 3))
 
+    // Smart Zoom: no key but the gesture a trackpad sends for a double-tap with two fingers
+    // (`SyntheticGestureEvent.smartZoom`), sent by the executor. The code is a placeholder,
+    // the lowest one: `displayShortcut` takes only codes below it for keys.
+    static let gestureEventCode: UInt16 = 0xFFF8
+    static let smartZoom = Shortcut("smartZoom", gestureEventCode, NSEvent.ModifierFlags(rawValue: 0))
+
     // MARK: - 辅助方法
 
     /// 所有系统快捷键的集合
@@ -413,6 +420,7 @@ struct SystemShortcut {
         "navigateBack": navigateBack, "navigateForward": navigateForward,
         "nextTab": nextTab, "previousTab": previousTab,
         "switchTabLeft": switchTabLeft, "switchTabRight": switchTabRight,
+        "smartZoom": smartZoom,
         // 辅助功能
         "invertColors": invertColors, "zoomIn": zoomIn, "zoomOut": zoomOut,
         // Full screen, Move & Resize
@@ -543,7 +551,7 @@ struct SystemShortcut {
             screenshot, screenshotSelection, screenshotAndRecording
         ]),
         ("categoryNavigation", [
-            navigateBack, navigateForward, previousTab, nextTab, switchTabLeft, switchTabRight
+            navigateBack, navigateForward, previousTab, nextTab, switchTabLeft, switchTabRight, smartZoom
         ]),
         // Not offered: the Accessibility shortcuts (`invertColors`, `zoomIn`, `zoomOut`),
         // which did not work reliably. A binding stored with one of them still runs and
@@ -781,7 +789,7 @@ struct SystemShortcut {
         // "Quit App", and ⌘Q as "Select All".
         let layoutKeys = KeyboardLayoutKeys.shared
         let matchingShortcuts = allShortcuts.values.filter { shortcut in
-            shortcut.code < windowHalfCode &&  // 0xFFF9... are pseudo actions, not recordable key equivalents
+            shortcut.code < gestureEventCode &&  // 0xFFF8... are pseudo actions, not recordable key equivalents
             !isRetired(shortcut.identifier) &&
             isOffered(shortcut.identifier, onMacOS: majorVersion) &&
             layoutKeys.keyCode(for: shortcut) == payload.code &&

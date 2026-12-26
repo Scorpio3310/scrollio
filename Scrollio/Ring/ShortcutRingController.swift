@@ -464,8 +464,9 @@ final class ShortcutRingController {
         /// a later turn, which are outdated. Never on the main thread: one on a network
         /// volume that went away can keep it waiting. By default none is (tests).
         var findOutdated: ([ShortcutRingFileStamp], @escaping ([Bool]) -> Void) -> Void = { _, _ in }
-        /// Runs a place's action.
-        var run: (ShortcutRingPlace) -> Void
+        /// Runs a place's action. The point is where the pointer was when the ring opened
+        /// (event coordinates), for an action that is aimed at it.
+        var run: (ShortcutRingPlace, CGPoint) -> Void
         /// Whether a ring may ask a mouse for pulses: Gestures › Haptic feedback, the one
         /// switch for the pulses of a hold. (A cue can switch a mouse's haptics on; it is
         /// only asked for while the user has that switch on.)
@@ -520,7 +521,7 @@ final class ShortcutRingController {
                     DispatchQueue.main.async { then(outdated) }
                 }
             },
-            run: { ShortcutRingController.run($0) },
+            run: { ShortcutRingController.run($0, openedAt: $1) },
             allowsHaptics: { Options.shared.gesture.hapticFeedback },
             playHaptic: { cue, code in LogiCenter.shared.playGestureHaptic(cue, forScrollioCode: code) },
             announce: { ShortcutRingController.announce($0) },
@@ -560,6 +561,13 @@ final class ShortcutRingController {
     /// in front does not close a ring: it is what that action did ("Move right a space",
     /// an app that opens), and it may arrive when the next ring is already held.
     static let quietAfterRun: TimeInterval = 1.0
+    /// How long after the panel went an action aimed at the pointer is sent
+    /// (`ShortcutRingPlace.isAimedAtThePointer`). On the very next turn of the main queue
+    /// the window server still gives most of these gestures to the panel, and they are
+    /// lost; from 10 ms on every one arrived (tried with a panel like the ring's on macOS
+    /// 26.6 and 27.3; with the ring itself on 26.6 none of 16 without the wait, 40 of 40
+    /// with it).
+    static let clearOfThePanel: TimeInterval = 0.05
     /// How often the pointer is looked at while the ring stands open.
     static let pointerInterval: TimeInterval = 1.0 / 60.0
     /// How often a held ring is looked at: its limit, and a hand that stopped between the
@@ -918,7 +926,12 @@ final class ShortcutRingController {
                 }
                 // After the panel is gone, and after this callback has returned.
                 let run = environment.run
-                environment.schedule { run(chosen) }
+                let openedAt = pressPointer
+                if chosen.isAimedAtThePointer {
+                    environment.scheduleAfter(Self.clearOfThePanel) { run(chosen, openedAt) }
+                } else {
+                    environment.schedule { run(chosen, openedAt) }
+                }
             }
         }
         if closed {
@@ -1120,10 +1133,12 @@ final class ShortcutRingController {
     /// action (`ShortcutExecutor.executeOnePress`): resolved from a binding built from the
     /// place (a recorded key combination and what to open are read from the binding, not
     /// from the name), down and then up for a click, a recorded key combination as a listed
-    /// shortcut goes out.
-    static func run(_ place: ShortcutRingPlace) {
+    /// shortcut goes out. `openedAt`: where the pointer was when the ring opened (event
+    /// coordinates); an action aimed at the pointer goes there, since choosing a place
+    /// moved the hand.
+    static func run(_ place: ShortcutRingPlace, openedAt: CGPoint? = nil) {
         guard let action = place.resolvedAction else { return }
-        ShortcutExecutor.shared.executeOnePress(action)
+        ShortcutExecutor.shared.executeOnePress(action, pointer: openedAt)
     }
 
     /// The ring takes no focus, so VoiceOver would never say what is lit: it is announced.
