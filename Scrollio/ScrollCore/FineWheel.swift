@@ -34,6 +34,15 @@ struct FineWheelTurn: Equatable {
     var points = 0.0
     /// Clicks a second over the last clicks (at most three); 0 before the first whole click.
     var pace = 0.0
+
+    /// The least macOS gives a click of an ordinary wheel, in points, however slow it is.
+    static let leastPoints = 1.0
+
+    /// How far one click goes at this pace, before Speed: Step or what macOS gives it,
+    /// whichever is more, as for an ordinary wheel.
+    func distancePerClick(step: Double) -> Double {
+        return max(step, points, Self.leastPoints)
+    }
 }
 
 /// How far macOS lets one click of an ordinary wheel go: its scroll acceleration, as Apple

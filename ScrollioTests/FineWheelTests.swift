@@ -318,6 +318,96 @@ final class FineWheelTests: XCTestCase {
     }
 }
 
+// MARK: - A slow turn
+
+/// A wheel turned slowly in its high-resolution mode, all the way through the poster. Every
+/// part of a click by itself is slower than the dead zone: its frames were dropped while the
+/// position moved on, so a page at a low Speed hardly moved, or not at all.
+final class FineWheelSlowTurnTests: XCTestCase {
+
+    /// Speed and what a held key makes of it ("Scroll slower": 0.2).
+    private static let gains: [(speed: Double, dash: Double)] = [(1, 1), (3, 1), (6.5, 0.2), (6.5, 1), (1, 0.2)]
+
+    /// One click of an ordinary wheel, on a 60 Hz display.
+    private func ordinaryClick(speed: Double, dash: Double, duration: Double, rate: Double = 60) -> ScrollClassicRig {
+        let rig = ScrollClassicRig(duration: duration, rate: rate)
+        rig.input(ScrollCore.posterInput(
+            smoothedY: rig.step, smoothedX: 0, step: rig.step, speed: speed, dash: dash, sidewaysSpeed: 1, duration: rig.transition
+        ), at: 0)
+        rig.run(until: 6)
+        return rig
+    }
+
+    /// The same click in 15 counts, `gap` seconds apart.
+    private func fineClick(gap: Double, speed: Double, dash: Double, duration: Double, rate: Double = 60) -> ScrollClassicRig {
+        let rig = ScrollClassicRig(duration: duration, rate: rate)
+        var wheel = FineWheel()
+        for count in 0..<15 {
+            let turn = wheel.turn(1, multiplier: 15, scaling: WheelAcceleration.defaultScaling, at: 1 + Double(count) * gap)
+            guard turn.clicks != 0 else { continue }
+            rig.input(ScrollCore.posterInput(
+                smoothedY: turn.clicks * max(rig.step, turn.points), smoothedX: 0, step: rig.step, speed: speed, dash: dash,
+                sidewaysSpeed: 1, duration: rig.transition, fine: turn
+            ), at: Double(count) * gap)
+        }
+        rig.run(until: 15 * gap + 6)
+        return rig
+    }
+
+    /// Regression: 15 parts of a click, 120 ms apart, moved the page by 0 px of 34 at Speed 1,
+    /// by 27 of 101 at Speed 3, and by nothing with Scroll slower held. They go as far as one
+    /// click now, and no further than was asked for, however slowly they come: up to the half
+    /// second after which a wheel counts as at rest.
+    func testFifteenPartsOfAClickGoAsFarAsOneClick() throws {
+        for duration in [2.0, 3.13, 3.69, 4.6] {
+            for rate in [60.0, 120] {
+                for (speed, dash) in Self.gains {
+                    let ordinary = ordinaryClick(speed: speed, dash: dash, duration: duration, rate: rate).postedY
+                    let asked = 33.6 * speed * dash
+                    for gap in [0.03, 0.066, 0.12, 0.2, 0.26, 0.4] {
+                        let label = "Duration \(duration), \(Int(rate)) Hz, Speed \(speed) x \(dash), \(gap) s apart"
+                        let fine = fineClick(gap: gap, speed: speed, dash: dash, duration: duration, rate: rate)
+                        XCTAssertGreaterThanOrEqual(fine.postedY, ordinary, label)
+                        XCTAssertGreaterThanOrEqual(fine.postedY, asked * 0.92 - 2, label)
+                        XCTAssertLessThanOrEqual(fine.postedY, asked, label)
+                        XCTAssertTrue(fine.moving.allSatisfy { $0.frame.y >= 1 && $0.frame.y == $0.frame.y.rounded() }, "\(label): whole pixels")
+                        XCTAssertEqual(fine.stops.count, 1, "\(label): one scroll, one line in the log")
+                        XCTAssertEqual(try XCTUnwrap(fine.sessions.first).postedDistance, fine.postedY, label)
+                    }
+                }
+            }
+        }
+    }
+
+    /// A click that snaps over at once ends as one of an ordinary wheel does: the glide after
+    /// the wheel stopped still leaves its last pixels, and the page does not creep.
+    func testAQuickClickGlidesOutAsEver() {
+        for duration in [2.0, 3.13, 3.69, 4.6] {
+            for speed in [3.0, 6.5] {
+                let label = "Duration \(duration), Speed \(speed)"
+                let ordinary = ordinaryClick(speed: speed, dash: 1, duration: duration)
+                let fine = fineClick(gap: 0.004, speed: speed, dash: 1, duration: duration)
+                XCTAssertEqual(fine.postedY, ordinary.postedY, accuracy: 1, label)
+                XCTAssertEqual(fine.lastMovement, ordinary.lastMovement, accuracy: 0.056 + 0.02, label)
+                XCTAssertEqual(fine.stops.count, 1, label)
+            }
+        }
+    }
+
+    /// An ordinary wheel in the scroll after such a turn: nothing of it is left.
+    func testTheNextScrollOfAnOrdinaryWheelIsAsItAlwaysWas() {
+        let alone = ordinaryClick(speed: 1, dash: 1, duration: 3.69)
+        let rig = fineClick(gap: 0.12, speed: 1, dash: 1, duration: 3.69)
+        let before = rig.postedY, at = 15 * 0.12 + 7
+        rig.input(ScrollCore.posterInput(
+            smoothedY: rig.step, smoothedX: 0, step: rig.step, speed: 1, dash: 1, sidewaysSpeed: 1, duration: rig.transition
+        ), at: at)
+        rig.run(until: at + 6)
+        XCTAssertEqual(rig.postedY - before, alone.postedY)
+        XCTAssertEqual(rig.stops.count, 2)
+    }
+}
+
 // MARK: - The scroll tap
 
 final class FineWheelCallbackTests: XCTestCase {
@@ -496,6 +586,27 @@ final class FineWheelCallbackTests: XCTestCase {
                 XCTAssertEqual(inputs.reduce(0) { $0 + $1.fineClicks }, 1, accuracy: 0.001)
                 XCTAssertEqual(inputs.last?.notch, ordinary.notch)
             }
+        }
+    }
+
+    /// Regression: with "Smallest step" under a pixel a slow click asked for nothing. macOS
+    /// gives a click of an ordinary wheel a point at least.
+    func testWithASmallestStepUnderAPointAClickIsAPoint() throws {
+        Options.shared.scroll.step = 0.01
+        for speed in [1.0, 6.5] {
+            Options.shared.scroll.speed = speed
+            rest()
+            inputs = []
+            tap([try ordinaryClick()])
+            let ordinary = try XCTUnwrap(inputs.first).y
+            XCTAssertEqual(ordinary, speed, accuracy: 0.001)
+            rest()
+            inputs = []
+            for _ in 0..<15 {
+                now += 0.02
+                tap([try event(1)])
+            }
+            XCTAssertEqual(inputs.reduce(0) { $0 + $1.y }, ordinary, accuracy: 0.01 * speed)
         }
     }
 

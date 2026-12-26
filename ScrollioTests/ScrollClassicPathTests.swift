@@ -112,6 +112,14 @@ final class ScrollClassicRig {
         isRunning = true
     }
 
+    /// One wheel event as ScrollCore hands it to the poster.
+    func input(_ input: ScrollPosterInput, at time: Double) {
+        run(until: time)
+        now = start + time
+        poster.inputForTests(input, at: start + time)
+        isRunning = true
+    }
+
     /// One vertical wheel event with a glide time of its own (the feel was changed between
     /// two wheel events).
     func input(_ pixels: Double, notch: Double, at time: Double, duration: Double) {

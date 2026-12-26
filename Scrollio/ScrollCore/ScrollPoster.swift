@@ -200,6 +200,14 @@ class ScrollPoster {
     private var momentumActive = false
     private var momentumEndScheduledTime: CFTimeInterval? = nil
     private var trackingEndScheduledTime: CFTimeInterval? = nil
+    // A wheel in its high-resolution mode turned in this scroll (`noteFineTurnLocked`). In every
+    // scroll of an ordinary wheel these stay as they are here, and nothing asks for more.
+    private var lastFineTurnTime: CFTimeInterval?
+    /// Until then a frame under the dead zone keeps its distance: it waits for the next ones to
+    /// make a whole pixel (`ScrollPixelCarry`).
+    private var slowFramesKeptUntil: CFTimeInterval = -.infinity
+    /// Until then the next part of a click may follow, and the scroll stays open for it.
+    private var fineWheelRestsAt: CFTimeInterval = -.infinity
     // 阈值: 鼠标滚轮事件间隔低于 continuationThreshold 视为持续跟随
     //      介于 continuationThreshold 与 separationThreshold 之间模拟惯性衔接
     private let manualContinuationThreshold: CFTimeInterval = 0.18
@@ -571,6 +579,7 @@ extension ScrollPoster {
             gesture.input(y: input.y, x: input.x, notch: input.notch, at: now)
             return
         }
+        if input.fineClicks > 0 { noteFineTurnLocked(input, at: now) }
         let separatedByTime = lastManualEventTime <= 0.0 || now - lastManualEventTime >= manualSeparationThreshold
         applyInputLocked(input, at: now)
         let phase = phases.phase
@@ -582,6 +591,24 @@ extension ScrollPoster {
         momentumActive = false
         momentumEndScheduledTime = nil
         trackingEndScheduledTime = nil
+    }
+    /// A wheel in its high-resolution mode turned by a part of a click. Caller holds stateLock.
+    ///
+    /// Such a part by itself is slower than the dead zone, and the position moved on while its
+    /// frames were dropped: of a slow turn little went out, or nothing (15 parts of a click,
+    /// 120 ms apart: 0 px of 34 at Speed 1). While the wheel turns, those frames count.
+    ///
+    /// When it has stopped, the last pixels of the glide are left out as ever: after the gap
+    /// that ends a run of the wheel (`ScrollLeadLimiter.tailGap`), or half as long again as the
+    /// parts were apart, whichever is later. And the scroll stays open until the wheel counts as
+    /// at rest: ended between two parts, each of them was a scroll of its own that lost its
+    /// last pixels.
+    private func noteFineTurnLocked(_ input: ScrollPosterInput, at now: CFTimeInterval) {
+        let gap = min(lastFineTurnTime.map { now - $0 } ?? 0, FineWheel.restAfter)
+        let tailGap = ScrollLeadLimiter.tailGap(timeConstant: ScrollMotion.timeConstant(forTransition: input.duration))
+        slowFramesKeptUntil = now + max(tailGap, 1.5 * gap)
+        fineWheelRestsAt = now + FineWheel.restAfter
+        lastFineTurnTime = now
     }
     /// 更新滚动配置与缓冲 (调用方须持有 stateLock)
     private func applyInputLocked(_ input: ScrollPosterInput, at now: CFTimeInterval) {
@@ -818,6 +845,9 @@ extension ScrollPoster {
         lastManualEventTime = 0.0
         momentumEndScheduledTime = nil
         trackingEndScheduledTime = nil
+        lastFineTurnTime = nil
+        slowFramesKeptUntil = -.infinity
+        fineWheelRestsAt = -.infinity
         gesture.reset()
         inputPlace = nil
         gesturePlace = nil
@@ -1619,7 +1649,7 @@ private extension ScrollPoster {
             }
         }
         // 发送滚动结果 - 只有当输出值超过死区阈值时才发送
-        if outputMagnitude > speedDeadZone {
+        if outputMagnitude > speedDeadZone || now <= slowFramesKeptUntil {
             // Whole pixels go out, the fraction waits for the next frame. A frame that comes
             // to no whole pixel yet (faster displays) posts nothing and keeps its distance.
             let pixels = pixelCarry.take(shiftedValue)
@@ -1628,8 +1658,9 @@ private extension ScrollPoster {
             }
         }
 
+        let mayTurnOn = now <= fineWheelRestsAt
         if let scheduled = momentumEndScheduledTime, momentumActive {
-            if now >= scheduled {
+            if now >= scheduled && !mayTurnOn {
                 momentumEndScheduledTime = nil
                 momentumActive = false
                 isOver = true
@@ -1638,7 +1669,7 @@ private extension ScrollPoster {
         if !isOver && manualInputEnded && !momentumActive && residualMagnitude <= deadZone {
             let pendingStop = trackingEndScheduledTime != nil && now >= trackingEndScheduledTime!
             let outputSettled = outputMagnitude <= speedDeadZone
-            if pendingStop && outputSettled {
+            if pendingStop && outputSettled && !mayTurnOn {
                 trackingEndScheduledTime = nil
                 isOver = true
             }
