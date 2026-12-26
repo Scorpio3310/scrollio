@@ -38,6 +38,8 @@ gestures of its own, and bring your settings over from Logi Options+.
   buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
   everything first, and Restore… takes you back. The Welcome Guide offers it too.
 
+  ![Welcome Guide, "Coming from Logi Options+?": Import…](assets/releases/1.2.3/welcome-guide.png)
+
   ![What comes over from Logi Options+, shown before anything changes](assets/releases/1.2.3/logi-options.png)
 
 - **High-resolution wheel (Beta).** On Logitech mice that have it, the page can follow
