@@ -349,9 +349,9 @@ class KeyRecorder: NSObject {
     /// standard buttons still do. The seam for tests.
     var isPaused: () -> Bool = { AppRunController.shared.isPaused }
 
-    /// Logitech's own apps that run while a Logitech mouse is connected: the agent of Logi
-    /// Options+ can take a button inside the mouse's own traffic, where no event tap, and so
-    /// no listener of the recording, hears it. The seam for tests.
+    /// Logitech's own apps that run while a Logitech mouse is connected. A button such an app
+    /// has the mouse send to it (HID++) is no mouse button for macOS any more, so the listener
+    /// of the recording hears nothing of it either. The seam for tests.
     var otherLogitechApps: () -> [String] = { OtherLogitechApps.shownNamesNow() }
 
     /// How long nothing arrives before the popover names such an app: long enough to find
