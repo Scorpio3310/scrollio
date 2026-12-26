@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.2.3
 
 **More from the wheel and every button:** zoom with a key and the wheel, give each button
 gestures of its own, and bring your settings over from Logi Options+.
