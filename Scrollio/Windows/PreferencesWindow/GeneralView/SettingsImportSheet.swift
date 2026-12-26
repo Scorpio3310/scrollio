@@ -767,6 +767,11 @@ final class SettingsImportSheetViewController: NSViewController {
         self.body = body
         view.setFrameSize(size)
         preferredContentSize = size
+        // A sheet that is up does not grow with that by itself (macOS 26 and 27: the title of a
+        // taller one was cut off above the edge), so its window is told.
+        if let window = view.window, window.isSheet {
+            window.setContentSize(size)
+        }
         view.layoutSubtreeIfNeeded()
     }
 

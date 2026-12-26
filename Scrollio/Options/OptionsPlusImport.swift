@@ -898,7 +898,7 @@ extension OptionsPlusTranslation {
         settings.function = function
         guard let data = try? JSONEncoder().encode(settings),
               let object = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return current }
-        return object
+        return current.merging(object) { $1 }
     }
 
     /// The app's entry on the list, or a new one at its end. An entry is the app's when it has

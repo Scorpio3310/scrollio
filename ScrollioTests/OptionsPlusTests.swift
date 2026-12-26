@@ -1146,12 +1146,15 @@ final class OptionsPlusMergeTests: XCTestCase {
     /// A value of a later version inside a group that is touched is not lost on the way.
     func testNamesTheImportDoesNotKnowArePassedOn() {
         let merged = OptionsPlusTranslation.merged(
-            [OptionItem.MouseWheel.Settings: ["mode": "freeSpin"], OptionItem.Gesture.Settings: ["upAction": "copy"]],
+            [OptionItem.MouseWheel.Settings: ["mode": "freeSpin"], OptionItem.Gesture.Settings: ["upAction": "copy"],
+             OptionItem.ThumbWheel.Settings: ["function": "tabs"]],
             into: [OptionItem.MouseWheel.Settings: ["newValue": true, "scrollForce": 40] as JSON, OptionItem.Gesture.Settings: ["newValue": 1],
-                   OptionItem.Scroll.Speed: 3]
+                   OptionItem.ThumbWheel.Settings: ["function": "zoom", "newValue": 1] as JSON, OptionItem.Scroll.Speed: 3]
         )
         XCTAssertEqual(merged[OptionItem.MouseWheel.Settings] as? NSDictionary, ["newValue": true, "scrollForce": 40, "mode": "freeSpin"])
         XCTAssertEqual((merged[OptionItem.Gesture.Settings] as? JSON)?["newValue"] as? Int, 1)
+        XCTAssertEqual((merged[OptionItem.ThumbWheel.Settings] as? JSON)?["newValue"] as? Int, 1)
+        XCTAssertEqual((merged[OptionItem.ThumbWheel.Settings] as? JSON)?["function"] as? String, "tabs")
         XCTAssertNil(merged[OptionItem.Scroll.Speed], "a group nothing comes for is not in it: the import leaves it alone")
     }
 
@@ -1390,6 +1393,45 @@ final class OptionsPlusPaneTests: XCTestCase {
         XCTAssertEqual(sheet.preferredContentSize, sheet.view.frame.size)
         click(sheet.importButton)
         XCTAssertEqual(own.options.buttons.binding.map(\.systemShortcutName), ["paste"], "what the sheet showed last")
+    }
+
+    /// The window of a sheet that is up gets the height of what it shows next: with a taller
+    /// one for the second mouse the title and the pop-up were above its edge.
+    func testTheSheetIsAsTallAsWhatItShows() throws {
+        let own = try OwnSettings(for: self)
+        let long = JSON(uniqueKeysWithValues: [82, 83, 86, 195, 196, 416].map { ("c\($0)", Fixture.system("COPY")) })
+        let document = try Fixture.document([Fixture.master3: ["c83": Fixture.system("COPY")], Fixture.master3S: long])
+        func preview(_ mouse: Int) throws -> SettingsImportSheetViewController.Content {
+            return .optionsPlus(try own.center.previewOptionsPlus(document, mouse: mouse).get())
+        }
+        // A real sheet, on a window nobody sees: transparent, behind all others.
+        let pane = NSViewController()
+        pane.view = NSView(frame: NSRect(x: 0, y: 0, width: 700, height: 600))
+        let window = NSWindow(contentViewController: pane)
+        window.isReleasedWhenClosed = false
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderBack(nil)
+        let sheet = SettingsImportSheetViewController(content: try preview(0))
+        pane.presentAsSheet(sheet)
+        sheet.view.window?.alphaValue = 0
+        sheet.view.window?.ignoresMouseEvents = true
+        addTeardownBlock {
+            pane.dismiss(sheet)
+            window.orderOut(nil)
+        }
+        let isUp = expectation(for: NSPredicate { _, _ in window.attachedSheet?.isVisible == true }, evaluatedWith: nil)
+        wait(for: [isUp], timeout: 10)
+        let small = sheet.preferredContentSize
+        for mouse in [1, 0] {
+            sheet.show(try preview(mouse))
+            // (AppKit's own answer to a new size, if it has one, comes with the next turns.)
+            RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+            XCTAssertEqual(sheet.preferredContentSize.height > small.height, mouse == 1)
+            // (The window's own size: its content view is the sheet's view, whatever its height.)
+            let shown = try XCTUnwrap(sheet.view.window)
+            XCTAssertEqual(shown.contentRect(forFrameRect: shown.frame).size, sheet.preferredContentSize, "mouse \(mouse)")
+        }
     }
 
     /// Only things without a counterpart: the sheet says which, and offers no import.
