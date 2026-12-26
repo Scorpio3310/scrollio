@@ -13,13 +13,20 @@
 //     gestures, the thumb wheel, the pointer speed, SmartShift, and per app what differs.
 //  3. `OptionsPlusTranslation.merged` puts that into the settings this Mac has. It adds and
 //     replaces, it never removes: a button Options+ says nothing about stays, and so does
-//     everything else of an app or a group that is touched.
+//     everything else of an app or a group that is touched, also what a newer version of
+//     Scrollio stored there.
 //
-//  What Options+ does by itself is not brought over (Back on the back button, a thumb wheel
-//  that scrolls, SmartShift as it was set at the factory): nobody chose it, and the mouse
-//  does it without Scrollio. What was chosen and has no counterpart is named (`leftOut`), and
-//  the sheet lists it. Nothing here can become a script: a file to open is opened with its
-//  app, as Options+ does it.
+//  What the mouse does by itself is not brought over (a middle click, the plain buttons 4 and
+//  5, a thumb wheel that scrolls, SmartShift as it was set at the factory): it does that
+//  without Scrollio. What Options+ does by itself is nobody's choice either, but it ends with
+//  Options+: Back and Forward (a swipe only Options+ sends), the gestures of the gesture
+//  button, the Actions Ring on its button (`OptionsPlusCard.isFactory`). So it comes over to a
+//  button that has no action here, and never takes the place of one; nor do the gestures
+//  Options+ comes with take the place of gestures that were set up here (`Translator`).
+//
+//  What was chosen and has no counterpart is named (`leftOut`), and the sheet lists it.
+//  Nothing here can become a script: a file to open is opened with its app, as Options+ does
+//  it.
 //
 
 import Cocoa
@@ -28,7 +35,7 @@ import Cocoa
 
 /// What a card of Options+ becomes.
 enum OptionsPlusAction: Equatable {
-    /// What Options+ gives this button by itself, and the mouse does without any app.
+    /// What the mouse does by itself, without any app.
     case nothingSet
     /// A listed action, or a recorded shortcut with its name.
     case action(String, ShortcutLabel?)
@@ -75,17 +82,38 @@ enum OptionsPlusCard {
         return action(of: card, id: id)
     }
 
-    /// What every button does by itself: middle, back and forward, the mode shift button
-    /// behind the wheel, the pointer speed button, the precision button of a trackball, and
-    /// the wheel tilted to a side.
+    /// The gestures of the gesture button as Options+ comes with them: Mission Control up and
+    /// on a click, App Exposé down, the desktops to the sides.
+    static let factoryGestures: GestureActions = {
+        var actions = GestureActions.default
+        if case .action(let name, let label)? = system("APP_EXPOSE") { actions.down = GestureAction(action: name, label: label) }
+        return actions
+    }()
+
+    /// What Options+ itself gives a button nobody set, and no mouse does without it: Back and
+    /// Forward on their own buttons (it sends a swipe), its gestures on the gesture button,
+    /// the Actions Ring on the button MX Master 4 has for it.
+    static func isFactory(_ action: OptionsPlusAction, on control: Int) -> Bool {
+        switch (control, action) {
+        case (83, .action(let name, _)): return name == SystemShortcut.navigateBack.identifier
+        case (86, .action(let name, _)): return name == SystemShortcut.navigateForward.identifier
+        case (195, .gestures(let set)): return set.actions == factoryGestures
+        case (416, .action(let name, _)): return name == SystemShortcut.shortcutRing.identifier
+        default: return false
+        }
+    }
+
+    /// What every button does by itself: middle, back and forward as the plain buttons they
+    /// are, the mode shift button behind the wheel, the pointer speed button, the precision
+    /// button of a trackball, and the wheel tilted to a side.
     private static func isOwnDefault(id: String, card: JSON, on control: Int) -> Bool {
         let macro = card["macro"] as? JSON ?? [:]
         let mouse = part("mouse", of: macro)
         let button = mouse["action"] as? String == "BUTTON" ? integer(mouse["hidUsage"]) : 0
         switch control {
         case 82: return button == 3 || isPlainMiddleClick(macro) || (macro.isEmpty && id.hasSuffix("middle_button"))
-        case 83: return button == 4 || mouse["action"] as? String == "OSX_GESTURE_BACK"
-        case 86: return button == 5 || mouse["action"] as? String == "OSX_GESTURE_FORWARD"
+        case 83: return button == 4
+        case 86: return button == 5
         case 91, 93: return ["SCROLL_LEFT", "SCROLL_RIGHT"].contains(part("system", of: macro)["action"] as? String)
         case 196: return id.hasSuffix("mode_shift")
         case 237: return id.hasSuffix("toggle_precision_mode")
@@ -442,6 +470,8 @@ struct OptionsPlusTranslation {
         var sensitivity: (Int) -> Int?
         /// What Buttons calls a button.
         var triggerName: (RecordedEvent) -> String
+        /// The settings this Mac has.
+        var here = SettingsFile.Contents()
 
         static let live = World(
             code: LogiCenter.code(ofControl:),
@@ -454,6 +484,9 @@ struct OptionsPlusTranslation {
         )
     }
 
+    /// What of `count` Options+ does by itself, and nobody chose.
+    private var factoryCount = 0
+
     /// Neither anything to import nor anything to say.
     var isEmpty: Bool {
         return settings.isEmpty && leftOut.isEmpty
@@ -462,6 +495,11 @@ struct OptionsPlusTranslation {
     /// How much comes over: each button, value and app counts.
     var count: Int {
         return settings.values.reduce(0) { $0 + (($1 as? [Any])?.count ?? 1) }
+    }
+
+    /// The same without what Options+ does by itself: what somebody set.
+    var chosenCount: Int {
+        return count - factoryCount
     }
 
     /// The settings `mouse` has in `document`, translated.
@@ -476,6 +514,7 @@ struct OptionsPlusTranslation {
         }
         translation.settings = translator.settings
         translation.leftOut = translator.leftOut
+        translation.factoryCount = translator.factoryCount
         if translator.opensTheRing {
             translation.leftOut.append(translator.text("general-options-plus-left-out-ring"))
         }
@@ -504,12 +543,14 @@ private struct Translator {
     var leftOut: [String] = []
     /// A button opens the Shortcut Ring. (Options+ keeps what is in its own ring elsewhere.)
     var opensTheRing = false
+    /// How much of `settings` Options+ does by itself.
+    var factoryCount = 0
 
     /// What every button does in every app, by control id: in Options+, and as far as it
     /// comes over.
     private var inOptionsPlus: [Int: OptionsPlusAction] = [:]
     private var general: [Int: OptionsPlusAction] = [:]
-    /// The set the general gestures get.
+    /// The general gestures after the import, once a button runs them.
     private var sharedGestures: GestureActions?
     private var generalThumbWheel: OptionsPlusCard.ThumbWheel?
 
@@ -526,18 +567,36 @@ private struct Translator {
     mutating func takeGeneral(_ profile: OptionsPlusDocument.Profile, model: String) {
         inOptionsPlus = actions(of: profile)
         general = inOptionsPlus
+        // Gestures that were set up here give way to a set somebody chose, not to the one
+        // Options+ comes with: the gesture button then runs the ones that are here.
+        let here = world.here.gesture ?? .default
+        let staysAsItIs = wereSetUp(here)
+        for (control, action) in inOptionsPlus where OptionsPlusCard.isFactory(action, on: control) {
+            if hasAction(control, besides: action, among: world.here.bindings) {
+                general[control] = .nothingSet
+            } else if staysAsItIs, case .gestures = action {
+                general[control] = .gestures(.init(actions: here.actions, leftOut: []))
+            }
+        }
         var bindings: [JSON] = []
         // The first gesture button's set is the one of Gestures; a button with another one gets
-        // it as its own (`binding`).
+        // it as its own (`binding`). Where that first set does not come over, the ones that are
+        // here stay the shared ones.
         var directions: [String] = []
         var first: Gestures?
-        for control in gestureOrder(general) {
-            guard case .gestures(let set)? = general[control] else { continue }
+        for control in gestureOrder(inOptionsPlus) {
+            guard case .gestures(let set)? = inOptionsPlus[control] else { continue }
             if first == nil {
                 first = set
-                sharedGestures = set.actions
-                settings[OptionItem.Gesture.Settings] = object(set.actions)
-                directions = set.leftOut.map { line(ofDirection: $0) }
+                let isFactory = set.actions == OptionsPlusCard.factoryGestures
+                if general[control] == .nothingSet || (isFactory && staysAsItIs) {
+                    sharedGestures = here.actions
+                } else {
+                    sharedGestures = set.actions
+                    settings[OptionItem.Gesture.Settings] = object(set.actions)
+                    directions = set.leftOut.map { line(ofDirection: $0) }
+                    factoryCount += isFactory ? 1 : 0
+                }
             } else if set != first, let trigger = trigger(control) {
                 directions += set.leftOut.map { line(ofDirection: $0, with: world.triggerName(trigger)) }
             }
@@ -546,6 +605,7 @@ private struct Translator {
             guard let trigger = trigger(control) else { continue }
             if let binding = binding(action, on: trigger, sharing: sharedGestures) {
                 bindings.append(binding)
+                factoryCount += inOptionsPlus[control].map { OptionsPlusCard.isFactory($0, on: control) } == true ? 1 : 0
             } else if let name = nameOfWhatIsLeftOut(action) {
                 leftOut.append(line("general-options-plus-item", world.triggerName(trigger), name))
             }
@@ -615,8 +675,17 @@ private struct Translator {
 
     /// Adds the app with what it does differently from every other app, if anything.
     mutating func takeApplication(_ profile: OptionsPlusDocument.Profile) {
-        let own = actions(of: profile).filter { inOptionsPlus[$0.key] != $0.value }
         let path = profile.applicationPath
+        let bundleID = ApplicationIdentity.bundleIDToStore(profile.applicationBundleID, forStoredPath: path)
+        let here = world.here.application(path: path, bundleID: bundleID)
+        let own = actions(of: profile).filter { control, action in
+            guard inOptionsPlus[control] != action else { return false }
+            guard OptionsPlusCard.isFactory(action, on: control) else { return true }
+            // The action the button has here in this app: the app's own, or the one of every
+            // app where none from Options+ takes its place.
+            return !hasAction(control, besides: action, among: here?.ownButtonBindings)
+                && (general[control]?.comesOver == true || !hasAction(control, besides: action, among: world.here.bindings))
+        }
         let name = path.isEmpty ? profile.applicationName : SettingsFileText.fileName(ofApplicationAt: path)
         let openedTheRing = opensTheRing
         var entry: JSON = [:]
@@ -631,12 +700,17 @@ private struct Translator {
             let runsItsOwn = own[control] == nil && set.actions != sharedGestures
             return runsItsOwn ? nil : (control, set)
         }
-        let shared = holds.first?.set.actions ?? sharedGestures
-        if let set = holds.first?.set, set.actions != sharedGestures {
-            entry["gestures"] = object(set.actions).merging(["inherit": false]) { $1 }
-            lines += set.leftOut.map { line(ofDirection: $0, in: name) }
+        // (What such a button runs in this app: the app's own set where it has one here.)
+        let ofTheApp = here?.ownGestures?.actions
+        var shared = ofTheApp ?? sharedGestures
+        if let first = holds.first, own[first.control] != nil, first.set.actions != shared,
+           ofTheApp == nil || first.set.actions != OptionsPlusCard.factoryGestures {
+            shared = first.set.actions
+            entry["gestures"] = object(first.set.actions).merging(["inherit": false]) { $1 }
+            lines += first.set.leftOut.map { line(ofDirection: $0, in: name) }
         }
-        for hold in holds where own[hold.control] != nil || hold.set.actions != shared {
+        let getsGestures = entry["gestures"] != nil
+        for hold in holds where own[hold.control] != nil || (getsGestures && hold.set.actions != shared) {
             guard let trigger = trigger(hold.control) else { continue }
             if hold.set.actions != shared || !runsSharedGestures(hold.control) {
                 binding(.gestures(hold.set), on: trigger, sharing: shared).map { bindings.append($0) }
@@ -683,10 +757,16 @@ private struct Translator {
             opensTheRing = openedTheRing
             return
         }
+        // What this version cannot read stays as it is stored, so nothing can go into it.
+        guard !world.here.unreadApplications.contains(where: { ($0 as? JSON)?["path"] as? String == path }) else {
+            leftOut.append(line("general-options-plus-left-out-unknown-app", name))
+            opensTheRing = openedTheRing
+            return
+        }
         leftOut += lines
         guard !entry.isEmpty else { return }
         entry["path"] = path
-        entry["bundleID"] = ApplicationIdentity.bundleIDToStore(profile.applicationBundleID, forStoredPath: path)
+        entry["bundleID"] = bundleID
         entry["inherit"] = true
         settings[OptionItem.Application.Applications] = (settings[OptionItem.Application.Applications] as? [JSON] ?? []) + [entry]
     }
@@ -734,6 +814,24 @@ private struct Translator {
     /// The buttons with gestures: the gesture button (195) first, then by control id.
     private func gestureOrder(_ actions: [Int: OptionsPlusAction]) -> [Int] {
         return actions.keys.sorted { ($0 == 195 ? 0 : 1, $0) < ($1 == 195 ? 0 : 1, $1) }
+    }
+
+    /// The gestures were set up here: they are not the ones Scrollio starts with.
+    private func wereSetUp(_ gestures: MouseGestureSettings) -> Bool {
+        let start = MouseGestureSettings.default
+        return gestures.actions != start.actions || gestures.mode != start.mode
+            || gestures.invertHorizontal != start.invertHorizontal || gestures.actionsFollowHand != start.actionsFollowHand
+    }
+
+    /// The button has an action on this Mac, among `bindings`. One that runs the shared
+    /// gestures already is free for `action` when that is gestures: it gets what it has.
+    private func hasAction(_ control: Int, besides action: OptionsPlusAction, among bindings: [ButtonBinding]?) -> Bool {
+        guard let trigger = trigger(control) else { return false }
+        return (bindings ?? []).contains { binding in
+            guard binding.identity == ButtonBindingIdentity(trigger), !binding.systemShortcutName.isEmpty else { return false }
+            guard case .gestures = action, binding.isEnabled, binding.gestures == nil else { return true }
+            return binding.systemShortcutName != SystemShortcut.mouseGestureNavigation.identifier
+        }
     }
 
     /// Nil for a button Scrollio takes no action for (the left and the right one).
@@ -805,12 +903,21 @@ extension OptionsPlusTranslation {
 
     typealias JSON = [String: Any]
 
+    /// What of `current` ("settings" of an export) belongs to a group Options+ can bring
+    /// something of.
+    static func touchable(_ current: JSON) -> JSON {
+        let groups: Set<OptionsGroup> = [.buttons, .gesture, .thumbWheel, .application, .logiWheel, .logiMouse]
+        let names = SettingsFile.exportedKeys.filter { groups.contains($0.group) }.map(\.name)
+        return current.filter { names.contains($0.key) }
+    }
+
     /// The settings of this Mac (`current`: "settings" of an export) with what Options+
     /// brings in them: every name of the groups an import would replace.
     ///
     /// A button's Click gets the new action, its Double Click and Hold stay; the gestures get
     /// the new actions; an app that is on the list keeps its scrolling, its ring and its
-    /// other buttons. Everything Options+ says nothing about stays as it is.
+    /// other buttons. Everything Options+ says nothing about stays as it is, also how an app
+    /// scrolls that is new on the list (`scrollingLeftToMacOS`).
     static func merged(_ brought: JSON, into current: JSON) -> JSON {
         let groups = Set(SettingsFile.exportedKeys.filter { brought[$0.name] != nil }.map(\.group))
         var result: JSON = [:]
@@ -835,9 +942,11 @@ extension OptionsPlusTranslation {
         if let applications = brought[OptionItem.Application.Applications] as? [JSON] {
             let gestures = result[OptionItem.Gesture.Settings] ?? current[OptionItem.Gesture.Settings]
             let mode = (gestures as? JSON)?["mode"] as? String
+            let onlyListedApps = SettingsFile.bool(current[OptionItem.Application.Allowlist]) == true
+            let scrolling = onlyListedApps ? scrollingLeftToMacOS(current) : [:]
             result[OptionItem.Application.Applications] = applications.reduce(
                 result[OptionItem.Application.Applications] as? [Any] ?? []
-            ) { merged(application: $1, into: $0, generalMode: mode) }
+            ) { merged(application: $1, into: $0, generalMode: mode, scrolling: scrolling) }
         }
         return result
     }
@@ -905,21 +1014,45 @@ extension OptionsPlusTranslation {
         return current.merging(object) { $1 }
     }
 
-    /// The app's entry on the list, or a new one at its end. An entry is the app's when it has
-    /// its path, or its file name and no other identifier.
-    private static func merged(application brought: JSON, into list: [Any], generalMode: String?) -> [Any] {
-        func isTheSame(_ entry: Any) -> Bool {
-            guard let entry = entry as? JSON, let path = entry["path"] as? String, let own = brought["path"] as? String else { return false }
-            if path == own { return true }
-            guard let file = ApplicationIdentity.bundleFileName(ofStoredPath: path),
-                  file == ApplicationIdentity.bundleFileName(ofStoredPath: own) else { return false }
-            guard let id = entry["bundleID"] as? String, let ownID = brought["bundleID"] as? String else { return true }
-            return id == ownID
+    /// The app's entry on a list. An entry is the app's when it has its path, or its file name
+    /// and no other identifier.
+    fileprivate static func index(ofPath path: String, bundleID: String?, in list: [(path: String?, bundleID: String?)]) -> Int? {
+        if let same = list.firstIndex(where: { $0.path == path }) { return same }
+        guard let file = ApplicationIdentity.bundleFileName(ofStoredPath: path) else { return nil }
+        return list.firstIndex { entry in
+            guard let stored = entry.path, ApplicationIdentity.bundleFileName(ofStoredPath: stored) == file else { return false }
+            return entry.bundleID == nil || bundleID == nil || entry.bundleID == bundleID
         }
+    }
+
+    /// What an app that is new on the list stores about its scrolling while "Change scrolling
+    /// only in these apps" is on: "Left to macOS", with the values of Scrolling for the day it
+    /// gets settings of its own (as `Application.choose` stores that choice). On the list with
+    /// the Scrolling settings Scrollio would change its scrolling from then on.
+    private static func scrollingLeftToMacOS(_ current: JSON) -> JSON {
+        let names = SettingsFile.exportedKeys.filter { $0.group == .scroll }.map(\.name)
+        let stored = current.filter { names.contains($0.key) }
+        var general: OPTIONS_SCROLL_DEFAULT?
+        if JSONSerialization.isValidJSONObject(stored), let data = try? JSONSerialization.data(withJSONObject: stored) {
+            general = try? JSONDecoder().decode(OPTIONS_SCROLL_DEFAULT.self, from: data)
+        }
+        guard let data = try? JSONEncoder().encode(general ?? .installationDefaults()),
+              var scroll = (try? JSONSerialization.jsonObject(with: data)) as? JSON else { return [:] }
+        // (In the JSON: a change of the object would be told as a change of an app's settings.)
+        scroll[OptionItem.Scroll.Smooth] = false
+        scroll[OptionItem.Scroll.Reverse] = false
+        return ["inherit": false, "scroll": scroll]
+    }
+
+    /// The app's entry on the list, or a new one at its end, with `scrolling` in it.
+    private static func merged(application brought: JSON, into list: [Any], generalMode: String?, scrolling: JSON) -> [Any] {
         var list = list
-        let path = brought["path"] as? String
-        let index = list.firstIndex { ($0 as? JSON)?["path"] as? String == path } ?? list.firstIndex(where: isTheSame)
-        var entry = index.flatMap { list[$0] as? JSON } ?? brought.filter { ["path", "bundleID", "inherit"].contains($0.key) }
+        let index = index(
+            ofPath: brought["path"] as? String ?? "", bundleID: brought["bundleID"] as? String,
+            in: list.map { entry in ((entry as? JSON)?["path"] as? String, (entry as? JSON)?["bundleID"] as? String) }
+        )
+        var entry = index.flatMap { list[$0] as? JSON }
+            ?? brought.filter { ["path", "bundleID", "inherit"].contains($0.key) }.merging(scrolling) { $1 }
         if entry["bundleID"] == nil { entry["bundleID"] = brought["bundleID"] }
         if let buttons = brought["buttons"] as? JSON {
             var own = entry["buttons"] as? JSON ?? [:]
@@ -934,5 +1067,14 @@ extension OptionsPlusTranslation {
         guard let index else { return list + [entry] }
         list[index] = entry
         return list
+    }
+}
+
+extension SettingsFile.Contents {
+
+    /// The entry of the app at `path` on the list, found as an import finds it.
+    func application(path: String, bundleID: String?) -> Application? {
+        let list = applications ?? []
+        return OptionsPlusTranslation.index(ofPath: path, bundleID: bundleID, in: list.map { ($0.path, $0.bundleID) }).map { list[$0] }
     }
 }

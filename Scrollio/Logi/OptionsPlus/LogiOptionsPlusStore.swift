@@ -24,8 +24,10 @@
 //
 //  The files are another program's, so they are checked as a settings file is: regular files
 //  only (no link is followed, a named pipe holds nobody up), a limit for each, one fixed
-//  query that ends after a limited number of steps, a limit for the document, and nothing in
-//  the database's own schema is trusted.
+//  query that ends after a limited number of steps and two seconds, a limit for the document
+//  and for how deeply it is nested, and nothing in the database's own schema is trusted:
+//  `data` has to be a table that only stores what it gives. (A view, or a column that is
+//  computed, runs what the file says, and a single step of it can take any time.)
 //
 //  Under XCTest there is no folder (`live`), so nothing of the Mac the tests run on is read.
 //
@@ -42,8 +44,12 @@ struct LogiOptionsPlusStore {
     static let maximumDocumentSize = 16 * 1024 * 1024
     /// How many steps of SQLite's machine the query may take. Reading one row takes a few
     /// dozen.
-    static let maximumQuerySteps: Int32 = 1_000_000
+    static let maximumQuerySteps = 1_000_000
+    /// After how many of them the steps and the time are looked at.
+    private static let stepsBetweenLooks = 1000
 
+    /// How long the queries of one `document()` may take, in seconds. A seam: a test gives none.
+    var maximumQueryTime: TimeInterval = 2
     /// Options+'s folder; nil: none, nothing is there.
     var folder: URL?
     /// Where the copy is made, in a folder of its own.
@@ -76,13 +82,15 @@ struct LogiOptionsPlusStore {
     /// (SQLite reads the `-wal` in): not for the main thread.
     func document() -> Result<Data, OptionsPlusProblem> {
         guard let folder, isThere else { return .failure(.notFound) }
-        let first = readDocument(in: folder)
+        let end = ProcessInfo.processInfo.systemUptime + maximumQueryTime
+        let first = readDocument(in: folder, until: end)
         // One more try for a copy that was taken in the middle of a write.
         guard case .failure(.notUnderstood) = first else { return first }
-        return readDocument(in: folder)
+        return readDocument(in: folder, until: end)
     }
 
-    private func readDocument(in folder: URL) -> Result<Data, OptionsPlusProblem> {
+    /// `end`: the system's uptime at which the queries stop.
+    private func readDocument(in folder: URL, until end: TimeInterval) -> Result<Data, OptionsPlusProblem> {
         do {
             let files = try readFiles(in: folder)
             let copy = temporaryFolder.appendingPathComponent("Scrollio-\(UUID().uuidString)", isDirectory: true)
@@ -96,8 +104,8 @@ struct LogiOptionsPlusStore {
             } catch {
                 return .failure(.cannotRead(error.localizedDescription))
             }
-            let document = try Self.query(copy.appendingPathComponent(Self.databaseName))
-            guard (try? JSONSerialization.jsonObject(with: document)) is [String: Any] else { return .failure(.notUnderstood) }
+            let document = try Self.query(copy.appendingPathComponent(Self.databaseName), until: end)
+            guard OptionsPlusDocument.json(document) != nil else { return .failure(.notUnderstood) }
             return .success(document)
         } catch {
             return .failure(error as? OptionsPlusProblem ?? .cannotRead(error.localizedDescription))
@@ -165,38 +173,75 @@ struct LogiOptionsPlusStore {
 
     // MARK: - The query
 
+    /// What the queries may still take.
+    private final class Budget {
+        private var steps = LogiOptionsPlusStore.maximumQuerySteps
+        private let end: TimeInterval
+
+        init(until end: TimeInterval) {
+            self.end = end
+        }
+
+        func isSpent(after count: Int) -> Bool {
+            steps -= count
+            return steps <= 0 || ProcessInfo.processInfo.systemUptime >= end
+        }
+    }
+
     /// The document in the copy at `database`, which SQLite may write to (it takes the `-wal`
     /// in).
-    private static func query(_ database: URL) throws -> Data {
+    private static func query(_ database: URL, until end: TimeInterval) throws -> Data {
         var connection: OpaquePointer?
-        var statement: OpaquePointer?
+        // (Closed last, and the budget is there as long as SQLite may ask.)
+        let budget = Budget(until: end)
         defer {
-            sqlite3_finalize(statement)
             sqlite3_close_v2(connection)
+            withExtendedLifetime(budget) {}
         }
-        guard sqlite3_open_v2(database.path, &connection, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK else {
+        guard sqlite3_open_v2(database.path, &connection, SQLITE_OPEN_READWRITE, nil) == SQLITE_OK, let connection else {
             throw OptionsPlusProblem.cannotRead("")
         }
         sqlite3_limit(connection, SQLITE_LIMIT_LENGTH, Int32(maximumDocumentSize + 1024))
-        sqlite3_progress_handler(connection, maximumQuerySteps, { _ in 1 }, nil)
+        sqlite3_progress_handler(connection, Int32(stepsBetweenLooks), { budget in
+            let budget = budget.map { Unmanaged<Budget>.fromOpaque($0).takeUnretainedValue() }
+            return budget?.isSpent(after: LogiOptionsPlusStore.stepsBetweenLooks) == false ? 0 : 1
+        }, Unmanaged.passUnretained(budget).toOpaque())
         sqlite3_exec(connection, "PRAGMA trusted_schema=OFF", nil, nil, nil)
-        guard sqlite3_prepare_v2(connection, "SELECT file FROM data ORDER BY _id DESC LIMIT 1", -1, &statement, nil) == SQLITE_OK else {
+
+        // What `data` is, before anything is asked of it: a table (SQLite keeps the statement
+        // that makes one, and it begins so for no view and no virtual table), and none of its
+        // columns is computed.
+        let isTable = "SELECT 1 FROM sqlite_master WHERE name = 'data' COLLATE NOCASE AND type = 'table' AND sql LIKE 'CREATE TABLE %'"
+        guard try firstRow(of: isTable, in: connection, { _ in true }) == true,
+              try firstRow(of: "SELECT 1 FROM pragma_table_xinfo('data') WHERE hidden <> 0", in: connection, { _ in true }) == nil else {
+            throw OptionsPlusProblem.notUnderstood
+        }
+        let document = try firstRow(of: "SELECT file FROM data ORDER BY _id DESC LIMIT 1", in: connection) { statement -> Data in
+            let count = Int(sqlite3_column_bytes(statement, 0))
+            guard count > 0, count <= maximumDocumentSize, let bytes = sqlite3_column_blob(statement, 0) else {
+                throw OptionsPlusProblem.notUnderstood
+            }
+            return Data(bytes: bytes, count: count)
+        }
+        // A table without a row: Options+ has stored nothing yet.
+        guard let document else { throw OptionsPlusProblem.nothingToBring }
+        return document
+    }
+
+    /// What `read` makes of the first row `query` gives; nil when it gives none.
+    private static func firstRow<Value>(
+        of query: String, in connection: OpaquePointer, _ read: (OpaquePointer?) throws -> Value
+    ) throws -> Value? {
+        var statement: OpaquePointer?
+        defer { sqlite3_finalize(statement) }
+        guard sqlite3_prepare_v2(connection, query, -1, &statement, nil) == SQLITE_OK else {
             throw OptionsPlusProblem.notUnderstood
         }
         switch sqlite3_step(statement) {
-        case SQLITE_ROW:
-            break
-        case SQLITE_DONE:
-            // A table without a row: Options+ has stored nothing yet.
-            throw OptionsPlusProblem.nothingToBring
-        default:
-            throw OptionsPlusProblem.notUnderstood
+        case SQLITE_ROW: return try read(statement)
+        case SQLITE_DONE: return nil
+        default: throw OptionsPlusProblem.notUnderstood
         }
-        let count = Int(sqlite3_column_bytes(statement, 0))
-        guard count > 0, count <= maximumDocumentSize, let bytes = sqlite3_column_blob(statement, 0) else {
-            throw OptionsPlusProblem.notUnderstood
-        }
-        return Data(bytes: bytes, count: count)
     }
 }
 

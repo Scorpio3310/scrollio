@@ -1862,7 +1862,8 @@ final class SettingsFileFormatTests: XCTestCase {
     func testTheSettingsFileSourcesNameNoCallThatStartsSomething() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for file in ["Scrollio/Options/SettingsFile.swift", "Scrollio/Options/SettingsFileCenter.swift",
-                     "Scrollio/Options/OptionsPlusDocument.swift", "Scrollio/Options/OptionsPlusImport.swift"] {
+                     "Scrollio/Options/OptionsPlusDocument.swift", "Scrollio/Options/OptionsPlusImport.swift",
+                     "Scrollio/Windows/PreferencesWindow/GeneralView/OptionsPlusChanges.swift"] {
             let code = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
                 .split(separator: "\n", omittingEmptySubsequences: false)
                 .filter { !$0.drop(while: { $0 == " " || $0 == "\t" }).hasPrefix("//") }
@@ -2582,37 +2583,65 @@ final class SettingsFileCenterTests: XCTestCase {
     }
 
     /// Entries a newer version of Scrollio stored (the launch keeps them for that version)
-    /// are not kept by an import of their group, and "Restore…" does not bring them back:
-    /// an import takes only what this version understands, from a backup as from any
-    /// file. The sheet of the Restore says how many it leaves out.
-    func testEntriesOfANewerVersionDoNotComeBackWithRestore() throws {
+    /// are not kept by an import of their group from a file: it takes only what this version
+    /// understands. "Restore…" brings them back, as they were stored: the backup holds this
+    /// Mac's own settings, and its sheet says so.
+    func testEntriesOfANewerVersionComeBackWithRestore() throws {
         let own = OwnSettings(for: self)
         let future = #"{"id":"99999999-9999-9999-9999-999999999999","futureTrigger":{"kind":"chord"},"run":"later"}"#
+        let later = Fixture.copyBinding.replacingOccurrences(of: #""systemShortcutName":"copy""#, with: #""systemShortcutName":"teleport""#)
+        XCTAssertNotEqual(later, Fixture.copyBinding)
         own.store.defaults.set("optionsExist", forKey: "optionsExist")
-        own.store.defaults.set(Data(("[" + Fixture.copyBinding + "," + future + "]").utf8), forKey: "buttonBindings")
+        own.store.defaults.set(Data(("[" + [Fixture.copyBinding, future, later].joined(separator: ",") + "]").utf8), forKey: "buttonBindings")
+        own.store.defaults.set(Data(("[" + StoredDataCanaryTests.readableApp + "," + StoredDataCanaryTests.unreadableApp + "]").utf8), forKey: "applications")
+        own.store.defaults.set(Data(#"{"upAction":"teleport"}"#.utf8), forKey: "mouseGestureSettings")
+        own.store.defaults.set(9.5e300, forKey: "deadZone")
         own.options.readOptions()
         var moment = Date(timeIntervalSince1970: 1_794_476_527)
         own.center.now = { moment }
-        func storedBindings() throws -> Int {
-            own.options.saveOptions()
-            let data = try XCTUnwrap(own.store.defaults.data(forKey: "buttonBindings"))
-            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [Any]).count
+        func settings() throws -> NSDictionary {
+            let file = try SettingsFile.export(from: own.options, bundleInfo: [:]).get()
+            return try XCTUnwrap((JSONSerialization.jsonObject(with: file) as? [String: Any])?["settings"] as? NSDictionary)
         }
-        XCTAssertEqual(try storedBindings(), 2, "the launch keeps the entry it cannot read")
+        func count(_ name: String) throws -> Int {
+            return try XCTUnwrap(settings()[name] as? [Any]).count
+        }
+        let before = try settings()
+        XCTAssertEqual([try count("buttonBindings"), try count("applications")], [3, 2], "the launch keeps what it cannot read")
 
-        let backup = try own.center.importSettings(try Fixture.contents(#""buttonBindings":[]"#)).get()
-        XCTAssertEqual(try storedBindings(), 0)
+        let backup = try own.center.importSettings(try Fixture.contents(#""buttonBindings":[],"applications":[],"mouseGestureSettings":{},"deadZone":1"#)).get()
+        XCTAssertEqual([try count("buttonBindings"), try count("applications")], [0, 0])
         moment += 60
-        // The backup holds both, as they were stored.
-        let restored = try own.center.read(backup).get()
-        XCTAssertEqual(restored.bindings?.map(\.systemShortcutName), ["copy"])
-        XCTAssertEqual(restored.leftOutCount, 1)
+
+        // As a file from anywhere the backup is read as any other.
+        let asAFile = try own.center.read(backup).get()
+        XCTAssertEqual(asAFile.bindings?.map(\.systemShortcutName), ["copy"])
+        XCTAssertEqual([asAFile.leftOutCount, asAFile.keptUnknown, asAFile.correctedValues], [4, 0, 1])
+
+        let restored = try own.center.read(backup, from: .thisMac).get()
+        XCTAssertEqual(restored.bindings?.map(\.systemShortcutName), ["copy", "teleport"])
+        XCTAssertEqual([restored.leftOutCount, restored.keptUnknown, restored.correctedValues], [0, 4, 0])
         let sheet = SettingsImportSheetViewController(content: .confirm(restored, fileName: backup.lastPathComponent))
         _ = sheet.view
-        XCTAssertEqual(sheet.unreadableLabel?.stringValue, "1 entry this version of Scrollio does not know is left out.")
+        XCTAssertNil(sheet.unreadableLabel)
+        XCTAssertNil(sheet.correctedLabel)
+        XCTAssertEqual(sheet.keptLabel?.stringValue, "4 entries this version of Scrollio does not know are kept as they are.")
+        let lines = sheet.actionList?.string.components(separatedBy: "\n") ?? []
+        XCTAssertEqual(lines.filter { $0.hasSuffix(": Unknown action") }.count, 2, "the button and the direction: \(lines)")
+        XCTAssertEqual(sheet.closeButton.keyEquivalent, "\r", "it brings actions")
         _ = try own.center.importSettings(restored).get()
-        XCTAssertEqual(try storedBindings(), 1, "the entry of the newer version did not come back")
-        XCTAssertEqual(own.options.buttons.binding.map(\.systemShortcutName), ["copy"])
+        XCTAssertEqual(try settings(), before)
+    }
+
+    /// What is no entry of any version does not come back: the launch drops it too, and a
+    /// number no JSON can hold is never written.
+    func testWhatNoVersionStoredIsNotKept() throws {
+        let data = Fixture.file(#""buttonBindings":["# + Fixture.copyBinding + #",7,null,{"a":-1e999},{"b":1}],"applications":[true]"#)
+        let contents = try SettingsFile.read(data, from: .thisMac).get()
+        XCTAssertEqual(contents.bindings?.count, 1)
+        XCTAssertEqual(contents.unreadBindings.count, 1)
+        XCTAssertEqual([contents.leftOutCount, contents.keptUnknown], [4, 1])
+        XCTAssertNotNil(SettingsFile.storeValues(of: contents, managedByScrollio: false))
     }
 
     /// No two backups hold the same settings. Going back and forth between two states

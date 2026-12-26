@@ -29,7 +29,8 @@
 //    missing number is 0, a missing switch is off.
 //
 //  Options+ can change any of this with an update. A name or value that is not known is
-//  passed over, whatever type it has; only a document without profiles is not understood.
+//  passed over, whatever type it has; only a document without profiles is not understood,
+//  and one that is nested too deeply to be parsed here (`json`).
 //
 
 import Foundation
@@ -85,6 +86,8 @@ struct OptionsPlusDocument {
     static let generalProfile = "420fd454-0c36-499d-bde4-146823b16147"
     /// More assignments for one mouse, or more apps, is no document of Options+'s.
     static let maximumEntries = 1000
+    /// Nor is one with more objects and lists in one another. A real one has about a dozen.
+    static let maximumDepth = 100
     /// A device is a mouse when it has one of these: the middle, back or forward button.
     /// (Keyboards, the presenter, webcams and the Actions Ring have none of them.)
     private static let mouseControls: Set<Int> = [82, 83, 86]
@@ -94,7 +97,7 @@ struct OptionsPlusDocument {
     private let profilesByPrefix: [String: [Profile]]
 
     init(_ data: Data) throws {
-        guard let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
+        guard let root = Self.json(data),
               let keys = root["profile_keys"] as? [Any], keys.count <= Self.maximumEntries + 1 else {
             throw OptionsPlusProblem.notUnderstood
         }
@@ -140,6 +143,49 @@ struct OptionsPlusDocument {
                 )
             })
         })
+    }
+
+    /// The JSON object in `data`; nil when it is none, or nested deeper than `maximumDepth`.
+    ///
+    /// JSONSerialization calls itself for every level and has a limit of its own, 512, but the
+    /// document is read on a dispatch queue, whose threads have 512 KB of stack: about 480
+    /// objects in one another run over that, which ends the app. So the levels are counted
+    /// first, in the bytes. That holds for UTF-8, where a bracket or a quotation mark is one
+    /// byte and nothing else has it; the other encodings JSON can have put zeros between, and
+    /// a zero is in no JSON in UTF-8.
+    static func json(_ data: Data) -> [String: Any]? {
+        guard hasFewLevels(data) else { return nil }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
+
+    private static func hasFewLevels(_ data: Data) -> Bool {
+        return data.withUnsafeBytes { (bytes: UnsafeRawBufferPointer) -> Bool in
+            var depth = 0
+            var isInText = false
+            var isEscaped = false
+            for byte in bytes {
+                if byte == 0 { return false }
+                if isInText {
+                    if isEscaped {
+                        isEscaped = false
+                    } else if byte == UInt8(ascii: "\\") {
+                        isEscaped = true
+                    } else if byte == UInt8(ascii: "\"") {
+                        isInText = false
+                    }
+                    continue
+                }
+                switch byte {
+                case UInt8(ascii: "\""): isInText = true
+                case UInt8(ascii: "{"), UInt8(ascii: "["):
+                    depth += 1
+                    if depth > maximumDepth { return false }
+                case UInt8(ascii: "}"), UInt8(ascii: "]"): depth -= 1
+                default: break
+                }
+            }
+            return true
+        }
     }
 
     /// The profiles with settings for `mouse`, the one for every app first.

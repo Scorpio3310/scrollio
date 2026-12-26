@@ -18,7 +18,8 @@
 //  deleted.)
 //  General's "Restore…" lists them by their local date and time; the chosen backup goes
 //  through the same import, with the same sheet before it, so going back can be undone
-//  the same way.
+//  the same way. It holds this Mac's own settings, so nothing of it is left out: what a
+//  newer version of Scrollio had stored comes back too (`SettingsFile.Source.thisMac`).
 //
 //  General's "Settings from Logi Options+" goes the same way: what is brought over is made
 //  into the contents of a settings file and imported as one (`previewOptionsPlus`), so the
@@ -211,9 +212,10 @@ final class SettingsFileCenter {
         }
     }
 
-    /// Reads and checks the file at `url`. Changes nothing.
-    func read(_ url: URL) -> Result<SettingsFile.Contents, SettingsFile.Problem> {
-        let result = SettingsFile.read(contentsOf: url)
+    /// Reads and checks the file at `url`; `source`: `.thisMac` for a kept backup. Changes
+    /// nothing.
+    func read(_ url: URL, from source: SettingsFile.Source = .file) -> Result<SettingsFile.Contents, SettingsFile.Problem> {
+        let result = SettingsFile.read(contentsOf: url, from: source)
         if case .failure(let problem) = result {
             log("Settings file: a file was not usable (\(Self.logName(of: problem)))")
         }
@@ -302,26 +304,33 @@ final class SettingsFileCenter {
     /// Main thread.
     func previewOptionsPlus(_ document: OptionsPlusDocument, mouse: Int?) -> Result<OptionsPlusPreview, OptionsPlusProblem> {
         assertMainThread()
-        let offered = document.mice.map { ($0, OptionsPlusTranslation.make(document, mouse: $0, world: optionsPlusWorld)) }
-            .filter { !$0.1.isEmpty }
-        guard !offered.isEmpty else { return .failure(.nothingToBring) }
-        let most = offered.map(\.1.count).max()
-        let selected = mouse.flatMap { offered.indices.contains($0) ? $0 : nil } ?? offered.firstIndex { $0.1.count == most } ?? 0
-        let translation = offered[selected].1
-
         // The settings as they are now, also what is not written yet.
         let options = self.options()
         guard case .success(let file) = SettingsFile.export(from: options, bundleInfo: bundleInfo(), now: now()),
               let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any],
-              let current = root[SettingsFile.Field.settings] as? [String: Any] else {
+              let current = root[SettingsFile.Field.settings] as? [String: Any],
+              // (Only of the groups an import from there can touch: a hold key of Scrolling this
+              // version cannot read is no reason to refuse it.)
+              let here = Self.contents(OptionsPlusTranslation.touchable(current), from: .thisMac) else {
             return .failure(.cannotRead(""))
         }
-        guard let brought = Self.contents(translation.settings),
-              let merged = Self.contents(OptionsPlusTranslation.merged(translation.settings, into: current)) else {
+        var world = optionsPlusWorld
+        world.here = here
+        let offered = document.mice.map { ($0, OptionsPlusTranslation.make(document, mouse: $0, world: world)) }
+            .filter { !$0.1.isEmpty }
+        // (Of what Options+ does by itself every mouse brings about the same: it counts last.)
+        guard let most = offered.indices.max(by: {
+            (offered[$0].1.chosenCount, offered[$0].1.count) < (offered[$1].1.chosenCount, offered[$1].1.count)
+        }) else { return .failure(.nothingToBring) }
+        let selected = mouse.flatMap { offered.indices.contains($0) ? $0 : nil } ?? most
+        let translation = offered[selected].1
+
+        guard let brought = Self.contents(translation.settings, from: .file),
+              let merged = Self.contents(OptionsPlusTranslation.merged(translation.settings, into: current), from: .thisMac) else {
             return .failure(.notUnderstood)
         }
         let preview = OptionsPlusPreview(
-            mice: offered.map(\.0), selected: selected, brought: brought, merged: merged, leftOut: translation.leftOut,
+            mice: offered.map(\.0), selected: selected, here: here, brought: brought, merged: merged, leftOut: translation.leftOut,
             mouseIsManaged: options.logiMouseManaged, optionsPlusRuns: optionsPlusRuns()
         )
         if mouse == nil {
@@ -342,9 +351,9 @@ final class SettingsFileCenter {
     }
 
     /// Names and values of a settings file, checked as one that is read. Nil: refused.
-    private static func contents(_ settings: [String: Any]) -> SettingsFile.Contents? {
+    private static func contents(_ settings: [String: Any], from source: SettingsFile.Source) -> SettingsFile.Contents? {
         guard !settings.isEmpty else { return SettingsFile.Contents() }
-        return try? SettingsFile.read(OptionsPlusTranslation.file(settings)).get()
+        return try? SettingsFile.read(OptionsPlusTranslation.file(settings), from: source).get()
     }
 }
 
@@ -355,6 +364,9 @@ struct OptionsPlusPreview {
     /// Scrollio's buttons are the same for every mouse.
     let mice: [OptionsPlusDocument.Mouse]
     let selected: Int
+    /// The settings of this Mac as they are, as far as the import can touch them: the sheet
+    /// says what of them is replaced.
+    let here: SettingsFile.Contents
     /// What comes from Options+: this the sheet lists.
     let brought: SettingsFile.Contents
     /// The settings of this Mac with it: this is imported.

@@ -44,7 +44,9 @@
 //
 //  The settings of Logi Options+ are asked about with the same sheet (General › Settings from
 //  Logi Options+): the same boxes with what comes over, the values of the mouse written out,
-//  and a last box with what does not. With settings for several mice a pop-up chooses one.
+//  and a last box with what does not. They go into the settings of this Mac, so the lines say
+//  what changes there (`OptionsPlusChanges`). With settings for several mice a pop-up chooses
+//  one.
 //
 //  The same sheet says why a file cannot be used, or why an export or import failed: a
 //  title, one or two plain sentences, "OK". It is a sheet on the settings window, never
@@ -70,19 +72,21 @@ enum SettingsFileText {
     }
 
     /// What `contents` holds, in the order of the sidebar: one line per group of settings
-    /// an import would replace. `inFull`: what the thumb wheel does and each value of a
-    /// Logitech mouse is written out ("Pointer speed: 1750 DPI").
-    static func items(of contents: SettingsFile.Contents, inFull: Bool = false) -> [Item] {
+    /// an import would replace. `here`, for what comes from Logi Options+: the settings it goes
+    /// into. What the thumb wheel does and each value of a Logitech mouse is then written out,
+    /// with the one it takes the place of ("Pointer speed: 1750 DPI, instead of 800 DPI").
+    static func items(of contents: SettingsFile.Contents, into here: SettingsFile.Contents? = nil) -> [Item] {
         var items: [Item] = []
         if contents.groups.contains(.scroll) {
             items.append(Item(symbolName: "arrow.up.and.down", text: text("general-settings-import-scrolling")))
         }
         if contents.groups.contains(.thumbWheel) {
-            let function = inFull ? contents.thumbWheel?.function.localizedName : nil
-            items.append(Item(
-                symbolName: "arrow.left.and.right",
-                text: function.map { value(text("general-settings-import-thumb-wheel"), $0) } ?? text("general-settings-import-thumb-wheel")
-            ))
+            let title = text("general-settings-import-thumb-wheel")
+            let line = here.flatMap { here in
+                let old = here.thumbWheel.flatMap { $0.function == ThumbWheelSettings.default.function ? nil : $0.function.localizedName }
+                return value(title, contents.thumbWheel?.function.localizedName, insteadOf: old)
+            }
+            items.append(Item(symbolName: "arrow.left.and.right", text: line ?? title))
         }
         if contents.groups.contains(.buttons) {
             items.append(Item(
@@ -96,8 +100,8 @@ enum SettingsFileText {
         if contents.groups.contains(.ring) {
             items.append(Item(symbolName: SystemShortcut.shortcutRing.symbolName, text: text("general-settings-import-ring")))
         }
-        if inFull {
-            items += logitechValues(of: contents).map { Item(symbolName: "computermouse", text: $0) }
+        if let here {
+            items += logitechValues(of: contents, into: here).map { Item(symbolName: "computermouse", text: $0) }
         } else if contents.holdsLogitechValues {
             items.append(Item(symbolName: "computermouse", text: text("general-settings-import-logitech")))
         }
@@ -153,19 +157,24 @@ enum SettingsFileText {
         return items
     }
 
-    /// "Pointer speed: 1750 DPI".
-    private static func value(_ name: String, _ value: String) -> String {
-        return String(format: text("general-options-plus-item"), name, value)
+    /// "Pointer speed: 1750 DPI, instead of 800 DPI"; nil without a value.
+    private static func value(_ name: String, _ new: String?, insteadOf old: String?) -> String? {
+        guard let new else { return nil }
+        return String(
+            format: text("general-options-plus-item"), name, OptionsPlusChanges.text(new, insteadOf: [old].compactMap { $0 }.filter { $0 != new })
+        )
     }
 
     /// The values of a Logitech mouse that Logi Options+ has too, by the names of Mouse.
-    private static func logitechValues(of contents: SettingsFile.Contents) -> [String] {
-        let wheel = contents.logiWheel
+    private static func logitechValues(of contents: SettingsFile.Contents, into here: SettingsFile.Contents) -> [String] {
+        func line<Value>(_ key: String, _ path: KeyPath<SettingsFile.Contents, Value?>, _ shown: (Value) -> String) -> String? {
+            return value(text(key), contents[keyPath: path].map(shown), insteadOf: here[keyPath: path].map(shown))
+        }
         return [
-            contents.logiMouse?.pointerDPI.map { value(text("mouse-pointer-speed"), MouseText.dpi($0)) },
-            wheel?.mode.map { value(text("mouse-wheel-mode-label"), MouseText.modeName($0)) },
-            wheel?.smartShiftSensitivity.map { value(text("mouse-wheel-sensitivity-label"), MouseText.percent($0)) },
-            wheel?.scrollForce.map { value(text("mouse-wheel-force-label"), MouseText.percent($0)) },
+            line("mouse-pointer-speed", \.logiMouse?.pointerDPI) { MouseText.dpi($0) },
+            line("mouse-wheel-mode-label", \.logiWheel?.mode) { MouseText.modeName($0) },
+            line("mouse-wheel-sensitivity-label", \.logiWheel?.smartShiftSensitivity) { MouseText.percent($0) },
+            line("mouse-wheel-force-label", \.logiWheel?.scrollForce) { MouseText.percent($0) },
         ].compactMap { $0 }
     }
 
@@ -270,26 +279,35 @@ enum SettingsFileText {
     /// by itself, in an app's case while that app is in front). What that is, the sheet does
     /// not claim: it depends on the mouse.
     static func actionLines(of contents: SettingsFile.Contents, logitech: ButtonTriggerNaming.Logitech = .live) -> [String] {
-        return contents.allBindings.map { entry in
-            let trigger = ButtonTriggerNaming.title(for: entry.binding.triggerEvent, logitech: logitech)
-            let action = CellActionState(binding: entry.binding).hasBoundAction ? actionName(of: entry.binding) : text("buttons-default")
-            guard let application = entry.application else {
-                return String(format: text("general-settings-import-action-line"), trigger, action)
-            }
-            return String(format: text("general-settings-import-action-line-app"), trigger, name(of: application), action)
+        return contents.allBindings.map { actionLine($0.binding, application: $0.application, logitech: logitech) }
+    }
+
+    /// `insteadOf`: the actions the button or key has now, for what comes from Logi Options+.
+    static func actionLine(
+        _ binding: ButtonBinding, application: Application?, insteadOf old: [String] = [], logitech: ButtonTriggerNaming.Logitech
+    ) -> String {
+        let trigger = ButtonTriggerNaming.title(for: binding.triggerEvent, logitech: logitech)
+        let action = OptionsPlusChanges.text(
+            binding.systemShortcutName.isEmpty ? text("buttons-default") : actionName(of: binding), insteadOf: old
+        )
+        guard let application else {
+            return String(format: text("general-settings-import-action-line"), trigger, action)
         }
+        return String(format: text("general-settings-import-action-line-app"), trigger, name(of: application), action)
     }
 
     /// One line per app whose thumb wheel has a function of its own, by the names of
     /// Scrolling › Thumb wheel: "Thumb wheel in Notes: Zoom", "Thumb wheel in Mail: Scroll
     /// Sideways" (what the wheel does there, as its page's "Everywhere" line names it).
     static func thumbWheelLines(of contents: SettingsFile.Contents) -> [String] {
-        return contents.applicationThumbWheels.map { entry in
-            String(
-                format: text("general-settings-import-action-line-app"),
-                ThumbWheelPresentation.title, name(of: entry.application), entry.function.localizedName
-            )
-        }
+        return contents.applicationThumbWheels.map { thumbWheelLine($0.function, application: $0.application) }
+    }
+
+    static func thumbWheelLine(_ function: ThumbWheelFunction, application: Application, insteadOf old: [String] = []) -> String {
+        return String(
+            format: text("general-settings-import-action-line-app"),
+            ThumbWheelPresentation.title, name(of: application), OptionsPlusChanges.text(function.localizedName, insteadOf: old)
+        )
     }
 
     /// What an action does, in the Buttons pane's words: the action's name, a recorded
@@ -299,7 +317,10 @@ enum SettingsFileText {
     /// box above. Nothing on disk is looked at: the paths are a file's, not the user's.
     /// A recorded shortcut the file gives a name is listed by its keys first, the name
     /// after them: the keys are what it does, the name is only what the file calls it.
+    /// (An action this version does not run is only among the settings of this Mac itself,
+    /// `SettingsFile.Source.thisMac`: it says so, and not what it might be.)
     static func actionName(of binding: ButtonBinding) -> String {
+        guard StoredAction.isKnown(binding) else { return text("general-settings-import-action-unknown") }
         if let target = binding.openTarget {
             switch target.kind {
             case .url:
@@ -319,6 +340,13 @@ enum SettingsFileText {
             return String(format: text("general-settings-import-action-named"), keys, visible(shown.title))
         }
         return shown.title
+    }
+
+    /// The same for a direction of the gestures, or their click.
+    static func actionName(of held: GestureAction) -> String {
+        guard !held.isEmpty else { return text("gesture-action-none") }
+        return StoredAction.isKnown(gestureAction: held.action)
+            ? actionName(of: held.asBinding()) : text("general-settings-import-action-unknown")
     }
 
     /// An app of the file's list, in every box of the sheet, by its file's name: its own
@@ -407,7 +435,8 @@ enum SettingsFileText {
         // As a button's action is named: a listed action, a key combination as its
         // keys, "Open App or File: <file>" (its whole path is in the box above).
         func action(_ place: ShortcutRingPlace) -> String {
-            return place.runs ? actionName(of: place.asBinding()) : text("ring-action-none")
+            guard !place.isEmpty else { return text("ring-action-none") }
+            return place.isKnown ? actionName(of: place.asBinding()) : text("general-settings-import-action-unknown")
         }
         var lines: [String] = (contents.ring?.places ?? []).enumerated().compactMap { index, place in
             guard place != defaults[index] else { return nil }
@@ -439,6 +468,14 @@ enum SettingsFileText {
         return count == 1
             ? text("general-settings-import-unreadable-one")
             : String(format: text("general-settings-import-unreadable-other"), count)
+    }
+
+    /// "2 entries this version of Scrollio does not know are kept as they are.": of this Mac's
+    /// own settings, which "Restore…" brings back whole.
+    static func kept(count: Int) -> String {
+        return count == 1
+            ? text("general-settings-import-kept-one")
+            : String(format: text("general-settings-import-kept-other"), count)
     }
 
     /// Why a file cannot be used, or an export or import was not done: plain sentences.
@@ -646,6 +683,8 @@ final class SettingsImportSheetViewController: NSViewController {
     /// More to know under it: Logi Options+ is running, a switch is off.
     private(set) var furtherNoteLabels: [NSTextField] = []
     private(set) var unreadableLabel: NSTextField?
+    /// "1 entry this version of Scrollio does not know is kept as it is."; nil when there is none.
+    private(set) var keptLabel: NSTextField?
     /// "3 values were out of range and were corrected."; nil when none was.
     private(set) var correctedLabel: NSTextField?
     private(set) var importButton: NSButton?
@@ -707,6 +746,7 @@ final class SettingsImportSheetViewController: NSViewController {
         noteLabel = nil
         furtherNoteLabels = []
         unreadableLabel = nil
+        keptLabel = nil
         correctedLabel = nil
         importButton = nil
 
@@ -855,27 +895,30 @@ final class SettingsImportSheetViewController: NSViewController {
         var mice: [String] = []
         var selectedMouse = 0
         let items: [SettingsFileText.Item]
-        /// What the boxes list.
+        /// What the boxes list, and every button, key, gesture and place of the ring in words.
         let contents: SettingsFile.Contents
+        let lines: [String]
         let launchHintKey: String
         var leftOut: [String] = []
         /// What an import does with the settings of this Mac; none when there is none to make.
         let noteKey: String?
         var furtherNoteKeys: [String] = []
         var canImport = true
-        /// Entries that are lost and values that were corrected by the import.
-        let leftOutCount: Int
-        let correctedValues: Int
+        /// Entries of `contents` that do not come in, values that were corrected, and entries
+        /// that are kept although this version does not know them.
+        var leftOutCount: Int { return contents.leftOutCount }
+        var correctedValues: Int { return contents.correctedValues }
+        var keptUnknown: Int { return contents.keptUnknown }
 
         init(_ contents: SettingsFile.Contents, fileName: String) {
             titleKey = "general-settings-import-title"
             detail = SettingsFileText.source(fileName: fileName, header: contents.header)
             items = SettingsFileText.items(of: contents)
             self.contents = contents
+            lines = SettingsFileText.actionLines(of: contents) + SettingsFileText.thumbWheelLines(of: contents)
+                + SettingsFileText.gestureLines(of: contents) + SettingsFileText.ringLines(of: contents)
             launchHintKey = "general-settings-import-launch-hint"
             noteKey = "general-settings-import-note"
-            leftOutCount = contents.leftOutCount
-            correctedValues = contents.correctedValues
         }
 
         init(_ preview: OptionsPlusPreview) {
@@ -885,16 +928,14 @@ final class SettingsImportSheetViewController: NSViewController {
             detail = String(format: NSLocalizedString("general-options-plus-source", comment: ""), names[preview.selected])
             if names.count > 1 { mice = names }
             selectedMouse = preview.selected
-            items = SettingsFileText.items(of: preview.brought, inFull: true)
+            items = SettingsFileText.items(of: preview.brought, into: preview.here)
             contents = preview.brought
+            lines = OptionsPlusChanges(preview).lines
             launchHintKey = "general-options-plus-launch-hint"
             leftOut = preview.leftOut.map(SettingsFileText.visible)
             noteKey = canImport ? "general-options-plus-note" : nil
             if !preview.mouseIsManaged, preview.brought.holdsLogitechValues { furtherNoteKeys.append("general-options-plus-not-managed") }
             if preview.optionsPlusRuns, canImport { furtherNoteKeys.append("general-options-plus-running") }
-            // (Of what this Mac has: what comes from Options+ is known and in range.)
-            leftOutCount = preview.merged.leftOutCount
-            correctedValues = preview.merged.correctedValues
         }
     }
 
@@ -919,10 +960,8 @@ final class SettingsImportSheetViewController: NSViewController {
         if !launches.isEmpty {
             add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey)), to: middle)
         }
-        let lines = SettingsFileText.actionLines(of: contents) + SettingsFileText.thumbWheelLines(of: contents)
-            + SettingsFileText.gestureLines(of: contents) + SettingsFileText.ringLines(of: contents)
-        if !lines.isEmpty {
-            let box = makeListBox(title: text("general-settings-import-actions-title"), lines: lines)
+        if !confirmation.lines.isEmpty {
+            let box = makeListBox(title: text("general-settings-import-actions-title"), lines: confirmation.lines)
             actionsTitleLabel = box.title
             actionList = box.list
             add(box.view, to: middle)
@@ -947,6 +986,11 @@ final class SettingsImportSheetViewController: NSViewController {
             let unreadable = makeNote(SettingsFileText.unreadable(count: confirmation.leftOutCount), width: contentWidth)
             unreadableLabel = unreadable
             add(unreadable, to: footer)
+        }
+        if confirmation.keptUnknown > 0 {
+            let kept = makeNote(SettingsFileText.kept(count: confirmation.keptUnknown), width: contentWidth)
+            keptLabel = kept
+            add(kept, to: footer)
         }
         if confirmation.correctedValues > 0 {
             let corrected = makeNote(SettingsFileText.corrected(count: confirmation.correctedValues), width: contentWidth)
