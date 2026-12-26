@@ -376,12 +376,15 @@ enum SettingsFileText {
     /// button, or in that app), and an app's set with "Invert left and right" on says that too.
     static func gestureLines(of contents: SettingsFile.Contents, logitech: ButtonTriggerNaming.Logitech = .live) -> [String] {
         let defaults = GestureActions.default
+        func action(_ held: GestureAction) -> String {
+            return held.isEmpty ? text("gesture-action-none") : actionName(of: held.asBinding())
+        }
         var lines: [String] = []
         if let gesture = contents.gesture {
             lines += MouseGestureSettingsControls.Slot.allCases.compactMap { slot in
                 let held = slot.action(in: gesture)
                 guard held != defaults[keyPath: slot.path] else { return nil }
-                return String(format: text("general-settings-import-gesture-line"), text(slot.labelKey), actionName(of: held))
+                return String(format: text("general-settings-import-gesture-line"), text(slot.labelKey), action(held))
             }
         }
         for entry in contents.allBindings {
@@ -393,7 +396,7 @@ enum SettingsFileText {
             let changed = MouseGestureSettingsControls.Slot.allCases.compactMap { slot -> String? in
                 let held = gestures.actions[keyPath: slot.path]
                 guard held != defaults[keyPath: slot.path] else { return nil }
-                return String(format: text("general-settings-import-gesture-line-button"), name, text(slot.labelKey), actionName(of: held))
+                return String(format: text("general-settings-import-gesture-line-button"), name, text(slot.labelKey), action(held))
             }
             lines += changed.isEmpty ? [String(format: text("general-settings-import-gesture-defaults-button"), name)] : changed
         }
@@ -402,7 +405,7 @@ enum SettingsFileText {
             let changed = MouseGestureSettingsControls.Slot.allCases.compactMap { slot -> String? in
                 let held = entry.gestures.actions[keyPath: slot.path]
                 guard held != defaults[keyPath: slot.path] else { return nil }
-                return String(format: text("general-settings-import-gesture-line-app"), name, text(slot.labelKey), actionName(of: held))
+                return String(format: text("general-settings-import-gesture-line-app"), name, text(slot.labelKey), action(held))
             }
             lines += changed
             if changed.isEmpty, !entry.gestures.inherit {
