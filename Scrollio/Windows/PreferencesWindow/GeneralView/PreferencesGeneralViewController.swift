@@ -117,6 +117,25 @@ class PreferencesGeneralViewController: NSViewController {
     /// Export, reading a file, import and the backups: the app's settings, or under XCTest
     /// what a test hands in (the app's own are closed to settings files there).
     var settingsFiles: SettingsFileCenter = .live
+    /// Logi Options+ keeps settings on this Mac: the row "Settings from Logi Options+" shows.
+    var hasOptionsPlusSettings: () -> Bool = { LogiCenter.hasOptionsPlusSettings }
+    /// Reads them, off the main thread, and answers on it. Under XCTest nothing is there
+    /// unless a test says so.
+    ///
+    /// The answer comes from a timer, not from the block of the main queue: a sheet opens
+    /// with it, and what the queue has to do must not wait behind that.
+    var readOptionsPlus: (@escaping (Result<OptionsPlusDocument, OptionsPlusProblem>) -> Void) -> Void = AppRuntime.isRunningXCTest
+        ? { $0(.failure(.notFound)) }
+        : { completion in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let document = LogiCenter.optionsPlusDocument().flatMap { data in
+                    Result { try OptionsPlusDocument(data) }.mapError { $0 as? OptionsPlusProblem ?? .notUnderstood }
+                }
+                DispatchQueue.main.async {
+                    _ = CommonModesTimer.scheduled(withTimeInterval: 0, repeats: false) { _ in completion(document) }
+                }
+            }
+        }
     /// Asks where the exported file goes, as a sheet on the window, with the name offered;
     /// nil when cancelled. Under XCTest nothing is asked unless a test answers.
     var chooseExportFile: (NSWindow?, String, @escaping (URL?) -> Void) -> Void = AppRuntime.isRunningXCTest
@@ -211,6 +230,10 @@ class PreferencesGeneralViewController: NSViewController {
     private(set) var settingsFileRow: PreferencesGroupRow!
     private(set) var exportSettingsButton: NSButton!
     private(set) var importSettingsButton: NSButton!
+    /// "Settings from Logi Options+" with "Import…"; shown while Logi Options+ has settings on
+    /// this Mac.
+    private(set) var optionsPlusRow: PreferencesGroupRow!
+    private(set) var importOptionsPlusButton: NSButton!
     /// "Settings from before an import" with "Restore…"; shown while a backup is there.
     private(set) var previousSettingsRow: PreferencesGroupRow!
     /// "Restore…": the kept settings by their local date and time, then "Show in Finder".
@@ -276,7 +299,9 @@ class PreferencesGeneralViewController: NSViewController {
             ]
         )
         updatesSection = updates
-        let settingsFile = PreferencesGroupSection(width: width, rows: [makeSettingsFileRow(), makePreviousSettingsRow()])
+        let settingsFile = PreferencesGroupSection(width: width, rows: [
+            makeSettingsFileRow(), makeOptionsPlusRow(), makePreviousSettingsRow(),
+        ])
         settingsFileSection = settingsFile
         let guide = PreferencesGroupSection(width: width, rows: [makeWelcomeGuideRow(), makeGitHubRow()])
         let credit = makeCreditLabel(width: width)
@@ -482,6 +507,24 @@ class PreferencesGeneralViewController: NSViewController {
             controls: [export, importButton]
         )
         settingsFileRow = row
+        return row
+    }
+
+    /// "Settings from Logi Options+" with "Import…", which leads to the sheet about them.
+    private func makeOptionsPlusRow() -> PreferencesGroupRow {
+        let button = PreferencesGroupedForm.makePushButton(
+            title: text("general-settings-file-import"),
+            target: self,
+            action: #selector(importOptionsPlusClicked(_:))
+        )
+        importOptionsPlusButton = button
+        let row = PreferencesGroupRow(
+            title: text("general-options-plus"),
+            explanation: text("general-options-plus-hint"),
+            accessory: button
+        )
+        row.isHidden = true
+        optionsPlusRow = row
         return row
     }
 
@@ -1005,8 +1048,9 @@ class PreferencesGeneralViewController: NSViewController {
         return panel
     }
 
-    /// Shows "Settings from before an import" while a backup is there, with how many are
-    /// kept and the time of the newest, and lists them in "Restore…".
+    /// Shows "Settings from Logi Options+" while there are any, and "Settings from before an
+    /// import" while a backup is there, with how many are kept and the time of the newest,
+    /// and lists them in "Restore…".
     func refreshSettingsFileState() {
         guard isViewLoaded else { return }
         let kept = settingsFiles.keptBackups()
@@ -1016,8 +1060,10 @@ class PreferencesGeneralViewController: NSViewController {
                 format: text("general-settings-file-previous-hint"), SettingsBackups.keepCount, SettingsFileText.moment(newest.date)
             )
         }
-        guard previousSettingsRow.isHidden == !kept.isEmpty else { return }
+        let hasOptionsPlus = hasOptionsPlusSettings()
+        guard previousSettingsRow.isHidden != kept.isEmpty || optionsPlusRow.isHidden == hasOptionsPlus else { return }
         previousSettingsRow.isHidden = kept.isEmpty
+        optionsPlusRow.isHidden = !hasOptionsPlus
         PreferencesForm.fitToContent(self)
     }
 
@@ -1116,6 +1162,61 @@ class PreferencesGeneralViewController: NSViewController {
             }
         }
     }
+
+    // MARK: - Settings from Logi Options+
+
+    /// "Import…" of that row: reads the settings and shows the sheet about them, or why there
+    /// is nothing to import. The button is off while they are read (a tenth of a second).
+    @objc func importOptionsPlusClicked(_ sender: NSButton) {
+        guard importOptionsPlusButton.isEnabled else { return }
+        importOptionsPlusButton.isEnabled = false
+        readOptionsPlus { [weak self] document in
+            guard let self else { return }
+            self.importOptionsPlusButton.isEnabled = true
+            // (Another panel was opened meanwhile: that one stays.)
+            guard self.view.window?.attachedSheet == nil else { return }
+            switch document {
+            case .success(let document): self.offerOptionsPlus(document)
+            case .failure(let problem): self.showOptionsPlusProblem(problem)
+            }
+        }
+    }
+
+    /// The sheet with what comes over for one mouse. Another one is chosen in the sheet.
+    private func offerOptionsPlus(_ document: OptionsPlusDocument) {
+        let preview: OptionsPlusPreview
+        switch settingsFiles.previewOptionsPlus(document, mouse: nil) {
+        case .success(let first): preview = first
+        case .failure(let problem): return showOptionsPlusProblem(problem)
+        }
+        var selected = preview.selected
+        let sheet = showSettingsSheet(.optionsPlus(preview))
+        sheet.onChooseMouse = { [weak self, weak sheet] index in
+            guard case .success(let other)? = self?.settingsFiles.previewOptionsPlus(document, mouse: index) else { return }
+            selected = other.selected
+            sheet?.show(.optionsPlus(other))
+        }
+        sheet.onImport = { [weak self] in
+            guard let self else { return }
+            // Merged again with the settings as they are at the click: the menu bar can have
+            // changed one while the sheet was open.
+            switch self.settingsFiles.previewOptionsPlus(document, mouse: selected) {
+            case .success(let now): self.importConfirmed(now.merged)
+            case .failure(let problem): self.showOptionsPlusProblem(problem)
+            }
+        }
+    }
+
+    private func showOptionsPlusProblem(_ problem: OptionsPlusProblem) {
+        settingsFiles.noteOptionsPlus(problem)
+        showSettingsSheet(.problem(
+            title: text("general-options-plus-problem-title"), text: SettingsFileText.explanation(of: problem)
+        ))
+        // The row goes when nothing is there any more.
+        refreshSettingsFileState()
+    }
+
+    // MARK: - The sheet
 
     @discardableResult
     private func showSettingsSheet(_ content: SettingsImportSheetViewController.Content) -> SettingsImportSheetViewController {
