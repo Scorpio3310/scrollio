@@ -100,6 +100,21 @@ final class LogiWheelProtocolTests: XCTestCase {
         XCTAssertEqual(LogiWheelProtocol.sensitivity(forAutoDisengage: 3), 100, "below the band clamps to 100 %")
     }
 
+    /// Logi Options+ spreads its percent evenly over the thresholds 50 to 4, so its number for
+    /// a wheel is another one than Scrollio's: 83 (its default, threshold 12) is 75 here.
+    func testSensitivityOfAnOptionsPlusPercent() {
+        let pairs = [(1, 1), (26, 18), (50, 34), (74, 50), (83, 75), (100, 100)]
+        for (theirs, ours) in pairs {
+            XCTAssertEqual(LogiWheelSettings.sensitivity(ofOptionsPlusPercent: theirs), ours, "\(theirs) %")
+        }
+        for none in [0, -1, 101] {
+            XCTAssertNil(LogiWheelSettings.sensitivity(ofOptionsPlusPercent: none))
+        }
+        let all = (1...100).compactMap(LogiWheelSettings.sensitivity(ofOptionsPlusPercent:))
+        XCTAssertEqual(all.count, 100)
+        XCTAssertEqual(all, all.sorted(), "more there is never less here")
+    }
+
     func testRoundTrip_everyThresholdInBandSurvives() {
         for threshold in UInt8(8)...UInt8(50) {
             guard let pct = LogiWheelProtocol.sensitivity(forAutoDisengage: threshold) else {

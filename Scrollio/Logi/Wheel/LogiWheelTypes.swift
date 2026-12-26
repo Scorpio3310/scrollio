@@ -122,3 +122,17 @@ extension LogiCenter {
     //   func refreshWheelStates()
     //   func applyWheelSettings(_ settings: LogiWheelSettings)
 }
+
+extension LogiWheelSettings {
+    /// Scrollio's sensitivity for the percent Logi Options+ shows for SmartShift. The two
+    /// scales differ (Options+ spreads its percent evenly over the mouse's thresholds 50 to
+    /// 4, Scrollio puts the factory default in the middle), so the number changes and the
+    /// wheel behaves about the same: 83 is 75 here, 50 is 34. Options+'s rule was read from
+    /// what it writes for the mouse's own memory; that it holds for its other settings too is
+    /// an assumption. Nil for no percent.
+    static func sensitivity(ofOptionsPlusPercent percent: Int) -> Int? {
+        guard sensitivityRange.contains(percent) else { return nil }
+        let threshold = min(50, max(4, 50 - Int((Double(percent) * 0.46).rounded())))
+        return LogiWheelProtocol.sensitivity(forAutoDisengage: UInt8(threshold))
+    }
+}

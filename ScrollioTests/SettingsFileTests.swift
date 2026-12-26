@@ -1823,7 +1823,8 @@ final class SettingsFileFormatTests: XCTestCase {
     /// nothing is shown by running one: SettingsFileImportTests.testAnImportStartsNothing.
     func testTheSettingsFileSourcesNameNoCallThatStartsSomething() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        for file in ["Scrollio/Options/SettingsFile.swift", "Scrollio/Options/SettingsFileCenter.swift"] {
+        for file in ["Scrollio/Options/SettingsFile.swift", "Scrollio/Options/SettingsFileCenter.swift",
+                     "Scrollio/Options/OptionsPlusDocument.swift", "Scrollio/Options/OptionsPlusImport.swift"] {
             let code = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
                 .split(separator: "\n", omittingEmptySubsequences: false)
                 .filter { !$0.drop(while: { $0 == " " || $0 == "\t" }).hasPrefix("//") }

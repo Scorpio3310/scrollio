@@ -184,7 +184,8 @@ See `.agents/docs/code-map.md` for the map. The rules:
   `LogiBoundaryEnforcementTests`; run it after any change in `Scrollio/Logi/` or
   `Scrollio/Integration/`. It knows a Logitech type by its `Logi` prefix: give a new
   top-level type in `Scrollio/Logi/` that prefix, or add its name to `LOGI_SYMBOL` in the
-  lint.
+  lint. `Scrollio/Logi/OptionsPlus/` reads Logi Options+'s settings, from a copy, never the
+  original.
 - Sparkle stays inside `Scrollio/Update/`: `UpdateCenter` is the only file that imports
   it, and the rest of the app sees `UpdateStatus` and its calls. Nothing else in the app
   makes a network request. Sparkle's delegate methods are optional, so one written under

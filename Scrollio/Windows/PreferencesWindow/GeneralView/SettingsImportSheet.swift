@@ -42,6 +42,10 @@
 //  shown as it is stored, with characters that draw nothing or turn the text around
 //  written out ("\u{202E}", `SettingsFileText.visible`).
 //
+//  The settings of Logi Options+ are asked about with the same sheet (General › Settings from
+//  Logi Options+): the same boxes with what comes over, the values of the mouse written out,
+//  and a last box with what does not. With settings for several mice a pop-up chooses one.
+//
 //  The same sheet says why a file cannot be used, or why an export or import failed: a
 //  title, one or two plain sentences, "OK". It is a sheet on the settings window, never
 //  an alert that is modal for the app (AGENTS.md, "Module boundaries").
@@ -66,14 +70,19 @@ enum SettingsFileText {
     }
 
     /// What `contents` holds, in the order of the sidebar: one line per group of settings
-    /// an import would replace.
-    static func items(of contents: SettingsFile.Contents) -> [Item] {
+    /// an import would replace. `inFull`: what the thumb wheel does and each value of a
+    /// Logitech mouse is written out ("Pointer speed: 1750 DPI").
+    static func items(of contents: SettingsFile.Contents, inFull: Bool = false) -> [Item] {
         var items: [Item] = []
         if contents.groups.contains(.scroll) {
             items.append(Item(symbolName: "arrow.up.and.down", text: text("general-settings-import-scrolling")))
         }
         if contents.groups.contains(.thumbWheel) {
-            items.append(Item(symbolName: "arrow.left.and.right", text: text("general-settings-import-thumb-wheel")))
+            let function = inFull ? contents.thumbWheel?.function.localizedName : nil
+            items.append(Item(
+                symbolName: "arrow.left.and.right",
+                text: function.map { value(text("general-settings-import-thumb-wheel"), $0) } ?? text("general-settings-import-thumb-wheel")
+            ))
         }
         if contents.groups.contains(.buttons) {
             items.append(Item(
@@ -87,7 +96,9 @@ enum SettingsFileText {
         if contents.groups.contains(.ring) {
             items.append(Item(symbolName: SystemShortcut.shortcutRing.symbolName, text: text("general-settings-import-ring")))
         }
-        if contents.holdsLogitechValues {
+        if inFull {
+            items += logitechValues(of: contents).map { Item(symbolName: "computermouse", text: $0) }
+        } else if contents.holdsLogitechValues {
             items.append(Item(symbolName: "computermouse", text: text("general-settings-import-logitech")))
         }
         if contents.groups.contains(.pointer), let speed = contents.scrollNumbers[OptionItem.Pointer.PreciseSpeed] {
@@ -140,6 +151,22 @@ enum SettingsFileText {
             ))
         }
         return items
+    }
+
+    /// "Pointer speed: 1750 DPI".
+    private static func value(_ name: String, _ value: String) -> String {
+        return String(format: text("general-options-plus-item"), name, value)
+    }
+
+    /// The values of a Logitech mouse that Logi Options+ has too, by the names of Mouse.
+    private static func logitechValues(of contents: SettingsFile.Contents) -> [String] {
+        let wheel = contents.logiWheel
+        return [
+            contents.logiMouse?.pointerDPI.map { value(text("mouse-pointer-speed"), MouseText.dpi($0)) },
+            wheel?.mode.map { value(text("mouse-wheel-mode-label"), MouseText.modeName($0)) },
+            wheel?.smartShiftSensitivity.map { value(text("mouse-wheel-sensitivity-label"), MouseText.percent($0)) },
+            wheel?.scrollForce.map { value(text("mouse-wheel-force-label"), MouseText.percent($0)) },
+        ].compactMap { $0 }
     }
 
     /// "No …", "1 …" or "%d …": the catalog has one string for each (`key` + "-none",
@@ -434,6 +461,16 @@ enum SettingsFileText {
         }
     }
 
+    /// Why nothing can be brought over from Logi Options+.
+    static func explanation(of problem: OptionsPlusProblem) -> String {
+        switch problem {
+        case .notFound: return text("general-options-plus-problem-read")
+        case .cannotRead(let reason): return joined(text("general-options-plus-problem-read"), reason)
+        case .notUnderstood: return text("general-options-plus-problem-format")
+        case .nothingToBring: return text("general-options-plus-problem-nothing")
+        }
+    }
+
     private static func joined(_ sentence: String, _ reason: String) -> String {
         let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
         return reason.isEmpty ? sentence : sentence + " " + reason
@@ -537,6 +574,8 @@ final class SettingsImportSheetViewController: NSViewController {
     enum Content {
         /// What the file holds, with "Cancel" and "Import".
         case confirm(SettingsFile.Contents, fileName: String)
+        /// What comes over from Logi Options+ and what does not, with "Cancel" and "Import".
+        case optionsPlus(OptionsPlusPreview)
         /// Why something could not be done, with "OK".
         case problem(title: String, text: String)
     }
@@ -565,6 +604,8 @@ final class SettingsImportSheetViewController: NSViewController {
     private(set) var content: Content
     /// "Import" was clicked.
     var onImport: (() -> Void)?
+    /// Another mouse was chosen: its index in the preview's `mice`.
+    var onChooseMouse: ((Int) -> Void)?
     /// "Cancel" or "OK" was clicked, or Esc pressed.
     var onClose: (() -> Void)?
 
@@ -573,6 +614,8 @@ final class SettingsImportSheetViewController: NSViewController {
     private(set) var titleLabel: NSTextField!
     /// The file's name and who it says saved it; the explanation of a problem.
     private(set) var detailLabel: NSTextField!
+    /// "Mouse": for which one of several the settings of Logi Options+ are shown.
+    private(set) var mousePopUp: NSPopUpButton?
     /// What the file holds, one line each.
     private(set) var itemLabels: [NSTextField] = []
     /// "2 actions open an app or a file, or run a script"; nil without such actions.
@@ -585,11 +628,15 @@ final class SettingsImportSheetViewController: NSViewController {
     /// Every button and key with its action, then the gesture directions that are not
     /// the default, one per paragraph.
     private(set) var actionList: NSTextView?
+    /// What has no counterpart, one per paragraph; nil when everything comes over.
+    private(set) var leftOutList: NSTextView?
     /// The middle part: the boxes, scrolling together when they do not fit.
     private(set) var middleScrollView: NSScrollView?
     /// A line above and one below the middle part while it scrolls: where it is cut.
     private(set) var middleEdgeLines: [NSBox] = []
     private(set) var noteLabel: NSTextField?
+    /// More to know under it: Logi Options+ is running, a switch is off.
+    private(set) var furtherNoteLabels: [NSTextField] = []
     private(set) var unreadableLabel: NSTextField?
     /// "3 values were out of range and were corrected."; nil when none was.
     private(set) var correctedLabel: NSTextField?
@@ -645,9 +692,12 @@ final class SettingsImportSheetViewController: NSViewController {
         launchList = nil
         actionsTitleLabel = nil
         actionList = nil
+        leftOutList = nil
+        mousePopUp = nil
         middleScrollView = nil
         middleEdgeLines = []
         noteLabel = nil
+        furtherNoteLabels = []
         unreadableLabel = nil
         correctedLabel = nil
         importButton = nil
@@ -657,7 +707,9 @@ final class SettingsImportSheetViewController: NSViewController {
         var middle: NSStackView?
         switch content {
         case .confirm(let contents, let fileName):
-            middle = buildConfirmation(of: contents, fileName: fileName, header: header, footer: footer)
+            middle = buildConfirmation(Confirmation(contents, fileName: fileName), header: header, footer: footer)
+        case .optionsPlus(let preview):
+            middle = buildConfirmation(Confirmation(preview), header: header, footer: footer)
         case .problem(let title, let text):
             buildProblem(title: title, text: text, header: header, footer: footer)
         }
@@ -729,6 +781,11 @@ final class SettingsImportSheetViewController: NSViewController {
         self.body = body
         view.setFrameSize(size)
         preferredContentSize = size
+        // A sheet that is up does not grow with that by itself (macOS 26 and 27: the title of a
+        // taller one was cut off above the edge), so its window is told.
+        if let window = view.window, window.isSheet {
+            window.setContentSize(size)
+        }
         view.layoutSubtreeIfNeeded()
     }
 
@@ -783,39 +840,108 @@ final class SettingsImportSheetViewController: NSViewController {
         return scroll
     }
 
+    /// What a sheet with "Import" says, for a file and for Logi Options+.
+    private struct Confirmation {
+        let titleKey: String
+        let detail: String
+        var mice: [String] = []
+        var selectedMouse = 0
+        let items: [SettingsFileText.Item]
+        /// What the boxes list.
+        let contents: SettingsFile.Contents
+        let launchHintKey: String
+        var leftOut: [String] = []
+        /// What an import does with the settings of this Mac; none when there is none to make.
+        let noteKey: String?
+        var furtherNoteKeys: [String] = []
+        var canImport = true
+        /// Entries that are lost and values that were corrected by the import.
+        let leftOutCount: Int
+        let correctedValues: Int
+
+        init(_ contents: SettingsFile.Contents, fileName: String) {
+            titleKey = "general-settings-import-title"
+            detail = SettingsFileText.source(fileName: fileName, header: contents.header)
+            items = SettingsFileText.items(of: contents)
+            self.contents = contents
+            launchHintKey = "general-settings-import-launch-hint"
+            noteKey = "general-settings-import-note"
+            leftOutCount = contents.leftOutCount
+            correctedValues = contents.correctedValues
+        }
+
+        init(_ preview: OptionsPlusPreview) {
+            canImport = preview.bringsSomething
+            titleKey = canImport ? "general-options-plus-title" : "general-options-plus-problem-title"
+            let names = preview.mice.map { SettingsFileText.visible($0.name) }
+            detail = String(format: NSLocalizedString("general-options-plus-source", comment: ""), names[preview.selected])
+            if names.count > 1 { mice = names }
+            selectedMouse = preview.selected
+            items = SettingsFileText.items(of: preview.brought, inFull: true)
+            contents = preview.brought
+            launchHintKey = "general-options-plus-launch-hint"
+            leftOut = preview.leftOut.map(SettingsFileText.visible)
+            noteKey = canImport ? "general-options-plus-note" : nil
+            if !preview.mouseIsManaged, preview.brought.holdsLogitechValues { furtherNoteKeys.append("general-options-plus-not-managed") }
+            if preview.optionsPlusRuns, canImport { furtherNoteKeys.append("general-options-plus-running") }
+            // (Of what this Mac has: what comes from Options+ is known and in range.)
+            leftOutCount = preview.merged.leftOutCount
+            correctedValues = preview.merged.correctedValues
+        }
+    }
+
     /// Fills the title, the notes and the buttons, and returns the middle part: what the
-    /// file holds, the actions that open or run something, and every button, key and
-    /// gesture with its action.
-    private func buildConfirmation(
-        of contents: SettingsFile.Contents, fileName: String, header: NSStackView, footer: NSStackView
-    ) -> NSStackView {
-        titleLabel = makeTitle(text("general-settings-import-title"))
+    /// file holds, the actions that open or run something, every button, key and gesture
+    /// with its action, and what does not come over from Logi Options+.
+    private func buildConfirmation(_ confirmation: Confirmation, header: NSStackView, footer: NSStackView) -> NSStackView {
+        let contents = confirmation.contents
+        titleLabel = makeTitle(text(confirmation.titleKey))
         add(titleLabel, to: header)
-        detailLabel = makeNote(SettingsFileText.source(fileName: fileName, header: contents.header), width: contentWidth)
+        detailLabel = makeNote(confirmation.detail, width: contentWidth)
         add(detailLabel, to: header)
+        if !confirmation.mice.isEmpty {
+            add(makeMouseLine(confirmation.mice, selected: confirmation.selectedMouse), to: header, spacingBefore: 10)
+        }
 
         let middle = makeColumn(spacing: Self.gap)
-        add(SettingsImportBox(rows: SettingsFileText.items(of: contents).map(makeItemRow)), to: middle)
+        if !confirmation.items.isEmpty {
+            add(SettingsImportBox(rows: confirmation.items.map(makeItemRow)), to: middle)
+        }
         let launches = contents.launchActions
         if !launches.isEmpty {
-            add(makeLaunchBox(for: launches), to: middle)
+            add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey)), to: middle)
         }
         let lines = SettingsFileText.actionLines(of: contents) + SettingsFileText.thumbWheelLines(of: contents)
             + SettingsFileText.gestureLines(of: contents) + SettingsFileText.ringLines(of: contents)
         if !lines.isEmpty {
-            add(makeActionsBox(for: lines), to: middle)
+            let box = makeListBox(title: text("general-settings-import-actions-title"), lines: lines)
+            actionsTitleLabel = box.title
+            actionList = box.list
+            add(box.view, to: middle)
+        }
+        if !confirmation.leftOut.isEmpty {
+            let box = makeListBox(title: text("general-options-plus-left-out"), lines: confirmation.leftOut)
+            leftOutList = box.list
+            add(box.view, to: middle)
         }
 
-        let note = makeNote(text("general-settings-import-note"), width: contentWidth)
-        noteLabel = note
-        add(note, to: footer)
-        if contents.leftOutCount > 0 {
-            let unreadable = makeNote(SettingsFileText.unreadable(count: contents.leftOutCount), width: contentWidth)
+        if let key = confirmation.noteKey {
+            let note = makeNote(text(key), width: contentWidth)
+            noteLabel = note
+            add(note, to: footer)
+        }
+        for key in confirmation.furtherNoteKeys {
+            let further = makeNote(text(key), width: contentWidth)
+            furtherNoteLabels.append(further)
+            add(further, to: footer)
+        }
+        if confirmation.leftOutCount > 0 {
+            let unreadable = makeNote(SettingsFileText.unreadable(count: confirmation.leftOutCount), width: contentWidth)
             unreadableLabel = unreadable
             add(unreadable, to: footer)
         }
-        if contents.correctedValues > 0 {
-            let corrected = makeNote(SettingsFileText.corrected(count: contents.correctedValues), width: contentWidth)
+        if confirmation.correctedValues > 0 {
+            let corrected = makeNote(SettingsFileText.corrected(count: confirmation.correctedValues), width: contentWidth)
             correctedLabel = corrected
             add(corrected, to: footer)
         }
@@ -832,7 +958,9 @@ final class SettingsImportSheetViewController: NSViewController {
         // Return imports only a file that gives no button or key an action and leaves the
         // gestures at their defaults. Otherwise Return is "Cancel" (and so is Esc, as
         // always), and importing takes a click on "Import".
-        if contents.bringsActions {
+        // The same while there is nothing to import, only something that is left out.
+        confirm.isEnabled = confirmation.canImport
+        if contents.bringsActions || !confirmation.canImport {
             cancel.keyEquivalent = "\r"
             cancel.alsoTakesEscape = true
         } else {
@@ -921,7 +1049,7 @@ final class SettingsImportSheetViewController: NSViewController {
     /// The box about actions that open an app, a file or an address, or run a script or a
     /// shortcut: how many, what that means, and every one of them with its whole path (the
     /// whole address, the shortcut's name).
-    private func makeLaunchBox(for actions: [SettingsFile.LaunchAction]) -> NSView {
+    private func makeLaunchBox(for actions: [SettingsFile.LaunchAction], hint hintText: String) -> NSView {
         let inner = contentWidth - 2 * SettingsImportBox.inset
         let title = makeBoxTitle(SettingsFileText.launchTitle(of: actions), width: inner - 28)
         launchTitleLabel = title
@@ -930,7 +1058,7 @@ final class SettingsImportSheetViewController: NSViewController {
         heading.alignment = .top
         heading.spacing = 8
 
-        let hint = makeNote(text("general-settings-import-launch-hint"), width: inner)
+        let hint = makeNote(hintText, width: inner)
         launchHintLabel = hint
 
         let list = makeList(
@@ -942,17 +1070,37 @@ final class SettingsImportSheetViewController: NSViewController {
         return SettingsImportBox(rows: [heading, hint, list])
     }
 
-    /// The box with every button and key of the file and what it will do, and the
-    /// directions of Gesture Navigation that are not the default.
-    private func makeActionsBox(for lines: [String]) -> NSView {
+    /// A box with a title and a line for each entry: every button and key of the file with
+    /// what it will do and the directions of Gesture Navigation that are not the default; or
+    /// what does not come over.
+    private func makeListBox(title: String, lines: [String]) -> (view: NSView, title: NSTextField, list: NSTextView) {
         let inner = contentWidth - 2 * SettingsImportBox.inset
-        let title = makeBoxTitle(text("general-settings-import-actions-title"), width: inner)
-        actionsTitleLabel = title
+        let title = makeBoxTitle(title, width: inner)
         let list = makeList(
             lines, font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize + 1), width: inner, accessibilityLabel: title.stringValue
         )
-        actionList = list
-        return SettingsImportBox(rows: [title, list])
+        return (SettingsImportBox(rows: [title, list]), title, list)
+    }
+
+    /// "Mouse" and the pop-up with the mice Logi Options+ keeps settings for.
+    private func makeMouseLine(_ names: [String], selected: Int) -> NSView {
+        let label = NSTextField(labelWithString: text("general-options-plus-mouse"))
+        label.font = PreferencesGroupedForm.titleFont
+        let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        // (Items of a menu: the button's own `addItem(withTitle:)` drops one of the same name.)
+        for name in names {
+            popUp.menu?.addItem(NSMenuItem(title: name, action: nil, keyEquivalent: ""))
+        }
+        popUp.selectItem(at: selected)
+        popUp.target = self
+        popUp.action = #selector(mouseChosen(_:))
+        popUp.setAccessibilityTitleUIElement(label)
+        mousePopUp = popUp
+        let line = NSStackView(views: [label, popUp])
+        line.orientation = .horizontal
+        line.alignment = .firstBaseline
+        line.spacing = 8
+        return line
     }
 
     /// Lines of text, each a paragraph of its own (what does not fit goes on, indented, on
@@ -1017,6 +1165,14 @@ final class SettingsImportSheetViewController: NSViewController {
 
     @objc func importClicked(_ sender: Any?) {
         onImport?()
+    }
+
+    /// Shows what comes over for that mouse, in the same sheet. The keyboard stays on the
+    /// pop-up when it was there: the sheet is built anew.
+    @objc func mouseChosen(_ sender: NSPopUpButton) {
+        let hadKeyboard = view.window?.firstResponder === sender
+        onChooseMouse?(sender.indexOfSelectedItem)
+        if hadKeyboard, let mousePopUp { view.window?.makeFirstResponder(mousePopUp) }
     }
 
     @objc func closeClicked(_ sender: Any?) {

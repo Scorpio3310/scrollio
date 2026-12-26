@@ -20,6 +20,10 @@
 //  through the same import, with the same sheet before it, so going back can be undone
 //  the same way.
 //
+//  General's "Settings from Logi Options+" goes the same way: what is brought over is made
+//  into the contents of a settings file and imported as one (`previewOptionsPlus`), so the
+//  checks, the backup and "Restore…" are the same.
+//
 //  Under XCTest nothing real is touched unless a test hands it in: the app's preferences
 //  are closed to settings files (`Options.writesToDefaults`), and `SettingsBackups.live`
 //  has no folder, so an import that a test forgot to prepare is refused and writes nothing.
@@ -280,5 +284,89 @@ final class SettingsFileCenter {
         case .backupFailed: return "the current settings could not be saved first"
         case .storeUnavailable: return "the settings are not open to files here"
         }
+    }
+
+    // MARK: From Logi Options+
+
+    /// What the translation asks this Mac.
+    var optionsPlusWorld = OptionsPlusTranslation.World.live
+    /// Logi Options+ (the app or its agent) runs now. (Nothing is looked at while the Logitech
+    /// part is stopped, as under XCTest: then this says no.)
+    var optionsPlusRuns: () -> Bool = {
+        LogiCenter.shared.lookForOtherLogitechApps()
+        return LogiCenter.shared.otherLogitechAppNames().contains("Logi Options+")
+    }
+
+    /// What an import from `document` would do, for the sheet before it. Changes nothing.
+    /// `mouse`: the index of one of the preview's `mice`; nil: the one that brings the most.
+    /// Main thread.
+    func previewOptionsPlus(_ document: OptionsPlusDocument, mouse: Int?) -> Result<OptionsPlusPreview, OptionsPlusProblem> {
+        assertMainThread()
+        let offered = document.mice.map { ($0, OptionsPlusTranslation.make(document, mouse: $0, world: optionsPlusWorld)) }
+            .filter { !$0.1.isEmpty }
+        guard !offered.isEmpty else { return .failure(.nothingToBring) }
+        let most = offered.map(\.1.count).max()
+        let selected = mouse.flatMap { offered.indices.contains($0) ? $0 : nil } ?? offered.firstIndex { $0.1.count == most } ?? 0
+        let translation = offered[selected].1
+
+        // The settings as they are now, also what is not written yet.
+        let options = self.options()
+        guard case .success(let file) = SettingsFile.export(from: options, bundleInfo: bundleInfo(), now: now()),
+              let root = (try? JSONSerialization.jsonObject(with: file)) as? [String: Any],
+              let current = root[SettingsFile.Field.settings] as? [String: Any] else {
+            return .failure(.cannotRead(""))
+        }
+        guard let brought = Self.contents(translation.settings),
+              let merged = Self.contents(OptionsPlusTranslation.merged(translation.settings, into: current)) else {
+            return .failure(.notUnderstood)
+        }
+        let preview = OptionsPlusPreview(
+            mice: offered.map(\.0), selected: selected, brought: brought, merged: merged, leftOut: translation.leftOut,
+            mouseIsManaged: options.logiMouseManaged, optionsPlusRuns: optionsPlusRuns()
+        )
+        if mouse == nil {
+            log("Logi Options+: read (\(offered.count) mice, \(brought.applications?.count ?? 0) apps; "
+                + "\(translation.count) settings, \(translation.leftOut.count) left out)")
+        }
+        return .success(preview)
+    }
+
+    /// Why nothing could be brought over, for the log. Never a path.
+    func noteOptionsPlus(_ problem: OptionsPlusProblem) {
+        switch problem {
+        case .notFound: log("Logi Options+: not usable (no settings on this Mac)")
+        case .cannotRead: log("Logi Options+: not usable (could not be read)")
+        case .notUnderstood: log("Logi Options+: not usable (not in a known form)")
+        case .nothingToBring: log("Logi Options+: nothing to bring over")
+        }
+    }
+
+    /// Names and values of a settings file, checked as one that is read. Nil: refused.
+    private static func contents(_ settings: [String: Any]) -> SettingsFile.Contents? {
+        guard !settings.isEmpty else { return SettingsFile.Contents() }
+        return try? SettingsFile.read(OptionsPlusTranslation.file(settings)).get()
+    }
+}
+
+/// What the sheet shows before settings of Logi Options+ are brought over, and what "Import"
+/// then imports.
+struct OptionsPlusPreview {
+    /// The mice Options+ keeps something for; only one can be brought over at a time, because
+    /// Scrollio's buttons are the same for every mouse.
+    let mice: [OptionsPlusDocument.Mouse]
+    let selected: Int
+    /// What comes from Options+: this the sheet lists.
+    let brought: SettingsFile.Contents
+    /// The settings of this Mac with it: this is imported.
+    let merged: SettingsFile.Contents
+    /// What has no counterpart, one line each.
+    let leftOut: [String]
+    /// "Let Scrollio manage this mouse" is on.
+    let mouseIsManaged: Bool
+    let optionsPlusRuns: Bool
+
+    /// There is something to import.
+    var bringsSomething: Bool {
+        return !brought.groups.isEmpty
     }
 }

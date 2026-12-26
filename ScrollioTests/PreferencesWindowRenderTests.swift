@@ -888,6 +888,29 @@ final class PreferencesWindowRenderTests: XCTestCase {
                     ["missionControl", "appExpose", "copy", "paste", "moveSpaceLeft", "moveSpaceRight", "logiHost2", "moveToTrash"][index % 8])
         }.joined(separator: ",")
 
+        // Settings brought over from Logi Options+, for one of `mice` mice.
+        func optionsPlus(mice: Int, leftOut: Int) throws -> OptionsPlusPreview {
+            let buttons = [
+                binding(1, button(1005), "scrollDrag"), binding(2, button(1006), "custom::123:9437184"), binding(3, button(1000), "mouseGestureNavigation"),
+                binding(4, button(2416), "shortcutRing"), binding(5, button(1007), "", target: notes),
+            ].joined(separator: ",")
+            let brought = try SettingsFile.read(file(
+                #""buttonBindings":["# + buttons + #"],"thumbWheelSettings":{"function":"volume"},"logiMouseSettings":{"pointerDPI":1750},"#
+                    + #""logiWheelSettings":{"smartShiftSensitivity":34},"mouseGestureSettings":{"downAction":"custom::125:8650752","#
+                    + #""downLabel":{"name":"App Exposé","symbol":"macwindow.on.rectangle"}},"applications":["#
+                    + #"{"path":"/System/Applications/Music.app","buttons":{"binding":["# + binding(6, button(1006), "mediaPreviousTrack") + "]}}]"
+            )).get()
+            let lines = [
+                "The contents of the Actions Ring: set them up under Shortcut Ring", "WezTerm: not on this Mac", "Mode shift button: Smart Action",
+                "Gesture Click: Smart Zoom", "Middle button: the gestures of a second button", "Forward button in Final Cut Pro: Do Nothing",
+                "Thumb wheel in Final Cut Pro: Zoom", "VLC: not on this Mac", "Back button in Music: Sleep",
+            ]
+            return OptionsPlusPreview(
+                mice: ["MX Master 3S", "MX Anywhere 3"].prefix(mice).map { .init(prefix: $0, name: $0, model: "") }, selected: 0,
+                brought: brought, merged: brought, leftOut: Array(lines.prefix(leftOut)), mouseIsManaged: mice == 1, optionsPlusRuns: mice > 1
+            )
+        }
+
         typealias Sheet = SettingsImportSheetViewController
         let cases: [(name: String, maximumHeight: CGFloat?, content: () throws -> Sheet.Content)] = [
             ("plain", nil, {
@@ -900,6 +923,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("forty-actions", Sheet.defaultMaximumHeight(screenHeight: 705), {
                 .confirm(try SettingsFile.read(file(#""buttonBindings":["# + forty + "]")).get(), fileName: "From a forum.json")
             }),
+            ("options-plus", nil, { .optionsPlus(try optionsPlus(mice: 1, leftOut: 2)) }),
+            ("options-plus-two-mice", Sheet.defaultMaximumHeight(screenHeight: 705), { .optionsPlus(try optionsPlus(mice: 2, leftOut: 9)) }),
             ("problem", nil, {
                 .problem(
                     title: NSLocalizedString("general-settings-problem-import-title", comment: ""),

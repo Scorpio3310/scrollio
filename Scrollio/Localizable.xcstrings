@@ -11149,6 +11149,270 @@
         }
       }
     },
+    "general-options-plus": {
+      "comment": "General pane: title of the row that brings over the settings Logitech's app Logi Options+ keeps on this Mac; its button reads \"Import…\". Logi Options+ is a product name",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings from Logi Options+"
+          }
+        }
+      }
+    },
+    "general-options-plus-hint": {
+      "comment": "General pane: under \"Settings from Logi Options+\", what the row does",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift."
+          }
+        }
+      }
+    },
+    "general-options-plus-title": {
+      "comment": "Import sheet for Logi Options+: the title, above what would be imported",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bring over these settings from Logi Options+?"
+          }
+        }
+      }
+    },
+    "general-options-plus-source": {
+      "comment": "Import sheet for Logi Options+: under the title, %@ = the mouse the settings are for (\"MX Master 3S\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "For your %@. Nothing in Logi Options+ is changed."
+          }
+        }
+      }
+    },
+    "general-options-plus-mouse": {
+      "comment": "Import sheet for Logi Options+: before the pop-up that chooses for which of several mice the settings are brought over",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mouse"
+          }
+        }
+      }
+    },
+    "general-options-plus-item": {
+      "comment": "Import sheet for Logi Options+: a setting and its value (\"Pointer speed: 1750 DPI\", \"Thumb wheel: Volume\"), or a button and the action that is not brought over (\"Back button: Text\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@: %2$@"
+          }
+        }
+      }
+    },
+    "general-options-plus-launch-hint": {
+      "comment": "Import sheet for Logi Options+: under the title of the box with the actions that open an app, a file or an address",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Each starts at a press of its button. Import them only if you know what they do."
+          }
+        }
+      }
+    },
+    "general-options-plus-note": {
+      "comment": "Import sheet for Logi Options+: above the buttons, what \"Import\" does",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These settings are added to the ones on this Mac. Your current settings are saved first, so you can go back."
+          }
+        }
+      }
+    },
+    "general-options-plus-not-managed": {
+      "comment": "Import sheet for Logi Options+: shown while that switch (mouse-wheel-managed) is off and there are such settings",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointer speed and wheel settings reach the mouse only while “Let Scrollio manage this mouse” is on, under Mouse."
+          }
+        }
+      }
+    },
+    "general-options-plus-running": {
+      "comment": "Import sheet for Logi Options+: shown while that app runs",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+ is running and takes over the same buttons. Quit it after the import."
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out": {
+      "comment": "Import sheet for Logi Options+: title of the box that lists what Scrollio has no counterpart for",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not brought over"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-app": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": %1$@ = a button or \"Thumb wheel\", %2$@ = the app it is set for (\"Safari\"), %3$@ = the action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ in %2$@: %3$@"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-gesture": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": %1$@ = a direction or the click (\"Up\", \"Click\"), %2$@ = the action",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gesture %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-missing-app": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": %@ = an app with settings of its own that is not installed",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: not on this Mac"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-ring": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": the Actions Ring is Logitech's name for its ring; Shortcut Ring is the place in Scrollio's sidebar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contents of the Actions Ring: set them up under Shortcut Ring"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-second-gestures": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": after a button's name and a colon (\"Middle button: the gestures of a second button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the gestures of a second button"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-pointer-speed": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": the pointer speed of a mouse whose range is not known; Mouse is the place in Scrollio's sidebar",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pointer speed: set it under Mouse"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-smart-action": {
+      "comment": "Import sheet for Logi Options+, \"Not brought over\": what Logi Options+ calls its macros, after a button's name and a colon",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart Action"
+          }
+        }
+      }
+    },
+    "general-options-plus-problem-title": {
+      "comment": "Title of the sheet after \"Import…\" of \"Settings from Logi Options+\" when there is nothing to import; the reason stands under it",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing was brought over from Logi Options+"
+          }
+        }
+      }
+    },
+    "general-options-plus-problem-read": {
+      "comment": "Why nothing was brought over from Logi Options+: its file could not be opened; the system's reason may follow",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio could not read the settings of Logi Options+."
+          }
+        }
+      }
+    },
+    "general-options-plus-problem-format": {
+      "comment": "Why nothing was brought over from Logi Options+: its settings are in a form Scrollio does not know",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio does not understand the settings this version of Logi Options+ keeps."
+          }
+        }
+      }
+    },
+    "general-options-plus-problem-nothing": {
+      "comment": "Why nothing was brought over from Logi Options+: it only has its own defaults, or no mouse",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+ keeps no settings of your own for a mouse on this Mac."
+          }
+        }
+      }
+    },
     "buttons-show-ring-settings": {
       "comment": "Action menu of a button with the Shortcut Ring: shows the Shortcut Ring pane (on an app's Buttons part buttons-show-in-app-part says the app's Shortcut Ring part)",
       "extractionState": "manual",
