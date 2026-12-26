@@ -63,6 +63,23 @@ needs no switch there: the access under Accessibility (System & App Protection O
 covers it. The `app` log (below) has one line about it, "macOS does not let Scrollio listen to
 the keyboard".
 
+## A button of a Logitech mouse does nothing, or "+" does not record it
+
+Look under the mouse's card in Buttons. If it says "Logi Options+ is running", that is most
+likely why, also when you quit Logi Options+: its background agent goes on running, takes
+the buttons, and comes back when you end it in Activity Monitor. One user with an MX Master
+2S could not record the two side buttons until Logi Options+ was gone.
+
+1. In System Settings › General › Login Items & Extensions, turn Logi Options+ off in the
+   list of apps that run in the background ("Background App Activity" on macOS 27; it can
+   be listed under Logitech's name).
+2. Restart the Mac.
+3. If the line is still there, remove Logi Options+ with Logitech's uninstaller.
+
+The same goes for Logitech Options and Logitech G HUB. Without that line another mouse app
+can be the reason: see "Another mouse app can take a button" under
+[Buttons and keys](features.md#buttons-and-keys).
+
 ## The wheel scrolls much too far while Scrollio is paused or not running
 
 This can happen with "High-resolution wheel (Beta)" on (Mouse › Scroll wheel). The mouse
