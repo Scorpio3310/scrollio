@@ -2156,7 +2156,8 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
 
     /// The "scroll sideways" key goes down while a scroll with phases glides on, without a
     /// wheel event: its frames would turn sideways with their phases on. The scroll is ended
-    /// (its gesture closed) and nothing follows. A scroll without phases goes on, as always.
+    /// (its gesture closed) and nothing follows. A scroll without phases goes on, in the
+    /// direction it has.
     func testTheRealPath_theSidewaysKeyInMidScrollEndsAScrollWithPhases() throws {
         try withSettings(switchOn: true) {
             let run = realRun()
@@ -2176,12 +2177,129 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             XCTAssertTrue(try run.wheel(at: 0))
             run.run(until: 0.1)
             run.poster.updateShifting(enable: true)
-            XCTAssertTrue(run.poster.isGliding, "off: the scroll goes on, its frames now sideways")
+            XCTAssertTrue(run.poster.isGliding, "off: the scroll goes on")
             run.run(until: 2)
             let frames = run.finish()
-            XCTAssertEqual(frames.reduce(0) { $0 + $1.y + $1.x }, 205)
-            XCTAssertTrue(frames.contains { $0.x != 0 })
+            XCTAssertEqual(frames.filter { $0.y != 0 }.map(\.y), Self.defaultClick, "and up-down, to its end")
+            XCTAssertFalse(frames.contains { $0.x != 0 })
             XCTAssertEqual(run.sessions.map(\.reason), [.glidedOut])
+        }
+    }
+
+    /// Letting go of "Scroll sideways" (or pressing it) while a scroll without phases glides
+    /// leaves that scroll its direction to its end: the rest of a sideways glide went up or
+    /// down. The scroll is as long as it is without the change, frame by frame.
+    func testTheRealPath_theSidewaysKeyInMidScrollLeavesTheGlideItsDirection() throws {
+        for switchOn in [false, true] {
+            try withSettings(switchOn: switchOn) {
+                for held in [true, false] {
+                    // (With the switch on an up-down scroll has phases: ended, see above.)
+                    if switchOn && !held { continue }
+                    for changedAt in [0.17, 0.3, 0.6] {
+                        var runs: [[PostedFrame]] = []
+                        for changes in [false, true] {
+                            let run = realRun()
+                            run.poster.updateShifting(enable: held)
+                            for click in 0..<3 {
+                                XCTAssertTrue(try run.wheel(at: Double(click) * 0.08))
+                            }
+                            run.run(until: changedAt)
+                            if changes {
+                                run.poster.updateShifting(enable: !held)
+                                XCTAssertTrue(run.poster.isGliding, "the scroll goes on")
+                            }
+                            run.run(until: 4)
+                            runs.append(run.finish())
+                            XCTAssertEqual(run.sessions.map(\.reason), [.glidedOut])
+                        }
+                        let label = "\(held ? "let go" : "pressed") after \(changedAt) s, trackpad-style \(switchOn ? "on" : "off")"
+                        XCTAssertEqual(runs[1].map(\.y), runs[0].map(\.y), label)
+                        XCTAssertEqual(runs[1].map(\.x), runs[0].map(\.x), label)
+                        XCTAssertFalse(runs[1].contains { held ? $0.y != 0 : $0.x != 0 }, "\(label): turned")
+                        XCTAssertGreaterThan(runs[1].reduce(0) { $0 + $1.y + $1.x }, 600, label)
+                    }
+                }
+            }
+        }
+    }
+
+    /// The next turn of the wheel after the key was let go (or pressed) in a glide goes the
+    /// new way from its first frame: the glide that was left is ended there, as a scroll
+    /// with phases is, and nothing of it goes the new way.
+    func testTheRealPath_theNextClickAfterTheSidewaysKeyGoesTheNewWay() throws {
+        try withSettings(switchOn: false) {
+            let click = Self.defaultClick
+            for held in [true, false] {
+                let run = realRun()
+                run.poster.updateShifting(enable: held)
+                XCTAssertTrue(try run.wheel(at: 0))
+                run.run(until: 0.2)
+                run.poster.updateShifting(enable: !held)
+                XCTAssertTrue(try run.wheel(at: 0.25))
+                XCTAssertTrue(run.poster.isGliding)
+                run.run(until: 3)
+                let frames = run.finish()
+                let label = held ? "let go" : "pressed"
+                let (before, after) = held ? (frames.map(\.x), frames.map(\.y)) : (frames.map(\.y), frames.map(\.x))
+                XCTAssertEqual(after.filter { $0 != 0 }, click, "\(label): the new click, whole")
+                let left = before.filter { $0 != 0 }
+                XCTAssertEqual(left, Array(click.prefix(left.count)), "\(label): the first one, up to the new click")
+                XCTAssertLessThan(left.count, click.count, label)
+                XCTAssertEqual(run.sessions.map(\.reason), [.axisChanged, .glidedOut], label)
+            }
+        }
+    }
+
+    /// What does not turn with the key goes on across it as it did: a turn of the thumb wheel
+    /// joins the glide (each axis by itself), and a key that is pressed again in the same
+    /// glide changes nothing. After the scroll's end the key's place counts at once.
+    func testTheRealPath_theThumbWheelAndAKeyPressedAgainLeaveTheGlideAlone() throws {
+        try withSettings(switchOn: false) {
+            let thumb = realRun()
+            XCTAssertTrue(try thumb.wheel(at: 0))
+            thumb.run(until: 0.1)
+            thumb.poster.updateShifting(enable: true)
+            XCTAssertTrue(try thumb.wheel(at: 0.15, y: 0, x: 211.68))
+            thumb.run(until: 3)
+            let both = thumb.finish()
+            XCTAssertEqual(thumb.sessions.map(\.reason), [.glidedOut])
+            XCTAssertTrue((205...212).contains(both.reduce(0) { $0 + $1.y }), "\(both.map(\.y))")
+            XCTAssertTrue((205...212).contains(both.reduce(0) { $0 + $1.x }), "\(both.map(\.x))")
+
+            // Only sideways turns so far: nothing of the scroll turns with the key.
+            let sideways = realRun()
+            XCTAssertTrue(try sideways.wheel(at: 0, y: 0, x: 211.68))
+            sideways.run(until: 0.1)
+            sideways.poster.updateShifting(enable: true)
+            XCTAssertTrue(try sideways.wheel(at: 0.15))
+            sideways.run(until: 3)
+            XCTAssertFalse(sideways.finish().contains { $0.y != 0 }, "the main wheel goes sideways at once")
+            XCTAssertEqual(sideways.sessions.map(\.reason), [.glidedOut], "in the scroll that runs")
+
+            let again = realRun()
+            again.poster.updateShifting(enable: true)
+            XCTAssertTrue(try again.wheel(at: 0))
+            again.run(until: 0.1)
+            again.poster.updateShifting(enable: false)
+            again.run(until: 0.15)
+            again.poster.updateShifting(enable: true)
+            XCTAssertTrue(try again.wheel(at: 0.2))
+            again.run(until: 3)
+            XCTAssertFalse(again.finish().contains { $0.y != 0 })
+            XCTAssertEqual(again.sessions.map(\.reason), [.glidedOut], "one scroll")
+
+            let ended = realRun()
+            ended.poster.updateShifting(enable: true)
+            XCTAssertTrue(try ended.wheel(at: 0))
+            ended.run(until: 0.1)
+            ended.poster.updateShifting(enable: false)
+            ended.poster.stop(reason: .leftClick)
+            let sent = ended.frames.count
+            XCTAssertTrue(try ended.wheel(at: 0.5))
+            ended.run(until: 3)
+            let next = ended.finish().dropFirst(sent)
+            XCTAssertEqual(next.map(\.y).filter { $0 != 0 }, Self.defaultClick)
+            XCTAssertFalse(next.contains { $0.x != 0 })
         }
     }
 

@@ -48,6 +48,10 @@ gestures of its own, and bring your settings over from Logi Options+.
   sent them to another app, such as Logi Options+. Before, such a button could do nothing.
 - **Scroll actions on a button last while you hold it.** Scroll Faster and the others on
   the middle, Back or Forward button stopped at the first turn of the wheel.
+- **Let go of Scroll sideways while the page still glides,** and it goes on sideways. The
+  rest of the way went up or down.
+- **Back Button and Forward Button in the Shortcut Ring** reach the app under the pointer.
+  Their click got lost.
 
 ## 1.2.2
 

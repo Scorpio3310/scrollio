@@ -309,6 +309,56 @@ final class InterceptorAutoRestartTests: XCTestCase {
         XCTAssertFalse(Interceptor.hasThrottledTap)
     }
 
+    /// With Scrollio switched off under Input Monitoring macOS makes no tap for keys and
+    /// turns the listening ones off again and again, while the Accessibility access is there:
+    /// the log says so, once, not at every try. With the right there it says nothing.
+    func testTheLogSaysOnceThatInputMonitoringIsOff() throws {
+        let system = FakeEventTapSystem()
+        func keptTurningOff() throws {
+            let interceptor = try system.makeInterceptor()
+            defer { interceptor.stop() }
+            for _ in 0...Interceptor.autoRestartLimit {
+                interceptor.restartUnlessThrottled(after: .foundOff)
+            }
+            XCTAssertTrue(interceptor.restartsThrottled)
+            _ = lines()
+        }
+        func notMade() {
+            system.canCreate = false
+            defer { system.canCreate = true }
+            XCTAssertThrowsError(try system.makeInterceptor())
+            _ = lines()
+        }
+        // (The right is read on that queue: what was asked for is done.)
+        func lines() -> [String] {
+            return Interceptor.listenAccessQueue.sync { system.problems }
+        }
+
+        try keptTurningOff()
+        notMade()
+        XCTAssertEqual(lines(), [], "the right is there: some other reason")
+
+        system.canListen = false
+        let working = try system.makeInterceptor()
+        working.restartUnlessThrottled(after: .foundOff)
+        XCTAssertEqual(lines(), [], "a tap that was turned off once is restarted")
+        working.stop()
+        try keptTurningOff()
+        XCTAssertEqual(lines(), [Interceptor.listeningIsOffLine])
+        notMade()
+        try keptTurningOff()
+        XCTAssertEqual(lines().count, 1, "once")
+
+        system.canListen = true
+        notMade()
+        system.canListen = false
+        notMade()
+        XCTAssertEqual(lines().count, 2, "again after it was there in between")
+        system.canListen = true
+        notMade()
+        XCTAssertEqual(lines().count, 2)
+    }
+
     /// A restart whose owner says "no more" (`shouldRestart`) leaves the tap off.
     func testARestartTheOwnerRefusesLeavesTheTapOff() throws {
         let system = FakeEventTapSystem()
@@ -336,7 +386,10 @@ final class InterceptorAutoRestartTests: XCTestCase {
 /// access: the "tap" is a plain Mach port that listens to nothing, "enabled" a flag.
 final class FakeEventTapSystem {
     var isTrusted = true
+    var canListen = true
     var canCreate = true
+    /// The lines about the right to listen (`Interceptor.listeningIsOffLine`).
+    private(set) var problems: [String] = []
     private(set) var created = 0
     private(set) var isOn = false
     /// Every `enable` call, in order (true: switched on).
@@ -354,7 +407,9 @@ final class FakeEventTapSystem {
                 switches.append(enable)
             },
             isEnabled: { [self] _ in isOn },
-            isTrusted: { [self] in isTrusted }
+            isTrusted: { [self] in isTrusted },
+            canListen: { [self] in canListen },
+            logProblem: { [self] in problems.append($0) }
         )
     }
 

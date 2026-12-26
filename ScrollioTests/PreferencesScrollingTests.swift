@@ -716,6 +716,13 @@ final class PreferencesScrollingTests: XCTestCase {
 
     // MARK: - Keys
 
+    /// Whether an accessibility client finds the button: itself or its cell, which is the
+    /// element of a button by default. (The button alone was asked here, and a hidden one
+    /// that had its cell in the tree passed for one that was out of it.)
+    private func isInTheAccessibilityTree(_ button: NSButton) -> Bool {
+        return !NSAccessibility.unignoredChildren(from: [button]).isEmpty
+    }
+
     func testKeyRowsShowTheStoredKeysAndClearThem() {
         let controller = makeController(advanced: true)
         XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "None", "⌘"],
@@ -725,7 +732,7 @@ final class PreferencesScrollingTests: XCTestCase {
             // Three keys to clear; nothing to clear on the rows without a key.
             XCTAssertEqual(clear.isEnabled, !keyless.contains(index))
             XCTAssertEqual(clear.alphaValue, keyless.contains(index) ? 0 : 1)
-            XCTAssertEqual(clear.isAccessibilityElement(), !keyless.contains(index))
+            XCTAssertEqual(isInTheAccessibilityTree(clear), !keyless.contains(index))
         }
         XCTAssertEqual(
             controller.keyClearButtons.map { $0.accessibilityLabel() },
@@ -743,19 +750,43 @@ final class PreferencesScrollingTests: XCTestCase {
         let cleared = controller.keyClearButtons[ScrollHoldKey.sideways.rawValue]
         XCTAssertFalse(cleared.isEnabled)
         XCTAssertEqual(cleared.alphaValue, 0, "nothing to clear")
-        XCTAssertFalse(cleared.isAccessibilityElement(), "a hidden button is not in the accessibility tree")
-        XCTAssertTrue(controller.keyClearButtons[ScrollHoldKey.faster.rawValue].isAccessibilityElement())
+        XCTAssertFalse(isInTheAccessibilityTree(cleared), "a hidden button is not in the accessibility tree")
+        XCTAssertTrue(isInTheAccessibilityTree(controller.keyClearButtons[ScrollHoldKey.faster.rawValue]))
 
         send(controller.keyClearButtons[ScrollHoldKey.faster.rawValue])
         send(controller.keyClearButtons[ScrollHoldKey.pause.rawValue])
         XCTAssertNil(Options.shared.scroll.dash)
         XCTAssertNil(Options.shared.scroll.block)
-        XCTAssertFalse(controller.keyClearButtons.contains { $0.isAccessibilityElement() })
+        XCTAssertFalse(controller.keyClearButtons.contains { isInTheAccessibilityTree($0) })
 
         // A key again: the button is back in the tree.
         Options.shared.scroll.dash = ScrollHotkey(type: .keyboard, code: KeyCode.optionL)
         controller.syncViewWithOptions()
-        XCTAssertTrue(controller.keyClearButtons[ScrollHoldKey.faster.rawValue].isAccessibilityElement())
+        XCTAssertTrue(isInTheAccessibilityTree(controller.keyClearButtons[ScrollHoldKey.faster.rawValue]))
+    }
+
+    /// VoiceOver: each key's button says which row it belongs to, besides the key it shows,
+    /// and what a client finds of a clear button is a button, whose press clears the key.
+    /// (It had no role: "Clear key for Zoom", unknown.)
+    func testTheKeyRowsAreNamedForVoiceOver() throws {
+        let controller = makeController(advanced: true)
+        func names() -> [String?] { return controller.keyBindButtons.map { $0.accessibilityLabel() } }
+        XCTAssertEqual(names(), ["Scroll faster, ⌥", "Scroll slower, None", "Scroll sideways, ⇧", "Zoom, None", "Pause smoothing, ⌘"])
+        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "None", "⌘"], "the key stays the title")
+
+        Options.shared.scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.controlR)
+        controller.syncViewWithOptions()
+        let zoom = ScrollHoldKey.zoom.rawValue
+        XCTAssertEqual(names()[zoom], "Zoom, ⌃")
+        for key in [ScrollHoldKey.faster, .sideways, .zoom, .pause] {
+            let found = NSAccessibility.unignoredChildren(from: [controller.keyClearButtons[key.rawValue]])
+            XCTAssertEqual(found.count, 1, "\(key)")
+            XCTAssertEqual((found.first as? NSAccessibilityProtocol)?.accessibilityRole(), .button, "\(key)")
+        }
+        let clear = try XCTUnwrap(NSAccessibility.unignoredChildren(from: [controller.keyClearButtons[zoom]]).first as? NSAccessibilityProtocol)
+        _ = clear.accessibilityPerformPress()
+        XCTAssertNil(Options.shared.scroll.zoom, "its press clears the key")
+        XCTAssertEqual(names()[zoom], "Zoom, None")
     }
 
     func testARecordedKeyGoesToTheRowThatRecorded() {

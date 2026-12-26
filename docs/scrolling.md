@@ -36,7 +36,9 @@
   before Scrollio, so ⌃ cannot be a key here then). Held together, "Scroll faster" and
   "Scroll slower" cancel. A mouse button can hold them too. All but "Zoom" work only
   while Smooth scrolling is on (an app left to macOS shows none of them, and none works
-  there). In an app with its own settings its own keys count, from the first turn of the
+  there). A page that still glides keeps its direction when you press or let go of
+  "Scroll sideways"; the next turn of the wheel ends that glide and goes the new way. In
+  an app with its own settings its own keys count, from the first turn of the
   wheel over it, also for a key that is already down (a Logitech button Scrollio catches
   from the mouse keeps what it held at its press). A key that is ⌥, ⇧, ⌘ or ⌃, pressed on
   a keyboard, counts as let go at the first turn of the wheel without it once the
@@ -151,8 +153,9 @@ Its limits:
   points, the scroll goes on where it is: the same push in plain events, the next one with a
   touch.
 - A scroll is either up-down or sideways: turning the other wheel while a scroll still
-  glides ends that scroll at once, and what it had left is dropped. Pressing or letting
-  go of "Scroll sideways" during a glide ends it too. A sideways list does not bounce.
+  glides ends that scroll at once, and what it had left is dropped. Pressing "Scroll
+  sideways" during an up-down glide ends it too; a sideways one goes on to its end when
+  you let go. A sideways list does not bounce.
 - A device whose turns go both ways at once (a trackball, a wheel that tilts as it
   turns) keeps the kind of scroll it began with until the other direction leads two to
   one.

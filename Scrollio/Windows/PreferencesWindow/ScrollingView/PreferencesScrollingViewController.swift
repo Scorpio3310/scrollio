@@ -1634,15 +1634,19 @@ extension PreferencesScrollingViewController {
         for key in ScrollHoldKey.allCases {
             let button = keyBindButtons[key.rawValue]
             button.title = titles[key.rawValue]
+            // For VoiceOver: the key alone ("⌘") does not say what it is the key of.
+            button.setAccessibilityLabel([text(key.labelKey), button.title].joined(separator: ", "))
             button.isEnabled = enabled
 
             // The clear button only shows while there is a key to clear. Hidden by its alpha,
             // so the recorder keeps its place; out of the accessibility tree while hidden.
+            // (Its cell is the element there, a button with its press. Asked of the button
+            // itself, it had neither role nor press while shown, and stayed while hidden.)
             let canClear = hotkeys[key.rawValue] != nil && enabled
             let clear = keyClearButtons[key.rawValue]
             clear.alphaValue = canClear ? 1.0 : 0.0
             clear.isEnabled = canClear
-            clear.setAccessibilityElement(canClear)
+            clear.cell?.setAccessibilityElement(canClear)
         }
     }
 }

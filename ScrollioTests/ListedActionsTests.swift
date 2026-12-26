@@ -834,6 +834,29 @@ final class SmartZoomTests: XCTestCase {
         }
     }
 
+    /// The Back and Forward clicks of a place of the ring go to a point the same way, the
+    /// press and the release; without one they go where the pointer is.
+    func testTheBackAndForwardClicksGoToThePointTheyWereGiven() throws {
+        let point = CGPoint(x: 701, y: 503)
+        for (name, button) in [("mouseBackClick", Int64(3)), ("mouseForwardClick", 4)] {
+            let executor = ShortcutExecutor()
+            var events: [CGEvent] = []
+            executor.post = { events.append($0) }
+            let action = try XCTUnwrap(ShortcutRingPlace(action: name).resolvedAction)
+            executor.executeOnePress(action, pointer: point)
+            XCTAssertEqual(events.map(\.type), [.otherMouseDown, .otherMouseUp], name)
+            XCTAssertEqual(events.map { $0.getIntegerValueField(.mouseEventButtonNumber) }, [button, button], name)
+            XCTAssertEqual(events.map(\.location), [point, point], name)
+
+            events = []
+            executor.executeOnePress(action)
+            let pointer = ShortcutExecutor.cgEventLocation(
+                fromCocoa: NSEvent.mouseLocation, primaryScreenHeight: NSScreen.screens.first?.frame.height ?? 0
+            )
+            XCTAssertEqual(events.map(\.location), [pointer, pointer], name)
+        }
+    }
+
     // MARK: Where it is offered
 
     /// The last action of Navigation in the menus of the buttons, of the gestures and of a
@@ -860,7 +883,10 @@ final class SmartZoomTests: XCTestCase {
         XCTAssertTrue(StoredAction.isKnown(gestureAction: "smartZoom"))
         XCTAssertTrue(ShortcutRingPlace(action: "smartZoom").runs)
         XCTAssertTrue(ShortcutRingPlace(action: "smartZoom").isAimedAtThePointer)
-        for other in ["copy", "windowLeftHalf", "mediaPlayPause", "mouseBackClick", "custom::40:1179648", ""] {
+        for click in ["mouseBackClick", "mouseForwardClick"] {
+            XCTAssertTrue(ShortcutRingPlace(action: click).isAimedAtThePointer, click)
+        }
+        for other in ["copy", "windowLeftHalf", "mediaPlayPause", "navigateBack", "navigateForward", "custom::40:1179648", ""] {
             XCTAssertFalse(ShortcutRingPlace(action: other).isAimedAtThePointer, other)
         }
     }

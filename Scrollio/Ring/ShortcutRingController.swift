@@ -566,7 +566,9 @@ final class ShortcutRingController {
     /// the window server still gives most of these gestures to the panel, and they are
     /// lost; from 10 ms on every one arrived (tried with a panel like the ring's on macOS
     /// 26.6 and 27.3; with the ring itself on 26.6 none of 16 without the wait, 40 of 40
-    /// with it).
+    /// with it). The Back and Forward clicks went the same way: with the ring itself, held
+    /// and left open, none of 46 reached a page in Safari without the wait and all of 90 with
+    /// it (26.6 and 27.3). A click moves the pointer to where it goes; the gesture does not.
     static let clearOfThePanel: TimeInterval = 0.05
     /// How often the pointer is looked at while the ring stands open.
     static let pointerInterval: TimeInterval = 1.0 / 60.0
