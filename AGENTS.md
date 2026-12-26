@@ -277,7 +277,7 @@ See `.agents/docs/code-map.md` for the map. The rules:
   ButtonCore's keys tap too: it exists only while a key is bound, a button holds a
   modifier or a key-started action is held. The tap of the screen zoom (`ScreenZoomTap`,
   at the HID place: only there does a changed zoom event count) exists only while "Reverse
-  screen zoom" is on.
+  screen zoom" is on or a connected mouse has its wheel in the high-resolution mode.
 
 ## Strings
 

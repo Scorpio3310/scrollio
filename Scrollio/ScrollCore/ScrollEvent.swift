@@ -187,28 +187,24 @@ extension ScrollEvent {
     static let clearY = clear(axis: axisType.Y)
 
     /// Writes the whole clicks a turn of a wheel in its high-resolution mode completed into its
-    /// event, as macOS writes those of an ordinary wheel: at least one line and one point for
-    /// each, and a tenth of a line in the fixed-point delta. `reversed`: the other way round.
+    /// event, as macOS writes those of an ordinary wheel (`FineWheelTurn.wholeClicks`).
+    /// `reversed`: the other way round.
     /// - Returns: false when the turn completed no click: the event has nothing to say then,
     ///   and it is left as it is.
     static func writeWholeClicks(_ turn: FineWheelTurn, to scrollEvent: ScrollEvent, acrossAxis2: Bool, reversed: Bool = false) -> Bool {
-        guard turn.whole != 0 else { return false }
-        let sign: Double = (turn.whole > 0) != reversed ? 1 : -1
-        let clicks = Double(turn.whole.magnitude)
-        let fixed = clicks * max(0.1, turn.points / 10)
-        let points = clicks * max(1, turn.points.rounded())
+        guard let clicks = turn.wholeClicks else { return false }
+        let sign: Double = reversed ? -1 : 1
         let event = scrollEvent.event
         // The line delta first: writing it rewrites the other two.
-        let lines = Int64(sign * max(clicks, fixed.rounded()))
         if acrossAxis2 {
-            event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: lines)
-            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: sign * points)
-            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: sign * fixed)
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis2, value: reversed ? -clicks.lines : clicks.lines)
+            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis2, value: sign * clicks.points)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis2, value: sign * clicks.fixedPoint)
             scrollEvent.X = initEvent(event: event, axis: axisType.X)
         } else {
-            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: lines)
-            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: sign * points)
-            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: sign * fixed)
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: reversed ? -clicks.lines : clicks.lines)
+            event.setDoubleValueField(.scrollWheelEventPointDeltaAxis1, value: sign * clicks.points)
+            event.setDoubleValueField(.scrollWheelEventFixedPtDeltaAxis1, value: sign * clicks.fixedPoint)
             scrollEvent.Y = initEvent(event: event, axis: axisType.Y)
         }
         return true

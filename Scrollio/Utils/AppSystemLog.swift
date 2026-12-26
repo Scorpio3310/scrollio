@@ -54,7 +54,7 @@ enum EventTapKind: String, CaseIterable {
     /// The left and right clicks that end Auto Scroll, made only while it is on.
     case autoScrollClicks = "Auto Scroll clicks"
     /// The zoom macOS makes with a held key and the wheel, only while "Reverse screen zoom"
-    /// is on (`ScreenZoomTap`).
+    /// is on or a wheel is in its high-resolution mode (`ScreenZoomTap`).
     case screenZoom = "screen zoom"
     /// The key recorder's tap, while a recording runs.
     case recorder = "recorder"

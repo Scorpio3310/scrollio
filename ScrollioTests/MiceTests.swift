@@ -579,6 +579,34 @@ final class MiceCenterTests: XCTestCase {
         center.stop()
     }
 
+    /// The tap of the screen zoom follows such a wheel (the shared one, a double here): it is
+    /// there while the wheel is connected, and goes with it.
+    func testTheScreenZoomsTapFollowsTheWheel() {
+        records = [MiceFixtures.master4(registryID: 11)]
+        let (center, _) = makeCenter()
+        let master = MiceFixtures.master4().identity
+        ScreenZoomTap.shared.start()
+        defer {
+            ScreenZoomTap.shared.stop()
+            MouseEventGate.setFineWheels(.init())
+        }
+        center.start()
+        XCTAssertNil(ScreenZoomTap.shared.tap, "nobody pays for it")
+        center.fineWheelChanged(of: master, multiplier: 15)
+        XCTAssertEqual(ScreenZoomTap.shared.tap?.isRunning(), true)
+        records = []
+        center.refresh()
+        XCTAssertNil(ScreenZoomTap.shared.tap, "it went away in the mode")
+        records = [MiceFixtures.master4(registryID: 44)]
+        center.refresh()
+        XCTAssertNotNil(ScreenZoomTap.shared.tap)
+        center.fineWheelChanged(of: master, multiplier: nil)
+        XCTAssertNil(ScreenZoomTap.shared.tap, "an ordinary wheel again")
+        center.fineWheelChanged(of: master, multiplier: 15)
+        center.stop()
+        XCTAssertNil(ScreenZoomTap.shared.tap, "paused")
+    }
+
     func testTwoSuchMice_andTheOneThatIsAwayWithTheMoreCounts() {
         let mice = ConnectedMice.mice(from: [MiceFixtures.master4(registryID: 11), MiceFixtures.wired(registryID: 22)])
         let master = MiceFixtures.master4().identity.key, wired = MiceFixtures.wired().identity.key

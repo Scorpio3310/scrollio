@@ -12,10 +12,10 @@
 //  and go or a choice changes. The taps run on the main thread too, so nothing else
 //  touches it.
 //
-//  The scroll tap asks a second question the same way: "is this event from a wheel in its
-//  high-resolution mode?" (`fineMultiplier`; Scrollio/ScrollCore/FineWheel.swift). While no
-//  mouse is in it, which is so for everybody who has not switched it on, that is one
-//  comparison.
+//  The scroll tap and the screen zoom's tap ask a second question the same way: "is this
+//  event from a wheel in its high-resolution mode?" (`fineMultiplier`;
+//  Scrollio/ScrollCore/FineWheel.swift). While no mouse is in it, which is so for everybody
+//  who has not switched it on, that is one comparison.
 //
 
 import CoreGraphics
@@ -65,11 +65,14 @@ enum MouseEventGate {
         var every: Double?
 #endif
 
-        var isEmpty: Bool {
+        var isEmpty: Bool { return !areConnected && away == nil }
+
+        /// Whether such a wheel is there now, not only expected back.
+        var areConnected: Bool {
 #if DEBUG
-            if every != nil { return false }
+            if every != nil { return true }
 #endif
-            return senders.isEmpty && away == nil
+            return !senders.isEmpty
         }
     }
 
