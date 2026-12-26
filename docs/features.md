@@ -1158,9 +1158,10 @@ get the next version by hand, once.
   download. macOS keeps the Accessibility permission across an update.
 - Installed with [Homebrew](../README.md#install), Scrollio updates itself in the same
   way, and `brew upgrade` brings a new version too: it quits Scrollio, replaces it and
-  opens it again. When Scrollio updated itself first, Homebrew leaves it as it is. To
-  hand a Scrollio that is already in Applications to Homebrew, add `--adopt` to the
-  install command.
+  opens it again. When Scrollio updated itself first, Homebrew leaves it as it is. With a
+  Scrollio already in Applications the install command stops ("It seems there is already
+  an App"). To hand it to Homebrew, quit Scrollio, move it to the Trash and run the
+  command again; your settings stay.
 - A check asks GitHub for one small file that names the newest version. What that
   request shows is under [Privacy](privacy.md#privacy).
 - A copy built from source does not update itself and asks nobody; neither does a copy

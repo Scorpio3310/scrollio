@@ -34,8 +34,10 @@
   "Zoom" have no key until you record one: ⌥, ⇧ and ⌘ are the other three, and ⌃ with the
   wheel is the screen zoom of macOS for those who turned that on (it takes the wheel
   before Scrollio, so ⌃ cannot be a key here then). Held together, "Scroll faster" and
-  "Scroll slower" cancel. A mouse button can hold them too. All but "Zoom" work only
-  while Smooth scrolling is on (an app left to macOS shows none of them, and none works
+  "Scroll slower" cancel; "Zoom" wins over all of them, also when two rows have the same
+  key. A mouse button can hold them too, but a button chosen here still clicks in the app
+  when you let go: choose the action under Buttons instead ("Scrolling" in the button's
+  menu), and the app gets no click. All but "Zoom" work only while Smooth scrolling is on (an app left to macOS shows none of them, and none works
   there). A page that still glides keeps its direction when you press or let go of
   "Scroll sideways"; the next turn of the wheel ends that glide and goes the new way. In
   an app with its own settings its own keys count, from the first turn of the

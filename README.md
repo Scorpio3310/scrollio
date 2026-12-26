@@ -74,6 +74,8 @@ Or with [Homebrew](https://brew.sh), which downloads the same disk image:
 brew install --cask scorpio3310/tap/scrollio
 ```
 
+If Scrollio is already in Applications, it updates itself and needs no Homebrew. To use Homebrew all the same, quit it and move it to the Trash first; your settings stay.
+
 It needs:
 
 - A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.

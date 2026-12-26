@@ -16,8 +16,8 @@ gestures of its own, and bring your settings over from Logi Options+.
 ### New
 
 - **Zoom.** Hold a key and turn the wheel: web pages, maps, photos and PDFs zoom smoothly
-  around the pointer. Choose the key, or a mouse button, in Scrolling under "While you hold
-  a key".
+  around the pointer. Choose the key in Scrolling under "While you hold a key". For a mouse
+  button, choose Zoom in its menu under Buttons, in the group Scrolling.
 - **Each button can have its own gestures.** With two buttons for gestures, one can move
   windows and the other switch desktops. Under Buttons, give a button Gesture Navigation,
   then choose "Own Gestures…" in the same menu. It works for one app too.
@@ -36,8 +36,9 @@ gestures of its own, and bring your settings over from Logi Options+.
 - **MX Master 2S.** Its buttons are listed in Buttons in the order they sit on the mouse,
   each with its action or "Default", next to a drawing of that mouse. You no longer have
   to record them first.
-- **Install Scrollio with Homebrew.** `brew install --cask scorpio3310/tap/scrollio` puts
-  it in Applications, and it goes on updating itself.
+- **Install Scrollio with Homebrew** on a new Mac:
+  `brew install --cask scorpio3310/tap/scrollio`. The Scrollio you have goes on updating
+  itself, and you need not do anything.
 
 ### Fixed
 
