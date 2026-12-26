@@ -222,6 +222,17 @@ final class ReleaseReadinessTests: XCTestCase {
             let found = newest.range(of: "\\b\(words)\\b", options: [.regularExpression, .caseInsensitive])
             XCTAssertNil(found, "the newest part of the changelog says \"\(found.map { String(newest[$0]) } ?? "")\"")
         }
+        // Its pictures are in the repository, where the tag will have them, and small enough
+        // for a window that loads them when it opens.
+        let picture = try NSRegularExpression(pattern: #"!\[([^\]]*)\]\(([^)]*)\)"#)
+        for match in picture.matches(in: newest, range: NSRange(newest.startIndex..., in: newest)) {
+            let alt = newest[try XCTUnwrap(Range(match.range(at: 1), in: newest))]
+            let path = String(newest[try XCTUnwrap(Range(match.range(at: 2), in: newest))])
+            XCTAssertFalse(alt.isEmpty, "\(path) says nothing where it cannot be loaded")
+            XCTAssertTrue(path.hasPrefix("assets/releases/") && path.hasSuffix(".png"), path)
+            let size = try FileManager.default.attributesOfItem(atPath: Self.root.appendingPathComponent(path).path)[.size] as? Int
+            XCTAssertLessThan(try XCTUnwrap(size, path), 400_000, path)
+        }
     }
 
     // MARK: - The test classes the agent files name
@@ -464,7 +475,7 @@ final class ReleaseReadinessTests: XCTestCase {
         }
 
         let script = try text("scripts/release.sh")
-        XCTAssertTrue(script.contains("one_line_paragraphs < \"$NOTES\""), "release.sh writes the GitHub text with it")
+        XCTAssertTrue(script.contains("with_picture_addresses \"$VERSION\" < \"$NOTES\" | one_line_paragraphs"), "release.sh writes the GitHub text with it")
     }
 
     /// The functions of scripts/release-lib.sh that only write text, run for real: the
@@ -474,6 +485,10 @@ final class ReleaseReadinessTests: XCTestCase {
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         let changelog = "# Changelog\n\nIntro.\n\n## 1.10\n\n- ten\n\n## 1.1 (2026-11-12)\n\n\n- one, with ]]> in it\n- and <b>markup</b> & more\n\n\n## 1.0.0\n\nFirst.\n"
+        // What a part is written with, and one with something the window's page does not know.
+        let part = "**Sum:** goes on\nhere.\n\n### New\n\n- **Zoom.** Press `⌥` & \"turn\",\n  see [it](https://example.com/a?b=1&c=2).\n\n  ![The \"new\" row](assets/releases/1.1/zoom.png)\n\n- Second.\n\n### Fixed\n\n- Third.\n"
+        try part.write(to: folder.appendingPathComponent("part.md"), atomically: true, encoding: .utf8)
+        try "- One.\n  - Deeper.\n".write(to: folder.appendingPathComponent("unknown.md"), atomically: true, encoding: .utf8)
         try changelog.write(to: folder.appendingPathComponent("CHANGELOG.md"), atomically: true, encoding: .utf8)
         let program = """
         set -euo pipefail
@@ -490,6 +505,9 @@ final class ReleaseReadinessTests: XCTestCase {
         : > "$1/empty.md"
         write_appcast "$1/appcast.xml" 1.1 1650 14.0.0 "c2lnbmF0dXJl+/==" 5590100 "$1/notes.md"
         write_appcast "$1/appcast-plain.xml" 1.0.1 1700 14.0.0 "c2ln" 42 "$1/empty.md"
+        write_appcast "$1/appcast-pictures.xml" 1.1 1650 14.0.0 "c2ln" 42 "$1/part.md"
+        with_picture_addresses 1.1 < "$1/part.md" | one_line_paragraphs > "$1/github.md"
+        if (write_appcast "$1/appcast-unknown.xml" 1.1 1650 14.0.0 "c2ln" 42 "$1/unknown.md") 2> /dev/null; then echo "unknown: written"; else echo "unknown: refused"; fi
         """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/bash")
@@ -521,14 +539,43 @@ final class ReleaseReadinessTests: XCTestCase {
         XCTAssertEqual(try value("minimumSystemVersion"), "14.0.0")
         XCTAssertEqual(try value("fullReleaseNotesLink"), "https://github.com/Scorpio3310/scrollio/releases")
         let notes = try XCTUnwrap(item.elements(forName: "description").first)
-        XCTAssertEqual(notes.attribute(forLocalName: "format", uri: sparkle)?.stringValue, "markdown")
-        XCTAssertEqual(notes.stringValue, "- one, with ]]> in it\n- and <b>markup</b> & more\n", "the notes arrive as they were written")
+        XCTAssertEqual(notes.attribute(forLocalName: "format", uri: sparkle)?.stringValue, "html",
+                       "Sparkle's view for Markdown draws no pictures")
+        let page = try XCTUnwrap(notes.stringValue)
+        XCTAssertTrue(page.hasSuffix("<ul>\n<li>one, with ]]&gt; in it\n</li>\n<li>and &lt;b&gt;markup&lt;/b&gt; &amp; more\n</li>\n</ul>\n"),
+                      "the notes arrive as they were written, and no sign in them is taken for markup: \(page)")
         let enclosure = try XCTUnwrap(item.elements(forName: "enclosure").first)
         XCTAssertEqual(enclosure.attribute(forName: "url")?.stringValue, "https://github.com/Scorpio3310/scrollio/releases/download/v1.1/Scrollio-1.1.dmg")
         XCTAssertEqual(enclosure.attribute(forLocalName: "edSignature", uri: sparkle)?.stringValue, "c2lnbmF0dXJl+/==")
         XCTAssertEqual(enclosure.attribute(forName: "length")?.stringValue, "5590100")
         XCTAssertEqual(try document.nodes(forXPath: "/rss/channel/item").count, 1)
         XCTAssertNotNil(try first("/rss/channel/item/pubDate").stringValue)
+
+        // The pictures of a part: the window's page and the release's text load them from
+        // GitHub as they were at the tag; the page has nothing that is no part of it.
+        let address = "https://raw.githubusercontent.com/Scorpio3310/scrollio/v1.1/assets/releases/1.1/zoom.png"
+        let pictures = try XMLDocument(contentsOf: folder.appendingPathComponent("appcast-pictures.xml"), options: [])
+        let shown = try XCTUnwrap(try pictures.nodes(forXPath: "/rss/channel/item/description").first?.stringValue)
+        XCTAssertEqual(shown.components(separatedBy: "</style>\n").last, """
+        <p><strong>Sum:</strong> goes on here.</p>
+        <h3>New</h3>
+        <ul>
+        <li><strong>Zoom.</strong> Press <code>⌥</code> &amp; &quot;turn&quot;, see <a href="https://example.com/a?b=1&amp;c=2">it</a>.
+        <img src="\(address)" alt="The &quot;new&quot; row">
+        </li>
+        <li>Second.
+        </li>
+        </ul>
+        <h3>Fixed</h3>
+        <ul>
+        <li>Third.
+        </li>
+        </ul>
+
+        """)
+        let onGitHub = try String(contentsOf: folder.appendingPathComponent("github.md"), encoding: .utf8)
+        XCTAssertTrue(onGitHub.contains("\n\n  ![The \"new\" row](\(address))\n\n- Second.\n"), onGitHub)
+        XCTAssertTrue(output.contains("unknown: refused\n"), "a list in a list would arrive as signs: \(output)")
 
         // Without notes the item has no description at all.
         let plain = try XMLDocument(contentsOf: folder.appendingPathComponent("appcast-plain.xml"), options: [])

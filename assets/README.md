@@ -1,6 +1,10 @@
 # Assets
 
-The pictures of the repository's `README.md`. Nothing here is loaded by the app: run-time
+The pictures of the repository's `README.md`, and in `releases/<version>/` those of a
+version's release notes: `CHANGELOG.md` names them, the release's page and the update window
+load them from GitHub at the version's tag. `releases/card.swift` makes one from a capture of
+the render tests, `releases/<version>/make.sh` all of a version; keep each under 400 KB.
+ Nothing here is loaded by the app: run-time
 images belong in `Scrollio/Assets.xcassets`, and the app icon is `Scrollio/AppIcon.icon`
 (an Icon Composer file).
 

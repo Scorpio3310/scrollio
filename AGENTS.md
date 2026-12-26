@@ -65,8 +65,10 @@ these rules anywhere.
   never run `scripts/update-key.sh create`, `export` or `import`, and never run Sparkle's
   `sign_update` or `generate_keys` against the keychain (macOS then asks the owner for
   the key). `CHANGELOG.md` has one part per released version; the update window and the
-  release notes show it. What is merged between releases goes under `## Unreleased`
-  above them, which becomes the next version's part. A part is written for the people
+  release notes show it, with its pictures: `assets/releases/<version>/`, named under the
+  point they belong to (`notes_html` in `scripts/release-lib.sh` says what a part may be
+  written with; the window shows it as a web page, since Sparkle's Markdown draws none).
+  What is merged between releases goes under `## Unreleased` above them, which becomes the next version's part. A part is written for the people
   who use the app, in the form of 1.0.5's: one bold line that sums it up, then `### New`
   and `### Fixed` (no `### Changed`: a step between two unreleased states is no news),
   short bullets, about 25 at most, in the interface's words (below: no "pane", "part" or

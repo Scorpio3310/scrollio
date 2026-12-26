@@ -18,24 +18,45 @@ gestures of its own, and bring your settings over from Logi Options+.
 - **Zoom.** Hold a key and turn the wheel: web pages, maps, photos and PDFs zoom smoothly
   around the pointer. Choose the key in Scrolling under "While you hold a key". For a mouse
   button, choose Zoom in its menu under Buttons, in the group Scrolling.
+
+  ![Scrolling, "While you hold a key": Zoom with the key ⌥](assets/releases/1.2.3/zoom.png)
+
 - **Each button can have its own gestures.** With two buttons for gestures, one can move
   windows and the other switch desktops. Under Buttons, give a button Gesture Navigation,
   then choose "Own Gestures…" in the same menu. It works for one app too.
+
+  ![The gestures of the Back button: Fill Screen, Minimize Window, Left Half and Right Half](assets/releases/1.2.3/own-gestures.png)
+
 - **Smart Zoom.** A button, a key, a gesture or the Shortcut Ring can zoom in on what is
   under the pointer, and out again the next time, as a double-tap with two fingers does on
   a trackpad. Choose it under Navigation. It works in apps that know it, such as Safari,
   Chrome and Preview.
+
+  ![Buttons: Smart Zoom on the middle button](assets/releases/1.2.3/smart-zoom.png)
+
 - **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
   buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
   everything first, and Restore… takes you back.
+
+  ![What comes over from Logi Options+, shown before anything changes](assets/releases/1.2.3/logi-options.png)
+
 - **High-resolution wheel (Beta).** On Logitech mice that have it, the page can follow
   small turns of the wheel, not only whole clicks. One click still scrolls as far. Turn it
   on in Mouse › Scroll wheel.
+
+  ![Mouse, "Scroll wheel": High-resolution wheel (Beta) is on](assets/releases/1.2.3/high-resolution-wheel.png)
+
 - **Reverse screen zoom.** Scrolling › Advanced can turn round the zoom macOS makes while
   you hold a key and turn the wheel. Scrolling keeps its direction.
+
+  ![Scrolling, "Advanced": Reverse screen zoom is on](assets/releases/1.2.3/reverse-screen-zoom.png)
+
 - **MX Master 2S.** Its buttons are listed in Buttons in the order they sit on the mouse,
   each with its action or "Default", next to a drawing of that mouse. You no longer have
   to record them first.
+
+  ![Buttons with an MX Master 2S: its drawing and its six buttons](assets/releases/1.2.3/mx-master-2s.png)
+
 - **Install Scrollio with Homebrew** on a new Mac:
   `brew install --cask scorpio3310/tap/scrollio`. The Scrollio you have goes on updating
   itself, and you need not do anything.

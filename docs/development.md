@@ -104,6 +104,8 @@ without that file means their check fails, and no copy learns of the version.
 `Scrollio-<version>-notes.md` is the text for the release, with every paragraph on one
 line: GitHub would show the line ends of the changelog as line breaks. The release's title
 puts the version first: `v1.2.1 - Per-app settings survive app updates`.
+Its pictures (`assets/releases/<version>/`) load from the tag on GitHub, there and in the
+update window: push the commit and the tag before the release, or they are missing.
 
 Then the Homebrew tap: in a clone of
 [Scorpio3310/homebrew-tap](https://github.com/Scorpio3310/homebrew-tap) replace

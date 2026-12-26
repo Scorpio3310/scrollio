@@ -57,11 +57,72 @@ one_line_paragraphs() {
     '
 }
 
+# A version's part with the addresses of its pictures written out: CHANGELOG.md names them by
+# their place in the repository (assets/releases/<version>/), the release's page and the update
+# window load them from GitHub, as they were at the version's tag.
+#   with_picture_addresses <version> < part
+with_picture_addresses() {
+    sed -E "s#(!\\[[^]]*\\]\\()(assets/releases/)#\\1https://raw.githubusercontent.com/Scorpio3310/scrollio/v$1/\\2#g"
+}
+
+# A version's part as the web page Sparkle's update window shows: its view for Markdown draws
+# no pictures (Sparkle 2.10), its web view does, in the copies already installed too. It knows
+# what a part is written with (AGENTS.md): paragraphs, "### " headings, "- " points with the
+# picture that belongs to one under it, **bold**, `code` and [links](https://…). Anything else
+# stops the release instead of arriving as signs. No script: the window runs none.
+#   notes_html < part, with the addresses written out
+notes_html() {
+    one_line_paragraphs | awk '
+        function escaped(text) { gsub(/&/, "\\&amp;", text); gsub(/</, "\\&lt;", text); gsub(/>/, "\\&gt;", text); gsub(/"/, "\\&quot;", text); return text }
+        function wrapped(text, sign, tag,    size, start, rest, end, out) {
+            size = length(sign); out = ""
+            while ((start = index(text, sign)) > 0) {
+                rest = substr(text, start + size); end = index(rest, sign)
+                if (end == 0) break
+                out = out substr(text, 1, start - 1) "<" tag ">" substr(rest, 1, end - 1) "</" tag ">"
+                text = substr(rest, end + size)
+            }
+            return out text
+        }
+        function inline(text,    at, label, link) {
+            text = escaped(text)
+            while (match(text, /\[[^]]*\]\(https:[^) ]*\)/)) {
+                link = substr(text, RSTART, RLENGTH); at = index(link, "](")
+                label = substr(link, 2, at - 2); link = substr(link, at + 2, length(link) - at - 2)
+                text = substr(text, 1, RSTART - 1) "<a href=\"" link "\">" label "</a>" substr(text, RSTART + RLENGTH)
+            }
+            return wrapped(wrapped(text, "**", "strong"), "`", "code")
+        }
+        function picture(text,    at) {
+            sub(/^[[:space:]]*!\[/, "", text); sub(/\)[[:space:]]*$/, "", text); at = index(text, "](")
+            return "<img src=\"" escaped(substr(text, at + 2)) "\" alt=\"" escaped(substr(text, 1, at - 1)) "\">"
+        }
+        function point() { if (inPoint) print "</li>"; inPoint = 0 }
+        function list() { point(); if (inList) print "</ul>"; inList = 0 }
+        BEGIN {
+            print "<style>body { line-height: 1.45; } h3 { font-size: 1.2em; margin: 1.3em 0 0.4em; } ul { margin: 0; padding-left: 1.4em; }"
+            print "li { margin: 0.55em 0; } code { font-family: ui-monospace, Menlo, monospace; font-size: 0.92em; }"
+            print "img { display: block; width: 100%; max-width: 560px; height: auto; border-radius: 10px; margin: 0.6em 0 1.1em; }</style>"
+        }
+        /^[[:space:]]*$/ { next }
+        /^### / { list(); print "<h3>" inline(substr($0, 5)) "</h3>"; next }
+        /^[[:space:]]*!\[[^]]*\]\(https:[^) ]*\)[[:space:]]*$/ { if ($0 !~ /^[[:space:]]/) list(); print picture($0); next }
+        /^- / { point(); if (!inList) print "<ul>"; inList = 1; inPoint = 1; print "<li>" inline(substr($0, 3)); next }
+        /^[[:space:]]|^[#|>*+`]*[#|>+`]|^[0-9]+[.)] |!\[/ { print "notes_html: cannot show: " $0 > "/dev/stderr"; bad = 1; exit 1 }
+        { list(); print "<p>" inline($0) "</p>" }
+        END { if (!bad) list() }
+    '
+}
+
 # Writes the appcast: one item, the version being released. The installed copies compare
 # its build number (sparkle:version, the app's CFBundleVersion) with their own.
 #   write_appcast <file> <version> <build> <minimum macOS> <EdDSA signature> <bytes> <notes file>
 write_appcast() {
-    local out="$1" version="$2" build="$3" minimum="$4" signature="$5" length="$6" notes="$7"
+    local out="$1" version="$2" build="$3" minimum="$4" signature="$5" length="$6" notes="$7" page=""
+    if [ -s "$notes" ]; then
+        page="$(with_picture_addresses "$version" < "$notes" | notes_html)" \
+            || fail "the update window cannot show the part of CHANGELOG.md for ${version} (notes_html in scripts/release-lib.sh says what it knows)"
+    fi
     {
         echo '<?xml version="1.0" encoding="utf-8"?>'
         echo '<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">'
@@ -79,9 +140,10 @@ write_appcast() {
         echo "      <sparkle:minimumSystemVersion>${minimum}</sparkle:minimumSystemVersion>"
         echo "      <sparkle:fullReleaseNotesLink>${RELEASES_URL}</sparkle:fullReleaseNotesLink>"
         if [ -s "$notes" ]; then
-            # Markdown, as it is in CHANGELOG.md. "]]>" would end the CDATA section.
-            printf '      <description sparkle:format="markdown"><![CDATA['
-            sed 's/]]>/]]]]><![CDATA[>/g' "$notes"
+            # The part of CHANGELOG.md as a web page. ("]]>" would end the CDATA section; the
+            # page has none, its ">" are written out.)
+            printf '      <description sparkle:format="html"><![CDATA['
+            printf '%s\n' "$page"
             echo ']]></description>'
         fi
         echo "      <enclosure url=\"${RELEASES_URL}/download/v${version}/${APP_NAME}-${version}.dmg\" sparkle:edSignature=\"${signature}\" length=\"${length}\" type=\"application/octet-stream\"/>"

@@ -524,7 +524,7 @@ write_cask "$WORK/scrollio.rb" "$VERSION" "$SHA" "$MINIMUM_SYSTEM"
 RELEASE_NOTES="$DERIVED/${APP_NAME}-${VERSION}-notes.md"
 {
     if [ -s "$NOTES" ]; then
-        one_line_paragraphs < "$NOTES"
+        with_picture_addresses "$VERSION" < "$NOTES" | one_line_paragraphs
         echo
     fi
     echo "One disk image for Apple silicon and Intel Macs, signed with the author's Developer ID (team \`${TEAM}\`) and notarized by Apple."

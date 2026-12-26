@@ -2815,6 +2815,49 @@ final class PreferencesWindowRenderTests: XCTestCase {
         }
     }
 
+    /// The captures the pictures of version 1.2.3's release notes are cut from
+    /// (`release-<name>-light.png`; `assets/releases/1.2.3/make.sh` cuts them): what is new,
+    /// switched on, with sample settings only. The import sheet and the MX Master 2S come
+    /// from `testRenderSettingsImportSheet` and `testRenderAnywhereVerticalAndMaster2S`.
+    func testRenderReleasePictures() throws {
+        Options.shared.scroll = OPTIONS_SCROLL_DEFAULT()
+        Options.shared.scroll.dash = nil
+        Options.shared.scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.optionL)
+        Options.shared.reversesScreenZoom = true
+        defer { Options.shared.reversesScreenZoom = false }
+        try renderPane(PANEL_IDENTIFIER.scrolling, name: "release-scrolling", prepare: { preferences in
+            (preferences.controller(for: PANEL_IDENTIFIER.scrolling) as? PreferencesScrollingViewController)?
+                .uiStateDefaults = self.uiDefaults(advanced: true)
+        })
+
+        var windows = ButtonGestures(copying: .default)
+        windows.actions = GestureActions(
+            up: GestureAction(SystemShortcut.windowFill), down: GestureAction(SystemShortcut.minimizeWindow),
+            left: GestureAction(SystemShortcut.windowLeftHalf), right: GestureAction(SystemShortcut.windowRightHalf), click: .none
+        )
+        let sheet = ButtonGesturesSheetViewController(
+            binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(windows), title: "Back button",
+            shared: .default, application: nil, appHasOwnGestures: false,
+            isInteractiveAvailable: { true }, followAvailability: { PreferencesGesturesTests.follows(apps: true) }
+        )
+        sheet.view.setFrameSize(sheet.preferredContentSize)
+        try writeSheet(sheet.view, appearance: try XCTUnwrap(NSAppearance(named: .aqua)),
+                       to: directory.appendingPathComponent("release-own-gestures-light.png"))
+
+        Options.shared.buttons.binding = [
+            binding(2, SystemShortcut.smartZoom.identifier),
+            binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(windows),
+            binding(4, SystemShortcut.mouseGestureNavigation.identifier),
+        ]
+        try renderButtons(name: "release-buttons", source: round2Source("MX Master 4")) { buttons in
+            buttons.list.select(AnyHashable(ButtonsMousePart.middle))
+        }
+
+        Options.shared.logiMouse = .default
+        Options.shared.logiWheel = LogiWheelSettings(managedByScrollio: true, highResolution: true)
+        try renderMouse([MouseDeviceFixtures.mxMaster4(managed: true, highResolution: true)], name: "release-mouse", lit: .wheel)
+    }
+
     /// The mice drawn without having them, the MX Anywhere 3, the MX Vertical and the MX
     /// Master 2S, for looking at (`<mouse>-sheet.png`, three times the cards' size, light
     /// above dark): both views plain, then each part lit in

@@ -69,8 +69,9 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
 - The only network requests Scrollio makes are the updater's, and only in a released
   copy: it asks GitHub for the file `appcast.xml` of the newest release (once a day
   while "Check for updates automatically" is on, and when you choose "Check for
-  Updates…" or "Check Now"), and it downloads the disk image from GitHub when an update
-  is installed. Such a request shows GitHub what every web request shows, your IP
+  Updates…" or "Check Now"), its update window loads the pictures of what is new from
+  GitHub (`raw.githubusercontent.com`) when it opens, and it downloads the disk image from
+  GitHub when an update is installed. Such a request shows GitHub what every web request shows, your IP
   address, and carries two things more: the app and its version
   (`Scrollio/1.0.1 Sparkle/2.10.1`) and the languages you prefer, which macOS adds to a
   web request. Nothing about your Mac or your settings is added: Sparkle's system

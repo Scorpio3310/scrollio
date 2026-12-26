@@ -89,7 +89,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 - The address of the feed is the one in the app's Info.plist. A `SUFeedURL` written into
   the preferences file is not used.
 - The feed itself is not signed. What whoever controls it can do: keep an update away;
-  show other release notes in the update window (Scrollio's own are Markdown, but a
+  show other release notes in the update window (Scrollio's own are a plain web page with pictures from its repository, but a
   feed can also send HTML or point to a page: scripts in it do not run, pictures and
   styles from the web do load); put a link in that window that opens a web page in the
   browser, and a "Learn More…" button that does the same in the alert that says the
