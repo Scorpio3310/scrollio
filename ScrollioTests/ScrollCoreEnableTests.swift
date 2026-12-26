@@ -200,6 +200,42 @@ final class ScrollCoreEnableTests: XCTestCase {
         XCTAssertNil(core.mouseEventInterceptor)
     }
 
+    /// The tap of "Reverse screen zoom" runs with the core while the switch is on, and never
+    /// outlives it: not a pause, and not a start that failed. (Under XCTest it is a double.)
+    func testTheScreenZoomsTapStartsAndStopsWithTheCore() {
+        let (_, restore) = standInForTheDisplay()
+        let saved = Options.shared.reversesScreenZoom
+        defer {
+            Options.shared.reversesScreenZoom = saved
+            restore()
+        }
+        var systems: [FakeEventTapSystem] = []
+        let core = ScrollCore()
+        core.makeInterceptor = { mask, callback, options in
+            let system = FakeEventTapSystem()
+            systems.append(system)
+            return try system.makeInterceptor(mask: mask, callback: callback, options: options)
+        }
+
+        Options.shared.reversesScreenZoom = false
+        core.enable()
+        XCTAssertTrue(core.isActive)
+        XCTAssertNil(ScreenZoomTap.shared.tap, "the switch is off")
+        core.disable()
+
+        Options.shared.reversesScreenZoom = true
+        core.enable()
+        let tap = ScreenZoomTap.shared.tap
+        XCTAssertEqual(tap?.isRunning(), true)
+        XCTAssertEqual(systems.count, 6, "the core's own taps stay three")
+        core.disable()
+        XCTAssertNil(ScreenZoomTap.shared.tap)
+        XCTAssertEqual(tap?.isRunning(), false, "switched off, not only let go")
+
+        makeCore(failing: .eventTapCreationFailed).enable()
+        XCTAssertNil(ScreenZoomTap.shared.tap)
+    }
+
     /// A display link taken for silent before a pause or a sleep (no frame ended it): after
     /// the resume or the wake the first wheel event is smoothed with the link enable() made.
     /// It went on raw, and that link was thrown away for another before it could send a frame.

@@ -7,6 +7,7 @@
 
 import XCTest
 import Carbon.HIToolbox
+import IOKit.hidsystem
 @testable import Scrollio_Debug
 
 final class ScrollEventTests: XCTestCase {
@@ -2690,5 +2691,304 @@ final class AppZoomKeysTests: XCTestCase {
             }
             XCTAssertEqual(AppZoomKeys.codes(typing: characters), codes(fake), id)
         }
+    }
+}
+
+/// "Reverse screen zoom": the event macOS sends instead of a scroll event while the key of
+/// its screen zoom is held, turned round, and the tap's life. The events are made in memory
+/// and never posted, the taps are doubles.
+final class ScreenZoomTapTests: XCTestCase {
+
+    private final class CountedTap: PointerMotionTap {
+        private(set) var stops = 0
+        func start() throws {}
+        func pause() {}
+        func stop() { stops += 1 }
+        func isRunning() -> Bool { return stops == 0 }
+    }
+
+    private var made: [CountedTap] = []
+
+    override func setUp() {
+        super.setUp()
+        made = []
+    }
+
+    override func tearDown() {
+        MouseEventGate.setLeftOutSenders([])
+        super.tearDown()
+    }
+
+    /// A zoom event as macOS makes it of a turn of `lines`: a wheel event of another type,
+    /// its fixed-point delta the raw number. (Read off real ones on macOS 26 and 27.)
+    private func zoomEvent(lines: Int32, sideways: Int32 = 0, sender: Int64 = 0) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(
+            scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: lines, wheel2: sideways, wheel3: 0
+        ))
+        event.type = try XCTUnwrap(CGEventType(rawValue: ScreenZoomTap.eventType))
+        event.setIntegerValueField(MouseEventGate.senderField, value: sender)
+        return event
+    }
+
+    /// Line, fixed-point (as the integer it is in this event) and point delta.
+    private func deltas(_ event: CGEvent) -> [Int64] {
+        return [
+            event.getIntegerValueField(.scrollWheelEventDeltaAxis1),
+            event.getIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1),
+            event.getIntegerValueField(.scrollWheelEventPointDeltaAxis1),
+        ]
+    }
+
+    private func sidewaysDeltas(_ event: CGEvent) -> [Int64] {
+        return [
+            event.getIntegerValueField(.scrollWheelEventDeltaAxis2),
+            event.getIntegerValueField(.scrollWheelEventFixedPtDeltaAxis2),
+            event.getIntegerValueField(.scrollWheelEventPointDeltaAxis2),
+        ]
+    }
+
+    // MARK: The event
+
+    /// The kind of event, by macOS's own header, and nothing else in the tap's mask: an
+    /// ordinary scroll event never passes this tap, and a zoom event never the scroll tap.
+    func testTheTapListensToTheZoomEventAlone() {
+        XCTAssertEqual(ScreenZoomTap.eventType, UInt32(NX_ZOOM))
+        XCTAssertEqual(ScreenZoomTap.eventMask, CGEventMask(1) << 28)
+        XCTAssertEqual(ScreenZoomTap.eventMask & ScrollCore.shared.scrollEventMask, 0)
+        XCTAssertEqual(EventTapKind.of(mask: ScreenZoomTap.eventMask), .screenZoom)
+    }
+
+    /// Regression: turned round as a scroll event is (`ScrollEvent.reverseY`), the fixed-point
+    /// delta of a zoom event ended at the limit of its type instead of the other sign.
+    func testReverseTurnsEveryDeltaOfTheZoomRound() throws {
+        for lines: Int32 in [12, 6, 1, -1, -12] {
+            let event = try zoomEvent(lines: lines)
+            let before = deltas(event)
+            XCTAssertEqual(before[0], Int64(lines))
+            XCTAssertEqual(before[1], Int64(lines) * 65536, "the raw number")
+            XCTAssertNotEqual(before[2], 0)
+
+            ScreenZoomTap.reverse(event)
+            XCTAssertEqual(deltas(event), before.map { -$0 }, "\(lines)")
+            XCTAssertEqual(event.type.rawValue, ScreenZoomTap.eventType)
+
+            ScreenZoomTap.reverse(event)
+            XCTAssertEqual(deltas(event), before, "twice is as it came")
+        }
+        // The way of the scroll events, for the difference.
+        let event = try zoomEvent(lines: 12)
+        ScrollEvent.reverseY(ScrollEvent(with: event))
+        XCTAssertNotEqual(event.getIntegerValueField(.scrollWheelEventFixedPtDeltaAxis1), -12 * 65536)
+    }
+
+    func testReverseLeavesTheSidewaysDeltasAlone() throws {
+        let event = try zoomEvent(lines: 3, sideways: 5)
+        let sideways = sidewaysDeltas(event)
+        XCTAssertEqual(sideways[0], 5)
+        ScreenZoomTap.reverse(event)
+        XCTAssertEqual(event.getIntegerValueField(.scrollWheelEventDeltaAxis1), -3)
+        XCTAssertEqual(sidewaysDeltas(event), sideways)
+    }
+
+    /// What has a trackpad's form keeps its direction, as with "Reverse wheel direction"; a
+    /// wheel that is merely continuous is a wheel.
+    func testReverseLeavesATrackpadsFormAlone() throws {
+        let trackpads: [[(CGEventField, Int64)]] = [
+            [(.scrollWheelEventScrollPhase, 2)],
+            [(.scrollWheelEventMomentumPhase, 2), (.scrollWheelEventIsContinuous, 1)],
+            [(.scrollWheelEventScrollCount, 1), (.scrollWheelEventIsContinuous, 1)],
+        ]
+        for fields in trackpads {
+            let event = try zoomEvent(lines: 12)
+            for (field, value) in fields { event.setIntegerValueField(field, value: value) }
+            let before = deltas(event)
+            ScreenZoomTap.reverse(event)
+            XCTAssertEqual(deltas(event), before, "\(fields)")
+        }
+        let wheel = try zoomEvent(lines: 12)
+        wheel.setIntegerValueField(.scrollWheelEventIsContinuous, value: 1)
+        ScreenZoomTap.reverse(wheel)
+        XCTAssertEqual(wheel.getIntegerValueField(.scrollWheelEventDeltaAxis1), -12)
+    }
+
+    func testReverseLeavesAMouseLeftToMacOSAlone() throws {
+        MouseEventGate.setLeftOutSenders([4_242])
+        let leftOut = try zoomEvent(lines: 12, sender: 4_242)
+        let before = deltas(leftOut)
+        ScreenZoomTap.reverse(leftOut)
+        XCTAssertEqual(deltas(leftOut), before)
+
+        let other = try zoomEvent(lines: 12, sender: 77)
+        ScreenZoomTap.reverse(other)
+        XCTAssertEqual(deltas(other), before.map { -$0 })
+    }
+
+    // MARK: The tap
+
+    /// What macOS is asked for. The place is the point: at the session places, where the
+    /// other taps sit, the event can be changed too and the zoom stays as it was. The
+    /// callback turns zoom events round and gives back every event it gets.
+    func testTheSystemTapSitsAtTheHIDPlaceAndGivesEveryEventBack() throws {
+        let fake = FakeEventTapSystem()
+        var asked: [(place: CGEventTapLocation, options: CGEventTapOptions, mask: CGEventMask)] = []
+        var callback: CGEventTapCallBack?
+        var system = fake.system
+        let create = system.create
+        system.create = { location, placement, options, mask, handler in
+            asked.append((location, options, mask))
+            callback = handler
+            return create(location, placement, options, mask, handler)
+        }
+        let tap = try ScreenZoomTap.makeSystemTap(system: system)
+        defer { tap.stop() }
+        XCTAssertTrue(tap.isRunning())
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertEqual(asked.first?.place, .cghidEventTap)
+        XCTAssertEqual(asked.first?.options, .defaultTap, "it changes the event")
+        XCTAssertEqual(asked.first?.mask, ScreenZoomTap.eventMask)
+
+        let handle = try XCTUnwrap(callback)
+        let proxy = try XCTUnwrap(CGEventTapProxy(bitPattern: 1))
+        let zoom = try zoomEvent(lines: 12)
+        XCTAssertTrue(handle(proxy, zoom.type, zoom, nil)?.takeUnretainedValue() === zoom)
+        XCTAssertEqual(zoom.getIntegerValueField(.scrollWheelEventDeltaAxis1), -12)
+        // Switched off by Scrollio itself: the callback hears of it with an event of no use.
+        let last = try zoomEvent(lines: 12)
+        XCTAssertTrue(handle(proxy, .tapDisabledByUserInput, last, nil)?.takeUnretainedValue() === last)
+        XCTAssertEqual(last.getIntegerValueField(.scrollWheelEventDeltaAxis1), 12)
+    }
+
+    private func makeZoomTap(isWanted: @escaping () -> Bool) -> ScreenZoomTap {
+        let zoomTap = ScreenZoomTap()
+        zoomTap.isWanted = isWanted
+        zoomTap.makeTap = { [unowned self] in
+            let tap = CountedTap()
+            made.append(tap)
+            return tap
+        }
+        return zoomTap
+    }
+
+    /// There only while the switch is on and the cores run.
+    func testTheTapIsThereOnlyWhileTheSwitchIsOnAndTheCoresRun() {
+        var isOn = false
+        let zoomTap = makeZoomTap { isOn }
+        zoomTap.start()
+        zoomTap.refresh()
+        XCTAssertEqual(made.count, 0, "the switch is off: nobody pays for it")
+        zoomTap.stop()
+
+        isOn = true
+        zoomTap.refresh()
+        XCTAssertEqual(made.count, 0, "the cores do not run")
+
+        zoomTap.start()
+        XCTAssertEqual(made.count, 1)
+        XCTAssertTrue(zoomTap.tap === made.first)
+        zoomTap.refresh()
+        zoomTap.start()
+        XCTAssertEqual(made.count, 1, "nothing changed")
+
+        isOn = false
+        zoomTap.refresh()
+        XCTAssertNil(zoomTap.tap)
+        XCTAssertEqual(made.map(\.stops), [1], "switched off, not only forgotten")
+
+        isOn = true
+        zoomTap.refresh()
+        XCTAssertEqual(made.count, 2, "a new one")
+        zoomTap.stop()
+        XCTAssertNil(zoomTap.tap, "paused, asleep or quit")
+        XCTAssertEqual(made.map(\.stops), [1, 1])
+        zoomTap.refresh()
+        XCTAssertEqual(made.count, 2, "a change while paused makes none")
+    }
+
+    func testATapThatCannotBeMadeIsTriedAgainAtTheNextChange() {
+        let zoomTap = makeZoomTap { true }
+        let make = zoomTap.makeTap
+        var tries = 0
+        zoomTap.makeTap = {
+            tries += 1
+            throw Interceptor.InterceptorError.eventTapCreationFailed
+        }
+        zoomTap.start()
+        XCTAssertNil(zoomTap.tap)
+        XCTAssertEqual(tries, 1)
+
+        zoomTap.makeTap = make
+        zoomTap.refresh()
+        XCTAssertNotNil(zoomTap.tap)
+        zoomTap.stop()
+        XCTAssertEqual(made.map(\.stops), [1])
+    }
+
+    // MARK: The setting
+
+    private func makeOptions() -> Options {
+        let options = Options()
+        options.defaults = TestDefaults.make(for: self)
+        options.readOptions()
+        return options
+    }
+
+    /// Off until it is turned on, for settings that exist too, and stored under its own key.
+    func testTheSwitchIsOffUntilTurnedOnAndIsStored() {
+        let options = makeOptions()
+        XCTAssertFalse(options.reversesScreenZoom)
+        options.defaults.removeObject(forKey: "reverseScreenZoom")
+        options.readOptions()
+        XCTAssertFalse(options.reversesScreenZoom, "settings of an older version")
+
+        options.reversesScreenZoom = true
+        options.flushPendingSaves()
+        XCTAssertEqual(options.defaults.object(forKey: "reverseScreenZoom") as? Bool, true)
+        let next = Options()
+        next.defaults = options.defaults
+        next.readOptions()
+        XCTAssertTrue(next.reversesScreenZoom)
+    }
+
+    /// The zoom is the screen's: what is stored for an app has no such value.
+    func testAnAppsOwnSettingsHaveNoSuchValue() throws {
+        let application = Application(path: "/Applications/Notes.app")
+        application.inherit = false
+        let json = String(decoding: try JSONEncoder().encode(application), as: UTF8.self)
+        XCTAssertTrue(json.contains("smoothHorizontal"), "its scroll settings are in it")
+        XCTAssertFalse(json.contains("reverseScreenZoom"))
+    }
+
+    /// The tap follows the switch and an import, without a restart. A file whose scroll
+    /// settings do not name it (an older version's) turns it off as every value it lacks
+    /// becomes its default; a file without scroll settings leaves it.
+    func testTheTapFollowsTheSwitchAndAnImport() throws {
+        func importFile(_ settings: String, into options: Options) throws {
+            let data = Data((#"{"format":"scrollio-settings","formatVersion":1,"settings":{"# + settings + "}}").utf8)
+            XCTAssertTrue(SettingsFile.apply(try SettingsFile.read(data).get(), to: options))
+        }
+        let options = makeOptions()
+        let zoomTap = makeZoomTap { options.reversesScreenZoom }
+        zoomTap.followSettings(of: options)
+        zoomTap.start()
+        XCTAssertNil(zoomTap.tap)
+
+        options.reversesScreenZoom = true
+        XCTAssertNotNil(zoomTap.tap, "at once")
+        options.scroll.speed = 3
+        XCTAssertEqual(made.count, 1, "another scroll setting changes nothing")
+        options.reversesScreenZoom = false
+        XCTAssertNil(zoomTap.tap)
+
+        try importFile(#""speed":4,"reverseScreenZoom":true"#, into: options)
+        XCTAssertTrue(options.reversesScreenZoom)
+        XCTAssertNotNil(zoomTap.tap)
+        try importFile(#""allowlist":false"#, into: options)
+        XCTAssertTrue(options.reversesScreenZoom, "nothing about scrolling in the file")
+        XCTAssertNotNil(zoomTap.tap)
+        try importFile(#""speed":5"#, into: options)
+        XCTAssertFalse(options.reversesScreenZoom)
+        XCTAssertNil(zoomTap.tap)
+        zoomTap.stop()
+        XCTAssertTrue(made.allSatisfy { $0.stops == 1 })
     }
 }

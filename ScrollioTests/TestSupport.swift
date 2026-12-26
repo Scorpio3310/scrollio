@@ -87,6 +87,7 @@ struct OptionsSnapshot {
     private let logiMouse = Options.shared.logiMouse
     private let thumbWheel = Options.shared.thumbWheel
     private let ring = Options.shared.ring
+    private let reversesScreenZoom = Options.shared.reversesScreenZoom
 
     func restore() {
         let options = Options.shared
@@ -102,6 +103,7 @@ struct OptionsSnapshot {
         options.logiMouse = logiMouse
         options.thumbWheel = thumbWheel
         options.ring = ring
+        options.reversesScreenZoom = reversesScreenZoom
     }
 }
 
@@ -410,6 +412,7 @@ final class TestIsolationTests: XCTestCase {
         XCTAssertFalse(ScrollCore.shared.isActive)
         XCTAssertNil(ButtonCore.shared.dispatchInterceptor)
         XCTAssertFalse(ButtonCore.shared.keyTap.hasTap)
+        XCTAssertNil(ScreenZoomTap.shared.tap)
         XCTAssertTrue(LoginItem.defaultService is InertLoginItemService)
         XCTAssertFalse(ShortcutExecutor.shared.opensTargets)
         XCTAssertFalse(LogiTerminationSignal.shared.isInstalled)

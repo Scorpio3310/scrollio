@@ -35,6 +35,8 @@ struct OptionItem {
         static let SmoothSimTrackpad = "smoothSimTrackpad"
         static let SmoothVertical = "smoothVertical"
         static let SmoothHorizontal = "smoothHorizontal"
+        /// "Reverse screen zoom": one switch for the whole Mac, never an app's own.
+        static let ReverseScreenZoom = "reverseScreenZoom"
     }
 
     struct Button {
@@ -147,6 +149,13 @@ class Options {
     /// (`PrecisePointerSpeed`). Read at each press.
     var precisePointerSpeed = PrecisePointerSpeed.defaultValue {
         didSet { markChanged(.pointer) }
+    }
+    /// "Reverse screen zoom" (Scrolling › Advanced): the zoom macOS makes while a key is held
+    /// and the wheel turned goes the other way (`ScreenZoomTap`). Saved with the scroll
+    /// settings, and not one of `scroll`: that is what each app has of its own too, and the
+    /// zoom is the screen's.
+    var reversesScreenZoom = false {
+        didSet { markChanged(.scroll) }
     }
     /// "Let Scrollio manage this mouse": the one switch for everything Scrollio writes to a
     /// Logitech mouse (wheel and basic settings). Stored as `logiWheel.managedByScrollio`.
@@ -319,6 +328,7 @@ extension Options {
         } else {
             scroll.smoothHorizontal = defaults.bool(forKey: OptionItem.Scroll.SmoothHorizontal)
         }
+        reversesScreenZoom = Self.storedBool(forKey: OptionItem.Scroll.ReverseScreenZoom, default: false, in: defaults)
         // 按钮绑定
         buttons.binding = loadButtonsData()
         ButtonUtils.shared.invalidateCache()
@@ -450,6 +460,7 @@ extension Options {
             defaults.set(scroll.smoothSimTrackpad, forKey: OptionItem.Scroll.SmoothSimTrackpad)
             defaults.set(scroll.smoothVertical, forKey: OptionItem.Scroll.SmoothVertical)
             defaults.set(scroll.smoothHorizontal, forKey: OptionItem.Scroll.SmoothHorizontal)
+            defaults.set(reversesScreenZoom, forKey: OptionItem.Scroll.ReverseScreenZoom)
         case .buttons:
             saveButtonBindingsData()
         case .application:

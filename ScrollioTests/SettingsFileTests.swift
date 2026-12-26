@@ -128,7 +128,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(SettingsFile.exportedKeys.map(\.name), [
             "smooth", "reverse", "reverseVertical", "reverseHorizontal", "step", "speed", "duration", "deadZone",
             "smoothSimTrackpad",
-            "smoothVertical", "smoothHorizontal", "dash", "slow", "toggle", "zoom", "block",
+            "smoothVertical", "smoothHorizontal", "reverseScreenZoom", "dash", "slow", "toggle", "zoom", "block",
             "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings",
             "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "precisePointerSpeed", "hideStatusItem",
         ])
@@ -258,6 +258,7 @@ final class SettingsFileFormatTests: XCTestCase {
         "smoothSimTrackpad": false,
         "smoothVertical": true,
         "smoothHorizontal": true,
+        "reverseScreenZoom": false,
         "dash": {
           "code": 58,
           "type": "keyboard"
@@ -1008,6 +1009,7 @@ final class SettingsFileFormatTests: XCTestCase {
         source.options.scroll.duration = 2.75
         source.options.scroll.step = 44.5
         source.options.scroll.smoothSimTrackpad = true
+        source.options.reversesScreenZoom = true
         source.options.scroll.dash = ScrollHotkey(type: .mouse, code: 4)
         source.options.scroll.slow = ScrollHotkey(type: .keyboard, code: KeyCode.controlR)
         // An app's own settings have a "Scroll slower" key of their own.
@@ -1033,6 +1035,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertTrue(SettingsFile.apply(contents, to: target.options))
 
         XCTAssertTrue(target.options.scroll == source.options.scroll)
+        XCTAssertTrue(target.options.reversesScreenZoom)
         XCTAssertEqual(target.options.scroll.slow, ScrollHotkey(type: .keyboard, code: KeyCode.controlR), "the \"Scroll slower\" key travels with the file")
         XCTAssertNil(target.options.scroll.toggle, "a hold key that was removed is none in the file and after it")
         XCTAssertEqual(target.options.thumbWheel, source.options.thumbWheel)
@@ -1276,7 +1279,7 @@ final class SettingsFileFormatTests: XCTestCase {
         // Scrolling
         XCTAssertEqual(contents.scrollSwitches, [
             "smooth": true, "reverse": true, "reverseVertical": true, "reverseHorizontal": true,
-            "smoothSimTrackpad": false, "smoothVertical": true, "smoothHorizontal": true,
+            "smoothSimTrackpad": false, "smoothVertical": true, "smoothHorizontal": true, "reverseScreenZoom": false,
         ])
         XCTAssertEqual(contents.scrollNumbers, [
             "step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0, "precisePointerSpeed": 0.45,
@@ -1325,6 +1328,7 @@ final class SettingsFileFormatTests: XCTestCase {
             (#""smooth":1"#, "smooth"),
             (#""reverse":"yes""#, "reverse"),
             (#""smoothSimTrackpad":null"#, "smoothSimTrackpad"),
+            (#""reverseScreenZoom":1"#, "reverseScreenZoom"),
             (#""speed":"fast""#, "speed"),
             (#""step":true"#, "step"),
             (#""duration":[3]"#, "duration"),

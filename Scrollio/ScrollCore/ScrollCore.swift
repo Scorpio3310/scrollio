@@ -1022,6 +1022,8 @@ class ScrollCore: ScrollActionPort {
             // 初始化滚动事件发送器
             ScrollPoster.shared.create()
             ScrollPoster.shared.startKeeper()
+            // The tap of "Reverse screen zoom", if that is on.
+            ScreenZoomTap.shared.start()
         } catch {
             AppSystemLog.problem("ScrollCore: could not start its event taps: \(error)")
             // Roll back: without its taps the core must not count as active, or every later
@@ -1050,6 +1052,7 @@ class ScrollCore: ScrollActionPort {
         scrollEventInterceptor = nil
         hotkeyEventInterceptor = nil
         mouseEventInterceptor = nil
+        ScreenZoomTap.shared.stop()
         releaseHeldScrollKeys()
         // Without the tap the end of a glide is not seen: the next start knows of none.
         handover = ScrollHandover()

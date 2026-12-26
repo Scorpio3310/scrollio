@@ -22,12 +22,14 @@
 //  keys, three of which work from the first launch, so they always show; all but Zoom act
 //  on a smoothed wheel only, so while "Smooth scrolling" is off a muted line under their
 //  box says so. The last box starts with "Advanced" (closed by default), which opens the
-//  exact glide time, the smallest step and trackpad-style scrolling in that box. "Reset to
-//  defaults" sits under the boxes; Edit › Undo takes a reset back, and for a few seconds after a reset the button
-//  itself reads "Undo Reset" and does the same.
+//  exact glide time, the smallest step, trackpad-style scrolling and, on the tab only,
+//  "Reverse screen zoom" in that box (the zoom is the screen's, not an app's). "Reset to
+//  defaults" sits under the boxes; Edit › Undo takes a reset back, and for a few seconds
+//  after a reset the button itself reads "Undo Reset" and does the same.
 //  The tab edits scroll options (Options.shared.scroll, or the target application's own) and,
-//  on the tab itself, Options.shared.thumbWheel, which the Buttons pane edits too: a change
-//  made there shows here at once (ThumbWheelSettingsChange). On an app's page the button is
+//  on the tab itself, Options.shared.reversesScreenZoom and Options.shared.thumbWheel. The
+//  Buttons pane edits the thumb wheel too: a change made there shows here at once
+//  (ThumbWheelSettingsChange). On an app's page the button is
 //  "Copy from Scrolling": the app's settings become a copy of the Scrolling settings, its
 //  thumb wheel's speed, reverses and follow switch those of Scrolling › Thumb wheel, and
 //  its own action goes (so does what Undo and its offer say: "Undo", "Copy from Scrolling
@@ -184,6 +186,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         static let glideTime = NSUserInterfaceItemIdentifier("scrolling-glide-time")
         static let smallestStep = NSUserInterfaceItemIdentifier("scrolling-smallest-step")
         static let trackpadEvents = NSUserInterfaceItemIdentifier("scrolling-trackpad-events")
+        static let reverseScreenZoom = NSUserInterfaceItemIdentifier("scrolling-reverse-zoom")
         static let thumbWheelFunction = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-function")
         static let thumbWheelFunctionHint = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-function-hint")
         static let thumbWheelSpeed = NSUserInterfaceItemIdentifier("scrolling-thumb-wheel-speed")
@@ -299,6 +302,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private(set) var smallestStepSlider: NSSlider!
     private(set) var smallestStepValueLabel: NSTextField!
     private(set) var trackpadEventsSwitch: NSSwitch!
+    private(set) var reverseScreenZoomSwitch: NSSwitch!
     /// One recorder button and one "clear" button per `ScrollHoldKey`, in `allCases` order.
     private(set) var keyBindButtons: [NSButton] = []
     private(set) var keyClearButtons: [NSButton] = []
@@ -320,6 +324,8 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     private(set) var glideTimeRow: PreferencesSliderRow!
     private(set) var smallestStepRow: PreferencesSliderRow!
     private(set) var trackpadEventsRow: PreferencesSwitchRow!
+    /// "Reverse screen zoom": on the tab only, never shown on an app's page.
+    private(set) var reverseScreenZoomRow: PreferencesSwitchRow!
     /// "While you hold a key": its title and box, and the row of each key.
     private(set) var keysSection: PreferencesGroupSection!
     private(set) var keyRows: [PreferencesGroupRow] = []
@@ -351,7 +357,8 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     /// The boxes (as sections), top to bottom: the main box, the thumb wheel, the keys,
     /// "Advanced".
     private(set) var sections: [PreferencesGroupSection] = []
-    /// What "Advanced" shows and hides: the three rows of its box under it.
+    /// What "Advanced" shows and hides: the rows of its box under it, on an app's page
+    /// without "Reverse screen zoom" (`syncAdvancedRows`).
     private(set) var advancedRows: [NSView] = []
     /// Hears of every change of the thumb wheel settings (the Buttons pane edits them too).
     private var thumbWheelObserver: NSObjectProtocol?
@@ -377,6 +384,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         ])
         let advanced = PreferencesGroupSection(width: width, rows: [
             makeAdvancedRow(), makeGlideTimeRow(), makeSmallestStepRow(), makeTrackpadEventsRow(),
+            makeReverseScreenZoomRow(),
         ])
         advancedSection = advanced
         keyRows = ScrollHoldKey.allCases.map { makeKeyRow($0) }
@@ -405,9 +413,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         )
         reset.identifier = Identifier.reset
         resetToDefaultsButton = reset
-
-        advancedRows = [glideTimeRow, smallestStepRow, trackpadEventsRow]
-        advancedRow.revealedViews = advancedRows
 
         // The thumb wheel above the keys, so the default window shows it.
         let footer = PreferencesGroupFooter(trailing: [reset])
@@ -526,6 +531,10 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         trackpadEventsRow.isOn = scroll.smoothSimTrackpad
         trackpadEventsRow.isEnabled = smoothEditable && ScrollHardwareRecord.isTriedHere
 
+        // Always on: neither smoothing nor an app has to do with the screen's zoom.
+        reverseScreenZoomRow.isOn = Options.shared.reversesScreenZoom
+        syncAdvancedRows()
+
         for key in ScrollHoldKey.allCases {
             keyRows[key.rawValue].isEnabled = editable
         }
@@ -541,6 +550,24 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
             updateResetButton()
         }
         updatePreviewScene()
+    }
+
+    /// What "Advanced" opens here: "Reverse screen zoom" belongs to the tab alone, and
+    /// which of the two this is may be said before the view loads or after it. Setting the
+    /// rows shows or hides them as "Advanced" is open or closed.
+    private func syncAdvancedRows() {
+        var rows: [NSView] = [glideTimeRow, smallestStepRow, trackpadEventsRow]
+        if currentTargetApplication == nil {
+            rows.append(reverseScreenZoomRow)
+        }
+        guard rows != advancedRows else { return }
+        reverseScreenZoomRow.isHidden = true
+        advancedRows = rows
+        advancedRow.revealedViews = rows
+        // Not while the view is still being built (`loadView` sizes it once at the end).
+        if isBuilt {
+            contentHeightDidChange()
+        }
     }
 
     /// The line under the keys' box: there while the wheel is not smoothed, because all but
@@ -667,7 +694,8 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     /// own), on an app's page from a copy of the Scrolling settings. The thumb wheel counts
     /// too: on the tab its settings (every action's speed and reverse, also of an action
     /// that is not shown), on an app's page the speeds, reverses and follow switch a turn
-    /// runs with there (against Scrolling › Thumb wheel's) and the app's own action.
+    /// runs with there (against Scrolling › Thumb wheel's) and the app's own action. So does
+    /// "Reverse screen zoom", on the tab.
     var hasSettingsToReset: Bool {
         guard !isTargetApplicationInheritOptions() else { return false }
         if let application = currentTargetApplication {
@@ -677,7 +705,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
                 return true
             }
             return application.scroll != Options.shared.scroll
-        } else if Options.shared.thumbWheel != .default {
+        } else if Options.shared.thumbWheel != .default || Options.shared.reversesScreenZoom {
             return true
         }
         return getTargetApplicationScrollOptions() != OPTIONS_SCROLL_DEFAULT.installationDefaults()
@@ -867,6 +895,16 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         syncViewWithOptions()
     }
 
+    /// "Reverse screen zoom", the tab's alone. The tap that does it follows the setting
+    /// (`ScreenZoomTap.followSettings`).
+    @objc func reverseScreenZoomClick(_ sender: NSSwitch) {
+        let reverses = sender.state == .on
+        if Options.shared.reversesScreenZoom != reverses {
+            Options.shared.reversesScreenZoom = reverses
+        }
+        syncViewWithOptions()
+    }
+
     /// Starts recording the key of the clicked row. The recorder ignores a click that comes
     /// while it is still busy, so the row only counts as recording once it has started.
     @objc func keyBindClick(_ sender: NSButton) {
@@ -964,7 +1002,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     /// (`OPTIONS_SCROLL_DEFAULT.installationDefaults`): the "Smooth" feel, the default
     /// speed and step, the three default keys, trackpad-style scrolling off, the wheel in
     /// the classic direction for this Mac ("Reverse wheel direction" on only while macOS's
-    /// Natural scrolling is); also the
+    /// Natural scrolling is); on the tab "Reverse screen zoom" off; also the
     /// thumb wheel: on the tab it scrolls sideways at 1×, nothing reversed, desktops in
     /// steps. On an app's page ("Copy from Scrolling") a copy of the Scrolling settings
     /// instead, the thumb wheel's speed, reverses and follow switch those of Scrolling ›
@@ -1066,22 +1104,25 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     }
 
     /// What a reset replaces: the scroll options (on an app's page with the app's thumb
-    /// wheel values in them), on the tab the thumb wheel settings (nil on an app's
-    /// page: they are not the app's and are left alone), and on an app's page the app's own
-    /// thumb wheel function (its entry's "thumbWheel", stored as it is).
+    /// wheel values in them), on the tab the thumb wheel settings and "Reverse screen zoom"
+    /// (nil on an app's page: they are not the app's and are left alone), and on an app's
+    /// page the app's own thumb wheel function (its entry's "thumbWheel", stored as it is).
     private struct ResettableSettings {
         var scroll: OPTIONS_SCROLL_DEFAULT
         var thumbWheel: ThumbWheelSettings?
+        var reversesScreenZoom: Bool?
         var ownThumbWheel: ApplicationThumbWheel?
 
         /// Where a reset leads for the app (nil: the tab, its defaults): a copy of the
         /// Scrolling settings, the thumb wheel's values of Scrolling › Thumb wheel.
         static func defaults(for application: Application?) -> ResettableSettings {
             guard application != nil else {
-                return ResettableSettings(scroll: .installationDefaults(), thumbWheel: .default, ownThumbWheel: nil)
+                return ResettableSettings(
+                    scroll: .installationDefaults(), thumbWheel: .default, reversesScreenZoom: false, ownThumbWheel: nil
+                )
             }
             let scroll = Application.scrollingCopy(of: Options.shared.scroll, thumbWheel: Options.shared.thumbWheel)
-            return ResettableSettings(scroll: scroll, thumbWheel: nil, ownThumbWheel: nil)
+            return ResettableSettings(scroll: scroll, thumbWheel: nil, reversesScreenZoom: nil, ownThumbWheel: nil)
         }
     }
 
@@ -1163,26 +1204,35 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     }
 
     /// Puts `settings` in place of the app's (nil: the global) scroll options, and of the
-    /// thumb wheel settings when it has them, and returns the ones it replaced. A reset only
-    /// ever swaps the whole scroll container, so the replaced one keeps every value it had.
-    /// The thumb wheel settings are written only when they differ; so is an app's function.
+    /// thumb wheel settings and "Reverse screen zoom" when it has them, and returns the ones
+    /// it replaced. A reset only ever swaps the whole scroll container, so the replaced one
+    /// keeps every value it had. The thumb wheel settings and "Reverse screen zoom" are
+    /// written only when they differ; so is an app's function.
     @discardableResult
     private static func replaceSettings(
         of application: Application?,
         with settings: ResettableSettings
     ) -> ResettableSettings {
         if let application {
-            let previous = ResettableSettings(scroll: application.scroll, thumbWheel: nil, ownThumbWheel: application.thumbWheel)
+            let previous = ResettableSettings(
+                scroll: application.scroll, thumbWheel: nil, reversesScreenZoom: nil, ownThumbWheel: application.thumbWheel
+            )
             application.scroll = settings.scroll
             if application.thumbWheel != settings.ownThumbWheel {
                 application.thumbWheel = settings.ownThumbWheel
             }
             return previous
         }
-        let previous = ResettableSettings(scroll: Options.shared.scroll, thumbWheel: Options.shared.thumbWheel, ownThumbWheel: nil)
+        let previous = ResettableSettings(
+            scroll: Options.shared.scroll, thumbWheel: Options.shared.thumbWheel,
+            reversesScreenZoom: Options.shared.reversesScreenZoom, ownThumbWheel: nil
+        )
         Options.shared.scroll = settings.scroll
         if let thumbWheel = settings.thumbWheel, Options.shared.thumbWheel != thumbWheel {
             Options.shared.thumbWheel = thumbWheel
+        }
+        if let reversesScreenZoom = settings.reversesScreenZoom, Options.shared.reversesScreenZoom != reversesScreenZoom {
+            Options.shared.reversesScreenZoom = reversesScreenZoom
         }
         return previous
     }
@@ -1329,6 +1379,19 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         row.toggle.identifier = Identifier.trackpadEvents
         trackpadEventsRow = row
         trackpadEventsSwitch = row.toggle
+        return row
+    }
+
+    private func makeReverseScreenZoomRow() -> PreferencesGroupRow {
+        let row = PreferencesSwitchRow(
+            title: text("scrolling-reverse-zoom"),
+            explanation: text("scrolling-reverse-zoom-hint"),
+            target: self,
+            action: #selector(reverseScreenZoomClick(_:))
+        )
+        row.toggle.identifier = Identifier.reverseScreenZoom
+        reverseScreenZoomRow = row
+        reverseScreenZoomSwitch = row.toggle
         return row
     }
 

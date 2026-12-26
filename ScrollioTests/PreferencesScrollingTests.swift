@@ -19,6 +19,7 @@ final class PreferencesScrollingTests: XCTestCase {
 
     private var originalScroll: OPTIONS_SCROLL_DEFAULT!
     private var originalThumbWheel = ThumbWheelSettings.default
+    private var originalReversesScreenZoom = false
     private var uiDefaults: UserDefaults!
     private var originalNaturalScrolling: (() -> Bool)!
 
@@ -27,9 +28,11 @@ final class PreferencesScrollingTests: XCTestCase {
         originalNaturalScrolling = Options.naturalScrollingIsOn
         originalScroll = Options.shared.scroll
         originalThumbWheel = Options.shared.thumbWheel
+        originalReversesScreenZoom = Options.shared.reversesScreenZoom
         // A fresh container, so the tests never edit the one they restore.
         Options.shared.scroll = OPTIONS_SCROLL_DEFAULT()
         Options.shared.thumbWheel = .default
+        Options.shared.reversesScreenZoom = false
         uiDefaults = TestDefaults.make(for: self)
     }
 
@@ -37,6 +40,7 @@ final class PreferencesScrollingTests: XCTestCase {
         Options.naturalScrollingIsOn = originalNaturalScrolling
         Options.shared.scroll = originalScroll
         Options.shared.thumbWheel = originalThumbWheel
+        Options.shared.reversesScreenZoom = originalReversesScreenZoom
         originalScroll = nil
         uiDefaults = nil
         super.tearDown()
@@ -123,6 +127,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.glideTimeSlider.identifier, ID.glideTime)
         XCTAssertEqual(controller.smallestStepSlider.identifier, ID.smallestStep)
         XCTAssertEqual(controller.trackpadEventsSwitch.identifier, ID.trackpadEvents)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.identifier, ID.reverseScreenZoom)
         XCTAssertEqual(controller.thumbWheelFunctionPopUp.identifier, ID.thumbWheelFunction)
         XCTAssertEqual(controller.thumbWheelFunctionRow.explanationLabel.identifier, ID.thumbWheelFunctionHint)
         XCTAssertEqual(controller.thumbWheelSpeedSlider.identifier, ID.thumbWheelSpeed)
@@ -150,7 +155,7 @@ final class PreferencesScrollingTests: XCTestCase {
         order.append(contentsOf: controller.keyBindButtons)
         order.append(contentsOf: [
             controller.advancedButton, controller.glideTimeSlider, controller.smallestStepSlider,
-            controller.trackpadEventsSwitch,
+            controller.trackpadEventsSwitch, controller.reverseScreenZoomSwitch,
         ] as [NSView])
         order.append(controller.resetToDefaultsButton)
         let tops: [CGFloat] = order.map { frame(of: $0, in: controller).maxY }
@@ -213,6 +218,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(boxes[2].rows, controller.keyRows)
         XCTAssertEqual(boxes[3].rows, [
             controller.advancedRow, controller.glideTimeRow, controller.smallestStepRow, controller.trackpadEventsRow,
+            controller.reverseScreenZoomRow,
         ])
         XCTAssertEqual(controller.keyRows.count, ScrollHoldKey.allCases.count)
 
@@ -248,10 +254,12 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.glideTimeRow.title, "Glide time")
         XCTAssertEqual(controller.smallestStepRow.title, "Smallest step")
         XCTAssertEqual(controller.trackpadEventsRow.title, "Trackpad-style scrolling (Beta)")
+        XCTAssertEqual(controller.reverseScreenZoomRow.title, "Reverse screen zoom")
         XCTAssertEqual(controller.keyRows.map(\.title), ["Scroll faster", "Scroll slower", "Scroll sideways", "Zoom", "Pause smoothing"])
         XCTAssertEqual(controller.smoothSwitch.accessibilityLabel(), "Smooth scrolling")
         XCTAssertEqual(controller.reverseSwitch.accessibilityLabel(), "Reverse wheel direction")
         XCTAssertEqual(controller.trackpadEventsSwitch.accessibilityLabel(), "Trackpad-style scrolling (Beta)")
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.accessibilityLabel(), "Reverse screen zoom")
         XCTAssertEqual(controller.glideTimeSlider.accessibilityLabel(), "Glide time")
         XCTAssertEqual(controller.smoothSwitch.accessibilityHelp(), text("scrolling-smooth-hint"))
         for (index, button) in controller.keyBindButtons.enumerated() {
@@ -281,10 +289,12 @@ final class PreferencesScrollingTests: XCTestCase {
             "Smooth scrolling", "Feel", "Speed", "Slow", "Fast", "Reverse wheel direction",
             "Reverse sideways scrolling too", text("scrolling-reverse-sideways-hint"),
             "Glide time", "Shorter", "Longer", "Smallest step", "Smaller", "Larger",
-            "Trackpad-style scrolling (Beta)", "While you hold a key",
+            "Trackpad-style scrolling (Beta)", "Reverse screen zoom", "While you hold a key",
             "Scroll faster", "Scroll slower", "Scroll sideways", "Zoom", "Pause smoothing",
             text("scrolling-smooth-hint"), text("scrolling-speed-hint"), text("scrolling-reverse-hint"),
             text("scrolling-glide-time-hint"), text("scrolling-step-hint"), text("scrolling-trackpad-events-hint"),
+            "For the zoom macOS makes while you hold a key and turn the wheel "
+                + "(System Settings › Accessibility › Zoom). Scrolling stays as it is.",
             text("scrolling-key-faster-hint"), text("scrolling-key-slower-hint"),
             text("scrolling-key-sideways-hint"), text("scrolling-key-zoom-hint"), text("scrolling-key-pause-hint"),
             "Thumb wheel", "Action", "Scrolls sideways.", "How far a turn scrolls sideways.",
@@ -311,8 +321,8 @@ final class PreferencesScrollingTests: XCTestCase {
             + controller.keyBindButtons + controller.keyClearButtons
         XCTAssertEqual(buttons, Set(expectedButtons.map(ObjectIdentifier.init)))
         // (One stands in the thumb wheel's box only for Switch Desktops; one is the sideways
-        // direction's.)
-        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 6)
+        // direction's, one the screen zoom's.)
+        XCTAssertEqual(allSubviews(of: controller.view).compactMap { $0 as? NSSwitch }.count, 7)
     }
 
     // MARK: - Smooth scrolling
@@ -358,6 +368,8 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.reverseRow.titleLabel.textColor, .labelColor)
         XCTAssertTrue(controller.smoothSwitch.isEnabled)
         XCTAssertTrue(controller.reverseSwitch.isEnabled)
+        XCTAssertTrue(controller.reverseScreenZoomSwitch.isEnabled, "the screen's zoom has nothing to do with smoothing")
+        XCTAssertEqual(controller.reverseScreenZoomRow.titleLabel.textColor, .labelColor)
         XCTAssertTrue(controller.keyBindButtons.allSatisfy(\.isEnabled))
         // Every key that is set can be cleared ("Scroll slower" and "Zoom" have none to clear).
         XCTAssertEqual(controller.keyClearButtons.map(\.isEnabled), [true, false, true, false, true])
@@ -1484,8 +1496,10 @@ final class PreferencesScrollingTests: XCTestCase {
         _ = controller.view
 
         XCTAssertFalse(controller.isAdvancedExpanded)
-        let opened: [NSView] = [controller.glideTimeRow, controller.smallestStepRow, controller.trackpadEventsRow]
-        XCTAssertEqual(controller.advancedRows, opened, "two sliders and the switch")
+        let opened: [NSView] = [
+            controller.glideTimeRow, controller.smallestStepRow, controller.trackpadEventsRow, controller.reverseScreenZoomRow,
+        ]
+        XCTAssertEqual(controller.advancedRows, opened, "two sliders and two switches")
         XCTAssertTrue(controller.advancedRows.allSatisfy(\.isHidden))
         // The box of "Advanced" shows only its header row, without hairlines.
         XCTAssertEqual(controller.advancedSection.box.visibleRows, [controller.advancedRow])
@@ -1515,7 +1529,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertTrue(controller.isAdvancedExpanded)
         XCTAssertTrue(controller.advancedRows.allSatisfy { !$0.isHidden })
         controller.view.layoutSubtreeIfNeeded()
-        XCTAssertEqual(controller.advancedSection.box.separatorRects.count, 3, "a hairline above each opened row")
+        XCTAssertEqual(controller.advancedSection.box.separatorRects.count, 4, "a hairline above each opened row")
         XCTAssertTrue(uiDefaults.bool(forKey: key))
         XCTAssertTrue(controller.advancedButton.isAccessibilityExpanded())
         XCTAssertFalse(controller.keysSection.isHidden, "the keys show either way")
@@ -1543,6 +1557,109 @@ final class PreferencesScrollingTests: XCTestCase {
         send(controller.advancedButton)
         XCTAssertEqual(Options.shared.scroll, OPTIONS_SCROLL_DEFAULT())
         XCTAssertFalse(controller.hasSettingsToReset)
+    }
+
+    // MARK: - Reverse screen zoom
+
+    /// The rows "Advanced" opens are set while the pane syncs, after its open or closed
+    /// state was read: they follow it from the first moment, on the tab and on an app's page.
+    func testReverseScreenZoomIsOnTheTabAloneWhetherAdvancedOpensOrNot() {
+        for advanced in [false, true] {
+            let tab = makeController(advanced: advanced)
+            XCTAssertEqual(tab.advancedRows.count, 4)
+            XCTAssertEqual(tab.advancedRows.map(\.isHidden), Array(repeating: !advanced, count: 4), "advanced: \(advanced)")
+            XCTAssertEqual(tab.reverseScreenZoomSwitch.isHiddenOrHasHiddenAncestor, !advanced)
+
+            let page = makeController(target: makeApplication(inherit: false), advanced: advanced)
+            XCTAssertEqual(page.advancedRows, [page.glideTimeRow, page.smallestStepRow, page.trackpadEventsRow] as [NSView])
+            XCTAssertEqual(page.advancedRows.map(\.isHidden), Array(repeating: !advanced, count: 3), "advanced: \(advanced)")
+            XCTAssertTrue(page.reverseScreenZoomRow.isHidden, "the zoom is the screen's, not an app's")
+
+            // Opened and closed, or the other way round: the page's row stays away.
+            for _ in 0..<2 {
+                send(tab.advancedButton)
+                send(page.advancedButton)
+                XCTAssertEqual(tab.reverseScreenZoomRow.isHidden, !tab.isAdvancedExpanded)
+                XCTAssertTrue(page.advancedRows.allSatisfy { $0.isHidden == !page.isAdvancedExpanded })
+                XCTAssertTrue(page.reverseScreenZoomRow.isHidden)
+            }
+        }
+    }
+
+    /// The app may be named after the view loaded: the row goes and the pane gets shorter,
+    /// and back again.
+    func testReverseScreenZoomLeavesWhenTheViewIsGivenAnApp() {
+        let controller = makeController(advanced: true)
+        controller.view.layoutSubtreeIfNeeded()
+        let tab = controller.view.frame.height
+        let row = controller.reverseScreenZoomRow.frame.height
+        XCTAssertGreaterThan(row, 30)
+
+        controller.currentTargetApplication = makeApplication(inherit: false)
+        XCTAssertTrue(controller.reverseScreenZoomRow.isHidden)
+        XCTAssertFalse(controller.trackpadEventsRow.isHidden)
+        XCTAssertLessThan(controller.view.frame.height, tab - row + 1)
+
+        controller.currentTargetApplication = nil
+        XCTAssertFalse(controller.reverseScreenZoomRow.isHidden)
+        XCTAssertEqual(controller.view.fittingSize.height, tab, accuracy: 0.5)
+    }
+
+    func testReverseScreenZoomWritesItsOwnSettingAndNothingElse() {
+        let controller = makeController(advanced: true)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .off, "off by default")
+
+        set(controller.reverseScreenZoomSwitch, true)
+        XCTAssertTrue(Options.shared.reversesScreenZoom)
+        XCTAssertEqual(Options.shared.scroll, OPTIONS_SCROLL_DEFAULT(), "scrolling keeps its direction")
+
+        // The wheel's direction leaves it alone, and so does smoothing.
+        set(controller.reverseSwitch, false)
+        set(controller.smoothSwitch, false)
+        XCTAssertTrue(Options.shared.reversesScreenZoom)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .on)
+
+        set(controller.reverseScreenZoomSwitch, false)
+        XCTAssertFalse(Options.shared.reversesScreenZoom)
+
+        // Changed elsewhere (an import): shown when the tab is.
+        Options.shared.reversesScreenZoom = true
+        controller.viewWillAppear()
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .on)
+    }
+
+    /// It alone makes the tab offer the reset; the reset turns it off, Undo brings it back,
+    /// Redo turns it off again. An app's page neither counts it nor changes it.
+    func testResetTurnsReverseScreenZoomOffAndUndoBringsItBack() {
+        let controller = makeController(advanced: true)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        controller.paneUndoManager = undo
+        XCTAssertFalse(controller.resetToDefaultsButton.isEnabled)
+        set(controller.reverseScreenZoomSwitch, true)
+        XCTAssertTrue(controller.hasSettingsToReset)
+        XCTAssertTrue(controller.resetToDefaultsButton.isEnabled)
+
+        let page = makeController(target: makeApplication(inherit: false), advanced: true)
+        XCTAssertFalse(page.hasSettingsToReset, "not the app's")
+        page.currentTargetApplication?.scroll.speed = 2
+        page.syncViewWithOptions()
+        send(page.resetToDefaultsButton)
+        XCTAssertTrue(Options.shared.reversesScreenZoom, "\"Copy from Scrolling\" leaves it alone")
+
+        undo.beginUndoGrouping()
+        send(controller.resetToDefaultsButton)
+        undo.endUndoGrouping()
+        XCTAssertFalse(Options.shared.reversesScreenZoom)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .off)
+        XCTAssertFalse(controller.hasSettingsToReset)
+
+        undo.undo()
+        XCTAssertTrue(Options.shared.reversesScreenZoom)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .on, "and shown")
+        undo.redo()
+        XCTAssertFalse(Options.shared.reversesScreenZoom)
+        XCTAssertEqual(controller.reverseScreenZoomSwitch.state, .off)
     }
 
     // MARK: - Reset
@@ -2204,7 +2321,7 @@ final class PreferencesScrollingTests: XCTestCase {
         }
         var rightEdges: [NSView] = [
             controller.smoothSwitch, controller.reverseSwitch, controller.reverseSidewaysSwitch, controller.trackpadEventsSwitch,
-            controller.scrollSpeedValueLabel, controller.glideTimeValueLabel, controller.smallestStepValueLabel,
+            controller.reverseScreenZoomSwitch, controller.scrollSpeedValueLabel, controller.glideTimeValueLabel, controller.smallestStepValueLabel,
             controller.feelControl, controller.thumbWheelFunctionPopUp, controller.thumbWheelReverseSwitch,
         ]
         rightEdges.append(contentsOf: controller.keyClearButtons)
@@ -2230,6 +2347,7 @@ final class PreferencesScrollingTests: XCTestCase {
         lines.append((controller.glideTimeSlider, controller.glideTimeRow))
         lines.append((controller.smallestStepSlider, controller.smallestStepRow))
         lines.append((controller.trackpadEventsSwitch, controller.trackpadEventsRow))
+        lines.append((controller.reverseScreenZoomSwitch, controller.reverseScreenZoomRow))
         lines.append((controller.thumbWheelFunctionPopUp, controller.thumbWheelFunctionRow))
         lines.append((controller.thumbWheelSpeedSlider, controller.thumbWheelSpeedRow))
         lines.append((controller.thumbWheelReverseSwitch, controller.thumbWheelReverseRow))
@@ -2246,7 +2364,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertLessThan(feel.maxY, frame(of: controller.feelHintLabel, in: controller).minY)
 
         // The switches are the small ones of System Settings.
-        for toggle in [controller.smoothSwitch!, controller.reverseSwitch!, controller.trackpadEventsSwitch!] {
+        for toggle in [controller.smoothSwitch!, controller.reverseSwitch!, controller.trackpadEventsSwitch!, controller.reverseScreenZoomSwitch!] {
             XCTAssertEqual(toggle.controlSize, PreferencesGroupedForm.switchControlSize)
         }
     }
@@ -2270,9 +2388,11 @@ final class PreferencesScrollingTests: XCTestCase {
             XCTAssertEqual(field?.textColor, .secondaryLabelColor, key)
             XCTAssertEqual(field?.frame.height ?? 0, oneLine, accuracy: 0.5, "\(key) takes one line")
         }
-        // The one explanation with a second sentence takes two lines.
-        let trackpad = fields.first { $0.stringValue == text("scrolling-trackpad-events-hint") }
-        XCTAssertEqual(trackpad?.frame.height ?? 0, 2 * oneLine, accuracy: 0.5)
+        // The two explanations with a second sentence take two lines.
+        for key in ["scrolling-trackpad-events-hint", "scrolling-reverse-zoom-hint"] {
+            let field = fields.first { $0.stringValue == text(key) }
+            XCTAssertEqual(field?.frame.height ?? 0, 2 * oneLine, accuracy: 0.5, key)
+        }
         // The thumb wheel's "Reverse direction" keeps room for the longest action's line, and
         // Follow the wheel's line: two lines at most, in the hint style.
         for label in [controller.thumbWheelReverseRow.explanationLabel, controller.thumbWheelFollowRow.explanationLabel] {
