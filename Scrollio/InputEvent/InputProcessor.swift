@@ -2398,11 +2398,15 @@ class InputProcessor: ModifierFlagsProviding {
 
     /// CG 鼠标按钮丢失 Up 事件时的兜底释放。
     /// 只在真实滚轮 delta 到达后调用, 因此不会给普通按键处理路径增加持续开销。
+    /// "Up" as the watchdog has it (`HeldInputProbe.system`): AppKit and the session do not
+    /// count a button whose press ButtonCore swallowed (seen on macOS 26.6 and 27.3), only
+    /// the hardware does. AppKit alone was asked, and the action ended at the first turn.
     func releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp() {
+        let probe = heldInputProbe ?? .system
         let releasedKeys = activeBindings.compactMap { key, session -> TriggerKey? in
             guard let tapReplay = session.scrollActionTapReplay,
                   let buttonNumber = tapReplay.releaseCheckButtonNumber,
-                  !Self.isMouseButtonPressed(buttonNumber) else {
+                  !probe.isMouseButtonDown(buttonNumber) else {
                 return nil
             }
             return key

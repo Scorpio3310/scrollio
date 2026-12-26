@@ -141,7 +141,7 @@ final class ScrollPreviewDeviceCard: ScrollPreviewArtworkView {
         case .wheel: return nil
         case .faster: return "⌥"
         // No key of its own until the user records one: a key without a sign.
-        case .slower: return ""
+        case .slower, .zoom: return ""
         case .sideways: return "⇧"
         case .paused: return "⌘"
         }
@@ -551,7 +551,8 @@ final class ScrollPreviewScreenCard: ScrollPreviewArtworkView {
         place()
     }
 
-    func show(offset: CGPoint, atRest: Bool) {
+    func show(offset: CGPoint, atRest: Bool, zoom: Double = 1) {
+        page.show(zoom: CGFloat(zoom), around: NSPoint(x: viewport.bounds.midX, y: viewport.bounds.midY))
         guard offset != self.offset || atRest != self.atRest else { return }
         self.offset = offset
         self.atRest = atRest
@@ -687,7 +688,25 @@ final class ScrollPreviewPage: ScrollPreviewArtworkView {
         if changed { needsDisplay = true }
     }
 
+    /// How large the page shows (the Zoom key), and the point of it that stays put.
+    private var zoom: CGFloat = 1
+    private var zoomCentre = NSPoint.zero
+
+    func show(zoom: CGFloat, around centre: NSPoint) {
+        guard zoom != self.zoom || (zoom != 1 && centre != zoomCentre) else { return }
+        self.zoom = zoom
+        zoomCentre = centre
+        needsDisplay = true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
+        if zoom != 1 {
+            let transform = NSAffineTransform()
+            transform.translateX(by: zoomCentre.x, yBy: zoomCentre.y)
+            transform.scale(by: zoom)
+            transform.translateX(by: -zoomCentre.x, yBy: -zoomCentre.y)
+            transform.concat()
+        }
         if sideways {
             drawColumns()
         } else {

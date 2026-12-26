@@ -231,6 +231,7 @@ enum LogiUsageBootstrap {
             case .dash:   return Options.shared.scroll.dash
             case .slow:   return Options.shared.scroll.slow
             case .toggle: return Options.shared.scroll.toggle
+            case .zoom:   return Options.shared.scroll.zoom
             case .block:  return Options.shared.scroll.block
             }
         }()
@@ -245,6 +246,7 @@ enum LogiUsageBootstrap {
             case .dash:   return app.scroll.dash
             case .slow:   return app.scroll.slow
             case .toggle: return app.scroll.toggle
+            case .zoom:   return app.scroll.zoom
             case .block:  return app.scroll.block
             }
         }()

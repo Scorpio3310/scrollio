@@ -14,5 +14,6 @@ public enum ScrollRole: Hashable, CaseIterable {
     case dash
     case slow
     case toggle
+    case zoom
     case block
 }

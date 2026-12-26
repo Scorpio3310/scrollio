@@ -295,7 +295,7 @@ enum ButtonDefaultOutcome: Equatable {
         applications: EnhanceArray<Application> = Options.shared.application.applications
     ) -> [ScrollHotkey] {
         func keys(_ scroll: OPTIONS_SCROLL_DEFAULT) -> [ScrollHotkey] {
-            return [scroll.dash, scroll.slow, scroll.toggle, scroll.block].compactMap { $0 }
+            return [scroll.dash, scroll.slow, scroll.toggle, scroll.zoom, scroll.block].compactMap { $0 }
         }
         var result = keys(general)
         for index in 0..<applications.count {

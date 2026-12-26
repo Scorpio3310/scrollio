@@ -88,6 +88,8 @@ enum ScrollSystemLog {
         case stopped = "stopped"
         /// Drag to Scroll or Auto Scroll began: the page follows the mouse now.
         case pointerScroll = "Drag to Scroll or Auto Scroll began"
+        /// The Zoom key took the wheel (`PinchZoomController`).
+        case zoomKey = "the Zoom key took the wheel"
     }
 
     static func message(for session: Session, ended reason: EndReason) -> String {
@@ -593,6 +595,12 @@ enum ScrollSystemLog {
     /// The one line of a use of Drag to Scroll or Auto Scroll (`PointerScrollLog`). Main
     /// queue, at the end of the use, never inside a tap callback.
     static func notePointerScroll(_ line: String) {
+        logger.notice("\(line, privacy: .public)")
+    }
+
+    /// The one line of a pinch of the Zoom key (`PinchZoomController.line`). Main queue, never
+    /// inside a tap callback.
+    static func noteZoom(_ line: String) {
         logger.notice("\(line, privacy: .public)")
     }
 

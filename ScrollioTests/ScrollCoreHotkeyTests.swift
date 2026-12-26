@@ -997,3 +997,445 @@ final class ScrollHoldKeysOfAnAppTests: XCTestCase {
         XCTAssertEqual(try factor(overTheApp: true), 1, accuracy: 1e-9)
     }
 }
+
+// MARK: - The Zoom key
+
+/// What a wheel's turns add up to, frame by frame.
+final class PinchZoomMotionTests: XCTestCase {
+
+    /// The size an app shows after `events` (time, clicks), its frames `hz` a second.
+    private func size(_ events: [(at: Double, clicks: Double)], hz: Double) -> (scale: Double, biggest: Double, settled: Double) {
+        var motion = PinchZoomMotion(), scale = 1.0, biggest = 0.0, time = 0.0, next = 0
+        while next < events.count || !motion.isAtRest {
+            while next < events.count, events[next].at <= time {
+                motion.turn(clicks: events[next].clicks)
+                next += 1
+            }
+            let magnification = motion.frame(interval: 1 / hz)
+            scale *= 1 + magnification
+            biggest = max(biggest, abs(magnification))
+            time += 1 / hz
+        }
+        return (scale, biggest, time - (events.last?.at ?? 0))
+    }
+
+    func testSixClicksDoubleTheSize_andSixBackUndoThem() {
+        let forth = (0..<6).map { (at: Double($0) * 0.35, clicks: 1.0) }
+        let back = (0..<6).map { (at: 3 + Double($0) * 0.35, clicks: -1.0) }
+        for hz in [60.0, 120.0] {
+            XCTAssertEqual(size(forth, hz: hz).scale, 2, accuracy: 1e-9, "\(hz) Hz")
+            XCTAssertEqual(size(back, hz: hz).scale, 0.5, accuracy: 1e-9)
+            XCTAssertEqual(size(forth + back, hz: hz).scale, 1, accuracy: 1e-9)
+        }
+    }
+
+    func testOneClickIsSpreadOverManyFrames() {
+        let click = size([(at: 0, clicks: 1)], hz: 60)
+        XCTAssertEqual(click.scale, pow(2, 1.0 / 6), accuracy: 1e-9)
+        XCTAssertLessThan(click.biggest, 0.03)
+        XCTAssertLessThan(click.settled, 0.35)
+    }
+
+    /// A wheel that spins freely: no frame is a jump, and the zoom stands still soon after it.
+    func testAFreeSpinHasACeiling() {
+        let spin = (0..<200).map { (at: Double($0) * 0.01, clicks: 2.0) }
+        for hz in [60.0, 120.0] {
+            let result = size(spin, hz: hz)
+            XCTAssertLessThan(result.biggest, 0.08)
+            XCTAssertLessThan(result.settled, 0.4)
+        }
+    }
+
+    func testNonsenseMovesNothing() {
+        var motion = PinchZoomMotion()
+        motion.turn(clicks: .nan)
+        motion.turn(clicks: .infinity)
+        XCTAssertTrue(motion.isAtRest)
+        XCTAssertEqual(motion.frame(interval: 1.0 / 60), 0)
+    }
+}
+
+/// A wheel event as clicks of zoom: what is away from the user zooms in.
+final class PinchZoomWheelTests: XCTestCase {
+
+    private func event(line: Int64, fixed: Double, point: Double, continuous: Bool = false, inverted: Bool = false, sideways: Bool = false) throws -> CGEvent {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(sideways ? .scrollWheelEventDeltaAxis2 : .scrollWheelEventDeltaAxis1, value: line)
+        event.setDoubleValueField(sideways ? .scrollWheelEventPointDeltaAxis2 : .scrollWheelEventPointDeltaAxis1, value: point)
+        event.setDoubleValueField(sideways ? .scrollWheelEventFixedPtDeltaAxis2 : .scrollWheelEventFixedPtDeltaAxis1, value: fixed)
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: continuous ? 1 : 0)
+        event.setIntegerValueField(PinchZoomWheel.invertedField, value: inverted ? 1 : 0)
+        return event
+    }
+
+    func testASlowClickIsOne_aFastOneUpToTwo() throws {
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 1, fixed: 0.1, point: 1)), 1)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: -1, fixed: -0.1, point: -1)), -1)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 6, fixed: 6, point: 60)), 1.5)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 40, fixed: 40, point: 400)), 2)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 0, fixed: 0, point: 0)), 0)
+    }
+
+    /// With Natural scrolling macOS turns the deltas round and says so: the turn itself counts.
+    func testNaturalScrollingDoesNotTurnTheZoomRound() throws {
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: -1, fixed: -0.1, point: -1, inverted: true)), 1)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 1, fixed: 0.1, point: 1, inverted: true)), -1)
+        XCTAssertEqual(NSEvent(cgEvent: try event(line: 1, fixed: 1, point: 10, inverted: true))?.isDirectionInvertedFromDevice, true,
+                       "the field is the one AppKit reads")
+    }
+
+    func testAContinuousWheelCountsByItsPoints() throws {
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 0, fixed: 0.3, point: 3, continuous: true)), 0.1, accuracy: 1e-9)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: -15, fixed: -15, point: -150, continuous: true, inverted: true)), 5, accuracy: 1e-9)
+    }
+
+    /// A turn known in parts of a click counts as it is, whatever the event's own deltas say,
+    /// and Natural scrolling turns it round like the others.
+    func testAFineTurnCountsAsItIs() throws {
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 1, fixed: 0.1, point: 1), fine: 1.0 / 15), 1.0 / 15)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 40, fixed: 40, point: 400), fine: 3), 3, "a fast one counts for no more")
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: -1, fixed: -0.1, point: -1, inverted: true), fine: -1.0 / 15), 1.0 / 15)
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 0, fixed: 0, point: 0), fine: -0.2), -0.2)
+    }
+
+    /// With ⇧ held macOS sends the main wheel sideways.
+    func testATurnThatCameSidewaysCounts() throws {
+        XCTAssertEqual(PinchZoomWheel.clicks(of: try event(line: 1, fixed: 0.1, point: 1, sideways: true)), 1)
+    }
+}
+
+/// The events of one pinch, as an app gets them.
+final class PinchZoomControllerTests: XCTestCase {
+
+    final class World {
+        var now: TimeInterval = 100
+        var posts: [(phase: SyntheticGestureEvent.Phase, magnification: Double)] = []
+        var framesStarted = 0, framesStopped = 0, glideStops = 0
+        var logs: [String] = []
+        var scale: Double { posts.reduce(1) { $0 * (1 + $1.magnification) } }
+        var phases: [SyntheticGestureEvent.Phase] { posts.map(\.phase) }
+
+        final class Frames: PointerScrollFrames {
+            let onStop: () -> Void
+            init(onStop: @escaping () -> Void) { self.onStop = onStop }
+            func stop() { onStop() }
+        }
+
+        lazy var controller = PinchZoomController(environment: PinchZoomController.Environment(
+            now: { [unowned self] in now },
+            startFrames: { [unowned self] _, _ in
+                framesStarted += 1
+                return Frames { [unowned self] in framesStopped += 1 }
+            },
+            post: { [unowned self] in posts.append(($0, $1)) },
+            stopWheelGlide: { [unowned self] in glideStops += 1 },
+            log: { [unowned self] in logs.append($0()) }
+        ))
+
+        func turn(_ clicks: Double, over process: Int64 = 7) {
+            controller.turned(clicks: clicks, process: process, at: .zero)
+        }
+
+        func run(frames: Int) {
+            for _ in 0..<frames {
+                now += 1.0 / 60
+                controller.step()
+            }
+        }
+    }
+
+    func testAClickIsOneWholePinch() {
+        let world = World()
+        world.turn(1)
+        XCTAssertTrue(world.posts.isEmpty, "nothing is posted inside the tap's callback")
+        XCTAssertEqual(world.glideStops, 1, "the page does not glide on under the zoom")
+        world.run(frames: 60)
+        XCTAssertEqual(world.phases.first, .began)
+        XCTAssertEqual(world.phases.last, .ended)
+        XCTAssertTrue(world.phases.dropFirst().dropLast().allSatisfy { $0 == .changed })
+        XCTAssertEqual(world.scale, pow(2, 1.0 / 6), accuracy: 1e-9)
+        XCTAssertEqual([world.framesStarted, world.framesStopped], [1, 1])
+        XCTAssertEqual(world.logs.count, 1)
+        XCTAssertTrue(world.logs[0].hasSuffix("ended: the wheel rested"), world.logs[0])
+    }
+
+    /// The wheel rests with the key still held: the pinch is over (Safari draws the page
+    /// sharp then, Preview lets go of its actual size), and the next turn is a new one.
+    func testEachTurnAfterARestIsAPinchOfItsOwn() {
+        let world = World()
+        world.turn(1); world.run(frames: 60)
+        world.turn(-1); world.run(frames: 60)
+        XCTAssertEqual(world.phases.filter { $0 == .began }.count, 2)
+        XCTAssertEqual(world.phases.filter { $0 == .ended }.count, 2)
+        XCTAssertEqual(world.scale, 1, accuracy: 1e-9)
+    }
+
+    /// macOS keeps a pinch with the app it began in: over another app it ends first.
+    func testOverAnotherAppThePinchEndsAndANewOneBegins() {
+        let world = World()
+        world.turn(1, over: 7); world.run(frames: 3)
+        world.turn(1, over: 8)
+        XCTAssertEqual(world.phases.last, .ended)
+        XCTAssertTrue(world.logs[0].hasSuffix("ended: the wheel went on in another app"), world.logs[0])
+        world.run(frames: 60)
+        XCTAssertEqual(world.phases.filter { $0 == .began }.count, 2)
+        XCTAssertEqual(world.phases.last, .ended)
+    }
+
+    func testAnEndInTheMiddleClosesItOnce() {
+        for ending in [PinchZoomController.Ending.leftClick, .fingerOnTrackpad, .wheelScrolls, .stopped] {
+            let world = World()
+            world.turn(2); world.run(frames: 3)
+            world.controller.end(ending)
+            world.controller.end(ending)
+            world.run(frames: 5)
+            XCTAssertEqual(world.phases.filter { $0 == .ended }.count, 1)
+            XCTAssertEqual(world.phases.last, .ended)
+            XCTAssertEqual(world.framesStopped, 1)
+        }
+    }
+
+    func testAPinchThatNeverBeganPostsNoEnd() {
+        let world = World()
+        world.turn(1)
+        world.controller.end(.stopped)
+        XCTAssertTrue(world.posts.isEmpty)
+    }
+
+    /// The screen went away in the middle: its frames never come again, and the next turn
+    /// closes that pinch and starts anew.
+    func testLostFramesDoNotLeaveAPinchOpen() {
+        let world = World()
+        world.turn(1); world.run(frames: 2)
+        world.now += 1
+        world.turn(1)
+        XCTAssertEqual(world.phases.last, .ended)
+        XCTAssertEqual(world.framesStarted, 2)
+        world.run(frames: 60)
+        XCTAssertEqual(world.phases.filter { $0 == .began }.count, 2)
+        XCTAssertEqual(world.phases.last, .ended)
+        XCTAssertEqual(world.framesStopped, 2)
+    }
+
+    /// The event itself: AppKit reads it as a pinch, and no tap of Scrollio's listens to it.
+    func testTheEventIsAPinchToAppKit() throws {
+        let event = try XCTUnwrap(SyntheticGestureEvent.pinch(.changed, magnification: 0.125, at: CGPoint(x: 40, y: 50)))
+        let read = try XCTUnwrap(NSEvent(cgEvent: event))
+        XCTAssertEqual(read.type, .magnify)
+        XCTAssertEqual(read.magnification, 0.125)
+        XCTAssertEqual(read.phase, .changed)
+        XCTAssertEqual(event.location, CGPoint(x: 40, y: 50))
+        XCTAssertEqual(event.flags, [])
+        XCTAssertEqual(event.getIntegerValueField(.eventSourceUserData), ScrollioEventMarker.syntheticCustom)
+        let phases: [(SyntheticGestureEvent.Phase, NSEvent.Phase)] = [(.began, .began), (.changed, .changed), (.ended, .ended), (.cancelled, .cancelled)]
+        for (phase, expected) in phases {
+            XCTAssertEqual(NSEvent(cgEvent: try XCTUnwrap(SyntheticGestureEvent.pinch(phase)))?.phase, expected)
+        }
+        XCTAssertEqual(ScrollCore.shared.scrollEventMask & (1 << 29), 0)
+        XCTAssertEqual(ScrollCore.shared.hotkeyEventMask & (1 << 29), 0)
+    }
+}
+
+/// "Zoom" through the scroll tap's callback, as the tap runs it. Nothing is posted: the
+/// pinch goes to a test's own controller, a scroll to `posterInputObserverForTests`.
+final class ZoomKeyTests: XCTestCase {
+
+    private var world: PinchZoomControllerTests.World!
+    private var inputs: [ScrollPosterInput] = []
+    private var savedScroll: OPTIONS_SCROLL_DEFAULT!
+    private var savedAllowlist = false
+    private var savedThumbWheel = ThumbWheelSettings.default
+    private var savedApplication: Application?
+    private var savedCurrentApplication: Application?
+
+    override func setUp() {
+        super.setUp()
+        savedScroll = Options.shared.scroll
+        savedAllowlist = Options.shared.application.allowlist
+        savedThumbWheel = Options.shared.thumbWheel
+        savedApplication = ScrollCore.shared.application
+        savedCurrentApplication = ScrollCore.shared.currentApplication
+        let scroll = OPTIONS_SCROLL_DEFAULT()
+        scroll.reverse = false
+        scroll.zoom = ScrollHotkey(type: .mouse, code: 52)
+        Options.shared.scroll = scroll
+        Options.shared.application.allowlist = false
+        ScrollCore.shared.application = nil
+        ScrollCore.shared.currentApplication = nil
+        ScrollCore.shared.handover = ScrollHandover()
+        ScrollUtils.shared.treatAsRemoteForTests(sourcePID: nil)
+        world = PinchZoomControllerTests.World()
+        PinchZoomController.setTestingShared(world.controller)
+        ScrollCore.shared.zoomClock = { [unowned self] in self.world.now }
+        inputs = []
+        ScrollCore.posterInputObserverForTests = { [unowned self] input in self.inputs.append(input) }
+    }
+
+    override func tearDown() {
+        ScrollCore.shared.settingsWereReplaced()   // every key up, no turn remembered
+        ScrollCore.posterInputObserverForTests = nil
+        PinchZoomController.setTestingShared(nil)
+        ScrollCore.shared.zoomClock = { ScrollPoster.monotonicNow() }
+        ScrollCore.shared.handover = ScrollHandover()
+        ScrollCore.shared.application = savedApplication
+        ScrollCore.shared.currentApplication = savedCurrentApplication
+        Options.shared.scroll = savedScroll
+        Options.shared.thumbWheel = savedThumbWheel
+        Options.shared.application.allowlist = savedAllowlist
+        ScrollSystemLog.resetPassthroughForTests()
+        world = nil
+        super.tearDown()
+    }
+
+    private func hold(_ isDown: Bool) {
+        ScrollCore.shared.handleScrollHotkey(code: 52, isDown: isDown)
+    }
+
+    /// One click of the main wheel over no app (pid 1).
+    /// - Returns: whether the event went on.
+    @discardableResult
+    private func click(_ clicks: Int64, sideways: Bool = false) throws -> Bool {
+        let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 2, wheel1: 0, wheel2: 0, wheel3: 0))
+        event.setIntegerValueField(sideways ? .scrollWheelEventDeltaAxis2 : .scrollWheelEventDeltaAxis1, value: clicks)
+        event.setIntegerValueField(.scrollWheelEventIsContinuous, value: 0)
+        event.setIntegerValueField(.eventSourceUnixProcessID, value: 0)
+        event.setIntegerValueField(.eventTargetUnixProcessID, value: 1)
+        return ScrollCore.shared.scrollEventCallBack(CGEventTapProxy(bitPattern: 1)!, .scrollWheel, event, nil) != nil
+    }
+
+    func testWhileHeldTheWheelZoomsAndDoesNotScroll() throws {
+        hold(true)
+        XCTAssertTrue(ScrollCore.shared.zoomScroll)
+        XCTAssertFalse(try click(1), "swallowed")
+        world.run(frames: 60)
+        XCTAssertTrue(inputs.isEmpty)
+        XCTAssertEqual(world.scale, pow(2, 1.0 / 6), accuracy: 1e-9)
+        XCTAssertFalse(try click(-1))
+        world.run(frames: 60)
+        XCTAssertEqual(world.scale, 1, accuracy: 1e-9)
+    }
+
+    /// A wheel that reports fifteenths of a click: fifteen of them zoom as far as one slow
+    /// click, with Natural scrolling (macOS turned the turn round and says so) and without.
+    func testFifteenFifteenthsOfAClickZoomAsFarAsOne() throws {
+        hold(true)
+        for inverted in [false, true] {
+            let away: Int64 = inverted ? -1 : 1
+            let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 0, wheel2: 0, wheel3: 0))
+            event.setIntegerValueField(.scrollWheelEventDeltaAxis1, value: away)
+            event.setIntegerValueField(PinchZoomWheel.invertedField, value: inverted ? 1 : 0)
+            for _ in 0..<15 {
+                XCTAssertTrue(ScrollCore.shared.takesForZoom(event, fineClicks: Double(away) / 15))
+                world.run(frames: 1)
+            }
+            world.run(frames: 60)
+            XCTAssertEqual(world.scale, pow(2, 1.0 / 6), accuracy: 1e-9, "Natural scrolling: \(inverted)")
+            world.posts = []
+        }
+    }
+
+    /// As installed no key zooms, and the wheel scrolls as ever.
+    func testWithoutAKeyNothingZooms() throws {
+        Options.shared.scroll.zoom = nil
+        XCTAssertFalse(ScrollCore.shared.handleScrollHotkey(code: 52, isDown: true))
+        try click(1)
+        XCTAssertEqual(inputs.count, 1)
+        XCTAssertEqual(world.framesStarted, 0, "no pinch")
+    }
+
+    /// Neither "Reverse wheel direction" nor smoothing nor another key held with it changes it.
+    func testTheOtherScrollSettingsDoNotReachTheZoom() throws {
+        Options.shared.scroll.reverse = true
+        Options.shared.scroll.smooth = false
+        Options.shared.scroll.dash = ScrollHotkey(type: .mouse, code: 52)
+        Options.shared.scroll.toggle = ScrollHotkey(type: .mouse, code: 52)
+        hold(true)
+        XCTAssertTrue(ScrollCore.shared.dashScroll)
+        XCTAssertFalse(try click(1))
+        world.run(frames: 60)
+        XCTAssertEqual(world.scale, pow(2, 1.0 / 6), accuracy: 1e-9)
+    }
+
+    /// The key is let go in the middle of a flick: the rest of the flick neither zooms nor
+    /// scrolls; after a short rest the wheel scrolls.
+    func testTheRestOfATurnDoesNotRunThePageAway() throws {
+        hold(true)
+        try click(1)
+        world.run(frames: 2)
+        hold(false)
+        for _ in 0..<5 {
+            world.now += 0.03
+            XCTAssertFalse(try click(1), "still that turn")
+        }
+        XCTAssertTrue(inputs.isEmpty)
+        world.now += PinchZoomTuning.turnRest + 0.01
+        try click(1)
+        XCTAssertEqual(inputs.count, 1, "it scrolls again")
+        XCTAssertEqual(world.phases.last, .ended, "and the pinch that still settled was closed first")
+        try click(1)
+        XCTAssertEqual(inputs.count, 2)
+    }
+
+    func testTheThumbWheelKeepsItsOwnFunction() throws {
+        hold(true)
+        try click(1, sideways: true)
+        XCTAssertEqual(world.framesStarted, 0, "no pinch")
+        XCTAssertEqual(inputs.count, 1, "it scrolls sideways")
+    }
+
+    /// Where the scrolling is left to macOS the key does nothing.
+    func testWhereTheScrollingIsLeftToMacOS() {
+        XCTAssertTrue(ScrollCore.zoomActs(in: nil, onlyListedApps: false))
+        XCTAssertFalse(ScrollCore.zoomActs(in: nil, onlyListedApps: true), "not on the list")
+        let app = Application(path: "/Applications/A.app")
+        XCTAssertTrue(ScrollCore.zoomActs(in: app, onlyListedApps: true))
+        app.inherit = false
+        app.scroll.smooth = false
+        app.scroll.reversesWheel = true
+        XCTAssertTrue(ScrollCore.zoomActs(in: app, onlyListedApps: false), "its own settings, unsmoothed")
+        app.scroll.reversesWheel = false
+        XCTAssertFalse(ScrollCore.zoomActs(in: app, onlyListedApps: false), "Left to macOS")
+    }
+
+    func testAModifierAsTheKeyIsHeldWhileItsFlagIsSet() throws {
+        Options.shared.scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.optionR)
+        for (flags, held) in [(CGEventFlags.maskAlternate, true), ([], false)] {
+            let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(KeyCode.optionR), keyDown: true))
+            event.type = .flagsChanged
+            event.flags = flags
+            _ = ScrollCore.shared.hotkeyEventCallBack(CGEventTapProxy(bitPattern: 1)!, .flagsChanged, event, nil)
+            XCTAssertEqual(ScrollCore.shared.zoomScroll, held)
+        }
+    }
+
+    /// The core stops (sleep, Pause): the key is forgotten and the app hears the pinch's end.
+    /// The action of a button holds it as well.
+    func testTheCoresStopEndsIt_andAButtonActionHoldsIt() {
+        let core = ScrollCore()
+        XCTAssertTrue(core.handleScrollHotkey(code: 52, isDown: true))
+        world.turn(1); world.run(frames: 2)
+        core.isActive = true   // as after enable(); no event tap is created here
+        core.disable()
+        XCTAssertFalse(core.zoomScroll)
+        XCTAssertFalse(core.zoomKeyHeld)
+        XCTAssertEqual(world.phases.last, .ended)
+
+        XCTAssertEqual(ScrollActionKind(shortcutIdentifier: "scrollZoom")?.role, .zoom)
+        core.handleScrollAction(role: .zoom, isDown: true)
+        XCTAssertTrue(core.zoomScroll)
+        core.handleScrollAction(role: .zoom, isDown: false)
+        XCTAssertFalse(core.zoomScroll)
+    }
+
+    func testTheButtonsPaneAndTheMouseKnowTheKey() {
+        XCTAssertTrue(PreferencesButtonsViewController().scrollHoldKeys().contains(ScrollHotkey(type: .mouse, code: 52)))
+        Options.shared.scroll.zoom = ScrollHotkey(type: .mouse, code: 1006)
+        XCTAssertEqual(LogiUsageBootstrap.globalScrollCodes(role: .zoom), [1006])
+        let app = Application(path: "/Applications/A.app")
+        app.scroll.zoom = ScrollHotkey(type: .mouse, code: 1008)
+        XCTAssertEqual(ScrollUtils.shared.optionsZoomKey(application: app), ScrollHotkey(type: .mouse, code: 1006), "it follows Scrolling")
+        app.inherit = false
+        XCTAssertEqual(LogiUsageBootstrap.appScrollCodes(app: app, role: .zoom), [1008])
+        XCTAssertEqual(ScrollUtils.shared.optionsZoomKey(application: app), ScrollHotkey(type: .mouse, code: 1008))
+    }
+}

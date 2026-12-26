@@ -269,8 +269,8 @@ final class ScrollPreviewViewTests: XCTestCase {
         XCTAssertTrue(key.isHidden)
         XCTAssertEqual(page.frame.size, NSSize(width: viewport.bounds.width, height: viewport.bounds.height + travel))
 
-        // "Scroll slower" has no key of its own: a key cap without a sign.
-        for (emphasis, glyph) in [(ScrollPreviewView.Emphasis.faster, "⌥"), (.slower, ""), (.sideways, "⇧"), (.paused, "⌘")] {
+        // "Scroll slower" and "Zoom" have no key of their own: a key cap without a sign.
+        for (emphasis, glyph) in [(ScrollPreviewView.Emphasis.faster, "⌥"), (.slower, ""), (.sideways, "⇧"), (.zoom, ""), (.paused, "⌘")] {
             view.scene = scene(emphasis)
             XCTAssertFalse(key.isHidden, glyph)
             XCTAssertEqual(key.glyph, glyph)
@@ -497,12 +497,12 @@ final class ScrollPreviewViewTests: XCTestCase {
     }
 
     func testThePictureChangesWithTheLoop() throws {
-        for emphasis in [ScrollPreviewView.Emphasis.wheel, .sideways] {
+        for emphasis in [ScrollPreviewView.Emphasis.wheel, .sideways, .zoom] {
             let loop = Loop(scene: scene(emphasis))
             let start = try render(scene(emphasis), dark: false, time: 0)
             let arrived = try render(scene(emphasis), dark: false, time: loop.out.settleTime + 0.5)
             let again = try render(scene(emphasis), dark: false, time: loop.length)
-            XCTAssertNotEqual(try pixels(of: start), try pixels(of: arrived), "the page has moved")
+            XCTAssertNotEqual(try pixels(of: start), try pixels(of: arrived), "\(emphasis): the page has moved, or grown")
             XCTAssertEqual(try pixels(of: start), try pixels(of: again), "and is back after a round")
         }
         // The wheel flashes at a click.
@@ -515,7 +515,7 @@ final class ScrollPreviewViewTests: XCTestCase {
 
     /// Every scene paints both cards, moving and still, in light and in dark.
     func testEverySceneDraws() throws {
-        for emphasis in [ScrollPreviewView.Emphasis.wheel, .faster, .sideways, .paused] {
+        for emphasis in [ScrollPreviewView.Emphasis.wheel, .faster, .sideways, .zoom, .paused] {
             for dark in [false, true] {
                 for time in [Loop.leadIn + Loop.clickInterval + 0.03, nil] as [TimeInterval?] {
                     let rep = try render(scene(emphasis), dark: dark, time: time)
@@ -544,7 +544,7 @@ final class ScrollPreviewViewTests: XCTestCase {
         }
 
         let emphases: [(String, ScrollPreviewView.Emphasis)] = [
-            ("wheel", .wheel), ("faster", .faster), ("sideways", .sideways), ("paused", .paused),
+            ("wheel", .wheel), ("faster", .faster), ("sideways", .sideways), ("zoom", .zoom), ("paused", .paused),
         ]
         for (name, emphasis) in emphases {
             try write("\(name)-light", scene(emphasis), dark: false)

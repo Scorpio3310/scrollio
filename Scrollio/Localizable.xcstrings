@@ -4204,13 +4204,13 @@
       }
     },
     "scrolling-keys-smoothing-off": {
-      "comment": "Scrolling pane and an app's page: the muted line under the box \"While you hold a key\" while Smooth scrolling is off (the three keys only act on a smoothed wheel)",
+      "comment": "Scrolling pane and an app's page: the muted line under the box \"While you hold a key\" while Smooth scrolling is off (the other keys only act on a smoothed wheel)",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "These keys work only while Smooth scrolling is on."
+            "value": "While Smooth scrolling is off, only Zoom works."
           }
         }
       }
@@ -7528,6 +7528,30 @@
         }
       }
     },
+    "scrolling-key-zoom": {
+      "comment": "Scrolling pane and an app's page, \"While you hold a key\": the row of the key that lets the wheel zoom",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom"
+          }
+        }
+      }
+    },
+    "scrolling-key-zoom-hint": {
+      "comment": "Scrolling pane and an app's page, \"While you hold a key\": the line under \"Zoom\". It has to fit on one line",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The wheel zooms, like a pinch on a trackpad."
+          }
+        }
+      }
+    },
     "scrollSlow": {
       "extractionState": "manual",
       "localizations": {
@@ -7535,6 +7559,18 @@
           "stringUnit": {
             "state": "translated",
             "value": "Scroll Slower"
+          }
+        }
+      }
+    },
+    "scrollZoom": {
+      "comment": "Buttons, menu \"Scrolling\": while the button is held the wheel zooms, as with the key \"Zoom\" of Scrolling",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zoom"
           }
         }
       }

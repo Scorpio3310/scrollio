@@ -18,12 +18,12 @@
 //  reverses and follow switch are scroll values of the app, its action is the app's own function, one
 //  value with the thumb wheel's row of the app's Buttons part, which no switch governs
 //  (it stays when the app uses the Scrolling settings again), and the line under the box
-//  says so (`ApplicationThumbWheel.swift`). Then "While you hold a key" with the three
-//  keys, which work from the first launch, so they always show; they act on a smoothed wheel
-//  only, so while "Smooth scrolling" is off a muted line under their box says so. The last
-//  box starts with "Advanced" (closed by default), which opens the exact glide time, the
-//  smallest step and trackpad-style scrolling in that box. "Reset to defaults" sits under the
-//  boxes; Edit › Undo takes a reset back, and for a few seconds after a reset the button
+//  says so (`ApplicationThumbWheel.swift`). Then "While you hold a key" with the five
+//  keys, three of which work from the first launch, so they always show; all but Zoom act
+//  on a smoothed wheel only, so while "Smooth scrolling" is off a muted line under their
+//  box says so. The last box starts with "Advanced" (closed by default), which opens the
+//  exact glide time, the smallest step and trackpad-style scrolling in that box. "Reset to
+//  defaults" sits under the boxes; Edit › Undo takes a reset back, and for a few seconds after a reset the button
 //  itself reads "Undo Reset" and does the same.
 //  The tab edits scroll options (Options.shared.scroll, or the target application's own) and,
 //  on the tab itself, Options.shared.thumbWheel, which the Buttons pane edits too: a change
@@ -42,7 +42,7 @@
 
 import Cocoa
 
-/// The four keys of "While you hold a key", in the order of their rows. The raw value is
+/// The five keys of "While you hold a key", in the order of their rows. The raw value is
 /// the row's place only (a control's tag): nothing stores it.
 enum ScrollHoldKey: Int, CaseIterable {
     /// `scroll.dash`
@@ -51,6 +51,8 @@ enum ScrollHoldKey: Int, CaseIterable {
     case slower
     /// `scroll.toggle`
     case sideways
+    /// `scroll.zoom`: no key until the user records one.
+    case zoom
     /// `scroll.block`
     case pause
 
@@ -60,6 +62,7 @@ enum ScrollHoldKey: Int, CaseIterable {
         case .faster: return "faster"
         case .slower: return "slower"
         case .sideways: return "sideways"
+        case .zoom: return "zoom"
         case .pause: return "pause"
         }
     }
@@ -78,6 +81,7 @@ enum ScrollHoldKey: Int, CaseIterable {
         case .faster: return .faster
         case .slower: return .slower
         case .sideways: return .sideways
+        case .zoom: return .zoom
         case .pause: return .paused
         }
     }
@@ -87,6 +91,7 @@ enum ScrollHoldKey: Int, CaseIterable {
         case .faster: return scroll.dash
         case .slower: return scroll.slow
         case .sideways: return scroll.toggle
+        case .zoom: return scroll.zoom
         case .pause: return scroll.block
         }
     }
@@ -96,6 +101,7 @@ enum ScrollHoldKey: Int, CaseIterable {
         case .faster: scroll.dash = hotkey
         case .slower: scroll.slow = hotkey
         case .sideways: scroll.toggle = hotkey
+        case .zoom: scroll.zoom = hotkey
         case .pause: scroll.block = hotkey
         }
     }
@@ -537,11 +543,11 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         updatePreviewScene()
     }
 
-    /// The line under the keys' box: there while the wheel is not smoothed, because the
-    /// keys (5× the distance, a fifth of it, sideways, pause) act on a smoothed wheel only. The keys
-    /// stay editable: they apply again once smoothing is on. A line sits close under its
-    /// box; without it the next box keeps the gap between boxes. The pane's height follows.
-    /// Under Left to macOS the keys' box is out of sight, and its line with it.
+    /// The line under the keys' box: there while the wheel is not smoothed, because all but
+    /// Zoom (5× the distance, a fifth of it, sideways, pause) act on a smoothed wheel only.
+    /// The keys stay editable: they apply again once smoothing is on. A line sits close
+    /// under its box; without it the next box keeps the gap between boxes. The pane's height
+    /// follows. Under Left to macOS the keys' box is out of sight, and its line with it.
     private func syncKeysNote(smoothing: Bool) {
         let shows = !smoothing && !isLeftToMacOS
         guard let holder = keysNote.superview, holder.isHidden == shows else { return }

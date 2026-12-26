@@ -72,8 +72,8 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   Duration and the tau in the line played no role.)
   The line ends with why the scroll ended: glided out, left click, a finger on the
   trackpad, the wheel went on in another app, trackpad-style was switched, the wheel
-  turned between up-down and sideways, the scroll tap was restarted, ended by the keeper,
-  the display link sent no frames, or stopped. Also one `thumb wheel:` line per roll of
+  turned between up-down and sideways, the Zoom key took the wheel, the scroll tap was
+  restarted, ended by the keeper, the display link sent no frames, or stopped. Also one `thumb wheel:` line per roll of
   the sideways wheel: what the wheel sent, the action and its speed, and the steps that
   ran (`1 step next, sent nothing` when the step's keys were not sent: "Move left a
   space" or "Move right a space" is switched off in System Settings). With Follow the
@@ -89,7 +89,10 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   it, and a released copy never writes it). Also one `drag to scroll:` line per use of
   Drag to Scroll (how long it was held, how far the hand went, what was sent, the glide's
   start speed and length, and why it ended) and one `auto scroll:` line per use of Auto
-  Scroll (held or clicked, how long, what was sent, its top speed, and what ended it). Also at
+  Scroll (held or clicked, how long, what was sent, its top speed, and what ended it),
+  and one `zoom:` line per turn of the wheel with the Zoom key held, until it rests
+  (`zoom: 6 wheel events -> 27 frames, x1.98 in 0.45 s, ended: the wheel rested`: how much
+  Scrollio asked for; what became of it is the app's choice). Also at
   most one line per reason every 3 seconds while wheel events are let through unsmoothed
   (trackpad events, a remote desktop, smoothing off for that event or that axis, no
   display link, a display link that sends no frames, no right to post events, a Step or

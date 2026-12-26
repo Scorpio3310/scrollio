@@ -175,6 +175,7 @@ final class ScrollHotkeyTests: XCTestCase {
         XCTAssertEqual(defaults.dash?.type, .keyboard)
         XCTAssertEqual(defaults.dash?.code, KeyCode.optionL)
         XCTAssertNil(defaults.slow, "\"Scroll slower\" has no key until the user records one")
+        XCTAssertNil(defaults.zoom, "nor has \"Zoom\"")
         XCTAssertEqual(defaults.toggle?.type, .keyboard)
         XCTAssertEqual(defaults.toggle?.code, KeyCode.shiftL)
         XCTAssertEqual(defaults.block?.type, .keyboard)

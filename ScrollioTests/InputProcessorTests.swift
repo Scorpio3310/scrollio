@@ -1095,7 +1095,7 @@ final class InputProcessorTests: XCTestCase {
     }
 
     func testResolveAction_scrollActionsAreStateful() {
-        for identifier in ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock"] {
+        for identifier in ["scrollDash", "scrollSlow", "scrollToggle", "scrollZoom", "scrollBlock"] {
             guard let action = ShortcutExecutor.shared.resolveAction(named: identifier) else {
                 return XCTFail("Expected \(identifier) action to resolve")
             }
@@ -1235,6 +1235,28 @@ final class InputProcessorTests: XCTestCase {
 
         XCTAssertFalse(ScrollCore.shared.dashScroll)
         XCTAssertEqual(ScrollCore.shared.dashAmplification, 1.0)
+    }
+
+    /// A button macOS sees, held for a scroll action: turns of the wheel do not end it while
+    /// the hardware says the button is down. AppKit does not count it (ButtonCore swallowed
+    /// its press), and only AppKit was asked: the action ended at the first turn.
+    func testScrollCore_scrollWheelKeepsTheScrollActionOfAButtonThatIsStillDown() throws {
+        let hardware = Hardware()
+        InputProcessor.shared.setTestingHeldInputProbe(hardware.probe)
+        defer { InputProcessor.shared.setTestingHeldInputProbe(nil) }
+        for (action, isHeld) in [
+            ("scrollDash", { ScrollCore.shared.dashScroll }), ("scrollZoom", { ScrollCore.shared.zoomScroll }),
+        ] as [(String, () -> Bool)] {
+            bind([(2, action)])
+            hardware.buttonsDown = [2]
+            XCTAssertEqual(InputProcessor.shared.process(nativeButton(2, .otherMouseDown)), .consumed)
+            for _ in 0..<3 { InputProcessor.shared.releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp() }
+            XCTAssertTrue(isHeld(), action)
+            // Its release was lost: the next turn lets it go.
+            hardware.buttonsDown = []
+            InputProcessor.shared.releaseScrollActionMouseSessionsIfPhysicalButtonsAreUp()
+            XCTAssertFalse(isHeld(), action)
+        }
     }
 
     func testProcess_scrollActionCGMouseTapWithPointerMove_doesNotReplayOriginalMouseClick() {

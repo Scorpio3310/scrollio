@@ -189,7 +189,9 @@ struct ScrollPreviewMotion {
     /// demo shows it (`shownSpeed`), five times that while the "faster" key is held, a fifth
     /// of it while the "slower" key is, the other way when reversed. The keys only work on
     /// smoothed scrolling (unsmoothed events pass through the engine untouched).
+    /// None while the Zoom key is held: the page grows where it is (`ScrollPreviewLoop.zoom`).
     static func clickDistance(for scene: ScrollPreviewView.Scene) -> Double {
+        if scene.emphasis == .zoom { return 0 }
         var distance = pixelsPerClick * shownSpeed(scene.speed)
         if scene.emphasis == .faster && isEased(scene) {
             distance *= fasterFactor
@@ -273,6 +275,8 @@ struct ScrollPreviewLoop {
         var keyDepth: Double
         /// The page stands still (it can then sit on whole pixels).
         var isAtRest: Bool
+        /// How large the page shows: 1, but for the Zoom key.
+        var zoom = 1.0
     }
 
     let scene: ScrollPreviewView.Scene
@@ -281,11 +285,16 @@ struct ScrollPreviewLoop {
     let back: ScrollPreviewMotion
     let outLength: TimeInterval
     let length: TimeInterval
+    /// The page's size after every simulated frame of the burst out; empty but for the Zoom key.
+    private let zoomSamples: [Double]
 
     init(scene: ScrollPreviewView.Scene) {
         self.scene = scene
-        out = ScrollPreviewMotion(scene: scene, clicks: Self.burst(turn: 1))
-        back = ScrollPreviewMotion(scene: scene, clicks: Self.burst(turn: -1), start: out.end)
+        // The Zoom key's burst out is turned away from the hand: it zooms in.
+        let firstTurn = scene.emphasis == .zoom ? -1.0 : 1.0
+        out = ScrollPreviewMotion(scene: scene, clicks: Self.burst(turn: firstTurn))
+        back = ScrollPreviewMotion(scene: scene, clicks: Self.burst(turn: -firstTurn), start: out.end)
+        zoomSamples = scene.emphasis == .zoom ? Self.zoomSamples(of: out.clicks) : []
         outLength = Self.legLength(out)
         length = outLength + Self.legLength(back)
     }
@@ -317,7 +326,7 @@ struct ScrollPreviewLoop {
         let motion = onWayBack ? back : out
         let local = onWayBack ? time - outLength : time
 
-        var turn = onWayBack ? Double(Self.clicksPerBurst) : 0
+        var turn = onWayBack ? -(back.clicks.first?.turn ?? 0) * Double(Self.clicksPerBurst) : 0
         var pulse = 0.0
         for click in motion.clicks where local >= click.time {
             let since = local - click.time
@@ -338,8 +347,32 @@ struct ScrollPreviewLoop {
             wheelTurn: turn,
             pulse: pulse,
             keyDepth: keyDepth,
-            isAtRest: local < firstClick || local >= motion.settleTime
+            isAtRest: local < firstClick || local >= motion.settleTime,
+            zoom: zoom(at: local, onWayBack: onWayBack)
         )
+    }
+
+    /// The engine's own easing (`PinchZoomMotion`) for a burst of clicks that zoom in.
+    private static func zoomSamples(of clicks: [ScrollPreviewMotion.Click]) -> [Double] {
+        let interval = ScrollPreviewMotion.frameInterval
+        var motion = PinchZoomMotion()
+        var samples = [1.0]
+        var next = 0
+        while next < clicks.count || !motion.isAtRest {
+            while next < clicks.count, clicks[next].time <= Double(samples.count) * interval {
+                motion.turn(clicks: -clicks[next].turn)
+                next += 1
+            }
+            samples.append((samples.last ?? 1) * (1 + motion.frame(interval: interval)))
+        }
+        return samples
+    }
+
+    /// The burst back undoes the burst out, click for click: the same samples, divided out.
+    private func zoom(at local: TimeInterval, onWayBack: Bool) -> Double {
+        guard let last = zoomSamples.last else { return 1 }
+        let index = min(zoomSamples.count - 1, max(0, Int(local / ScrollPreviewMotion.frameInterval)))
+        return onWayBack ? last / zoomSamples[index] : zoomSamples[index]
     }
 
     /// The picture without motion (Reduce Motion): the page half-way, the key held.
@@ -349,7 +382,8 @@ struct ScrollPreviewLoop {
             wheelTurn: 0,
             pulse: 0,
             keyDepth: Self.showsKey(scene) ? 1 : 0,
-            isAtRest: true
+            isAtRest: true,
+            zoom: zoomSamples.last ?? 1
         )
     }
 

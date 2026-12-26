@@ -3249,7 +3249,7 @@ final class PreferencesButtonsTests: XCTestCase {
         }
         let scrolling = try XCTUnwrap(menu.items.first { $0.title == "Scrolling" }?.submenu)
         XCTAssertEqual(scrolling.items.map(\.title), [
-            "Scroll Faster", "Scroll Slower", "Scroll Sideways", "Pause Smoothing", "Drag to Scroll", "Auto Scroll",
+            "Scroll Faster", "Scroll Slower", "Scroll Sideways", "Zoom", "Pause Smoothing", "Drag to Scroll", "Auto Scroll",
         ])
         let logitech = try XCTUnwrap(menu.items.first { $0.title == "Logitech Mouse" }?.submenu)
         XCTAssertEqual(logitech.items.map(\.title), [

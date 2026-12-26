@@ -236,6 +236,9 @@ final class TestIsolationTests: XCTestCase {
             // Drag to Scroll and Auto Scroll: PointerScrollEnvironment.system posts
             // nothing under XCTest.
             "Scrollio/PointerScroll/PointerScrollSystem.swift",
+            // The Zoom key's pinch: PinchZoomController.Environment.system posts nothing
+            // under XCTest.
+            "Scrollio/ScrollCore/PinchZoom.swift",
         ]),
         // The scroll frames. A test gives the scroll tap an observer
         // (ScrollCore.posterInputObserverForTests) or a poster of its own.

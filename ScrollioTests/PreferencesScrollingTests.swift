@@ -248,7 +248,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.glideTimeRow.title, "Glide time")
         XCTAssertEqual(controller.smallestStepRow.title, "Smallest step")
         XCTAssertEqual(controller.trackpadEventsRow.title, "Trackpad-style scrolling (Beta)")
-        XCTAssertEqual(controller.keyRows.map(\.title), ["Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing"])
+        XCTAssertEqual(controller.keyRows.map(\.title), ["Scroll faster", "Scroll slower", "Scroll sideways", "Zoom", "Pause smoothing"])
         XCTAssertEqual(controller.smoothSwitch.accessibilityLabel(), "Smooth scrolling")
         XCTAssertEqual(controller.reverseSwitch.accessibilityLabel(), "Reverse wheel direction")
         XCTAssertEqual(controller.trackpadEventsSwitch.accessibilityLabel(), "Trackpad-style scrolling (Beta)")
@@ -282,11 +282,11 @@ final class PreferencesScrollingTests: XCTestCase {
             "Reverse sideways scrolling too", text("scrolling-reverse-sideways-hint"),
             "Glide time", "Shorter", "Longer", "Smallest step", "Smaller", "Larger",
             "Trackpad-style scrolling (Beta)", "While you hold a key",
-            "Scroll faster", "Scroll slower", "Scroll sideways", "Pause smoothing",
+            "Scroll faster", "Scroll slower", "Scroll sideways", "Zoom", "Pause smoothing",
             text("scrolling-smooth-hint"), text("scrolling-speed-hint"), text("scrolling-reverse-hint"),
             text("scrolling-glide-time-hint"), text("scrolling-step-hint"), text("scrolling-trackpad-events-hint"),
             text("scrolling-key-faster-hint"), text("scrolling-key-slower-hint"),
-            text("scrolling-key-sideways-hint"), text("scrolling-key-pause-hint"),
+            text("scrolling-key-sideways-hint"), text("scrolling-key-zoom-hint"), text("scrolling-key-pause-hint"),
             "Thumb wheel", "Action", "Scrolls sideways.", "How far a turn scrolls sideways.",
             "Reverse direction", "Swaps the two directions: the wheel scrolls sideways the other way.",
             "For the sideways wheel: an MX Master's thumb wheel, or a wheel that tilts.",
@@ -359,8 +359,8 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertTrue(controller.smoothSwitch.isEnabled)
         XCTAssertTrue(controller.reverseSwitch.isEnabled)
         XCTAssertTrue(controller.keyBindButtons.allSatisfy(\.isEnabled))
-        // Every key that is set can be cleared ("Scroll slower" has none to clear).
-        XCTAssertEqual(controller.keyClearButtons.map(\.isEnabled), [true, false, true, true])
+        // Every key that is set can be cleared ("Scroll slower" and "Zoom" have none to clear).
+        XCTAssertEqual(controller.keyClearButtons.map(\.isEnabled), [true, false, true, false, true])
         XCTAssertTrue(controller.advancedButton.isEnabled)
         // The thumb wheel stays editable: an app with its own settings may still smooth it.
         XCTAssertTrue(controller.thumbWheelSpeedRow.isEnabled)
@@ -706,19 +706,20 @@ final class PreferencesScrollingTests: XCTestCase {
 
     func testKeyRowsShowTheStoredKeysAndClearThem() {
         let controller = makeController(advanced: true)
-        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "⌘"],
-                       "the default keys, named as the Buttons pane names them; \"Scroll slower\" has none")
-        let slower = ScrollHoldKey.slower.rawValue
+        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "None", "⌘"],
+                       "the default keys, named as the Buttons pane names them; \"Scroll slower\" and \"Zoom\" have none")
+        let keyless = [ScrollHoldKey.slower.rawValue, ScrollHoldKey.zoom.rawValue]
         for (index, clear) in controller.keyClearButtons.enumerated() {
-            // Three keys to clear; nothing to clear on the row without a key.
-            XCTAssertEqual(clear.isEnabled, index != slower)
-            XCTAssertEqual(clear.alphaValue, index != slower ? 1 : 0)
-            XCTAssertEqual(clear.isAccessibilityElement(), index != slower)
+            // Three keys to clear; nothing to clear on the rows without a key.
+            XCTAssertEqual(clear.isEnabled, !keyless.contains(index))
+            XCTAssertEqual(clear.alphaValue, keyless.contains(index) ? 0 : 1)
+            XCTAssertEqual(clear.isAccessibilityElement(), !keyless.contains(index))
         }
         XCTAssertEqual(
             controller.keyClearButtons.map { $0.accessibilityLabel() },
-            ["Clear key for Scroll faster", "Clear key for Scroll slower", "Clear key for Scroll sideways", "Clear key for Pause smoothing"],
-            "VoiceOver tells the four apart"
+            ["Clear key for Scroll faster", "Clear key for Scroll slower", "Clear key for Scroll sideways", "Clear key for Zoom",
+             "Clear key for Pause smoothing"],
+            "VoiceOver tells the five apart"
         )
 
         send(controller.keyClearButtons[ScrollHoldKey.sideways.rawValue])
@@ -726,7 +727,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertNil(Options.shared.scroll.toggle)
         XCTAssertNotNil(Options.shared.scroll.dash)
         XCTAssertNotNil(Options.shared.scroll.block)
-        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "None", "⌘"])
+        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "None", "None", "⌘"])
         let cleared = controller.keyClearButtons[ScrollHoldKey.sideways.rawValue]
         XCTAssertFalse(cleared.isEnabled)
         XCTAssertEqual(cleared.alphaValue, 0, "nothing to clear")
@@ -752,6 +753,7 @@ final class PreferencesScrollingTests: XCTestCase {
             (.faster, KeyCode.controlL, "⌃"),
             (.slower, KeyCode.optionR, "⌥"),
             (.sideways, KeyCode.optionL, "⌥"),
+            (.zoom, KeyCode.controlR, "⌃"),
             (.pause, KeyCode.shiftL, "⇧"),
         ]
         for (key, code, name) in stored {
@@ -766,6 +768,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(Options.shared.scroll.dash, ScrollHotkey(type: .keyboard, code: KeyCode.controlL))
         XCTAssertEqual(Options.shared.scroll.slow, ScrollHotkey(type: .keyboard, code: KeyCode.optionR))
         XCTAssertEqual(Options.shared.scroll.toggle, ScrollHotkey(type: .keyboard, code: KeyCode.optionL))
+        XCTAssertEqual(Options.shared.scroll.zoom, ScrollHotkey(type: .keyboard, code: KeyCode.controlR))
         XCTAssertEqual(Options.shared.scroll.block, ScrollHotkey(type: .keyboard, code: KeyCode.shiftL))
 
         // An event that arrives while no row records changes nothing.
@@ -810,12 +813,12 @@ final class PreferencesScrollingTests: XCTestCase {
         scroll.block = nil
         controller.syncViewWithOptions()
 
-        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "Back button", "None"])
+        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "Back button", "None", "None"])
     }
 
     func testHoldKeysMapToTheThreeHotkeys() {
         let scroll = OPTIONS_SCROLL_DEFAULT()
-        XCTAssertEqual(ScrollHoldKey.allCases, [.faster, .slower, .sideways, .pause], "\"Scroll slower\" stands under \"Scroll faster\"")
+        XCTAssertEqual(ScrollHoldKey.allCases, [.faster, .slower, .sideways, .zoom, .pause], "\"Scroll slower\" stands under \"Scroll faster\", \"Zoom\" under \"Scroll sideways\"")
         XCTAssertEqual(ScrollHoldKey.faster.hotkey(in: scroll), scroll.dash)
         XCTAssertNil(scroll.slow, "no key until the user records one")
         scroll.slow = ScrollHotkey(type: .keyboard, code: KeyCode.controlR)
@@ -823,6 +826,9 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(scroll.dash, OPTIONS_SCROLL_DEFAULT().dash, "a key of its own, not another's")
         scroll.slow = nil
         XCTAssertEqual(ScrollHoldKey.sideways.hotkey(in: scroll), scroll.toggle)
+        XCTAssertNil(scroll.zoom, "no key until the user records one")
+        scroll.zoom = ScrollHotkey(type: .keyboard, code: KeyCode.optionR)
+        XCTAssertEqual(ScrollHoldKey.zoom.hotkey(in: scroll), scroll.zoom)
         XCTAssertEqual(ScrollHoldKey.pause.hotkey(in: scroll), scroll.block)
         // The model's default keys are what every Mac app expects and are not changed here.
         XCTAssertEqual(scroll.dash, ScrollHotkey(type: .keyboard, code: KeyCode.optionL))
@@ -1610,7 +1616,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.smallestStepSlider.doubleValue, 33.6, accuracy: 1e-9)
         XCTAssertEqual(controller.trackpadEventsSwitch.state, .off)
         XCTAssertEqual(controller.reverseSwitch.state, .on)
-        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "⌘"])
+        XCTAssertEqual(controller.keyBindButtons.map(\.title), ["⌥", "None", "⇧", "None", "⌘"])
         XCTAssertFalse(controller.resetToDefaultsButton.isEnabled)
         XCTAssertTrue(controller.isAdvancedExpanded, "reset closes nothing")
         XCTAssertTrue(uiDefaults.bool(forKey: PreferencesScrollingViewController.advancedExpandedDefaultsKey))
@@ -1868,7 +1874,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(controller.previewView.scene.emphasis, .wheel)
 
         let expected: [(ScrollHoldKey, ScrollPreviewView.Emphasis)] = [
-            (.faster, .faster), (.slower, .slower), (.sideways, .sideways), (.pause, .paused),
+            (.faster, .faster), (.slower, .slower), (.sideways, .sideways), (.zoom, .zoom), (.pause, .paused),
         ]
         for (key, emphasis) in expected {
             controller.keyRowHoverChanged(key, inside: true)
@@ -2254,7 +2260,7 @@ final class PreferencesScrollingTests: XCTestCase {
         let keys = [
             "scrolling-smooth-hint", "scrolling-speed-hint", "scrolling-reverse-hint",
             "scrolling-glide-time-hint", "scrolling-step-hint",
-            "scrolling-key-faster-hint", "scrolling-key-slower-hint", "scrolling-key-sideways-hint", "scrolling-key-pause-hint",
+            "scrolling-key-faster-hint", "scrolling-key-slower-hint", "scrolling-key-sideways-hint", "scrolling-key-zoom-hint", "scrolling-key-pause-hint",
             "thumb-wheel-function-scroll-hint", "scrolling-thumb-wheel-speed-hint-scroll", "scrolling-thumb-wheel-note",
         ]
         let fields = allSubviews(of: controller.view).compactMap { $0 as? NSTextField }
@@ -2426,7 +2432,7 @@ final class PreferencesScrollingTests: XCTestCase {
 
     // MARK: - The keys need a smoothed wheel
 
-    /// The three keys of "While you hold a key" act on a smoothed wheel only (the 5× and the
+    /// The keys of "While you hold a key" but Zoom act on a smoothed wheel only (the 5× and the
     /// sideways turn are the smoothing engine's; pausing needs something to pause). With
     /// "Smooth scrolling" off they stayed on and did nothing, without a word: now a muted
     /// line under their box says so, close under it, and the pane grows by exactly that line.
@@ -2443,7 +2449,7 @@ final class PreferencesScrollingTests: XCTestCase {
         controller.view.setFrameSize(controller.view.fittingSize)
         controller.view.layoutSubtreeIfNeeded()
         XCTAssertFalse(holder.isHidden)
-        XCTAssertEqual(controller.keysNote.stringValue, "These keys work only while Smooth scrolling is on.")
+        XCTAssertEqual(controller.keysNote.stringValue, "While Smooth scrolling is off, only Zoom works.")
         XCTAssertEqual(controller.keysNote.font?.pointSize, PreferencesForm.hintFontSize)
         XCTAssertEqual(controller.keysNote.textColor, .secondaryLabelColor)
         XCTAssertTrue(controller.keyRows.allSatisfy(\.isEnabled), "still editable")

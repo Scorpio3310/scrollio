@@ -180,6 +180,8 @@ struct SystemShortcut {
                 case "scrollDash": return "speedometer"
                 case "scrollSlow": return "tortoise"
                 case "scrollToggle": return "arrow.left.arrow.right"
+                // As the thumb wheel's Zoom (`ThumbWheelPresentation`).
+                case "scrollZoom": return "plus.magnifyingglass"
                 case "scrollBlock": return "hand.raised"
                 // The pointer
                 case "pointerPrecise": return "scope"
@@ -447,6 +449,7 @@ struct SystemShortcut {
         "scrollDash": scrollDash,
         "scrollSlow": scrollSlow,
         "scrollToggle": scrollToggle,
+        "scrollZoom": scrollZoom,
         "scrollBlock": scrollBlock,
         // The pointer
         "pointerPrecise": precisePointer,
@@ -601,6 +604,7 @@ struct SystemShortcut {
     static let scrollToggle = Shortcut("scrollToggle", 0xFFFC, NSEvent.ModifierFlags(rawValue: 1), executionMode: .stateful)
     static let scrollBlock = Shortcut("scrollBlock", 0xFFFC, NSEvent.ModifierFlags(rawValue: 2), executionMode: .stateful)
     static let scrollSlow = Shortcut("scrollSlow", 0xFFFC, NSEvent.ModifierFlags(rawValue: 3), executionMode: .stateful)
+    static let scrollZoom = Shortcut("scrollZoom", 0xFFFC, NSEvent.ModifierFlags(rawValue: 6), executionMode: .stateful)
 
     // MARK: - Pointer Actions
 
@@ -655,7 +659,7 @@ struct SystemShortcut {
     /// Mos 鼠标滚动动作分类
     static let mouseScrollCategory: (category: String, shortcuts: [Shortcut]) = (
         "categoryMouseScroll", [
-            scrollDash, scrollSlow, scrollToggle, scrollBlock,
+            scrollDash, scrollSlow, scrollToggle, scrollZoom, scrollBlock,
             scrollDrag, scrollAuto
         ]
     )

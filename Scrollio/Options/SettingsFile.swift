@@ -158,6 +158,7 @@ enum SettingsFile {
         Key(name: OptionItem.Scroll.Dash, group: .scroll, kind: .hotkey),
         Key(name: OptionItem.Scroll.Slow, group: .scroll, kind: .hotkey),
         Key(name: OptionItem.Scroll.Toggle, group: .scroll, kind: .hotkey),
+        Key(name: OptionItem.Scroll.Zoom, group: .scroll, kind: .hotkey),
         Key(name: OptionItem.Scroll.Block, group: .scroll, kind: .hotkey),
         // The thumb wheel
         Key(name: OptionItem.ThumbWheel.Settings, group: .thumbWheel, kind: .thumbWheel),

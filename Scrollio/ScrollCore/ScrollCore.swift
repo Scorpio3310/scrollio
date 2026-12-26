@@ -28,14 +28,22 @@ class ScrollCore: ScrollActionPort {
         didSet { ScrollPoster.shared.updateShifting(enable: toggleScroll) }
     }
     var blockSmooth = false
+    /// "Zoom" is held (its key, or its action on a button): the main wheel pinches.
+    var zoomScroll = false
+    /// When the last wheel event of a turn that zoomed came (`takesForZoom`); nil: no such
+    /// turn, or it is over. Main thread.
+    private var zoomTurnAt: CFTimeInterval?
+    /// The clock of `zoomTurnAt`. A test sets its own.
+    var zoomClock: () -> CFTimeInterval = { ScrollPoster.monotonicNow() }
     /// The presses of mice left to macOS that the scroll keys tap let through.
     var gatePassedPresses = MouseGatePassedPresses()
     // 热键的按下状态跟踪
-    // Which of the four is held: by a key or button that is down (`judgeHoldKeys`), or by a
+    // Which of the five is held: by a key or button that is down (`judgeHoldKeys`), or by a
     // Logitech button (`handleScrollHotkey`).
     var dashKeyHeld = false
     var slowKeyHeld = false
     var toggleKeyHeld = false
+    var zoomKeyHeld = false
     var blockKeyHeld = false
     /// The keys and buttons of "While you hold a key" that are down, the Scrolling pane's and
     /// those of every app with its own, as the hold-key tap saw their presses. One that the
@@ -53,6 +61,7 @@ class ScrollCore: ScrollActionPort {
     private var dashActionCount = 0
     private var slowActionCount = 0
     private var toggleActionCount = 0
+    private var zoomActionCount = 0
     private var blockActionCount = 0
     /// Who moves the page when the trackpad and the wheel overlap. Main thread (scroll tap).
     var handover = ScrollHandover()
@@ -157,6 +166,9 @@ class ScrollCore: ScrollActionPort {
             // Trackpad and wheel together (ScrollHandover): a finger that begins to scroll
             // stops the wheel's glide; the rest of a trackpad glide the wheel took over is dropped.
             let scrollPhase = event.getDoubleValueField(.scrollWheelEventScrollPhase)
+            if ScrollHandover.fingerTakesOver(scrollPhase: scrollPhase) {
+                PinchZoomController.existing?.end(.fingerOnTrackpad)
+            }
             if ScrollCore.stopWheelGlide(forTrackpadScrollPhase: scrollPhase) {
                 ScrollSystemLog.noteFingerTookOverWheelGlide()
             }
@@ -243,6 +255,14 @@ class ScrollCore: ScrollActionPort {
         if !ScrollCore.shared.pressedHoldKeys.isEmpty,
            ScrollCore.shared.application !== ScrollCore.shared.currentApplication {
             ScrollCore.shared.judgeHoldKeys()
+        }
+        // The Zoom key: the main wheel pinches instead of scrolling, whatever smoothing, the
+        // reverse and the other keys say. The thumb wheel keeps its own function. Two
+        // comparisons per wheel event while nothing zooms.
+        if ScrollCore.shared.zoomScroll || ScrollCore.shared.zoomTurnAt != nil,
+           !sideways, hasVerticalDelta || hasHorizontalDelta,
+           ScrollCore.shared.takesForZoom(event) {
+            return nil
         }
         // 平滑/翻转
         var enableSmooth = false,
@@ -479,12 +499,14 @@ class ScrollCore: ScrollActionPort {
     private var hidDashHeldCode: UInt16?
     private var hidSlowHeldCode: UInt16?
     private var hidToggleHeldCode: UInt16?
+    private var hidZoomHeldCode: UInt16?
     private var hidBlockHeldCode: UInt16?
 
     /// A Logitech button whose press `handleScrollHotkey` took as a key of While you hold a
     /// key, and that is still down. Main thread.
     func holdsScrollKey(code: UInt16) -> Bool {
-        return hidDashHeldCode == code || hidSlowHeldCode == code || hidToggleHeldCode == code || hidBlockHeldCode == code
+        return hidDashHeldCode == code || hidSlowHeldCode == code || hidToggleHeldCode == code
+            || hidZoomHeldCode == code || hidBlockHeldCode == code
     }
 
     func handleScrollAction(role: ScrollRole, isDown: Bool) {
@@ -499,6 +521,9 @@ class ScrollCore: ScrollActionPort {
         case .toggle:
             toggleActionCount = updatedActionCount(toggleActionCount, isDown: isDown)
             refreshToggleState()
+        case .zoom:
+            zoomActionCount = updatedActionCount(zoomActionCount, isDown: isDown)
+            refreshZoomState()
         case .block:
             blockActionCount = updatedActionCount(blockActionCount, isDown: isDown)
             refreshBlockState()
@@ -531,8 +556,50 @@ class ScrollCore: ScrollActionPort {
         toggleScroll = toggleKeyHeld || toggleActionCount > 0
     }
 
+    private func refreshZoomState() {
+        zoomScroll = zoomKeyHeld || zoomActionCount > 0
+    }
+
     private func refreshBlockState() {
         blockSmooth = blockKeyHeld || blockActionCount > 0
+    }
+
+    // MARK: - The Zoom key
+
+    /// A turn of the main wheel while "Zoom" is held, or the rest of one: true when the
+    /// event goes nowhere. It becomes a pinch (`PinchZoomController`) where Scrollio changes
+    /// the scrolling (`zoomActs`). Once the key is up the turn it took still belongs to the
+    /// zoom until the wheel has rested for `PinchZoomTuning.turnRest`, and does nothing: the
+    /// rest of a flick, or of a wheel that spins freely, would run the page away. Then the
+    /// wheel scrolls, and a pinch that still settles ends first.
+    /// `fineClicks`: the event's turn where it is known more exactly than the event says it
+    /// (`PinchZoomWheel.clicks`).
+    /// Main thread (the scroll tap's callback); posts nothing but such an end.
+    func takesForZoom(_ event: CGEvent, fineClicks: Double? = nil) -> Bool {
+        let now = zoomClock()
+        guard zoomScroll, Self.zoomActs(in: application, onlyListedApps: Options.shared.application.allowlist) else {
+            if let last = zoomTurnAt, now - last < PinchZoomTuning.turnRest {
+                zoomTurnAt = now
+                return true
+            }
+            zoomTurnAt = nil
+            PinchZoomController.existing?.end(.wheelScrolls)
+            return false
+        }
+        zoomTurnAt = now
+        PinchZoomController.shared.turned(
+            clicks: PinchZoomWheel.clicks(of: event, fine: fineClicks),
+            process: event.getIntegerValueField(.eventTargetUnixProcessID), at: event.location
+        )
+        return true
+    }
+
+    /// Whether the Zoom key acts in the app under the pointer: also while the wheel is not
+    /// smoothed, but not where the scrolling is left to macOS (Left to macOS on the app's
+    /// page, or an app that is not listed under "Change scrolling only in these apps").
+    static func zoomActs(in application: Application?, onlyListedApps: Bool) -> Bool {
+        guard let application else { return !onlyListedApps }
+        return application.scrollingChoice != .leftToMacOS
     }
 
     // MARK: - Hold keys that are down
@@ -591,7 +658,7 @@ class ScrollCore: ScrollActionPort {
         return false
     }
 
-    /// Settles which of the four the keys that are down hold, by the settings of the app
+    /// Settles which of the five the keys that are down hold, by the settings of the app
     /// scrolled in last (`application`): when a key goes down or up, and when the wheel turns
     /// over an app with other settings than the last time. The keys were matched at their
     /// press only, against the app scrolled in before: an app's own key did nothing at the
@@ -603,9 +670,11 @@ class ScrollCore: ScrollActionPort {
         dashKeyHeld = (dashKeyHeld && hidDashHeldCode != nil) || isDown(utils.optionsDashKey(application: application))
         slowKeyHeld = (slowKeyHeld && hidSlowHeldCode != nil) || isDown(utils.optionsSlowKey(application: application))
         toggleKeyHeld = (toggleKeyHeld && hidToggleHeldCode != nil) || isDown(utils.optionsToggleKey(application: application))
+        zoomKeyHeld = (zoomKeyHeld && hidZoomHeldCode != nil) || isDown(utils.optionsZoomKey(application: application))
         blockKeyHeld = (blockKeyHeld && hidBlockHeldCode != nil) || isDown(utils.optionsBlockKey(application: application))
         refreshDashState()
         refreshToggleState()
+        refreshZoomState()
         refreshBlockState()
     }
 
@@ -714,7 +783,7 @@ class ScrollCore: ScrollActionPort {
         return modifier != 0 && flags & modifier != modifier && !isKeyDown(pressed.key.code)
     }
 
-    /// One line for each of the four the key held (none for a key that held nothing in the
+    /// One line for each of the five the key held (none for a key that held nothing in the
     /// app scrolled in last).
     private func noteLostRelease(of pressed: PressedHoldKey) {
         let utils = ScrollUtils.shared
@@ -726,6 +795,7 @@ class ScrollCore: ScrollActionPort {
         note("Scroll faster", dashKeyHeld, utils.optionsDashKey(application: currentApplication))
         note("Scroll slower", slowKeyHeld, utils.optionsSlowKey(application: currentApplication))
         note("Scroll sideways", toggleKeyHeld, utils.optionsToggleKey(application: currentApplication))
+        note("Zoom", zoomKeyHeld, utils.optionsZoomKey(application: currentApplication))
         note("Pause smoothing", blockKeyHeld, utils.optionsBlockKey(application: currentApplication))
     }
 
@@ -763,6 +833,12 @@ class ScrollCore: ScrollActionPort {
                 refreshToggleState()
                 matched = true
             }
+            if hidZoomHeldCode == code {
+                zoomKeyHeld = false
+                hidZoomHeldCode = nil
+                refreshZoomState()
+                matched = true
+            }
             if hidBlockHeldCode == code {
                 blockKeyHeld = false
                 hidBlockHeldCode = nil
@@ -778,6 +854,7 @@ class ScrollCore: ScrollActionPort {
         let dashHotkey = ScrollUtils.shared.optionsDashKey(application: application)
         let slowHotkey = ScrollUtils.shared.optionsSlowKey(application: application)
         let toggleHotkey = ScrollUtils.shared.optionsToggleKey(application: application)
+        let zoomHotkey = ScrollUtils.shared.optionsZoomKey(application: application)
         let blockHotkey = ScrollUtils.shared.optionsBlockKey(application: application)
 
         var matched = false
@@ -798,6 +875,12 @@ class ScrollCore: ScrollActionPort {
             toggleKeyHeld = true
             hidToggleHeldCode = code
             refreshToggleState()
+            matched = true
+        }
+        if let h = zoomHotkey, h.type == .mouse, h.code == code {
+            zoomKeyHeld = true
+            hidZoomHeldCode = code
+            refreshZoomState()
             matched = true
         }
         if let h = blockHotkey, h.type == .mouse, h.code == code {
@@ -902,6 +985,7 @@ class ScrollCore: ScrollActionPort {
         }
         // 如果点击左键则停止滚动
         ScrollPoster.shared.stop(reason: .leftClick)
+        PinchZoomController.existing?.end(.leftClick)
         // And a glide of Drag to Scroll (Auto Scroll's clicks have a tap of their own).
         PointerScrollController.existing?.leftClicked()
         return nil
@@ -956,6 +1040,8 @@ class ScrollCore: ScrollActionPort {
         // 停止滚动事件发送器
         ScrollPoster.shared.stop()
         ScrollPoster.shared.stopKeeper()
+        // An app that was told of a pinch must be told of its end.
+        PinchZoomController.existing?.end(.stopped)
         // 停止截取事件
         scrollEventInterceptor?.stop()
         hotkeyEventInterceptor?.stop()
@@ -995,14 +1081,18 @@ class ScrollCore: ScrollActionPort {
         dashKeyHeld = false
         slowKeyHeld = false
         toggleKeyHeld = false
+        zoomKeyHeld = false
         blockKeyHeld = false
         hidDashHeldCode = nil
         hidSlowHeldCode = nil
         hidToggleHeldCode = nil
+        hidZoomHeldCode = nil
         hidBlockHeldCode = nil
         currentApplication = nil
+        zoomTurnAt = nil
         refreshDashState()
         refreshToggleState()
+        refreshZoomState()
         refreshBlockState()
     }
 }

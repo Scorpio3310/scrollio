@@ -626,7 +626,7 @@ final class ButtonBindingTests: XCTestCase {
         let scrollItems = menu.items[scrollIndex].submenu?.items.compactMap {
             ($0.representedObject as? SystemShortcut.Shortcut)?.identifier
         }
-        XCTAssertEqual(scrollItems, ["scrollDash", "scrollSlow", "scrollToggle", "scrollBlock", "scrollDrag", "scrollAuto"])
+        XCTAssertEqual(scrollItems, ["scrollDash", "scrollSlow", "scrollToggle", "scrollZoom", "scrollBlock", "scrollDrag", "scrollAuto"])
     }
 
     func testBuildShortcutMenu_includesOpenTargetEntryAboveCustom() {
