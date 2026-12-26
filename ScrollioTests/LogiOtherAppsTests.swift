@@ -452,6 +452,8 @@ final class OtherLogitechAppsLineTests: XCTestCase {
     private var running: [String] = []
     private var devices: [LogiMouseDeviceState] = []
     private var deviceName: String?
+    /// macOS lists a Logitech mouse, whether or not it answered.
+    private var logitechMouseIsListed = false
     private var inputMonitoringIsOff = false
     /// How often a pane asked for a fresh look, and what that look finds (nil: no change).
     private var looks = 0
@@ -470,6 +472,8 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         running = []
         devices = []
         deviceName = nil
+        logitechMouseIsListed = false
+        inputMonitoringIsOff = false
         looks = 0
         foundOnLook = nil
         mac = FakeMacPointer()
@@ -497,6 +501,7 @@ final class OtherLogitechAppsLineTests: XCTestCase {
             refresh: {},
             otherApps: { [unowned self] in self.running },
             lookForOtherApps: { [unowned self] in self.lookAgain() },
+            hasLogitechMouse: { [unowned self] in self.logitechMouseIsListed },
             inputMonitoringIsOff: { [unowned self] in self.inputMonitoringIsOff }
         )
         controller.pointerSettings = mac.settings
@@ -516,6 +521,7 @@ final class OtherLogitechAppsLineTests: XCTestCase {
             warnBluetoothButton: { _ in },
             otherApps: { [unowned self] in self.running },
             lookForOtherApps: { [unowned self] in self.lookAgain() },
+            hasLogitechMouse: { [unowned self] in self.logitechMouseIsListed },
             inputMonitoringIsOff: { [unowned self] in self.inputMonitoringIsOff }
         )
         pane.scrollHoldKeys = { [] }
@@ -541,13 +547,34 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         XCTAssertNil(OtherLogitechApps.sentence(names: []))
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+"]),
-            "Logi Options+ is running. It takes over the same buttons and settings, so they may not work as set here. "
-                + "Quit it, or leave the mouse to macOS under Mouse › Mice."
+            "Logi Options+ is running, even if you quit it, so a Logitech mouse may not work as set. "
+                + "Turn it off in System Settings › General › Login Items & Extensions, then restart."
         )
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+", "Logitech G HUB"], locale: Locale(identifier: "en_US")),
-            "Logi Options+ and Logitech G HUB are running. They take over the same buttons and settings, so they may "
-                + "not work as set here. Quit them, or leave the mouse to macOS under Mouse › Mice."
+            "Logi Options+ and Logitech G HUB are running, even if you quit them, so a Logitech mouse may not work as set. "
+                + "Turn them off in System Settings › General › Login Items & Extensions, then restart."
+        )
+    }
+
+    /// Two lines under the card at most, whichever of the apps it is.
+    func testTheLineOfOneAppTakesTwoLines() {
+        let one = NSTextField(labelWithString: "Xg")
+        one.font = PreferencesGroupedForm.explanationFont
+        let line = OtherLogitechAppsLine(width: PreferencesButtonsViewController.boxWidth)
+        for app in LogiOtherApp.allCases {
+            line.show(names: [app.name])
+            XCTAssertLessThan(line.label.fittingSize.height, 2.5 * one.fittingSize.height, app.name)
+        }
+    }
+
+    func testTheRecordersHintNamesTheApps() {
+        XCTAssertNil(OtherLogitechApps.recorderHint(names: []))
+        XCTAssertEqual(OtherLogitechApps.recorderHint(names: ["Logi Options+"]),
+                       "Nothing happens? Logi Options+ may be taking this button in the background.")
+        XCTAssertEqual(
+            OtherLogitechApps.recorderHint(names: ["Logi Options+", "Logitech G HUB"], locale: Locale(identifier: "en_US")),
+            "Nothing happens? Logi Options+ and Logitech G HUB may be taking this button in the background."
         )
     }
 
@@ -567,7 +594,7 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         let sign = try XCTUnwrap(text.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)
         XCTAssertNotNil(sign.image)
         XCTAssertEqual(text.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, .systemOrange)
-        XCTAssertTrue(text.string.hasSuffix("Quit it, or leave the mouse to macOS under Mouse › Mice."))
+        XCTAssertTrue(text.string.hasSuffix("Login Items & Extensions, then restart."))
         let start = text.length - 1
         XCTAssertEqual(text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor, .secondaryLabelColor,
                        "the text in the colour of any explanation")
@@ -624,6 +651,48 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         devices = [MouseDeviceFixtures.mxMaster4()]
         let withoutApp = mousePane()
         XCTAssertTrue(withoutApp.otherAppsLine.isHidden)
+    }
+
+    /// A user with an MX Master 2S and the agent of Logi Options+ running saw no line. It
+    /// showed only once the mouse had answered everything Scrollio asks it (never for a wired
+    /// one): a mouse that macOS lists is enough.
+    func testTheLineShowsForAMouseThatHasNotAnswered() throws {
+        running = ["Logi Options+"]
+        logitechMouseIsListed = true
+        let sentence = OtherLogitechApps.sentence(names: ["Logi Options+"])
+        let mouse = mousePane()
+        XCTAssertFalse(mouse.otherAppsLine.isHidden)
+        XCTAssertEqual(mouse.otherAppsLine.sentence, sentence)
+        XCTAssertEqual(mouse.view.frame.size, mouse.view.fittingSize)
+        let buttons = buttonsPane()
+        XCTAssertFalse(buttons.otherAppsLine.isHidden)
+        XCTAssertEqual(buttons.otherAppsLine.sentence, sentence)
+
+        // It answers: the same line.
+        devices = [MouseDeviceFixtures.mxMaster4()]
+        deviceName = "MX Master 4"
+        NotificationCenter.default.post(name: LogiCenter.mouseStateChanged, object: nil)
+        XCTAssertEqual(mouse.otherAppsLine.sentence, sentence)
+        XCTAssertEqual(buttons.otherAppsLine.sentence, sentence)
+    }
+
+    /// The mouse comes, goes or is left to macOS while the pane is open.
+    func testBothPanesFollowTheMiceMacOSLists() {
+        running = ["Logi Options+"]
+        let mouse = mousePane(), buttons = buttonsPane()
+        XCTAssertTrue(mouse.otherAppsLine.isHidden)
+        XCTAssertTrue(buttons.otherAppsLine.isHidden)
+        for isListed in [true, false] {
+            logitechMouseIsListed = isListed
+            NotificationCenter.default.post(name: MiceCenter.didChange, object: nil)
+            // (The Mouse pane follows on the next turn of the main queue.)
+            var turned = false
+            DispatchQueue.main.async { turned = true }
+            let end = Date().addingTimeInterval(5)
+            while !turned, Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+            XCTAssertEqual(mouse.otherAppsLine.isHidden, !isListed)
+            XCTAssertEqual(buttons.otherAppsLine.isHidden, !isListed)
+        }
     }
 
     func testTheMousePaneFollowsTheAppAndTheMouse() {
@@ -752,13 +821,19 @@ final class OtherLogitechAppsRenderTests: XCTestCase {
         Options.shared.logiWheel = LogiWheelSettings(managedByScrollio: true)
         Options.shared.buttons.binding = []
 
-        for (name, running) in [("one", ["Logi Options+"]), ("two", ["Logi Options+", "Logitech G HUB"]), ("input-monitoring-off", [])] {
+        for (name, running) in [
+            ("one", ["Logi Options+"]), ("two", ["Logi Options+", "Logitech G HUB"]), ("not-answered", ["Logi Options+"]),
+            ("input-monitoring-off", []),
+        ] {
             // (Without that right no Logitech mouse is recognized.)
             let isOff = running.isEmpty
             let mouse = MousePreferencesViewController()
-            let devices = isOff ? [] : [MouseDeviceFixtures.mxMaster4()]
+            // macOS lists the mouse, and it has not answered Scrollio.
+            let isListed = name == "not-answered"
+            let devices = isOff || isListed ? [] : [MouseDeviceFixtures.mxMaster4()]
             mouse.deviceSource = MouseDeviceSource(
-                deviceStates: { devices }, refresh: {}, otherApps: { running }, inputMonitoringIsOff: { isOff }
+                deviceStates: { devices }, refresh: {}, otherApps: { running }, hasLogitechMouse: { isListed },
+                inputMonitoringIsOff: { isOff }
             )
             mouse.pointerSettings = mac.settings
             mouse.readbackSettleTime = 0
@@ -768,8 +843,9 @@ final class OtherLogitechAppsRenderTests: XCTestCase {
 
             let buttons = PreferencesButtonsViewController()
             buttons.deviceSource = ButtonsDeviceSource(
-                captureStatus: { _ in .normal }, deviceName: { isOff ? nil : "MX Master 4" }, isBusy: { false }, refresh: {},
-                warnBluetoothButton: { _ in }, otherApps: { running }, inputMonitoringIsOff: { isOff }
+                captureStatus: { _ in .normal }, deviceName: { devices.first?.deviceName }, isBusy: { false }, refresh: {},
+                warnBluetoothButton: { _ in }, otherApps: { running }, hasLogitechMouse: { isListed },
+                inputMonitoringIsOff: { isOff }
             )
             buttons.scrollHoldKeys = { [] }
             buttons.holdKeysThatCatch = { [] }

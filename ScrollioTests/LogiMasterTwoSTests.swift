@@ -115,6 +115,30 @@ final class LogiMasterTwoSTests: XCTestCase {
         }
     }
 
+    /// A mouse's buttons are recorded before the Mouse and the Buttons pane name the mouse:
+    /// the card follows once some twenty features were looked up, one after the other, and one
+    /// lost answer holds that up for seconds. The line about Logi Options+ waited for the
+    /// card, so it was missing while the button behind the wheel was "detected" already.
+    func testAButtonIsHeardBeforeThePanesNameTheMouse() {
+        for (name, link) in Self.links {
+            let mouse = FakeLogiMouse.mxMaster2S(link)
+            mouse.features[0x2201] = 0x12  // pointer speed: what the card needs one of
+            mouse.lostLookUps = [0x19B0: 1]  // the first of the optional look-ups
+            let session = connect(mouse)
+            record(session)
+            XCTAssertEqual(mouse.press(0xC4), .hidpp, name)
+            XCTAssertEqual(heard, [1001], "\(name): the button behind the wheel is heard")
+            XCTAssertEqual(session.mouseDeviceStates().count, 0, "\(name): the panes know no mouse yet")
+            heard = []
+            mouse.release()
+            wait("\(name): the lost look-up is asked again and the panes know the mouse", seconds: 15) {
+                !session.mouseDeviceStates().isEmpty
+            }
+            manager.restoreDivertToBindings()
+            session.teardown()
+        }
+    }
+
     /// Another app had Back and Forward diverted before the recording: Scrollio gives them
     /// back first, so they arrive as ordinary buttons; diverted again right after (its agent
     /// runs), the press comes over HID++ and is heard all the same.
