@@ -216,7 +216,9 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
 - Going back to version 1.2.2 or before: those know no gestures of a button's own. Such a
   button runs the shared gestures there, and its own are lost once that version saves the
   buttons (a change in Buttons; for a button of an app any change under Apps, or "Smooth
-  Scrolling in …" in the menu bar menu; or Export…, Import… and Restore…).
+  Scrolling in …" in the menu bar menu; or Export…, Import… and Restore…). The key "Zoom"
+  of an app with its own settings is lost the same way, with the list of apps; the one of
+  Scrolling is only without effect there.
 - A drawing of the mouse lights the button each row is about. The MX Master 4, the MX
   Master 3 and 3S, the MX Master 2S, the MX Anywhere 3 and 3S and the MX Vertical each
   have a drawing of their own, from above and from their thumb side, where the side

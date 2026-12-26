@@ -126,7 +126,7 @@ Later versions arrive as [updates](docs/features.md#updates). Only 1.0.0 has to 
 
 ### Smooth scrolling
 
-Five feels, from Direct to Float, set how long a page glides on, and Speed sets how far one click moves it. Hold a key to scroll faster, slower or sideways. The wheel can go the other way without turning the trackpad round.
+Five feels, from Direct to Float, set how long a page glides on, and Speed sets how far one click moves it. Hold a key to scroll faster, slower or sideways, or to zoom. The wheel can go the other way without turning the trackpad round.
 
 **Trackpad-style scrolling (Beta)** goes further: pages glide the way they do under two fingers and bounce softly at their end. [What it does, and its limits](docs/scrolling.md#trackpad-style-scrolling-beta).
 

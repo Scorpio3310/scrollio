@@ -26,7 +26,8 @@
   Accessibility › Zoom ("Use scroll gesture with modifier keys to zoom"). It works with
   whichever key you chose there. Scrolling keeps its direction, and "Reverse wheel
   direction" does not change the zoom, on or off. One switch for all apps: the zoom is the
-  screen's. It is for the wheel, and a mouse you leave to macOS keeps its direction.
+  screen's. It is for the wheel, and a mouse you leave to macOS keeps its direction. (The
+  key "Zoom" below zooms in an app, and this switch does not turn it round.)
 - While you hold a key: "Scroll faster" (5 × the distance), "Scroll slower" (a fifth of
   the distance, for fine work), "Scroll sideways", "Zoom" (the wheel zooms, see below)
   and "Pause smoothing" (exact steps, for example to zoom with ⌘). "Scroll slower" and
