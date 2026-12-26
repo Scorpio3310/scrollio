@@ -1661,6 +1661,8 @@ final class OptionsPlusPaneTests: XCTestCase {
         XCTAssertEqual(pane.optionsPlusRow.title, "Settings from Logi Options+")
         XCTAssertEqual(pane.optionsPlusRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
         XCTAssertEqual(pane.importOptionsPlusButton.title, "Import…")
+        XCTAssertEqual(pane.importOptionsPlusButton.accessibilityLabel(), "Import…, Settings from Logi Options+")
+        XCTAssertEqual(pane.importSettingsButton.accessibilityLabel(), "Import…, Settings file")
         XCTAssertTrue(pane.importOptionsPlusButton.accessibilityTitleUIElement() as? NSTextField === pane.optionsPlusRow.titleLabel)
         pane.view.layoutSubtreeIfNeeded()
         XCTAssertFalse(pane.view.hasAmbiguousLayout)

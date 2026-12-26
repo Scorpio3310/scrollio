@@ -496,6 +496,10 @@ class PreferencesGeneralViewController: NSViewController {
             action: #selector(importSettingsClicked(_:))
         )
         importSettingsButton = importButton
+        // Two rows can have an "Import…": VoiceOver hears whose it is.
+        for button in [export, importButton] {
+            button.setAccessibilityLabel([button.title, text("general-settings-file")].joined(separator: ", "))
+        }
         let buttons = NSStackView(views: [export, importButton])
         buttons.orientation = .horizontal
         buttons.alignment = .centerY
@@ -518,6 +522,7 @@ class PreferencesGeneralViewController: NSViewController {
             action: #selector(importOptionsPlusClicked(_:))
         )
         importOptionsPlusButton = button
+        button.setAccessibilityLabel([button.title, text("general-options-plus")].joined(separator: ", "))
         let row = PreferencesGroupRow(
             title: text("general-options-plus"),
             explanation: text("general-options-plus-hint"),
