@@ -619,11 +619,9 @@ final class OptionsPlusTranslationTests: XCTestCase {
         }
         for (card, name) in table {
             XCTAssertEqual(action(card), .action(name, nil), name)
-            // Every one is an action this version runs. ("smartZoom" comes with issue 4.)
+            // Every one is an action this version runs.
             let binding = ButtonBinding(triggerEvent: RecordedEvent(type: .mouse, code: 1000, modifiers: 0, deviceFilter: nil), systemShortcutName: name)
-            let isKnown = StoredAction.isKnown(binding)
-            if name == "smartZoom" { continue }
-            XCTAssertTrue(isKnown || !SystemShortcut.isOffered(name), name)
+            XCTAssertTrue(StoredAction.isKnown(binding) || !SystemShortcut.isOffered(name), name)
         }
         for name in ["SLEEP", "EJECT", "SHUT_DOWN", "LAUNCH_SIRI", "SOMETHING_NEW"] {
             guard case .leftOut = action(Fixture.system(name)) else { return XCTFail(name) }
@@ -854,18 +852,8 @@ final class OptionsPlusTranslationTests: XCTestCase {
         XCTAssertEqual(translation.leftOut, [])
     }
 
-    func testAnotherSetOnASecondButtonIsLeftOutWhileButtonsShareOne() throws {
-        let translation = try translation(twoSets, apps: [("/Applications/Notes.app", twoSets)])
-        XCTAssertEqual(names(try contents(translation).bindings), [1000: "mouseGestureNavigation"], "the gesture button comes first")
-        XCTAssertEqual(try contents(translation).gesture?.actions.up.action, "missionControl")
-        XCTAssertEqual(translation.leftOut, ["Middle button: the gestures of a second button"], "said once, not for every app with the same settings")
-        // Without the gesture button the first one counts.
-        let alone: JSON = ["c82": twoSets["c82"]!, "c83": Fixture.gestures(nil, Fixture.windowNavigation)]
-        XCTAssertEqual(try contents(self.translation(alone)).gesture?.actions.up.action, "volumeUp")
-    }
-
-    func testAnotherSetOnASecondButtonIsItsOwnWhereAButtonCanHaveOne() throws {
-        world.buttonsHaveOwnGestures = true
+    /// The gesture button's set is the one of Gestures; the second button gets its own with it.
+    func testAnotherSetOnASecondButtonIsItsOwn() throws {
         let translation = try translation(twoSets)
         XCTAssertEqual(translation.leftOut, [])
         let bindings = try XCTUnwrap(translation.settings[OptionItem.Button.Bindings] as? [JSON])
@@ -879,6 +867,23 @@ final class OptionsPlusTranslationTests: XCTestCase {
         let first = try XCTUnwrap(bindings.first { ($0["triggerEvent"] as? JSON)?["code"] as? Int == 1000 })
         XCTAssertNil(first["gestures"], "it runs the shared set")
 
+        // As the import reads it and the sheet lists it.
+        let read = try contents(translation)
+        XCTAssertEqual(names(read.bindings), [1005: "mouseGestureNavigation", 1000: "mouseGestureNavigation"])
+        XCTAssertEqual(read.gesture?.actions.up.action, "missionControl", "the gesture button comes first")
+        let own = try XCTUnwrap(read.bindings?.first { $0.triggerEvent.code == 1005 }?.gestures)
+        XCTAssertEqual(own.actions.all.map(\.action), ["volumeUp", "volumeDown", "mediaPreviousTrack", "mediaNextTrack", "mediaPlayPause"])
+        XCTAssertEqual(own.mode, .discrete)
+        XCTAssertEqual(own.actionsFollowHand, false)
+        let lines = SettingsFileText.gestureLines(of: read)
+        XCTAssertTrue(lines.contains("Gesture with Middle button, Up: Volume Up"), "\(lines)")
+        XCTAssertTrue(lines.contains("Gesture with Middle button, Click: Play/Pause"), "\(lines)")
+        // Without the gesture button the first one's set is the shared one.
+        let alone: JSON = ["c82": twoSets["c82"]!, "c83": Fixture.gestures(nil, Fixture.windowNavigation)]
+        let withoutIt = try contents(self.translation(alone))
+        XCTAssertEqual(withoutIt.gesture?.actions.up.action, "volumeUp")
+        XCTAssertEqual(withoutIt.bindings?.first { $0.triggerEvent.code == 1006 }?.gestures?.actions.up.action, "missionControl")
+
         // An app that gives the second button something else gets a binding with a set.
         let other = Fixture.mediaControl.merging(["up": Fixture.media("MUTE")]) { $1 }
         let withApp = try self.translation(twoSets, apps: [
@@ -889,10 +894,29 @@ final class OptionsPlusTranslationTests: XCTestCase {
         let apps = try XCTUnwrap(withApp.settings[OptionItem.Application.Applications] as? [JSON])
         XCTAssertEqual(apps.map { $0["path"] as? String }, ["/Applications/Notes.app"])
         XCTAssertNil(apps[0]["gestures"], "the app's gesture button does what it does in every app")
-        let own = try XCTUnwrap((apps[0]["buttons"] as? JSON)?["binding"] as? [JSON])
-        XCTAssertEqual(own.count, 1)
-        XCTAssertEqual((own[0]["gestures"] as? JSON)?["upAction"] as? String, "volumeMute")
-        XCTAssertEqual((own[0]["triggerEvent"] as? JSON)?["code"] as? Int, 1005)
+        let ofTheApp = try XCTUnwrap((apps[0]["buttons"] as? JSON)?["binding"] as? [JSON])
+        XCTAssertEqual(ofTheApp.count, 1)
+        XCTAssertEqual((ofTheApp[0]["gestures"] as? JSON)?["upAction"] as? String, "volumeMute")
+        XCTAssertEqual((ofTheApp[0]["triggerEvent"] as? JSON)?["code"] as? Int, 1005)
+    }
+
+    /// A direction without a counterpart is named with the button whose set it is of.
+    func testWhatAButtonsOwnGesturesLeaveOutIsNamedWithTheButton() throws {
+        let media = Fixture.mediaControl.merging(["up": Fixture.system("SLEEP")]) { $1 }
+        let slots: JSON = [
+            "c82": Fixture.gestures("media_control", media),
+            "c195": Fixture.gestures(nil, Fixture.windowNavigation.merging(["click": Fixture.system("EJECT")]) { $1 }),
+        ]
+        let inNotes = slots.merging([
+            "c82": Fixture.gestures("media_control", Fixture.mediaControl.merging(["down": Fixture.system("EJECT")]) { $1 }),
+        ]) { $1 }
+        let translation = try translation(slots, apps: [("/Applications/Notes.app", inNotes), ("/Applications/Same.app", slots)])
+        XCTAssertEqual(translation.leftOut, [
+            "Gesture Click: Eject", "Gesture with Middle button, Up: Sleep", "Gesture with Middle button in Notes, Down: Eject",
+        ])
+        // The same set on two buttons says it once.
+        let twice = try self.translation(["c82": slots["c195"]!, "c195": slots["c195"]!])
+        XCTAssertEqual(twice.leftOut, ["Gesture Click: Eject"])
     }
 
     // MARK: Apps
@@ -945,9 +969,12 @@ final class OptionsPlusTranslationTests: XCTestCase {
         let apps = Dictionary(uniqueKeysWithValues: try XCTUnwrap(contents(translation).applications).map { (SettingsFileText.name(of: $0), $0) })
         XCTAssertEqual(names(apps["One"]?.buttons?.binding), [1000: "copy"])
         XCTAssertNil(apps["One"]?.gestures, "the middle button goes on with the shared set")
-        XCTAssertNil(apps["Two"]?.buttons, "the button runs the app's set by itself")
-        XCTAssertEqual(apps["Two"]?.gestures?.actions.up.action, "volumeUp")
-        XCTAssertEqual(translation.leftOut, ["Middle button in Two: the gestures of a second button"])
+        XCTAssertEqual(apps["Two"]?.gestures?.actions.up.action, "volumeUp", "the gesture button runs the app's set by itself")
+        // The middle button does there what it does in every app: with a set of its own, or it
+        // would run the app's.
+        XCTAssertEqual(names(apps["Two"]?.buttons?.binding), [1005: "mouseGestureNavigation"])
+        XCTAssertEqual(apps["Two"]?.buttons?.binding.first?.gestures?.actions.up.action, "missionControl")
+        XCTAssertEqual(translation.leftOut, [])
     }
 }
 
@@ -1093,6 +1120,29 @@ final class OptionsPlusMergeTests: XCTestCase {
         let once = try own.settings()
         try own.bring(slots, apps: [app])
         XCTAssertEqual(try own.settings(), once)
+    }
+
+    /// A second gesture button's own set arrives with its button, and takes the place of the
+    /// one the button had here; another button's own set stays.
+    func testAButtonsOwnGesturesComeOver() throws {
+        let own = try OwnSettings(for: self)
+        func gesture(_ id: Int, _ code: Int, _ up: String) -> String {
+            return #"{"id":"00000000-0000-0000-0000-00000000000\#(id)","triggerEvent":{"type":"mouse","code":\#(code),"modifiers":0},"#
+                + #""systemShortcutName":"mouseGestureNavigation","isEnabled":true,"createdAt":\#(id),"gestures":{"upAction":"\#(up)","mode":"interactive"}}"#
+        }
+        try own.take(#""buttonBindings":[\#([gesture(1, 1005, "copy"), gesture(2, 1000, "paste"), gesture(3, 5, "cut")].joined(separator: ","))]"#)
+        let slots: JSON = [
+            "c82": Fixture.gestures("media_control", Fixture.mediaControl), "c195": Fixture.gestures(nil, Fixture.windowNavigation),
+        ]
+        try own.bring(slots)
+        let bindings = own.options.buttons.binding
+        XCTAssertEqual(bindings.map(\.triggerEvent.code), [1005, 1000, 5])
+        XCTAssertEqual(bindings.map { $0.gestures?.actions.up.action }, ["volumeUp", nil, "cut"])
+        XCTAssertEqual(bindings.map { $0.gestures?.mode }, [.discrete, nil, .interactive])
+        XCTAssertEqual(own.options.gesture.actions.up.action, "missionControl")
+        let once = try own.settings()
+        try own.bring(slots)
+        XCTAssertEqual(try own.settings(), once, "a second import changes nothing more")
     }
 
     /// "Restore…" gives back exactly what was there.

@@ -309,7 +309,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-options-plus-mouse", "general-options-plus-item", "general-options-plus-launch-hint", "general-options-plus-note",
         "general-options-plus-not-managed", "general-options-plus-running", "general-options-plus-left-out",
         "general-options-plus-left-out-app", "general-options-plus-left-out-gesture", "general-options-plus-left-out-missing-app",
-        "general-options-plus-left-out-ring", "general-options-plus-left-out-second-gestures",
+        "general-options-plus-left-out-ring",
         "general-options-plus-left-out-pointer-speed", "general-options-plus-left-out-smart-action",
         "general-options-plus-problem-title", "general-options-plus-problem-read", "general-options-plus-problem-format",
         "general-options-plus-problem-nothing",

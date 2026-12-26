@@ -902,8 +902,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
             )).get()
             let lines = [
                 "The contents of the Actions Ring: set them up under Shortcut Ring", "WezTerm: not on this Mac", "Mode shift button: Smart Action",
-                "Gesture Click: Smart Zoom", "Middle button: the gestures of a second button", "Forward button in Final Cut Pro: Do Nothing",
-                "Thumb wheel in Final Cut Pro: Zoom", "VLC: not on this Mac", "Back button in Music: Sleep",
+                "Gesture Click: Eject", "Gesture with Middle button, Up: Sleep", "Forward button in Final Cut Pro: Do Nothing",
+                "Thumb wheel in Final Cut Pro: Brightness", "VLC: not on this Mac", "Back button in Music: Sleep",
             ]
             return OptionsPlusPreview(
                 mice: ["MX Master 3S", "MX Anywhere 3"].prefix(mice).map { .init(prefix: $0, name: $0, model: "") }, selected: 0,

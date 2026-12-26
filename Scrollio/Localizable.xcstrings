@@ -11329,18 +11329,6 @@
         }
       }
     },
-    "general-options-plus-left-out-second-gestures": {
-      "comment": "Import sheet for Logi Options+, \"Not brought over\": after a button's name and a colon (\"Middle button: the gestures of a second button\")",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "the gestures of a second button"
-          }
-        }
-      }
-    },
     "general-options-plus-left-out-pointer-speed": {
       "comment": "Import sheet for Logi Options+, \"Not brought over\": the pointer speed of a mouse whose range is not known; Mouse is the place in Scrollio's sidebar",
       "extractionState": "manual",

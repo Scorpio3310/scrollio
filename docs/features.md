@@ -1058,18 +1058,18 @@ Options+". Its "Import…" reads them and shows what comes over before anything 
 row also shows after Logi Options+ was removed, as long as its settings are still there, in
 `~/Library/Application Support/LogiOptionsPlus`.)
 
-- What comes over: the actions of the buttons, the gestures of the gesture button, the
-  thumb wheel's action, the pointer speed (on MX Master 2S, 3, 3S and 4 and MX Anywhere 2S,
-  3 and 3S), the wheel mode, the SmartShift sensitivity and the click firmness, and for each
-  app what you set differently there. The Actions Ring button opens the
+- What comes over: the actions of the buttons, the gestures of the gesture button (and
+  those of a second button, as its own when they differ), the thumb wheel's action, the
+  pointer speed (on MX Master 2S, 3, 3S and 4 and MX Anywhere 2S, 3 and 3S), the wheel mode,
+  the SmartShift sensitivity and the click firmness, and for each app what you set
+  differently there. The Actions Ring button opens the
   [Shortcut Ring](#shortcut-ring), "Pan" becomes Drag to Scroll, and App Exposé and Look
   Up come over as the keys macOS has for them, ⌃↓ and ⌃⌘D (where you changed one of them in
   System Settings, record yours instead).
 - What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
-  "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, the gestures
-  of a second button when they differ, and apps that are not on this Mac. Scroll direction
-  and speed, haptics, keyboards and Flow are not looked at: Scrollio's Scrolling has settings
-  of its own.
+  "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, and apps that
+  are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked
+  at: Scrollio's Scrolling has settings of its own.
 - What Logi Options+ does by itself is no setting of yours and is not brought over either,
   Back and Forward on their own buttons among it. Logi Options+ sends a swipe for them;
   without it they are ordinary mouse buttons, and in some apps, such as Safari and Finder,

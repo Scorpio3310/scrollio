@@ -181,9 +181,7 @@ enum OptionsPlusCard {
         "LOCK": SystemShortcut.lockScreen.identifier, "ENABLE_DICTATION": SystemShortcut.dictation.identifier,
         "DO_NOT_DISTURB": SystemShortcut.doNotDisturb.identifier,
         "BRIGHTNESS_UP": SystemShortcut.brightnessUp.identifier, "BRIGHTNESS_DOWN": SystemShortcut.brightnessDown.identifier,
-        "SHOW_RADIAL_MENU": SystemShortcut.shortcutRing.identifier,
-        // (By its stored name: a version without this action leaves it out, `World.isKnown`.)
-        "SMART_ZOOM": "smartZoom",
+        "SHOW_RADIAL_MENU": SystemShortcut.shortcutRing.identifier, "SMART_ZOOM": SystemShortcut.smartZoom.identifier,
     ]
 
     private static func system(_ name: String) -> OptionsPlusAction? {
@@ -444,8 +442,6 @@ struct OptionsPlusTranslation {
         var sensitivity: (Int) -> Int?
         /// What Buttons calls a button.
         var triggerName: (RecordedEvent) -> String
-        /// A button can have gestures of its own ("gestures" in its binding).
-        var buttonsHaveOwnGestures: Bool
 
         static let live = World(
             code: LogiCenter.code(ofControl:),
@@ -454,8 +450,7 @@ struct OptionsPlusTranslation {
             isKnown: StoredAction.isKnown,
             isKnownGesture: StoredAction.isKnown(gestureAction:),
             sensitivity: LogiWheelSettings.sensitivity(ofOptionsPlusPercent:),
-            triggerName: { ButtonTriggerNaming.title(for: $0) },
-            buttonsHaveOwnGestures: false
+            triggerName: { ButtonTriggerNaming.title(for: $0) }
         )
     }
 
@@ -532,16 +527,19 @@ private struct Translator {
         inOptionsPlus = actions(of: profile)
         general = inOptionsPlus
         var bindings: [JSON] = []
+        // The first gesture button's set is the one of Gestures; a button with another one gets
+        // it as its own (`binding`).
         var directions: [String] = []
+        var first: Gestures?
         for control in gestureOrder(general) {
             guard case .gestures(let set)? = general[control] else { continue }
-            if sharedGestures == nil {
+            if first == nil {
+                first = set
                 sharedGestures = set.actions
                 settings[OptionItem.Gesture.Settings] = object(set.actions)
                 directions = set.leftOut.map { line(ofDirection: $0) }
-            } else if set.actions != sharedGestures, !world.buttonsHaveOwnGestures {
-                // Two sets, and one place for them.
-                general[control] = .leftOut(text("general-options-plus-left-out-second-gestures"))
+            } else if set != first, let trigger = trigger(control) {
+                directions += set.leftOut.map { line(ofDirection: $0, with: world.triggerName(trigger)) }
             }
         }
         for (control, action) in general.sorted(by: { $0.key < $1.key }) {
@@ -640,12 +638,13 @@ private struct Translator {
         }
         for hold in holds where own[hold.control] != nil || hold.set.actions != shared {
             guard let trigger = trigger(hold.control) else { continue }
-            if hold.set.actions != shared, !world.buttonsHaveOwnGestures {
-                lines.append(line(
-                    "general-options-plus-left-out-app", world.triggerName(trigger), name, text("general-options-plus-left-out-second-gestures")
-                ))
-            } else if hold.set.actions != shared || !runsSharedGestures(hold.control) {
+            if hold.set.actions != shared || !runsSharedGestures(hold.control) {
                 binding(.gestures(hold.set), on: trigger, sharing: shared).map { bindings.append($0) }
+            }
+            // (What it has in every app is said there.)
+            if own[hold.control] != nil, hold.set.actions != shared {
+                let button = line("general-settings-import-launch-trigger-app", world.triggerName(trigger), name)
+                lines += hold.set.leftOut.map { line(ofDirection: $0, with: button) }
             }
         }
 
@@ -792,6 +791,11 @@ private struct Translator {
             return line("general-options-plus-left-out-gesture", text(direction.slot.labelKey), direction.name)
         }
         return line("general-settings-import-gesture-line-app", application, text(direction.slot.labelKey), direction.name)
+    }
+
+    /// The same of a button's own gestures.
+    private func line(ofDirection direction: Gestures.LeftOut, with button: String) -> String {
+        return line("general-settings-import-gesture-line-button", button, text(direction.slot.labelKey), direction.name)
     }
 }
 
