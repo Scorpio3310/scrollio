@@ -275,6 +275,13 @@ final class MiceCenter {
         return isLeftToMacOS(identity)
     }
 
+    /// A mouse or a receiver of Logitech's is connected, by what macOS lists, and not left to
+    /// macOS: also one that has not answered over HID++, or that never does (a wired one).
+    /// Main thread.
+    var hasLogitechMouse: Bool {
+        return connected.contains { $0.identity.isFromLogitech && !isLeftToMacOS($0.identity) }
+    }
+
     /// What Mouse › Mice lists.
     var rows: [MiceRow] {
         return MiceRow.rows(connected: connected, leftToMacOS: leftToMacOS)

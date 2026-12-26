@@ -450,6 +450,28 @@ final class MiceCenterTests: XCTestCase {
         return (center, store)
     }
 
+    /// What the line about Logi Options+ asks: a mouse or a receiver of Logitech's, not left
+    /// to macOS. Another brand's mouse is none.
+    func testALogitechMouseIsConnectedAsLongAsItIsNotLeftToMacOS() {
+        records = [MiceFixtures.wired(registryID: 22)]
+        let (center, _) = makeCenter()
+        XCTAssertFalse(center.hasLogitechMouse, "nothing read yet")
+        center.refresh()
+        XCTAssertEqual(center.connected.count, 1)
+        XCTAssertFalse(center.hasLogitechMouse)
+
+        records.append(MiceFixtures.master4(registryID: 11))
+        center.refresh()
+        XCTAssertTrue(center.hasLogitechMouse)
+        center.setLeftToMacOS(MiceFixtures.master4().identity, true)
+        XCTAssertFalse(center.hasLogitechMouse)
+        center.forget(MiceFixtures.master4().identity)
+        XCTAssertTrue(center.hasLogitechMouse)
+        records.removeLast()
+        center.refresh()
+        XCTAssertFalse(center.hasLogitechMouse)
+    }
+
     func testStartReadsAndWatches_stopEmptiesTheGate() {
         records = [MiceFixtures.master4(registryID: 11), MiceFixtures.wired(registryID: 22)]
         let (center, _) = makeCenter()

@@ -71,6 +71,9 @@ gestures of its own, and bring your settings over from Logi Options+.
 - **A button that another app takes is no longer met with silence.** Press "+" and then a
   button that another mouse app keeps for itself, and Scrollio says so, with the app's
   name when it can tell.
+- **Scrollio tells you sooner that Logi Options+ still runs,** also after you quit it.
+  Buttons and Mouse no longer wait until the mouse is recognized, and they say how to stop
+  it. So does "+" when no button arrives: it names the app.
 - **Back and Forward on a Logitech mouse** run their action also when the mouse still
   sent them to another app, such as Logi Options+. Before, such a button could do nothing.
 - **Scroll actions on a button last while you hold it.** Scroll Faster and the others on

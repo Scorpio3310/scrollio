@@ -4,10 +4,16 @@
 //
 //  The line under the mouse's card of the Mouse and the Buttons pane while one of
 //  Logitech's own apps runs (Logi Options+, Logitech Options, G HUB: their app or their
-//  agent) and a Logitech mouse is connected: "Logi Options+ is running. It takes over the
-//  same buttons and settings, so they may not work as set here. Quit it, or leave the
-//  mouse to macOS under Mouse › Mice."
+//  agent) and a Logitech mouse is connected: "Logi Options+ is running, even if you quit it,
+//  so a Logitech mouse may not work as set. Turn it off in System Settings › General ›
+//  Login Items & Extensions, then restart."
 //  With an orange sign before it, as a row's problem has (`ButtonBindingRow.noteText`).
+//  "Connected" is what macOS lists (`MiceCenter.hasLogitechMouse`), not only what answered
+//  over HID++: the card names a mouse once some twenty questions are answered, and never a
+//  wired one, and until then the line was missing just when a button did nothing. "Even if
+//  you quit it": quitting the app leaves its agent running, and macOS starts it again when
+//  it is ended by force.
+//  The key recorder says it too, after a silence (`recorderHint`), wherever it opens.
 //  The same line says first of all that Input Monitoring is off for Scrollio
 //  (`InputMonitoringAccess`), with or without a mouse: then none is recognized.
 //  Scrollio never quits or changes that app; the line only says it. Which apps run comes
@@ -25,6 +31,7 @@ enum OtherLogitechApps {
 
     /// What the line names: the apps that run, while a Logitech mouse is connected (without
     /// one they take nothing Scrollio sets); nothing otherwise.
+    /// - Parameter logitechMouseConnected: one the card names, or one macOS lists.
     static func shownNames(running: [String], logitechMouseConnected: Bool) -> [String] {
         return logitechMouseConnected ? running : []
     }
@@ -37,6 +44,23 @@ enum OtherLogitechApps {
             return String(format: NSLocalizedString("logi-other-app-running", comment: ""), first)
         }
         return String(format: NSLocalizedString("logi-other-apps-running", comment: ""), InterfaceList.joined(names, locale: locale))
+    }
+
+    /// The recorder's small line when no press arrives while such an app runs: "Nothing
+    /// happens? Logi Options+ may be taking this button in the background."; nil for no app.
+    static func recorderHint(names: [String], locale: Locale = InterfaceList.locale) -> String? {
+        guard !names.isEmpty else { return nil }
+        return String(format: NSLocalizedString("logi-other-app-takes-button", comment: ""), InterfaceList.joined(names, locale: locale))
+    }
+
+    /// `shownNames` as it is now, for the recorder. Main thread.
+    static func shownNamesNow() -> [String] {
+        let running = LogiCenter.shared.otherLogitechAppNames()
+        guard !running.isEmpty else { return [] }
+        return shownNames(
+            running: running,
+            logitechMouseConnected: MiceCenter.shared.hasLogitechMouse || MousePaneModel.shownMouse() != nil
+        )
     }
 }
 

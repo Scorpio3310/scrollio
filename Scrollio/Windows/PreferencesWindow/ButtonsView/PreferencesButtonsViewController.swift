@@ -52,6 +52,9 @@ struct ButtonsDeviceSource {
     /// Looks again which of them run (the pane appears: an agent that started meanwhile
     /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
     var lookForOtherApps: () -> Void = {}
+    /// macOS lists a Logitech mouse (or receiver) that is not left to it, whether or not it
+    /// answered Scrollio: the line shows for it too.
+    var hasLogitechMouse: () -> Bool = { false }
     /// Scrollio is switched off in macOS's Input Monitoring list, by the last reading.
     var inputMonitoringIsOff: () -> Bool = { false }
 
@@ -67,6 +70,7 @@ struct ButtonsDeviceSource {
         warnBluetoothButton: { LogiCenter.shared.showBLEHIDPPUnstableToast(forScrollioCode: $0) },
         otherApps: { LogiCenter.shared.otherLogitechAppNames() },
         lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() },
+        hasLogitechMouse: { MiceCenter.shared.hasLogitechMouse },
         inputMonitoringIsOff: { InputMonitoringAccess.shared.isOff }
     )
 }
@@ -263,6 +267,10 @@ class PreferencesButtonsViewController: NSViewController {
         })
         // Logi Options+ (or another of Logitech's apps) started or quit: the line follows.
         observers.append(center.addObserver(forName: LogiCenter.otherAppsChanged, object: nil, queue: .main) { [weak self] _ in
+            self?.syncOtherAppsLine()
+        })
+        // A mouse came or went, or is left to macOS now, by what macOS lists: the line follows.
+        observers.append(center.addObserver(forName: MiceCenter.didChange, object: nil, queue: .main) { [weak self] _ in
             self?.syncOtherAppsLine()
         })
         // The same line: Scrollio was switched on or off in the Input Monitoring list, read
@@ -1305,17 +1313,18 @@ class PreferencesButtonsViewController: NSViewController {
             listIsEmpty: list.rows.isEmpty,
             focus: focus
         )
-        syncOtherAppsLine(logitechMouseConnected: deviceName != nil)
+        syncOtherAppsLine(cardNamesAMouse: deviceName != nil)
     }
 
     /// The line under the card names the Logitech apps that run while the card is about a
-    /// Logitech mouse (nil: the device source is asked); the gap above it is a note's while
-    /// it shows. The pane fits its height when the line comes, goes or changes.
-    func syncOtherAppsLine(logitechMouseConnected: Bool? = nil) {
+    /// Logitech mouse (nil: the device source is asked) or macOS lists one; the gap above it
+    /// is a note's while it shows. The pane fits its height when the line comes, goes or
+    /// changes.
+    func syncOtherAppsLine(cardNamesAMouse: Bool? = nil) {
         guard let otherAppsLine, let headerView, let content = headerView.superview as? NSStackView else { return }
         let names = OtherLogitechApps.shownNames(
             running: deviceSource.otherApps(),
-            logitechMouseConnected: logitechMouseConnected ?? (deviceSource.deviceName() != nil)
+            logitechMouseConnected: (cardNamesAMouse ?? (deviceSource.deviceName() != nil)) || deviceSource.hasLogitechMouse()
         )
         guard otherAppsLine.show(names: names, inputMonitoringIsOff: deviceSource.inputMonitoringIsOff()) else { return }
         content.setCustomSpacing(

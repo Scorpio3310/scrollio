@@ -38,6 +38,9 @@ struct MouseDeviceSource {
     /// Looks again which of them run (the pane appears: an agent that started meanwhile
     /// told nobody); `LogiCenter.otherAppsChanged` follows when that changed. Reads only.
     var lookForOtherApps: () -> Void = {}
+    /// macOS lists a Logitech mouse (or receiver) that is not left to it, whether or not it
+    /// answered Scrollio: the line shows for it too.
+    var hasLogitechMouse: () -> Bool = { false }
     /// Scrollio is switched off in macOS's Input Monitoring list, by the last reading.
     var inputMonitoringIsOff: () -> Bool = { false }
 
@@ -48,6 +51,7 @@ struct MouseDeviceSource {
         sendAgain: { LogiCenter.shared.sendMouseSettingsAgain() },
         otherApps: { LogiCenter.shared.otherLogitechAppNames() },
         lookForOtherApps: { LogiCenter.shared.lookForOtherLogitechApps() },
+        hasLogitechMouse: { MiceCenter.shared.hasLogitechMouse },
         inputMonitoringIsOff: { InputMonitoringAccess.shared.isOff }
     )
 }

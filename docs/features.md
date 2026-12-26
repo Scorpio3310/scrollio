@@ -817,14 +817,22 @@ time it connects. While the switch is off, the pane shows what the mouse reports
 run Logi Options+ at the same time.
 
 While Logi Options+, the older Logitech Options or Logitech G HUB runs and a Logitech
-mouse is connected, the Mouse and the Buttons pane say so under the mouse's card, with an
-orange sign: "Logi Options+ is running. It takes over the same buttons and settings, so
-they may not work as set here. Quit it, or leave the mouse to macOS under Mouse › Mice."
+mouse or receiver is connected, the Mouse and the Buttons pane say so under the mouse's
+card, with an orange sign: "Logi Options+ is running, even if you quit it, so a Logitech
+mouse may not work as set. Turn it off in System Settings › General › Login Items &
+Extensions, then restart." This does not wait until Scrollio has recognized the mouse.
 Such an app takes the same buttons and writes the same settings, so the two take them from
 each other. It counts as running while its app or its background agent runs: the agent
-that drives the mouse starts at login and keeps running when the app's window is closed.
-To keep Logi Options+ from starting, turn it off under System Settings › General › Login
-Items & Extensions (Allow in the Background), or remove it with Logitech's uninstaller.
+that drives the mouse starts at login, keeps running when you quit the app, and comes back
+when you end it in Activity Monitor.
+To stop it, turn it off under System Settings › General › Login Items & Extensions, in the
+list of apps that run in the background ("Background App Activity" on macOS 27, "App
+Background Activity" on macOS 26, "Allow in the Background" before), and restart the Mac,
+or remove it with Logitech's uninstaller. To go on using it for a mouse, leave that mouse
+to macOS under Mouse › Mice: Scrollio then keeps its hands off it, and the line goes.
+When you record a button with "+" (or under Gestures, Shortcut Ring, Scrolling or an app)
+and nothing arrives for three seconds while such an app runs, the recorder says "Nothing
+happens? Logi Options+ may be taking this button in the background."
 Scrollio never quits, starts or changes such an app. The `logi` log says what Scrollio
 found when it starts to look (at launch, on Resume, after a sleep), and once when one of
 these apps starts or stops running.
@@ -1127,9 +1135,9 @@ both.
   only while "Let Scrollio manage this mouse" is on; the import never turns it on.
 - The sheet, the settings kept from before and "Restore…" are the ones of a settings file. A
   script never comes over: a file Logi Options+ opens is opened with its app.
-- Quit or remove Logi Options+ afterwards: while it runs it takes the same buttons (how to
-  keep it from starting is under [Logitech MX mice](#logitech-mx-mice)). Its own settings
-  are only read, never changed.
+- Stop or remove Logi Options+ afterwards: while it runs it takes the same buttons, and to
+  quit it is not enough (how to stop it is under [Logitech MX mice](#logitech-mx-mice)).
+  Its own settings are only read, never changed.
 
 ## Updates
 

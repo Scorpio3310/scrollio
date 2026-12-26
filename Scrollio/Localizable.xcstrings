@@ -12566,13 +12566,13 @@
       }
     },
     "logi-other-app-running": {
-      "comment": "Mouse and Buttons panes: line under the mouse's card while one of Logitech's own apps runs. %@ is its name (Logi Options+, Logitech Options, Logitech G HUB).",
+      "comment": "Mouse and Buttons panes: line under the mouse's card while one of Logitech's own apps runs and a Logitech mouse is connected. %@ is its name (Logi Options+, Logitech Options, Logitech G HUB). Quitting the app leaves its background agent running, which is what takes the buttons. Two lines at most.",
       "extractionState": "manual",
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ is running. It takes over the same buttons and settings, so they may not work as set here. Quit it, or leave the mouse to macOS under Mouse › Mice."
+            "value": "%@ is running, even if you quit it, so a Logitech mouse may not work as set. Turn it off in System Settings › General › Login Items & Extensions, then restart."
           }
         }
       }
@@ -12584,7 +12584,19 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ are running. They take over the same buttons and settings, so they may not work as set here. Quit them, or leave the mouse to macOS under Mouse › Mice."
+            "value": "%@ are running, even if you quit them, so a Logitech mouse may not work as set. Turn them off in System Settings › General › Login Items & Extensions, then restart."
+          }
+        }
+      }
+    },
+    "logi-other-app-takes-button": {
+      "comment": "Key recorder popover, the small line after some seconds in which no press arrived, while one or more of Logitech's own apps run and a Logitech mouse is connected. %@ is their names (Logi Options+; Logi Options+ and Logitech G HUB).",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing happens? %@ may be taking this button in the background."
           }
         }
       }

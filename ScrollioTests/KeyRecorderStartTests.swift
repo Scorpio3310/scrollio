@@ -429,6 +429,70 @@ final class KeyRecorderStartTests: XCTestCase {
         XCTAssertTrue(lines[0].hasSuffix("caught nothing"), lines[0])
     }
 
+    /// "+", a press of a side button, and nothing: Logi Options+ takes the button inside the
+    /// mouse's own traffic, where the listener hears nothing either. After a silence the
+    /// popover names the app, the recording goes on, and once the app is gone "Press Esc to
+    /// cancel" is back.
+    func testAfterASilenceThePopoverNamesTheLogitechAppThatRuns() throws {
+        var running = ["Logi Options+"]
+        let escape = NSLocalizedString("Press ESC to cancel recording", comment: "")
+        let hint = OtherLogitechApps.recorderHint(names: running)
+        let recording = try startRecording(before: { recorder in
+            recorder.otherLogitechApps = { running }
+            recorder.silenceBeforeHint = 1.5
+        })
+        XCTAssertEqual(recording.popover.testingHintText, escape)
+        spin(1.2)
+        XCTAssertEqual(recording.popover.testingHintText, escape, "not before there was time to press")
+        wait { recording.popover.testingHintText == hint }
+        XCTAssertEqual(recording.popover.testingHintText, hint)
+        XCTAssertTrue(recording.popover.testingHintIsVisible)
+        XCTAssertEqual(recording.delegate.log, ["started"], "the recording goes on")
+        let one = NSTextField(labelWithString: "Xg")
+        one.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
+        XCTAssertLessThanOrEqual(recording.popover.testingRowFrames[2].height, 2 * one.fittingSize.height + 1, "two lines")
+
+        running = []
+        wait { recording.popover.testingHintText == escape }
+        XCTAssertEqual(recording.popover.testingHintText, escape)
+        record(f5)
+        XCTAssertEqual(recording.delegate.log, ["started", "recorded"], "a press that arrives is recorded as ever")
+    }
+
+    /// Without such an app, and where the keys of an action are recorded, a silence is no news.
+    func testASilenceIsNoNewsWithoutALogitechAppOrForTheKeysOfAnAction() throws {
+        let escape = NSLocalizedString("Press ESC to cancel recording", comment: "")
+        let alone = try startRecording(before: { recorder in
+            recorder.silenceBeforeHint = 0
+            recorder.otherLogitechApps = { [] }
+        })
+        let keys = try startRecording(mode: .adaptive, before: { recorder in
+            recorder.silenceBeforeHint = 0
+            recorder.otherLogitechApps = { ["Logi Options+"] }
+        })
+        spin(1.3)
+        XCTAssertEqual(alone.popover.testingHintText, escape)
+        XCTAssertEqual(keys.popover.testingHintText, escape)
+        XCTAssertEqual(KeyRecorder().otherLogitechApps(), [], "a test looks at no app of this Mac")
+    }
+
+    /// The name of a program whose event tap took a press is worth more than a guess after a
+    /// silence: it stays.
+    func testTheSilenceDoesNotReplaceTheNameOfTheProgramThatTookAPress() throws {
+        var listen: CGEventTapCallBack?
+        let recording = try startRecording(before: { recorder in
+            recorder.programsTakingButtons = { ["LinearMouse"] }
+            recorder.makeListener = { _, callback in listen = callback; return FakeTap() }
+            recorder.otherLogitechApps = { ["Logi Options+"] }
+            recorder.silenceBeforeHint = 0.7
+        })
+        _ = try XCTUnwrap(listen)(CGEventTapProxy(bitPattern: 1)!, .otherMouseDown, try sideButton(), nil)
+        let hint = "LinearMouse takes this button before Scrollio can"
+        wait { recording.popover.testingHintText == hint }
+        spin(1.3)
+        XCTAssertEqual(recording.popover.testingHintText, hint)
+    }
+
     /// The Back button of an ordinary mouse going down.
     private func sideButton() throws -> CGEvent {
         return try XCTUnwrap(CGEvent(

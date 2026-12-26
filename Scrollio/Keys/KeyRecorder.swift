@@ -155,7 +155,8 @@ class KeyRecorder: NSObject {
     private var isStopping = false
     private var recordTimeoutTimer: Timer? // 超时保护定时器
     /// Looks once a second whether another app switched secure keyboard entry on or off,
-    /// and whether Scrollio was paused or resumed.
+    /// whether Scrollio was paused or resumed, and whether one of Logitech's own apps may be
+    /// why nothing arrives.
     private var secureInputTimer: Timer?
     /// What the small line under the key slot says while the recording waits.
     private enum StandingHint {
@@ -164,8 +165,12 @@ class KeyRecorder: NSObject {
         case secureInput
         /// Scrollio is paused: a Logitech mouse's own buttons do not arrive.
         case paused
+        /// Nothing arrived for a while, and Logi Options+ or another of Logitech's apps runs.
+        case otherLogitechApp
     }
     private var standingHint: StandingHint = .escape
+    /// Since when nothing was pressed that the recording heard of.
+    private var quietSince: TimeInterval = 0
     /// The popover closing by itself and the app going to the background end the recording.
     private var closeObservers: [NSObjectProtocol] = []
     private var invalidKeyPressCount = 0 // 无效按键计数
@@ -259,6 +264,7 @@ class KeyRecorder: NSObject {
         interceptor = tap
         listener = makeListener(Self.listenerMask, Self.listenerCallback)
         startedAt = ProcessInfo.processInfo.systemUptime
+        quietSince = startedAt
         isRecording = true
         isStopping = false
         isRecorded = false
@@ -342,6 +348,15 @@ class KeyRecorder: NSObject {
     /// Logitech mouse (the gesture button, the thumb panel) never arrive; keys and the
     /// standard buttons still do. The seam for tests.
     var isPaused: () -> Bool = { AppRunController.shared.isPaused }
+
+    /// Logitech's own apps that run while a Logitech mouse is connected. A button such an app
+    /// has the mouse send to it (HID++) is no mouse button for macOS any more, so the listener
+    /// of the recording hears nothing of it either. The seam for tests.
+    var otherLogitechApps: () -> [String] = { OtherLogitechApps.shownNamesNow() }
+
+    /// How long nothing arrives before the popover names such an app: long enough to find
+    /// the button and press it, well before the recording ends by itself.
+    var silenceBeforeHint: TimeInterval = 3
 
     // MARK: - When nothing can be recorded
 
@@ -427,7 +442,7 @@ class KeyRecorder: NSObject {
         closeObservers = []
     }
 
-    // MARK: - Secure keyboard entry, and Scrollio paused
+    // MARK: - Secure keyboard entry, Scrollio paused, and one of Logitech's own apps
 
     private func startSecureInputWatch() {
         stopSecureInputWatch()
@@ -446,10 +461,12 @@ class KeyRecorder: NSObject {
     /// Says so while keys cannot arrive (another app has secure keyboard entry on), or
     /// while a Logitech mouse's own buttons cannot (Scrollio is paused), instead of
     /// waiting silently; "Press Esc to cancel" comes back when the other app lets go, or
-    /// Scrollio is resumed.
+    /// Scrollio is resumed. After a silence it names the app of Logitech's that runs.
     private func updateSecureInputHint() {
         guard isRecording, !isRecorded, !isStopping else { return }
-        let wanted: StandingHint = isSecureInputOn() ? .secureInput : isPaused() ? .paused : .escape
+        let silenceHint = otherLogitechAppHint()
+        let wanted: StandingHint = isSecureInputOn() ? .secureInput : isPaused() ? .paused
+            : silenceHint != nil ? .otherLogitechApp : .escape
         guard wanted != standingHint else { return }
         standingHint = wanted
         switch wanted {
@@ -457,9 +474,22 @@ class KeyRecorder: NSObject {
             keyPopover?.showRefusalHint(NSLocalizedString("key-recorder-secure-input", comment: "Key recorder: another app has secure keyboard entry on"))
         case .paused:
             keyPopover?.showRefusalHint(NSLocalizedString("key-recorder-paused", comment: "Key recorder: Scrollio is paused"))
+        case .otherLogitechApp:
+            keyPopover?.showRefusalHint(silenceHint)
         case .escape:
             keyPopover?.showEscHint()
         }
+    }
+
+    /// What to say when nothing arrives and one of Logitech's own apps runs; nil: nothing,
+    /// or not yet. It stays once it is there, until that app is gone. Not where the keys of an
+    /// action are recorded (`adaptive`), and not over the name of a program whose event tap
+    /// took a press (`takenHint`).
+    private func otherLogitechAppHint() -> String? {
+        guard recordingMode != .adaptive else { return nil }
+        let isQuiet = taken == nil && ProcessInfo.processInfo.systemUptime - quietSince >= silenceBeforeHint
+        guard isQuiet || standingHint == .otherLogitechApp else { return nil }
+        return OtherLogitechApps.recorderHint(names: otherLogitechApps())
     }
 
     /// Creates the recording tap (session level, in front of everything, swallowing what it
@@ -864,6 +894,7 @@ class KeyRecorder: NSObject {
         guard isValid else {
             keyPopover?.keyPreview.shakeWarning()
             invalidKeyPressCount += 1
+            quietSince = ProcessInfo.processInfo.systemUptime
             if let reason = Self.refusalReason(for: inputEvent, mode: recordingMode) {
                 // Why, when "Press Esc to cancel" would not tell: these two buttons never work.
                 keyPopover?.showRefusalHint(reason)

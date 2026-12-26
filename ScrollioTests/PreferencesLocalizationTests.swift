@@ -47,6 +47,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         // The line under the card while Logi Options+ or another of Logitech's apps runs
         // (also the Buttons pane's).
         "logi-other-app-running", "logi-other-apps-running",
+        // The recorder's line when no press arrives while such an app runs
+        "logi-other-app-takes-button",
         "mouse-mice-header", "mouse-mice-use-scrollio", "mouse-mice-left-to-macos", "mouse-mice-usb",
         "mouse-mice-bluetooth", "mouse-mice-left-hint", "mouse-mice-left-logitech-hint", "mouse-mice-not-connected",
         "mouse-mice-forget", "mouse-mice-forget-help", "mouse-mice-unnamed", "mouse-mice-note",
@@ -460,6 +462,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "mouse-readback-changed": "@",
         "logi-other-app-running": "@",
         "logi-other-apps-running": "@",
+        "logi-other-app-takes-button": "@",
         // Scrolling pane
         "scrolling-key-clear-for": "@",
         "scrolling-speed-value": "@",

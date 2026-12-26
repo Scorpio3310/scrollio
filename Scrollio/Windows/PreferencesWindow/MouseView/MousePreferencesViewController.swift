@@ -367,7 +367,7 @@ final class MousePreferencesViewController: NSViewController {
 
         headerView.content = model.header
         otherAppsLine.show(names: OtherLogitechApps.shownNames(
-            running: deviceSource.otherApps(), logitechMouseConnected: model.hasMouse
+            running: deviceSource.otherApps(), logitechMouseConnected: model.hasMouse || deviceSource.hasLogitechMouse()
         ), inputMonitoringIsOff: deviceSource.inputMonitoringIsOff())
         applyMacPointer(MacPointerPaneModel(macPointer))
         managedSection.isHidden = !model.hasMouse
