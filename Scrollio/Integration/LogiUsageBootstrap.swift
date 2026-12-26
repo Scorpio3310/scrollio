@@ -234,7 +234,7 @@ enum LogiUsageBootstrap {
     /// button that is a key missing here would never be taken back from another app.
     private static func holdKeys() -> [ScrollHotkey] {
         func keys(_ scroll: OPTIONS_SCROLL_DEFAULT) -> [ScrollHotkey] {
-            return [scroll.dash, scroll.slow, scroll.toggle, scroll.block].compactMap { $0 }
+            return [scroll.dash, scroll.slow, scroll.toggle, scroll.zoom, scroll.block].compactMap { $0 }
         }
         let applications = Options.shared.application.applications
         return keys(Options.shared.scroll) + (0..<applications.count).compactMap { applications.get(by: $0) }

@@ -210,10 +210,12 @@ final class LogiMasterTwoSTests: XCTestCase {
         let savedBindings = Options.shared.buttons.binding
         let savedApplications = Options.shared.application.applications
         let savedSlow = Options.shared.scroll.slow
+        let savedZoom = Options.shared.scroll.zoom
         defer {
             Options.shared.buttons.binding = savedBindings
             Options.shared.application.applications = savedApplications
             Options.shared.scroll.slow = savedSlow
+            Options.shared.scroll.zoom = savedZoom
             ButtonUtils.shared.invalidateCache()
             LogiUsageBootstrap.refreshButtonUsage(front: nil)
         }
@@ -229,6 +231,7 @@ final class LogiMasterTwoSTests: XCTestCase {
         figma.setOwnButtonBindings([binding(4)])
         Options.shared.buttons.binding = [binding(3)]
         Options.shared.scroll.slow = nil
+        Options.shared.scroll.zoom = nil
         Options.shared.application.applications = EnhanceArray<Application>(withArray: [figma], matchKey: "path")
         LogiUsageBootstrap.refreshButtonUsage(front: nil)
         XCTAssertEqual(set(), [3])
@@ -250,6 +253,11 @@ final class LogiMasterTwoSTests: XCTestCase {
         LogiUsageBootstrap.refreshButtonUsage(front: nil)
         XCTAssertEqual(set(), [2, 3])
         Options.shared.scroll.slow = nil
+        // Zoom, which has no key until one is recorded, as the others.
+        Options.shared.scroll.zoom = ScrollHotkey(type: .mouse, code: 2)
+        LogiUsageBootstrap.refreshButtonUsage(front: nil)
+        XCTAssertEqual(set(), [2, 3])
+        Options.shared.scroll.zoom = nil
         figma.scroll.block = ScrollHotkey(type: .mouse, code: 4)
         figma.inherit = true
         LogiUsageBootstrap.refreshButtonUsage(front: nil)
