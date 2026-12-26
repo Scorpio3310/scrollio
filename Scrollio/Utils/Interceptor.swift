@@ -17,6 +17,10 @@ struct EventTapSystem {
     var isEnabled: (_ tap: CFMachPort) -> Bool
     /// Whether the app has Accessibility access.
     var isTrusted: () -> Bool
+    /// Whether macOS lets the app listen to events (Input Monitoring). Asks nobody
+    /// (`CGRequestListenEventAccess` would, and is never called).
+    var canListen: () -> Bool = { true }
+    var logProblem: (String) -> Void = { AppSystemLog.problem($0) }
 
     static let live = EventTapSystem(
         create: { tap, place, options, mask, callback in
@@ -25,7 +29,8 @@ struct EventTapSystem {
         enable: { tap, enable in CGEvent.tapEnable(tap: tap, enable: enable) },
         isEnabled: { tap in CGEvent.tapIsEnabled(tap: tap) },
         // The access for all apps: on macOS 27.3 one for some apps only is lost access too.
-        isTrusted: { Utils.isHadAccessibilityPermissions() }
+        isTrusted: { Utils.isHadAccessibilityPermissions() },
+        canListen: { AppRuntime.isRunningXCTest ? true : CGPreflightListenEventAccess() }
     )
 }
 
@@ -95,6 +100,7 @@ class Interceptor {
         self.system = system
         guard let tap = system.create(eventTap, eventPlace, behaver, mask, eventHandler) else {
             AppSystemLog.problem("Could not create the \(kind.rawValue) event tap")
+            noteIfListeningIsOff()
             throw InterceptorError.eventTapCreationFailed
         }
         _eventTapRef = tap
@@ -196,6 +202,7 @@ extension Interceptor {
             if !restartsThrottled {
                 setRestartsThrottled(true)
                 AppSystemLog.problem(Self.throttledLine(kind: kind))
+                noteIfListeningIsOff()
             }
             return false
         }
@@ -216,6 +223,32 @@ extension Interceptor {
         return "Not restarting the \(kind.rawValue) event tap: it was restarted \(autoRestartLimit) times "
             + "within \(Int(autoRestartWindow)) s. It stays off until that time has passed, so input stays usable; "
             + "the keeper tries again every 5 s"
+    }
+
+    // MARK: Input Monitoring
+
+    /// macOS allows it together with the Accessibility access, but with the app switched off
+    /// in that list it makes no tap for keys, and turns those that listen off whenever
+    /// another app is in front: every key is dead while the Accessibility access is there.
+    static let listeningIsOffLine = "macOS does not let Scrollio listen to the keyboard "
+        + "(CGPreflightListenEventAccess is false): keys do nothing until Scrollio is switched on in "
+        + "System Settings › Privacy & Security › Input Monitoring"
+    /// Where the right is read (it takes a moment, as `ScrollPoster.checkPostEventAccess`);
+    /// `saidListeningIsOff` is touched only there.
+    static let listenAccessQueue = DispatchQueue(label: "com.nikklemenc.Scrollio.listenAccess", qos: .utility)
+    private static var saidListeningIsOff = false
+
+    /// A tap could not be made, or was turned off again and again: says so once when the
+    /// missing right is why.
+    private func noteIfListeningIsOff() {
+        let system = self.system
+        Self.listenAccessQueue.async {
+            let isOff = !system.canListen()
+            if isOff && !Self.saidListeningIsOff {
+                system.logProblem(Self.listeningIsOffLine)
+            }
+            Self.saidListeningIsOff = isOff
+        }
     }
 
     // MARK: Restarts refused by the throttle

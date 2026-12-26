@@ -317,6 +317,9 @@ final class TestIsolationTests: XCTestCase {
         // which says yes without asking under XCTest. Asking for it would prompt: nowhere.
         Effect(name: "reads the right to post events", pattern: #"CGPreflightPostEventAccess\("#, allowed: ["Scrollio/ScrollCore/ScrollPoster.swift"]),
         Effect(name: "asks for the right to post events", pattern: #"CGRequestPostEventAccess\("#, allowed: []),
+        // The right to listen (Input Monitoring): the same, behind EventTapSystem.canListen.
+        Effect(name: "reads the right to listen to events", pattern: #"CGPreflightListenEventAccess\("#, allowed: ["Scrollio/Utils/Interceptor.swift"]),
+        Effect(name: "asks for the right to listen to events", pattern: #"CGRequestListenEventAccess\("#, allowed: []),
         // Another app's settings: the Dock's switches for its trackpad gestures, three
         // values read by name. DockGestureSwitches.systemValue reads nothing under XCTest
         // (DockGestureSwitchesTests holds that line).
@@ -398,16 +401,22 @@ final class TestIsolationTests: XCTestCase {
     }
 
     /// The right to post events is read in one place, `ScrollPoster.postEventAccess`, which
-    /// says yes without asking macOS under XCTest. A test host that has the right reads
-    /// yes either way, so calling the default proves nothing: the guard is read from the
-    /// source.
+    /// says yes without asking macOS under XCTest, and the right to listen in
+    /// `EventTapSystem.live`. A test host that has the right reads yes either way, so calling
+    /// the default proves nothing: the guard is read from the source.
     func testTheRightToPostEventsIsReadOnlyBehindTheXCTestGuard() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
-        let file = "Scrollio/ScrollCore/ScrollPoster.swift"
-        let uses = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
-            .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { $0.contains("CGPreflightPostEventAccess(") && !$0.hasPrefix("//") }
-        XCTAssertEqual(uses, ["AppRuntime.isRunningXCTest ? true : CGPreflightPostEventAccess()"], file)
+        for (file, call, use) in [
+            ("Scrollio/ScrollCore/ScrollPoster.swift", "CGPreflightPostEventAccess()",
+             "AppRuntime.isRunningXCTest ? true : CGPreflightPostEventAccess()"),
+            ("Scrollio/Utils/Interceptor.swift", "CGPreflightListenEventAccess()",
+             "canListen: { AppRuntime.isRunningXCTest ? true : CGPreflightListenEventAccess() }"),
+        ] {
+            let uses = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+                .components(separatedBy: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { $0.contains(call) && !$0.hasPrefix("//") }
+            XCTAssertEqual(uses, [use], file)
+        }
     }
 
     /// The test host as the tests find it: nothing of the app was started, and what would

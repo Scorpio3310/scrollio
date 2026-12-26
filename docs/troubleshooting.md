@@ -42,6 +42,21 @@ What stays, because it was never Scrollio's to keep:
   remove it.
 - "Tracking speed" and "Pointer acceleration" are macOS settings: System Settings › Mouse.
 
+## Keys do nothing, although General says "Allowed"
+
+Seen on macOS 27.3: the wheel and the mouse buttons work, but the keys of "While you hold a
+key" in Scrolling do nothing as soon as another app is in front, nor does a mouse button
+set there, and neither does a key you set in Buttons. The menu bar icon may be dimmed, and
+General may say "Scrollio couldn't start and is trying again", with "Allowed" under
+Permissions all the same: the access it shows is there, but macOS has a second list for apps
+that listen to the keyboard, and Scrollio is switched off in it.
+
+Open System Settings › Privacy & Security › Input Monitoring, switch Scrollio on, then quit
+Scrollio and open it again. Scrollio does not ask for this by itself, and macOS normally
+needs no switch there: the access under Accessibility (System & App Protection Override)
+covers it. The `app` log (below) has one line about it, "macOS does not let Scrollio listen to
+the keyboard".
+
 ## Diagnostics
 
 Scrollio writes what it did to the macOS system log, subsystem `com.nikklemenc.Scrollio`
@@ -127,7 +142,8 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
 - `app`: Scrollio's own health: each start and stop with its cause (launch, sleep and
   wake, another user, Pause and a pause that ended by itself, Accessibility access lost
   or back, quit), event taps that
-  could not be created or that macOS turned off (after a timeout with how long ago the
+  could not be created (with a line, once, when Input Monitoring is why) or that macOS
+  turned off (after a timeout with how long ago the
   main thread last looked at the taps, which is the longest it can have stood still, and
   how much it worked since: about as long, and it was Scrollio's own work; next to
   nothing, and it waited for something, or the Mac gave it no turn), restarts, a display link that runs and

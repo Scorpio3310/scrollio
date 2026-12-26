@@ -179,7 +179,7 @@ The whole of it: [Permissions and privacy](docs/privacy.md).
 | [Smooth scrolling](docs/scrolling.md) | The feels, the keys that change a scroll, Trackpad-style scrolling |
 | [Features in detail](docs/features.md) | Buttons, gestures, the ring, the thumb wheel, MX mice, the menu bar, updates |
 | [Permissions and privacy](docs/privacy.md) | What Scrollio asks macOS for, and what it reads, keeps and sends |
-| [Uninstalling and diagnostics](docs/troubleshooting.md) | Removing Scrollio completely, and reading its log |
+| [Uninstalling and diagnostics](docs/troubleshooting.md) | Removing Scrollio completely, keys that do nothing on macOS 27, and reading its log |
 | [Building and releasing](docs/development.md) | Building from source, and how a release is made |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
