@@ -54,9 +54,10 @@ internal class LogiSessionManager {
     var mayUseFineWheel: (LogiDeviceSession) -> Bool = { _ in false }
     var fineWheelChanged: (LogiDeviceSession, Int?) -> Void = { _, _ in }
     /// The mice (`LogiDeviceSession.deviceId`) whose high-resolution mode Scrollio used and has
-    /// not seen switched off since. In memory only: "Let Scrollio manage this mouse" may be
-    /// switched off while such a mouse is away, and it still gets its ordinary mode back.
-    var usedHighResolution: Set<String> = []
+    /// not seen switched off since, and where their wheel is. In memory only: "Let Scrollio
+    /// manage this mouse" may be switched off while such a mouse is away, or the mouse be let go
+    /// right after it came back, and it still gets its ordinary mode back.
+    var usedHighResolution: [String: LogiUsedHiResWheel] = [:]
 
     /// Basic mouse settings (battery, pointer speed, haptics, press force), pushed by the
     /// Integration layer; see Basics/LogiSessionManager+Basics.swift. Written to a mouse only
