@@ -145,6 +145,17 @@ final class PreferencesPaneHostViewController: NSViewController {
         scrollToTop()
     }
 
+    /// Shows the pane on show anew, as when it is chosen: it hears that it goes and comes,
+    /// and reads the settings again.
+    func showAgain() {
+        guard let controller = currentController else { return }
+        NSLayoutConstraint.deactivate(paneConstraints)
+        paneConstraints = []
+        controller.view.removeFromSuperview()
+        currentController = nil
+        show(controller)
+    }
+
     /// Shows the top of the pane.
     func scrollToTop() {
         _ = view

@@ -1,7 +1,7 @@
 //
 //  WelcomeGuideFeelStep.swift
 //  Mos
-//  Step 3 of the Welcome Guide: how scrolling feels. The five "Feel" presets of the
+//  The feel step of the Welcome Guide: how scrolling feels. The five "Feel" presets of the
 //  Scrolling pane as cards, each with a small picture of how far the page glides on (a dot
 //  resting further from the wheel's stop, card by card), its name and a word on how it stops;
 //  over them a real page to scroll: a scroll view in a drawn window, smoothed by Scrollio's engine

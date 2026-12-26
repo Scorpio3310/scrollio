@@ -36,7 +36,7 @@ gestures of its own, and bring your settings over from Logi Options+.
 
 - **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
   buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
-  everything first, and Restore… takes you back.
+  everything first, and Restore… takes you back. The Welcome Guide offers it too.
 
   ![What comes over from Logi Options+, shown before anything changes](assets/releases/1.2.3/logi-options.png)
 

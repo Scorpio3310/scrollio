@@ -89,9 +89,9 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 - The address of the feed is the one in the app's Info.plist. A `SUFeedURL` written into
   the preferences file is not used.
 - The feed itself is not signed. What whoever controls it can do: keep an update away;
-  show other release notes in the update window (Scrollio's own are a plain web page with pictures from its repository, but a
-  feed can also send HTML or point to a page: scripts in it do not run, pictures and
-  styles from the web do load); put a link in that window that opens a web page in the
+  show other release notes in the update window (Scrollio's own are a plain web page with
+  pictures from its repository, but a feed can also send another page or point to one:
+  scripts in it do not run, pictures and styles from the web do load); put a link in that window that opens a web page in the
   browser, and a "Learn More…" button that does the same in the alert that says the
   newest version does not run on this Mac (only http and https addresses; Scrollio
   leaves out the "Version History" button the feed could otherwise add to "You're up
@@ -177,8 +177,8 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 
   So: do not import a file from someone you do not trust without reading those lists.
   The settings from before an import are kept, and "Restore…" brings them back.
-- **Settings of Logi Options+ are checked as a settings file is.** General › Settings from
-  Logi Options+ › Import… reads that app's database
+- **Settings of Logi Options+ are checked as a settings file is.** "Import…" of Settings from
+  Logi Options+, in General and in the Welcome Guide, reads that app's database
   (`~/Library/Application Support/LogiOptionsPlus/settings.db`), which any program that runs
   as you can change (it could change Scrollio's own preferences just as well). Scrollio reads
   a copy, regular files of a limited size only, with fixed queries that end after two seconds

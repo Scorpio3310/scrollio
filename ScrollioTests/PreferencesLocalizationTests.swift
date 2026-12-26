@@ -369,7 +369,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "main-menu-view", "main-menu-back", "main-menu-forward", "scrolling-tab-title", "buttons-tab-title", "apps-tab-title", "general-tab-title",
     ]
 
-    /// The Welcome Guide (Introduction window): its bar, the four steps and their pictures.
+    /// The Welcome Guide (Introduction window): its bar, the steps and their pictures.
     static let introKeys = [
         "intro-title", "intro-continue-button", "intro-back-button", "intro-step-of",
         "intro-welcome-picture", "intro-feature-scrolling", "intro-feature-scrolling-detail",
@@ -394,6 +394,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "intro-access-cannot-post-events-title", "intro-feel-cannot-post-events",
         "intro-access-no-display-frames-title", "intro-feel-no-display-frames",
         "intro-access-cannot-listen-title", "intro-access-cannot-listen", "intro-open-input-monitoring",
+        "intro-options-plus-title", "intro-options-plus-text", "intro-options-plus-text-done", "intro-options-plus-done",
+        "intro-options-plus-done-detail", "intro-options-plus-picture",
         "intro-finish-title", "intro-finish-text", "intro-finish-picture", "intro-finish-picture-hidden-icon",
         "intro-finish-hidden-icon-paused", "intro-finish-title-hidden-icon-paused",
         "intro-done-button",

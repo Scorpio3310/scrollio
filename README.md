@@ -85,7 +85,7 @@ It needs:
 
 1. Open Scrollio from Applications. macOS asks once whether to open an app from the internet.
 2. The Welcome Guide opens. **Open Accessibility Settings** takes you to the right list in System Settings: turn on Scrollio there.
-3. Choose how scrolling feels, and whether Scrollio opens at login. From then on it is in the menu bar.
+3. If you come from Logi Options+, the guide offers to bring your settings over. Then choose how scrolling feels, and whether Scrollio opens at login. From then on it is in the menu bar.
 
 > [!NOTE]
 > On macOS 27.3 and later the list is called **System & App Protection Override**. Click **+** below it, choose Scrollio and click **Override System Protections** (not "Choose Apps"), confirm macOS's warnings and enter your password.

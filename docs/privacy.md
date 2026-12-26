@@ -167,8 +167,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     kept; the `logi` log names the apps and their identifiers, nothing else;
   - whether there are settings of Logi Options+ on this Mac
     (`~/Library/Application Support/LogiOptionsPlus/settings.db`), each time General is
-    shown, to offer "Settings from Logi Options+" there. The settings themselves are read
-    only when you click its "Import…": from a copy in a temporary folder that only you can
+    shown or the Welcome Guide starts, to offer "Settings from Logi Options+" there. The
+    settings themselves are read only when you click its "Import…": from a copy in a temporary folder that only you can
     open and that is deleted at once. Only what you then import is kept, and the `app` log
     says how many settings and apps there were, never which;
   - the macOS pointer settings, which it shows, and changes only as described under

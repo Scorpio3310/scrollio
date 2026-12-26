@@ -2,10 +2,11 @@
 //  IntroductionViewController.swift
 //  Mos
 //  The Welcome Guide, built in code (the storyboard scene is only a shell): one window of
-//  600 × 680 pt (620 on a short screen) that never changes its size, with up to four steps (Welcome, Allow
-//  Accessibility, Choose how scrolling feels, Scrollio is ready). This controller owns the
-//  steps of a run (WelcomeGuideFlow), the bar under them (Back, the dots, the main button),
-//  the change from one step to the next, and everything about the permission:
+//  600 × 680 pt (620 on a short screen) that never changes its size, with up to five steps (Welcome, Allow
+//  Accessibility, Coming from Logi Options+? on a Mac with settings of that app, Choose how
+//  scrolling feels, Scrollio is ready). This controller owns the steps of a run
+//  (WelcomeGuideFlow), the bar under them (Back, the dots, the main button), the change from
+//  one step to the next, and everything about the permission:
 //
 //  - the main button of the Accessibility step asks macOS (which adds Scrollio to the
 //    Accessibility list, switched off, and may show its own alert) and opens the
@@ -17,6 +18,10 @@
 //    cannot start it says so, and AppRunController keeps trying;
 //  - "Having trouble?" shows the help for a stale entry; it opens by itself once when the
 //    user comes back from System Settings without the access.
+//
+//  "Import…" of the Logi Options+ step goes General's way (SettingsImportFlow), with its sheet
+//  on this window. Going on, starting the guide again and closing it give an import up that
+//  is not confirmed yet.
 //
 //  Done (or a row of the last step's "where next" box, which opens Settings on its pane)
 //  marks the guide finished, and so does closing the window once the access is allowed
@@ -96,6 +101,19 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     var scrollOptions: () -> OPTIONS_SCROLL_DEFAULT = { Options.shared.scroll }
     /// Whether the scroll engine smooths the feel step's page (Scrollio's own window).
     var tryAreaState: () -> WelcomeGuideTryArea = IntroductionViewController.liveTryAreaState
+    /// Logi Options+ keeps settings on this Mac: the guide has a step for them. General's test
+    /// for its row: one look at one file, nothing of it is read.
+    var hasOptionsPlusSettings: () -> Bool = { LogiCenter.hasOptionsPlusSettings }
+    /// What General imports with, and how it reads and shows them (`SettingsImportOwner`).
+    var settingsFiles: SettingsFileCenter = .live
+    var readOptionsPlus = SettingsImportFlow.readOptionsPlus
+    var presentSettingsSheet = SettingsImportFlow.present
+    var dismissSettingsSheet = SettingsImportFlow.dismiss
+    /// An import here replaced settings that an open Settings window shows.
+    var refreshSettingsWindow: () -> Void = {
+        let window = WindowManager.shared.refs[WINDOW_IDENTIFIER.preferencesWindowController]
+        (window?.contentViewController as? PreferencesSplitViewController)?.settingsWereReplaced()
+    }
     /// Brings the guide back to the front (the access arrived while System Settings was).
     var bringToFront: (NSWindow?) -> Void = { window in
         guard let window, window.isVisible else { return }
@@ -213,6 +231,17 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         accessStep.show(accessState, context: accessContext)
     }
 
+    private(set) lazy var optionsPlusStep: WelcomeGuideOptionsPlusStep = {
+        let step = WelcomeGuideOptionsPlusStep(
+            mouseSource: { [weak self] in self?.mouseSource() ?? .generic },
+            target: self, importAction: #selector(importOptionsPlusClicked(_:))
+        )
+        step.artwork.prefersReducedMotion = reducedMotion
+        return step
+    }()
+    /// From "Import…" to imported settings, as in General.
+    private(set) lazy var importFlow = SettingsImportFlow(owner: self)
+
     private(set) lazy var feelStep: WelcomeGuideFeelStep = {
         let step = WelcomeGuideFeelStep(
             scrollOptions: { [weak self] in self?.scrollOptions() ?? Options.shared.scroll },
@@ -253,6 +282,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         switch step {
         case .welcome: return welcomeStep
         case .access: return accessStep
+        case .optionsPlus: return optionsPlusStep
         case .feel: return feelStep
         case .finish: return finishStep
         }
@@ -316,7 +346,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         accessState = WelcomeGuideAccessState(granted: isAccessGranted(), run: runState())
         if flow == nil {
             flow = WelcomeGuideFlow.automatic(guideFinished: progress.isFinished)
-            steps = flow!.steps(accessReady: accessState.isReady)
+            steps = flow!.steps(accessReady: accessState.isReady, hasOptionsPlus: hasOptionsPlusSettings())
             index = 0
             prepareOpenAtLogin()
         }
@@ -356,10 +386,14 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     /// Starts a run at its first step. The whole guide skips the Accessibility step when
     /// Scrollio already runs with the access.
     func begin(_ flow: WelcomeGuideFlow) {
+        importFlow.giveUp()
         self.flow = flow
         accessState = WelcomeGuideAccessState(granted: isAccessGranted(), run: runState())
-        steps = flow.steps(accessReady: accessState.isReady)
+        steps = flow.steps(accessReady: accessState.isReady, hasOptionsPlus: hasOptionsPlusSettings())
         index = 0
+        if steps.contains(.optionsPlus) {
+            optionsPlusStep.imported = nil
+        }
         prepareOpenAtLogin()
         didOpenSettings = false
         didOfferHelp = false
@@ -375,6 +409,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         let target = index + offset
         guard steps.indices.contains(target) else { return }
         setHelpShown(false)
+        importFlow.giveUp()
         stepChangedAt = uptime()
         show(stepAt: target, direction: offset > 0 ? 1 : -1, animated: true)
     }
@@ -525,7 +560,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         dots.isHidden = steps.count < 2
         dots.set(current: index, of: steps.count)
         switch step {
-        case .welcome, .feel:
+        case .welcome, .optionsPlus, .feel:
             primaryButton.title = WelcomeGuideText.localized("intro-continue-button")
             primaryButton.isEnabled = true
         case .access:
@@ -696,9 +731,15 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             }
         case .finish:
             finish()
-        case .welcome, .feel:
+        case .welcome, .optionsPlus, .feel:
             go(by: 1)
         }
+    }
+
+    /// "Import…" of the Logi Options+ step: reads its settings and shows the sheet about them.
+    @objc func importOptionsPlusClicked(_ sender: Any?) {
+        guard takesPress, currentStep == .optionsPlus, !optionsPlusStep.isImported else { return }
+        importFlow.offerOptionsPlus()
     }
 
     /// A row of the last step (Buttons, Gestures, Shortcut Ring): the Preferences on its
@@ -774,6 +815,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             markGuideFinished()
         }
         setHelpShown(false)
+        importFlow.giveUp()
         stopPolling()
         shownStepView?.setShown(false)
     }
@@ -830,5 +872,27 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     static func openInputMonitoringPane() {
         guard !AppRuntime.isRunningXCTest else { return }
         NSWorkspace.shared.open(inputMonitoringPaneURL)
+    }
+}
+
+// MARK: - Around an import from Logi Options+
+
+extension IntroductionViewController: SettingsImportOwner {
+
+    /// "Import…" is off while the settings are read (a tenth of a second).
+    func optionsPlusReadingDidChange() {
+        optionsPlusStep.importButton.isEnabled = !importFlow.isReading
+    }
+
+    /// The sheet says why. The step stays, so that the dots do not change under the user;
+    /// Continue goes on.
+    func optionsPlusWasNotUsable() {}
+
+    /// The step says it, and the next steps read the settings when they come. (Settings can be
+    /// open beside the guide.)
+    func settingsWereImported(_ contents: SettingsFile.Contents) {
+        optionsPlusStep.imported = contents.groups
+        refreshSettingsWindow()
+        announce([optionsPlusStep.doneBox.titleLabel, optionsPlusStep.doneBox.detailLabel].map(\.stringValue).joined(separator: ". "))
     }
 }
