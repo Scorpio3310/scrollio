@@ -820,7 +820,8 @@ While Logi Options+, the older Logitech Options or Logitech G HUB runs and a Log
 mouse or receiver is connected, the Mouse and the Buttons pane say so under the mouse's
 card, with an orange sign: "Logi Options+ keeps running after you quit it, so a Logitech
 mouse may not work as set. Turn it off in System Settings › General › Login Items &
-Extensions, then restart." This does not wait until Scrollio has recognized the mouse.
+Extensions, then restart your Mac." This does not wait until Scrollio has recognized the
+mouse.
 Such an app takes the same buttons and writes the same settings, so the two take them from
 each other. It counts as running while its app or its background agent runs: the agent
 that drives the mouse starts at login, keeps running when you quit the app, and comes back

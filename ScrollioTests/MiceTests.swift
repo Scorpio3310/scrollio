@@ -472,6 +472,21 @@ final class MiceCenterTests: XCTestCase {
         XCTAssertFalse(center.hasLogitechMouse)
     }
 
+    /// macOS lists a receiver as a mouse also when only a keyboard is paired with it.
+    func testAReceiverThatSurelyServesNoMouseIsNoLogitechMouse() {
+        records = [MiceFixtures.master4(registryID: 11)]
+        let (center, _) = makeCenter()
+        var asked: [Int] = []
+        var hasNoMouse = false
+        center.receiverHasNoMouse = { asked.append($0); return hasNoMouse }
+        center.refresh()
+        XCTAssertTrue(center.hasLogitechMouse, "not certain: it counts")
+        hasNoMouse = true
+        XCTAssertFalse(center.hasLogitechMouse)
+        XCTAssertEqual(Set(asked), [MiceFixtures.master4().identity.productID])
+        XCTAssertFalse(LogiCenter.shared.receiverSurelyHasNoMouse(productID: 0xC52B), "no session: nothing is certain")
+    }
+
     func testStartReadsAndWatches_stopEmptiesTheGate() {
         records = [MiceFixtures.master4(registryID: 11), MiceFixtures.wired(registryID: 22)]
         let (center, _) = makeCenter()

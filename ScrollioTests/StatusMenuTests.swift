@@ -2638,7 +2638,7 @@ final class SecondaryWindowNamingTests: XCTestCase {
             String(format: NSLocalizedString("logi_ble_contention_standard_mouse_alias_toast", comment: ""), name),
             String(format: NSLocalizedString("openTargetScriptNotExecutable", comment: ""), "build.sh"),
         ]
-        XCTAssertEqual(texts[0], "Back button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or quit Logi Options+.")
+        XCTAssertEqual(texts[0], "Back button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+.")
         XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button.")
         XCTAssertEqual(texts[3], "Script \"build.sh\" can't run: it isn't marked as executable.")
         for text in texts {

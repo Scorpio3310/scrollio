@@ -409,6 +409,16 @@ final class LogiCenter {
         return registry.usages(of: code)
     }
 
+    /// Whether the receivers of this product id that are connected surely serve no mouse, only
+    /// a keyboard, say: macOS lists every receiver as a mouse. False while it is not certain
+    /// (not asked yet, a slot asleep) and for a product that is no receiver. Main thread.
+    func receiverSurelyHasNoMouse(productID: Int) -> Bool {
+        let receivers = manager.activeSessions.filter {
+            $0.connectionMode == .receiver && Int($0.deviceInfo.productId) == productID
+        }
+        return !receivers.isEmpty && receivers.allSatisfy(\.receiverSurelyHasNoMouse)
+    }
+
     // MARK: - Snapshots
     func activeSessionsSnapshot() -> [LogiDeviceSessionSnapshot] {
         return manager.activeSessions.map { LogiDeviceSessionSnapshot(session: $0) }

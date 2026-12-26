@@ -1851,7 +1851,7 @@ final class OptionsPlusPaneTests: XCTestCase {
         XCTAssertEqual((popUp.accessibilityTitleUIElement() as? NSTextField)?.stringValue, "Mouse")
         XCTAssertEqual(lines(sheet.actionList), ["Back button: Copy"])
         XCTAssertEqual(sheet.furtherNoteLabels.count, 2)
-        XCTAssertEqual(sheet.furtherNoteLabels.last?.stringValue, "Logi Options+ keeps running after you quit it, and takes the same buttons. After the import, turn it off in System Settings › General › Login Items & Extensions, then restart.")
+        XCTAssertEqual(sheet.furtherNoteLabels.last?.stringValue, "Logi Options+ keeps running after you quit it, and takes the same buttons. After the import, turn it off in System Settings › General › Login Items & Extensions, then restart your Mac.")
 
         popUp.selectItem(at: 1)
         XCTAssertTrue(popUp.sendAction(popUp.action, to: popUp.target))

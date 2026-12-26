@@ -73,6 +73,8 @@ final class MiceCenter {
     var applySenders: (Set<UInt64>) -> Void = { MouseEventGate.setLeftOutSenders($0) }
     /// Called when the choices changed, after the senders: the Logitech sessions follow.
     var choicesChanged: () -> Void = {}
+    /// Whether a product id is a receiver's that surely serves no mouse. Tests give their own.
+    var receiverHasNoMouse: (Int) -> Bool = { LogiCenter.shared.receiverSurelyHasNoMouse(productID: $0) }
     /// Writes a line to the app's log. Tests give their own.
     var log: (String) -> Void = { AppSystemLog.note($0) }
     /// Where the wheels in their high-resolution mode go. The shared center: the taps' gate, and
@@ -276,10 +278,13 @@ final class MiceCenter {
     }
 
     /// A mouse or a receiver of Logitech's is connected, by what macOS lists, and not left to
-    /// macOS: also one that has not answered over HID++, or that never does (a wired one).
+    /// macOS: also one that has not answered over HID++, or that never does (a wired one). A
+    /// receiver counts until it is certain that only a keyboard, say, is paired with it.
     /// Main thread.
     var hasLogitechMouse: Bool {
-        return connected.contains { $0.identity.isFromLogitech && !isLeftToMacOS($0.identity) }
+        return connected.contains {
+            $0.identity.isFromLogitech && !isLeftToMacOS($0.identity) && !receiverHasNoMouse($0.identity.productID)
+        }
     }
 
     /// What Mouse › Mice lists.

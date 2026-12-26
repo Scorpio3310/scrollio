@@ -209,6 +209,39 @@ final class LogiReceiverConnectionStateTests: XCTestCase {
         )
     }
 
+    // MARK: - receiverSurelyHasNoMouse (the line about Logi Options+)
+
+    /// macOS lists every receiver as a mouse. Somebody with a Logitech keyboard and another
+    /// brand's mouse is not warned about buttons Logi Options+ cannot take; whoever may have a
+    /// mouse on the receiver is.
+    func testAReceiverSurelyHasNoMouseOnlyWhenEverySlotIsKnown() {
+        func slot(_ number: UInt8, connected: Bool = false, type: UInt8 = 0, error: String? = "UnknownDevice") -> LogiDeviceSession.ReceiverPairedDevice {
+            var device = LogiDeviceSession.ReceiverPairedDevice(slot: number)
+            device.isConnected = connected
+            device.deviceType = type
+            device.lastError = connected ? nil : error
+            return device
+        }
+        func surely(_ devices: [LogiDeviceSession.ReceiverPairedDevice], nonMouseSlots: Set<UInt8> = []) -> Bool {
+            return LogiDeviceSession.receiverSurelyHasNoMouse(devices: devices, nonMouseSlots: nonMouseSlots)
+        }
+        let empty = (2...6).map { slot(UInt8($0)) }
+        XCTAssertTrue(surely([slot(1, connected: true, type: 0x01)] + empty), "a keyboard, the rest empty")
+        XCTAssertTrue(surely([slot(1, connected: true)] + empty, nonMouseSlots: [1]), "no type told, but its controls are no mouse's")
+        XCTAssertTrue(surely([slot(1, type: 0x01, error: "ResourceError")] + empty), "the keyboard fell asleep")
+
+        XCTAssertFalse(surely([]), "not asked yet")
+        XCTAssertFalse(surely((1...6).map { slot(UInt8($0), error: nil) }), "being asked")
+        XCTAssertFalse(surely((1...6).map { slot(UInt8($0)) }), "nothing paired: nothing known of a keyboard either")
+        XCTAssertFalse(surely([slot(1, connected: true)] + empty), "an unknown type may be a mouse")
+        XCTAssertFalse(surely([slot(1, connected: true, type: 0x02)] + empty), "a mouse")
+        let keyboard = slot(1, connected: true, type: 0x01)
+        for error in ["ResourceError", "Timeout", "Busy"] {
+            XCTAssertFalse(surely([keyboard, slot(2, error: error)] + empty.dropFirst()), "\(error): a mouse may be asleep there")
+        }
+        XCTAssertFalse(surely([keyboard, slot(2, connected: true, type: 0x02)] + empty.dropFirst()), "a mouse beside the keyboard")
+    }
+
     // MARK: - hidppDeviceTypeName (feature 0x0005 getDeviceType 枚举映射)
 
     func testHidppDeviceTypeNameMapping() {

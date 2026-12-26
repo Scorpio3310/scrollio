@@ -263,6 +263,13 @@ final class MousePreferencesViewController: NSViewController {
             name: LogiCenter.otherAppsChanged,
             object: nil
         )
+        // The same line: what is paired with a receiver is known now.
+        NotificationCenter.default.addObserver(
+            self,
+            selector: #selector(sessionsDidChange(_:)),
+            name: LogiCenter.sessionChanged,
+            object: nil
+        )
         // The same line: Scrollio was switched on or off in the Input Monitoring list.
         NotificationCenter.default.addObserver(
             self,
@@ -318,6 +325,16 @@ final class MousePreferencesViewController: NSViewController {
     /// Logi Options+ (or another of Logitech's apps) started or quit: the line follows.
     @objc private func otherAppsDidChange(_ notification: Notification) {
         syncControls()
+    }
+
+    /// What is paired with a receiver may be known now: the line about Logi Options+ goes
+    /// when that is only a keyboard.
+    @objc private func sessionsDidChange(_ notification: Notification) {
+        if Thread.isMainThread {
+            syncControls()
+        } else {
+            DispatchQueue.main.async { [weak self] in self?.syncControls() }
+        }
     }
 
     @objc private func mouseStateDidChange(_ notification: Notification) {

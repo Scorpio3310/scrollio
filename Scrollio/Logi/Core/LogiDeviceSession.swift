@@ -1247,6 +1247,26 @@ class LogiDeviceSession {
         return connected && !knownNotAMouse && !receiverNonDivertDeviceTypes.contains(deviceType)
     }
 
+    /// Whether it is certain that no mouse uses a receiver: something is paired that is known
+    /// to be none (a keyboard), and every other slot is empty. A slot that is asleep, did not
+    /// answer or has an unknown type may be a mouse, and so may one not asked yet.
+    /// - Parameter nonMouseSlots: slots whose controls showed that they are no mouse.
+    static func receiverSurelyHasNoMouse(devices: [ReceiverPairedDevice], nonMouseSlots: Set<UInt8>) -> Bool {
+        let isNoMouse: (ReceiverPairedDevice) -> Bool = {
+            nonMouseSlots.contains($0.slot) || receiverNonDivertDeviceTypes.contains($0.deviceType)
+        }
+        return devices.contains(where: isNoMouse) && devices.allSatisfy {
+            isNoMouse($0) || (!$0.isConnected && $0.lastError == "UnknownDevice")
+        }
+    }
+
+    /// The same for this session's receiver; false for a session that is none.
+    var receiverSurelyHasNoMouse: Bool {
+        return connectionMode == .receiver && Self.receiverSurelyHasNoMouse(
+            devices: receiverPairedDevices, nonMouseSlots: receiverNonMouseSlots
+        )
+    }
+
     /// 接管集合: 启动时需要各自 discovery 常驻接管的 slot (receiverSlotIsTakeoverCandidate), 按 slot 升序.
     /// 类型未知的 slot 也会纳入(见 receiverNonDivertDeviceTypes); sweep 后非鼠标 slot 不进
     /// receiverManagedSlots, 其 divert 仍被 applyUsage 按各设备实际 divertable CID 过滤, 不会误伤键盘按键.

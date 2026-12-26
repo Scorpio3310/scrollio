@@ -3175,7 +3175,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Over Bluetooth, Logi Options+ keeps taking this button back, and it has no standard Mac button to fall back on. Quit Logi Options+, or connect the mouse with its Logitech receiver."
+            "value": "Over Bluetooth, Logi Options+ keeps taking this button back, and it has no standard Mac button to fall back on. Turn off Logi Options+, or connect the mouse with its Logitech receiver."
           }
         }
       }
@@ -3230,7 +3230,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Over Bluetooth this button has no standard Mac button to fall back on, and Logi Options+ can take it over. Connect the mouse with its Logitech receiver, or quit Logi Options+."
+            "value": "Over Bluetooth this button has no standard Mac button to fall back on, and Logi Options+ can take it over. Connect the mouse with its Logitech receiver, or turn off Logi Options+."
           }
         }
       }
@@ -3241,7 +3241,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or quit Logi Options+."
+            "value": "%@ may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+."
           }
         }
       }
@@ -11420,7 +11420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ keeps running after you quit it, and takes the same buttons. After the import, turn it off in System Settings › General › Login Items & Extensions, then restart."
+            "value": "Logi Options+ keeps running after you quit it, and takes the same buttons. After the import, turn it off in System Settings › General › Login Items & Extensions, then restart your Mac."
           }
         }
       }
@@ -12572,7 +12572,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ keeps running after you quit it, so a Logitech mouse may not work as set. Turn it off in System Settings › General › Login Items & Extensions, then restart."
+            "value": "%@ keeps running after you quit it, so a Logitech mouse may not work as set. Turn it off in System Settings › General › Login Items & Extensions, then restart your Mac."
           }
         }
       }
@@ -12584,7 +12584,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ keep running after you quit them, so a Logitech mouse may not work as set. Turn them off in System Settings › General › Login Items & Extensions, then restart."
+            "value": "%@ keep running after you quit them, so a Logitech mouse may not work as set. Turn them off in System Settings › General › Login Items & Extensions, then restart your Mac."
           }
         }
       }

@@ -315,11 +315,11 @@ final class LogiBasicsSessionFixesTests: XCTestCase {
         }
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_ble_hidpp_unstable_toast", buttonName: "Mode shift button"),
-            "Mode shift button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or quit Logi Options+."
+            "Mode shift button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+."
         )
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_ble_hidpp_unstable_toast", buttonName: nil),
-            "A button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or quit Logi Options+."
+            "A button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+."
         )
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_hidpp_contention_toast", buttonName: nil),

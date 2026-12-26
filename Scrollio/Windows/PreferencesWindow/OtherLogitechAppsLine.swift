@@ -6,11 +6,12 @@
 //  Logitech's own apps runs (Logi Options+, Logitech Options, G HUB: their app or their
 //  agent) and a Logitech mouse is connected: "Logi Options+ keeps running after you quit it,
 //  so a Logitech mouse may not work as set. Turn it off in System Settings › General ›
-//  Login Items & Extensions, then restart."
+//  Login Items & Extensions, then restart your Mac."
 //  With an orange sign before it, as a row's problem has (`ButtonBindingRow.noteText`).
 //  "Connected" is what macOS lists (`MiceCenter.hasLogitechMouse`), not only what answered
 //  over HID++: the card names a mouse once some twenty questions are answered, and never a
-//  wired one, and until then the line was missing just when a button did nothing. "After
+//  wired one, and until then the line was missing just when a button did nothing. A
+//  receiver that surely serves only a keyboard, say, is no mouse. "After
 //  you quit it": quitting the app leaves its agent running, and macOS starts it again when
 //  it is ended by force.
 //  The key recorder says it too, after a silence (`recorderHint`), wherever it opens.
