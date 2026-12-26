@@ -207,6 +207,9 @@ final class GestureKeysRunTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        // What a test of another class left on the main queue (a click it replays) would
+        // reach this one's `post`.
+        waitForMainQueue()
         savedGesture = Options.shared.gesture
         savedBindings = Options.shared.buttons.binding
         savedPost = ShortcutExecutor.shared.post
