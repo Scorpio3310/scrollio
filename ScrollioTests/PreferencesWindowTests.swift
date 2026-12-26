@@ -47,6 +47,40 @@ final class PreferencesSidebarTests: XCTestCase {
         return (window, preferences)
     }
 
+    /// An import in the Welcome Guide, with Settings open beside it: the pane on show has the
+    /// new settings, and an Undo of before does not put an old entry into them. (The window
+    /// is ordered in, unseen: a pane is told that it comes and goes only then.)
+    func testThePaneOnShowTakesSettingsThatWereReplacedElsewhere() throws {
+        let saved = Options.shared.buttons.binding
+        addTeardownBlock { Options.shared.buttons.binding = saved }
+        func binding(_ code: UInt16) -> ButtonBinding {
+            return ButtonBinding(
+                triggerEvent: RecordedEvent(type: .mouse, code: code, modifiers: 0, deviceFilter: nil),
+                systemShortcutName: SystemShortcut.copy.identifier
+            )
+        }
+        Options.shared.buttons.binding = [binding(6)]
+        let (window, preferences) = try makeWindow()
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.orderBack(nil)
+        addTeardownBlock { window.orderOut(nil) }
+        XCTAssertTrue(preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.buttons))
+        let pane = try XCTUnwrap(preferences.selectedController as? PreferencesButtonsViewController)
+        let rows = pane.list.rows.count
+        let undo = try XCTUnwrap(window.undoManager)
+        undo.registerUndo(withTarget: pane) { _ in }
+        XCTAssertTrue(undo.canUndo)
+
+        Options.shared.buttons.binding = [binding(6), binding(7), binding(8)]
+        preferences.settingsWereReplaced()
+        XCTAssertEqual(pane.list.rows.count, rows + 2)
+        XCTAssertFalse(undo.canUndo)
+        XCTAssertTrue(preferences.selectedController === pane)
+        XCTAssertTrue(pane.view.window === window)
+        XCTAssertEqual(preferences.selectedPaneIdentifier, PANEL_IDENTIFIER.buttons)
+    }
+
     private func makeDefaults() -> UserDefaults {
         return TestDefaults.make(for: self)
     }

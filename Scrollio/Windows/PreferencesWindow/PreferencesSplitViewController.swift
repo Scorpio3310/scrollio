@@ -334,6 +334,16 @@ final class PreferencesSplitViewController: NSSplitViewController, PreferencesSi
         }
     }
 
+    /// The settings were replaced from another window (an import in the Welcome Guide). An
+    /// Undo here would put an entry of the old ones into the new, and the pane on show still
+    /// has the old ones: it is shown anew, the others read the settings when they are shown.
+    func settingsWereReplaced() {
+        guard isViewLoaded else { return }
+        host.showAgain()
+        keepKeyboardFocus()
+        view.window?.undoManager?.removeAllActions()
+    }
+
     /// A button inside a pane that switches panes ("Show in Mouse", "Set Up…") goes away with
     /// its pane, and the window takes the focus: Tab would start over. The sidebar list gets
     /// it, as when the window opens, so Tab goes on into the new pane.
