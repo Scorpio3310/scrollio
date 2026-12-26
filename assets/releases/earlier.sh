@@ -6,7 +6,8 @@
 #     TEST_RUNNER_SCROLLIO_SHOTS_DIR=<folder>/1.2.0 xcodebuild … test (its render tests)
 #     assets/releases/earlier.sh <folder>
 #
-# 1.2.0/button-menu-light.png is a capture of that version's menu, on macOS 27.3.
+# 1.2.0/button-menu.jpg is not made here: a capture of that version's Settings window with a
+# button's menu open, on macOS 27.3 before a plain background.
 set -euo pipefail
 [ $# = 1 ] && [ -d "$1" ] || { echo "usage: assets/releases/earlier.sh <folder with one folder per version>" >&2; exit 2; }
 SHOTS="$(cd "$1" && pwd)"
@@ -26,7 +27,6 @@ card 1.1.2 follow-the-hand gestures-follow-mx-master-4 0,24,1040,1260 --ring 48,
 card 1.1.3 opposite-directions gestures-follow-mx-master-4 0,800,1040,460 --ring 48,888,944,150
 card 1.1.4 protection-override guide-2-access-override-todo 0,60,1200,1050 --ring 158,895,884,140
 card 1.1.4 not-for-all-apps guide-2-access-override-some-apps 0,60,1200,1070 --ring 158,895,884,166
-card 1.2.0 button-menu button-menu 384,430,664,982 --ring 394,1282,390,120
 card 1.2.0 precise-pointer mouse-mx-master-4-managed 0,1620,1040,550 --ring 48,1978,944,156
 card 1.2.0 reverse-sideways scrolling-closed 0,360,1040,650 --ring 48,862,944,110
 card 1.2.0 other-logitech-app other-logitech-apps/mouse-one 0,24,1040,560 --ring 40,346,960,82
