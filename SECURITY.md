@@ -177,15 +177,20 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   Logi Options+ › Import… reads that app's database
   (`~/Library/Application Support/LogiOptionsPlus/settings.db`), which any program that runs
   as you can change (it could change Scrollio's own preferences just as well). Scrollio reads
-  a copy, regular files of a limited size only, with one fixed query of limited length, and
+  a copy, regular files of a limited size only, with fixed queries that end after two seconds
+  at most, only from a table that stores its document (not from a view or a column the
+  database computes), and refuses a document with more than 100 levels in one another. It
   makes a settings file of what it knows in it: that goes through the checks above, and the
-  same sheet shows it, with every path and address, before anything changes. It can bring no
-  script: a file is opened with its app, as Logi Options+ opens it.
+  same sheet shows it, with every path and address and with every action it replaces, before
+  anything changes. It can bring no script: a file is opened with its app, as Logi Options+
+  opens it.
 - The settings from before an import are files in
   `~/Library/Application Support/com.nikklemenc.Scrollio/Settings Backups`. Like the
   preferences file, any program that runs as you can change them; a backup chosen with
   "Restore…" goes through the same sheet, with the same lists, before it is put in
-  effect.
+  effect. It is taken as this Mac's own settings, not as a file from elsewhere: what this
+  version does not know in it is kept as it is stored, for the version that knows it, and
+  the sheet says how many entries that are.
 - The debug build (`Scrollio Debug.app`) is a developer's tool. Its Scroll Monitor shows
   every scroll, button, pointer and modifier-key event while it is open. Do not hand a
   debug build to anyone as "Scrollio".

@@ -26,8 +26,8 @@ gestures of its own, and bring your settings over from Logi Options+.
   a trackpad. Choose it under Navigation. It works in apps that know it, such as Safari,
   Chrome and Preview.
 - **Coming from Logi Options+?** General › Settings from Logi Options+ brings over your
-  buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It shows
-  everything first, and Restore… takes you back.
+  buttons, gestures, thumb wheel, app settings, pointer speed and SmartShift. It names
+  every change first, and Restore… takes you back.
 - **Reverse screen zoom.** Scrolling › Advanced can turn round the zoom macOS makes while
   you hold a key and turn the wheel. Scrolling keeps its direction.
 - **MX Master 2S.** Its buttons are listed in Buttons in the order they sit on the mouse,

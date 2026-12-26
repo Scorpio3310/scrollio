@@ -1044,9 +1044,11 @@ move to another Mac, to keep a copy, or to pass a setup on.
 - From a file that is read, an import takes only what this version understands:
   entries it cannot read and actions it does not run are left out, and numbers of
   Scrolling outside what the panes can set are corrected; the sheet says how many of
-  each.
-  That also holds for "Restore…": entries a newer version of Scrollio had stored (if
-  you went back to an older version) are not kept by an import and do not come back.
+  each. Entries a newer version of Scrollio had stored on this Mac (if you went back to an
+  older version) go with the settings a file replaces.
+  "Restore…" brings back your own settings, and all of them: also such entries, as they
+  were stored, and the sheet says how many. (An action this version does not know reads
+  "Unknown action" there and does nothing.)
 - Version 1.0.5 imports a file this version exported and leaves out what it does not
   know without saying so (every name and icon, each app's own gestures, Shortcut Ring
   and thumb wheel, and each thumb wheel action's own direction and "Follow the wheel";
@@ -1072,18 +1074,29 @@ row also shows after Logi Options+ was removed, as long as its settings are stil
   "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, and apps that
   are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked
   at: Scrollio's Scrolling has settings of its own.
-- What Logi Options+ does by itself is no setting of yours and is not brought over either,
-  Back and Forward on their own buttons among it. Logi Options+ sends a swipe for them;
-  without it they are ordinary mouse buttons, and in some apps, such as Safari and Finder,
-  they may do nothing until you give them Back and Forward under Buttons.
-- The import adds to your settings: a button that Logi Options+ gives an action gets it, and
-  so do the directions of the gestures. Every other button, key and app stays as it is, also
-  the Double Click and Hold of that button and the other settings of an app on your list. Only
-  the Gestures mode changes from "Follow the hand" to one action per hold where Left or Right
-  got an action other than moving between desktops, and "Invert left and right" goes off, so
-  that every direction runs what it ran before.
+- What the mouse does by itself is not brought over: a middle click, Back and Forward set to
+  the plain mouse buttons 4 and 5, a thumb wheel that scrolls, SmartShift as it came.
+- What Logi Options+ does by itself ends when you quit it, so it comes over too, but only to a
+  button that has no action in Scrollio: Back and Forward on their own buttons (Logi Options+
+  sends a swipe for them; without it they are ordinary mouse buttons, which Safari ignores),
+  its gestures on the gesture button, and the Actions Ring on the button MX Master 4 has for
+  it. If you had set up Gestures in Scrollio, the gestures Logi Options+ comes with do not
+  replace them: the gesture button runs yours.
+- Scrollio's Back and Forward press ⌘← and ⌘→. Browsers go back and forward with these keys,
+  Finder does not: for Finder, add it under Apps and record the keys its Go menu shows (⌘[ and
+  ⌘] on a US keyboard) for the two buttons under Finder › Buttons.
+- What is set in Logi Options+ replaces the same thing in Scrollio: the action of a button, the
+  directions of the gestures, the thumb wheel's action, a value of the mouse. The sheet names
+  every change and what it replaces ("Back button: Lock Screen, instead of Find"). Every other
+  button, key and app stays as it is, also the Double Click and Hold of that button, the other
+  settings of an app on your list, and what a newer version of Scrollio had stored. The
+  Gestures mode changes from "Follow the hand" to one action per hold where Left or Right got
+  an action other than moving between desktops, and "Invert left and right" goes off, so that
+  every direction runs what it ran before; the sheet says that too.
+- With "Change scrolling only in these apps" on, an app the import adds to your list scrolls as
+  before: its scrolling is set to "Left to macOS".
 - One mouse at a time: Scrollio's buttons are the same for every mouse. With settings for
-  several mice the sheet has a pop-up; it starts with the mouse that brings the most.
+  several mice the sheet has a pop-up; it starts with the mouse you set up the most.
 - The SmartShift sensitivity gets another number, because the two apps count differently; the
   wheel should behave about the same. Pointer speed and the wheel's values reach the mouse
   only while "Let Scrollio manage this mouse" is on; the import never turns it on.
