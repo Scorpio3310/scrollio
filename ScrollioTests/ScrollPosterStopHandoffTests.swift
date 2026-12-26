@@ -1940,14 +1940,21 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
 
         /// One wheel event at `time`: `y` and `x` are the distances ScrollCore resolved.
         @discardableResult
-        func wheel(at time: Double, y: Double = 211.68, x: Double = 0, pid: Int64 = 4242, pointerX: CGFloat = 400) throws -> Bool {
+        func wheel(
+            at time: Double, y: Double = 211.68, x: Double = 0, pid: Int64 = 4242, pointerX: CGFloat = 400, fineClicks: Double = 0
+        ) throws -> Bool {
             run(until: time)
             let event = try XCTUnwrap(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: 1, wheel2: 0, wheel3: 0))
             event.setIntegerValueField(.eventTargetUnixProcessID, value: pid)
             event.location = CGPoint(x: pointerX, y: 300)
             event.timestamp = 1_000_000_000
-            let input = ScrollPosterInput(y: y, x: x, notch: max(abs(y), abs(x)),
+            var input = ScrollPosterInput(y: y, x: x, notch: max(abs(y), abs(x)),
                                           duration: OPTIONS_SCROLL_DEFAULT.generateDurationTransition(with: duration))
+            if fineClicks > 0 {
+                // A part of a click of a wheel in its high-resolution mode (`ScrollCore.posterInput`).
+                input.notch /= fineClicks
+                input.fineClicks = fineClicks
+            }
             let taken = poster.smooth(event: event, input: input)
             context.waitForPostQueueForTests()
             return taken
@@ -2300,6 +2307,32 @@ final class ScrollPosterDisplayLinkTests: XCTestCase {
             let next = ended.finish().dropFirst(sent)
             XCTAssertEqual(next.map(\.y).filter { $0 != 0 }, Self.defaultClick)
             XCTAssertFalse(next.contains { $0.x != 0 })
+        }
+    }
+
+    /// A wheel in its high-resolution mode keeps its scroll open between two slow parts of a
+    /// click (`noteFineTurnLocked`). "Scroll sideways" pressed or let go there is what it is in
+    /// a glide: what was turned keeps its direction, the next part of the click goes the new
+    /// way, and neither half of the click is lost in the dead zone.
+    func testTheRealPath_theSidewaysKeyBetweenTwoSlowPartsOfAClick() throws {
+        try withSettings(switchOn: false) {
+            for held in [true, false] {
+                let run = realRun(), part = 33.6 / 15
+                run.poster.updateShifting(enable: held)
+                for count in 0..<15 {
+                    if count == 8 { run.poster.updateShifting(enable: !held) }
+                    XCTAssertTrue(try run.wheel(at: Double(count) * 0.12, y: part, fineClicks: 1.0 / 15))
+                }
+                run.run(until: 5)
+                let frames = run.finish()
+                let label = held ? "let go" : "pressed"
+                let (before, after) = held ? (frames.map(\.x), frames.map(\.y)) : (frames.map(\.y), frames.map(\.x))
+                XCTAssertTrue((14...17).contains(before.reduce(0, +)), "\(label): 17.9 px were asked for before, \(before)")
+                XCTAssertTrue((13...15).contains(after.reduce(0, +)), "\(label): 15.7 px were asked for after, \(after)")
+                let turned = try XCTUnwrap(after.firstIndex { $0 != 0 }, label)
+                XCTAssertFalse(before[turned...].contains { $0 != 0 }, "\(label): nothing of the first half goes out after that")
+                XCTAssertEqual(run.sessions.map(\.reason), [.axisChanged, .glidedOut], label)
+            }
         }
     }
 
