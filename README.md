@@ -235,6 +235,9 @@ it. Scrollio comes with no warranty.
   direction, and the pointer's late jump after it is moved back on macOS 27.
 - [InstantSpaceSwitcher](https://github.com/jurplel/InstantSpaceSwitcher), a second
   reference for the format of the same events and its pitfalls (MIT licence).
+- [LinearMouse](https://github.com/linearmouse/linearmouse), with Mac Mouse Fix the
+  reference for the gesture events of a trackpad that Zoom and Smart Zoom send: the event's
+  type and its fields (MIT licence).
 - [Solaar](https://github.com/pwr-Solaar/Solaar), a reference for the Logitech HID++
   protocol: battery, pointer speed, the wheel, haptics, press force and the flags of a
   button's reporting. The names of the Logitech controls and the list of Logitech

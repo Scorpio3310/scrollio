@@ -49,6 +49,11 @@ https://github.com/jurplel/InstantSpaceSwitcher
     A second reference for the format of the same events and its pitfalls
     (MIT licence).
 
+LinearMouse
+https://github.com/linearmouse/linearmouse
+    With Mac Mouse Fix the reference for the gesture events of a trackpad that
+    Zoom and Smart Zoom send: the event's type and its fields (MIT licence).
+
 Solaar
 https://github.com/pwr-Solaar/Solaar
     A reference for the Logitech HID++ protocol: battery, pointer speed, the

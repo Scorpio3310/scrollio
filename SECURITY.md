@@ -21,7 +21,8 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 ## What Scrollio can see and do
 
 - With Accessibility access, scroll and mouse button events pass through Scrollio while
-  it runs and is not paused. It changes scroll events, takes the buttons and keys you
+  it runs and is not paused. It changes scroll events (and, while "Reverse screen zoom"
+  is on, the zoom macOS makes of the wheel and a held key), takes the buttons and keys you
   gave an action, and posts the events those actions make. The four halves of Move &
   Resize also press the menu item of the app in front, or set the place and size of its
   window, through the same access ([docs/privacy.md](docs/privacy.md) says what they
@@ -58,11 +59,16 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   are in no public header (that Mission Control, an app's windows or the desktop is
   shown, and that the view was left); where they are not posted, Scrollio goes by what
   it opened itself and by a click.
-- Two values are read that no public header names. While a mouse is left to macOS (Mouse
+- Three values are read that no public header names. While a mouse is left to macOS (Mouse
   › Mice), Scrollio reads from each wheel event and from each press and release of an
   extra button which device sent it (field 87 of the event); where macOS does not fill it
-  in, Scrollio takes the event as any other mouse's. And before a half of Move & Resize
-  sets a window's place, it asks whether that window is in full screen (`AXFullScreen`).
+  in, Scrollio takes the event as any other mouse's. While Zoom is held, by its key or a
+  button, it reads from each wheel event whether macOS turned it round for Natural
+  scrolling (field 137). And before a half of Move & Resize sets a window's place, it asks
+  whether that window is in full screen (`AXFullScreen`).
+- Zoom and Smart Zoom send the gesture events of a trackpad (two fingers that spread or
+  close, and their double-tap), whose type and fields are in no public header. An app that
+  does not know them does nothing.
 
 ## How an update is trusted
 
