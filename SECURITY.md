@@ -163,6 +163,14 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 
   So: do not import a file from someone you do not trust without reading those lists.
   The settings from before an import are kept, and "Restore…" brings them back.
+- **Settings of Logi Options+ are checked as a settings file is.** General › Settings from
+  Logi Options+ › Import… reads that app's database
+  (`~/Library/Application Support/LogiOptionsPlus/settings.db`), which any program that runs
+  as you can change (it could change Scrollio's own preferences just as well). Scrollio reads
+  a copy, regular files of a limited size only, with one fixed query of limited length, and
+  makes a settings file of what it knows in it: that goes through the checks above, and the
+  same sheet shows it, with every path and address, before anything changes. It can bring no
+  script: a file is opened with its app, as Logi Options+ opens it.
 - The settings from before an import are files in
   `~/Library/Application Support/com.nikklemenc.Scrollio/Settings Backups`. Like the
   preferences file, any program that runs as you can change them; a backup chosen with

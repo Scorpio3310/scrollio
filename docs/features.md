@@ -997,6 +997,45 @@ move to another Mac, to keep a copy, or to pass a setup on.
   its sheet counts only a gesture that sends recorded keys), so keep the file: imported
   into this version again, it brings them back.
 
+### From Logi Options+
+
+On a Mac with settings of Logi Options+, General has one more row, "Settings from Logi
+Options+". Its "Import…" reads them and shows what comes over before anything changes. (The
+row also shows after Logi Options+ was removed, as long as its settings are still there, in
+`~/Library/Application Support/LogiOptionsPlus`.)
+
+- What comes over: the actions of the buttons, the gestures of the gesture button, the
+  thumb wheel's action, the pointer speed (on MX Master 2S, 3, 3S and 4 and MX Anywhere 2S,
+  3 and 3S), the wheel mode, the SmartShift sensitivity and the click firmness, and for each
+  app what you set differently there. The Actions Ring button opens the
+  [Shortcut Ring](#shortcut-ring), "Pan" becomes Drag to Scroll, and App Exposé and Look
+  Up come over as the keys macOS has for them (⌃↓ and ⌃⌘D).
+- What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
+  "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, the gestures
+  of a second button when they differ, and apps that are not on this Mac. Scroll direction
+  and speed, haptics, keyboards and Flow are not looked at: Scrollio's Scrolling has settings
+  of its own.
+- What Logi Options+ does by itself is no setting of yours and is not brought over either,
+  Back and Forward on their own buttons among it. Logi Options+ sends a swipe for them;
+  without it they are ordinary mouse buttons, and in some apps, such as Safari and Finder,
+  they may do nothing until you give them Back and Forward under Buttons.
+- The import adds to your settings: a button that Logi Options+ gives an action gets it, and
+  so do the directions of the gestures. Every other button, key and app stays as it is, also
+  the Double Click and Hold of that button and the other settings of an app on your list. Only
+  the Gestures mode changes from "Follow the hand" to one action per hold where Left or Right
+  got an action other than moving between desktops, and "Invert left and right" goes off, so
+  that every direction runs what it ran before.
+- One mouse at a time: Scrollio's buttons are the same for every mouse. With settings for
+  several mice the sheet has a pop-up; it starts with the mouse that brings the most.
+- The SmartShift sensitivity gets another number, because the two apps count differently; the
+  wheel should behave about the same. Pointer speed and the wheel's values reach the mouse
+  only while "Let Scrollio manage this mouse" is on; the import never turns it on.
+- The sheet, the settings kept from before and "Restore…" are the ones of a settings file. A
+  script never comes over: a file Logi Options+ opens is opened with its app.
+- Quit or remove Logi Options+ afterwards: while it runs it takes the same buttons (how to
+  keep it from starting is under [Logitech MX mice](#logitech-mx-mice)). Its own settings
+  are only read, never changed.
+
 ## Updates
 
 A released Scrollio (the one from the disk image) updates itself, with
