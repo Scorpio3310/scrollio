@@ -174,7 +174,7 @@ class PreferencesButtonsViewController: NSViewController {
     // MARK: - Views (read access for tests)
 
     private(set) var headerView: ButtonsHeaderView!
-    /// "Logi Options+ is running. …" under the card, while it runs and a Logitech mouse is
+    /// "Logi Options+ can take …" under the card, while it runs and a Logitech mouse is
     /// connected.
     private(set) var otherAppsLine: OtherLogitechAppsLine!
     private(set) var list: PreferencesListBox!

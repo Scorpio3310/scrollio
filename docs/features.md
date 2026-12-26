@@ -818,10 +818,10 @@ run Logi Options+ at the same time.
 
 While Logi Options+, the older Logitech Options or Logitech G HUB runs and a Logitech
 mouse or receiver is connected, the Mouse and the Buttons pane say so under the mouse's
-card, with an orange sign: "Logi Options+ keeps running after you quit it, so a Logitech
-mouse may not work as set. Turn it off in System Settings › General › Login Items &
-Extensions, then restart your Mac." This does not wait until Scrollio has recognized the
-mouse.
+card, with an orange sign: "Logi Options+ can take a Logitech mouse's buttons, even after
+you quit it. Turn it off in System Settings › General › Login Items & Extensions and
+restart your Mac." This does not wait until Scrollio has recognized the mouse. It is not
+said for a receiver that surely has only a keyboard, say, paired with it.
 Such an app takes the same buttons and writes the same settings, so the two take them from
 each other. It counts as running while its app or its background agent runs: the agent
 that drives the mouse starts at login, keeps running when you quit the app, and comes back

@@ -117,7 +117,7 @@ final class MousePreferencesViewController: NSViewController {
     /// is not on the mouse" with "Send Again" while it is on. At most one shows.
     private(set) var managedOffNote: NSView!
     private(set) var notOnTheMouseNote: NSView!
-    /// "Logi Options+ is running. …" under the card, while it runs and a Logitech mouse is
+    /// "Logi Options+ can take …" under the card, while it runs and a Logitech mouse is
     /// connected.
     private(set) var otherAppsLine: OtherLogitechAppsLine!
     private(set) var sendAgainButton: NSButton!

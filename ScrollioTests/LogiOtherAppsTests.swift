@@ -547,13 +547,13 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         XCTAssertNil(OtherLogitechApps.sentence(names: []))
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+"]),
-            "Logi Options+ keeps running after you quit it, so a Logitech mouse may not work as set. "
-                + "Turn it off in System Settings › General › Login Items & Extensions, then restart your Mac."
+            "Logi Options+ can take a Logitech mouse's buttons, even after you quit it. "
+                + "Turn it off in System Settings › General › Login Items & Extensions and restart your Mac."
         )
         XCTAssertEqual(
             OtherLogitechApps.sentence(names: ["Logi Options+", "Logitech G HUB"], locale: Locale(identifier: "en_US")),
-            "Logi Options+ and Logitech G HUB keep running after you quit them, so a Logitech mouse may not work as set. "
-                + "Turn them off in System Settings › General › Login Items & Extensions, then restart your Mac."
+            "Logi Options+ and Logitech G HUB can take a Logitech mouse's buttons, even after you quit them. "
+                + "Turn them off in System Settings › General › Login Items & Extensions and restart your Mac."
         )
     }
 
@@ -594,7 +594,7 @@ final class OtherLogitechAppsLineTests: XCTestCase {
         let sign = try XCTUnwrap(text.attribute(.attachment, at: 0, effectiveRange: nil) as? NSTextAttachment)
         XCTAssertNotNil(sign.image)
         XCTAssertEqual(text.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor, .systemOrange)
-        XCTAssertTrue(text.string.hasSuffix("Login Items & Extensions, then restart your Mac."))
+        XCTAssertTrue(text.string.hasSuffix("Login Items & Extensions and restart your Mac."))
         let start = text.length - 1
         XCTAssertEqual(text.attribute(.foregroundColor, at: start, effectiveRange: nil) as? NSColor, .secondaryLabelColor,
                        "the text in the colour of any explanation")

@@ -4,9 +4,9 @@
 //
 //  The line under the mouse's card of the Mouse and the Buttons pane while one of
 //  Logitech's own apps runs (Logi Options+, Logitech Options, G HUB: their app or their
-//  agent) and a Logitech mouse is connected: "Logi Options+ keeps running after you quit it,
-//  so a Logitech mouse may not work as set. Turn it off in System Settings › General ›
-//  Login Items & Extensions, then restart your Mac."
+//  agent) and a Logitech mouse is connected: "Logi Options+ can take a Logitech mouse's
+//  buttons, even after you quit it. Turn it off in System Settings › General › Login Items
+//  & Extensions and restart your Mac."
 //  With an orange sign before it, as a row's problem has (`ButtonBindingRow.noteText`).
 //  "Connected" is what macOS lists (`MiceCenter.hasLogitechMouse`), not only what answered
 //  over HID++: the card names a mouse once some twenty questions are answered, and never a
@@ -37,7 +37,7 @@ enum OtherLogitechApps {
         return logitechMouseConnected ? running : []
     }
 
-    /// "Logi Options+ is running. …", "Logi Options+ and Logitech G HUB are running. …";
+    /// "Logi Options+ can take …", "Logi Options+ and Logitech G HUB can take …";
     /// nil for no app.
     static func sentence(names: [String], locale: Locale = InterfaceList.locale) -> String? {
         guard let first = names.first else { return nil }
