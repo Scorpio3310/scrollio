@@ -11420,7 +11420,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ is running and takes over the same buttons. Quit it after the import."
+            "value": "Logi Options+ keeps running after you quit it, and takes the same buttons. After the import, turn it off in System Settings › General › Login Items & Extensions, then restart."
           }
         }
       }

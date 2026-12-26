@@ -1108,7 +1108,7 @@ both.
   at: Scrollio's Scrolling has settings of its own.
 - What the mouse does by itself is not brought over: a middle click, Back and Forward set to
   the plain mouse buttons 4 and 5, a thumb wheel that scrolls, SmartShift as it came.
-- What Logi Options+ does by itself ends when you quit it, so it comes over too, but only to a
+- What Logi Options+ does by itself ends when you stop it, so it comes over too, but only to a
   button that has no action in Scrollio: Back and Forward on their own buttons (Logi Options+
   sends a swipe for them; without it they are ordinary mouse buttons, which Safari ignores),
   its gestures on the gesture button, and the Actions Ring on the button MX Master 4 has for
