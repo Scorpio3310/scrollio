@@ -135,7 +135,7 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(SettingsFile.leftOut.map { $0.key + ($0.isPrefix ? "*" : "") }, [
             "optionsExist", "welcomeGuideCompletedVersion", "appsLeftToMacOSOffered", "preferencesSelectedPane", "scrollingAdvancedExpanded",
             "appsPageShownPart", "generalAdvancedExpanded", "durationForOtherTrackpadState", "scrollTuning",
-            "trackpadStyleInBrowsers", "trackpadStyleInMacApps", "logitechFeatureCache", "miceLeftToMacOS", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
+            "trackpadStyleInBrowsers", "trackpadStyleInMacApps", "logitechFeatureCache", "miceLeftToMacOS", "fineWheelForEveryMouse", "Logi*", "SU*", "NSStatusItem *", "NSWindow Frame *", "NSSplitView Subview Frames *",
             "NSNav*", "NSOSPLastRootDirectory",
         ])
         XCTAssertEqual(SettingsFile.managedSwitchName, "managedByScrollio")
@@ -177,6 +177,7 @@ final class SettingsFileFormatTests: XCTestCase {
             PreferencesScrollingViewController.advancedExpandedDefaultsKey,
             PreferencesGeneralViewController.advancedExpandedDefaultsKey,
             LogiDeviceSession.featureCacheKeyForTests, "LogiVerboseTraceEnabled", MiceCenter.storeKey,
+            MiceCenter.fineWheelForEveryMouseKey,
             "SUEnableAutomaticChecks", "SUAutomaticallyUpdate", "SULastCheckTime", "SUHasLaunchedBefore", "SUFeedURL",
             "NSStatusItem Visible Item-0", "NSStatusItem Preferred Position Item-0",
             "NSWindow Frame " + PreferencesWindowLayout.frameAutosaveName,
@@ -1097,7 +1098,7 @@ final class SettingsFileFormatTests: XCTestCase {
         gesture.trackingSpeed = 2.5
         gesture.upAction = "appExpose"
         source.options.gesture = gesture
-        source.options.logiWheel = LogiWheelSettings(managedByScrollio: true, mode: .freeSpin, smartShiftSensitivity: 37, scrollForce: 80)
+        source.options.logiWheel = LogiWheelSettings(managedByScrollio: true, mode: .freeSpin, smartShiftSensitivity: 37, scrollForce: 80, highResolution: true)
         source.options.logiMouse = LogiMouseSettings(pointerDPI: 1600, hapticsOn: false, hapticStrength: 75, pressForce: 5000)
         source.options.general.hideStatusItem = true
         let data = try SettingsFile.export(from: source.options, now: Self.moment).get()
@@ -1129,6 +1130,8 @@ final class SettingsFileFormatTests: XCTestCase {
         XCTAssertEqual(target.options.logiWheel.mode, .freeSpin)
         XCTAssertEqual(target.options.logiWheel.smartShiftSensitivity, 37)
         XCTAssertEqual(target.options.logiWheel.scrollForce, 80)
+        XCTAssertEqual(target.options.logiWheel.highResolution, true)
+        XCTAssertFalse(target.options.logiMouseManaged, "so nothing is written for it on this Mac")
         XCTAssertTrue(target.options.general.hideStatusItem)
         XCTAssertEqual(statusItem.calls.last, false, "the icon was hidden through the option's own path")
         // The header is for the reader.

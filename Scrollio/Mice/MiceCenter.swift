@@ -13,6 +13,11 @@
 //  connected is listed too, dimmed, and can be forgotten. The list stays on this Mac: a
 //  settings file leaves it out (`SettingsFile.leftOut`).
 //
+//  It also tells the scroll tap which mice have their wheel in the high-resolution mode
+//  (Mouse › Scroll wheel): the Logitech sessions say which device went into it or left it
+//  (`LogiCenter.setFineWheels`), and which events are that device's is known here. A mouse
+//  that goes away in the mode is remembered, only in memory, until it is back.
+//
 //  It watches the IO registry while the cores run (`AppRunController` starts and stops it
 //  with them) and reads it again, off the main thread, when an event service comes or
 //  goes. Everything else happens on the main thread. Under XCTest the shared center has no
@@ -70,6 +75,17 @@ final class MiceCenter {
     var choicesChanged: () -> Void = {}
     /// Writes a line to the app's log. Tests give their own.
     var log: (String) -> Void = { AppSystemLog.note($0) }
+    /// Where the wheels in their high-resolution mode go. The shared center: the scroll tap's
+    /// gate, and "Scrolling speed" is read for its arithmetic. Tests give their own.
+    var applyFineWheels: (MouseEventGate.FineWheels) -> Void = { wheels in
+        MouseEventGate.setFineWheels(wheels)
+        if !wheels.isEmpty { ScrollCore.shared.fineWheel.readScaling() }
+    }
+    /// Whether the counts of a wheel event can be read on this macOS. Tests give their own.
+    var countsAreReadable: () -> Bool = { WheelCounts.isReadable }
+    /// Called when `mayUseFineWheel` may answer otherwise than before: the Logitech sessions
+    /// ask again.
+    var fineWheelsMayHaveChanged: () -> Void = {}
 
     /// The mice connected at the last read, in the order of their names.
     private(set) var connected: [ConnectedMouse] = []
@@ -79,6 +95,19 @@ final class MiceCenter {
     private(set) var isWatching = false
     /// Whether the registry was read once (the pane shows nothing before).
     private(set) var hasRead = false
+    /// The mice whose wheel is in its high-resolution mode, with the counts in one click. A
+    /// mouse that went away in the mode stays here: it may come back in it.
+    private(set) var fineWheels: [MouseIdentity.Key: Double] = [:]
+    /// The senders of every pointing device of the last read, a trackpad's too.
+    private var knownSenders: Set<UInt64> = []
+    /// Wheel events came without their counts: the mode is not used until the next start.
+    private var countsAreMissing = false
+#if DEBUG
+    /// The debug build's preference for a VM, which has no such mouse: every mouse counts as
+    /// one with this many counts to a click. Nothing writes it (`SettingsFile.leftOut`).
+    static let fineWheelForEveryMouseKey = "fineWheelForEveryMouse"
+    private var fineWheelForEveryMouse: Double?
+#endif
 
     private var stopWatching: (() -> Void)?
     private let readQueue = DispatchQueue(label: "com.nikklemenc.Scrollio.mice.read", qos: .utility)
@@ -118,9 +147,18 @@ final class MiceCenter {
         readAgain = false
         readScheduled = false
         stopWatching = source.watch { [weak self] in self?.registryChanged() }
+        countsAreMissing = false
+#if DEBUG
+        let every = writes() ? defaults().double(forKey: Self.fineWheelForEveryMouseKey) : 0
+        fineWheelForEveryMouse = every > 0 ? every : nil
+        if let every = fineWheelForEveryMouse {
+            log("Mice: \(Self.fineWheelForEveryMouseKey) is set: every mouse counts as a wheel with \(every) counts to a click")
+        }
+#endif
         // (A sender that is gone holds nothing back: the ids are not given out again while
         // the Mac runs.)
         applySenders(ConnectedMice.senders(of: connected, leftToMacOS: leftToMacOS))
+        updateFineWheels()
         read()
     }
 
@@ -136,6 +174,7 @@ final class MiceCenter {
         readAgain = false
         readScheduled = false
         applySenders([])
+        updateFineWheels()
     }
 
     /// Reads the registry once (the pane, also while Scrollio is paused). Main thread.
@@ -150,6 +189,57 @@ final class MiceCenter {
             self.leavesToMacOS(hidDevice: device)
         }
         choicesChanged = { LogiCenter.shared.devicesLeftToMacOSChanged() }
+        LogiCenter.shared.setFineWheels(
+            mayUse: { [unowned self] device in
+                MouseIdentity(hidDevice: device).map(self.mayUseFineWheel(of:)) ?? false
+            },
+            changed: { [unowned self] device, multiplier in
+                guard let identity = MouseIdentity(hidDevice: device) else { return }
+                self.fineWheelChanged(of: identity, multiplier: multiplier)
+            }
+        )
+        fineWheelsMayHaveChanged = { LogiCenter.shared.reconsiderFineWheels() }
+        ScrollCore.shared.fineWheel.unreadable = { [unowned self] in self.fineWheelCountsAreMissing() }
+    }
+
+    // MARK: - Wheels in their high-resolution mode
+
+    /// Whether a mouse's wheel may go into its high-resolution mode: its counts can be read,
+    /// and its events can be told from every other device's. Main thread.
+    func mayUseFineWheel(of identity: MouseIdentity) -> Bool {
+        return !countsAreMissing && countsAreReadable()
+            && connected.contains { $0.identity.isSameMouse(as: identity) }
+    }
+
+    /// A mouse's wheel is in its high-resolution mode (the counts in one click), or no longer
+    /// (nil). Main thread.
+    func fineWheelChanged(of identity: MouseIdentity, multiplier: Int?) {
+        let multiplier = multiplier.map(Double.init)
+        guard fineWheels[identity.key] != multiplier else { return }
+        fineWheels[identity.key] = multiplier
+        updateFineWheels()
+    }
+
+    /// The events of such a wheel carry no counts (`FineWheelReader.unreadable`): the mode is
+    /// given back, and stays off until Scrollio starts handling the mice again.
+    func fineWheelCountsAreMissing() {
+        guard !countsAreMissing else { return }
+        countsAreMissing = true
+        log("Mice: the wheel events carry no counts: the high-resolution mode of the wheel is not used")
+        fineWheelsMayHaveChanged()
+    }
+
+    private func updateFineWheels() {
+        // (The taps are off while nothing is watched; the next start fills the gate again.)
+        guard isWatching else { return applyFineWheels(MouseEventGate.FineWheels()) }
+        let wheels = ConnectedMice.fineWheels(of: connected, multipliers: fineWheels, known: knownSenders)
+#if DEBUG
+        var counted = wheels
+        counted.every = fineWheelForEveryMouse
+        applyFineWheels(counted)
+#else
+        applyFineWheels(wheels)
+#endif
     }
 
     // MARK: - Choices
@@ -232,8 +322,11 @@ final class MiceCenter {
         let changed = mice != connected || !hasRead
         connected = mice
         hasRead = true
+        knownSenders = Set(records.map(\.registryID))
         // (The start filled the gate from the read before; this is what is connected now.)
         updateSenders()
+        updateFineWheels()
+        fineWheelsMayHaveChanged()
         guard changed else { return }
         NotificationCenter.default.post(name: Self.didChange, object: self)
     }

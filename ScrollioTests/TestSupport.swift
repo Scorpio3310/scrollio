@@ -320,8 +320,10 @@ final class TestIsolationTests: XCTestCase {
         // Another app's settings: the Dock's switches for its trackpad gestures, three
         // values read by name. DockGestureSwitches.systemValue reads nothing under XCTest
         // (DockGestureSwitchesTests holds that line).
-        Effect(name: "reads the Dock's settings", pattern: #"CFPreferencesCopyAppValue\("#, allowed: [
+        Effect(name: "reads the Dock's or the system's settings", pattern: #"CFPreferencesCopyAppValue\("#, allowed: [
             "Scrollio/InputEvent/DockFollow.swift",
+            // "Scrolling speed": FineWheelReader.systemScaling reads nothing under XCTest.
+            "Scrollio/ScrollCore/FineWheel.swift",
         ]),
         // The app's folder in Application Support (the settings from before an import):
         // SettingsBackups.live has no folder under XCTest, so nothing is written there.

@@ -255,7 +255,8 @@ See `.agents/docs/code-map.md` for the map. The rules:
   and a diverted button that is down stays diverted until
   it is up (one that is down while the mouse handles it is diverted mid-press); a middle,
   Back or Forward button that is set under its standard number and that the mouse sends to
-  another app is told to be an ordinary button again; a
+  another app is told to be an ordinary button again. The high-resolution mode of the
+  wheel, once Scrollio used it, is switched off again whenever Scrollio lets the mouse go; a
   Logitech button action writes when its button is pressed; a cue of a gesture or of the
   Shortcut Ring plays a pulse and may switch the haptics on. Reading needs no switch. The header of
   `LogiDeviceSession` has the whole list; the Logitech Diagnostics window writes in debug

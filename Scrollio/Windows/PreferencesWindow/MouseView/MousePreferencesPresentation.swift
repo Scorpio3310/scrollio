@@ -60,12 +60,12 @@ enum MousePart: Int, CaseIterable {
 
 /// The settings of the tab, one per control.
 enum MouseSetting: CaseIterable {
-    case pointerSpeed, wheelMode, sensitivity, firmness, haptics, strength, pressForce
+    case pointerSpeed, wheelMode, sensitivity, firmness, highResolution, haptics, strength, pressForce
 
     var part: MousePart {
         switch self {
         case .pointerSpeed: return .body
-        case .wheelMode, .sensitivity, .firmness: return .wheel
+        case .wheelMode, .sensitivity, .firmness, .highResolution: return .wheel
         case .haptics, .strength, .pressForce: return .thumbPanel
         }
     }
@@ -142,6 +142,11 @@ struct MousePaneModel: Equatable {
     /// Only in SmartShift mode.
     let sensitivity: Slider?
     let firmness: Slider?
+    /// "High-resolution wheel", on a mouse whose wheel has the mode.
+    let highResolution: Toggle?
+    /// The scrolling that is set up now counts whole clicks (it is not smoothed, or it is
+    /// Trackpad-style): the row of the high-resolution wheel says so.
+    let countsWholeClicks: Bool
     let haptics: Toggle?
     let strength: Slider?
     /// The strengths the slider stops at, on a mouse with only a few; nil: any 1…100.
@@ -166,11 +171,14 @@ struct MousePaneModel: Equatable {
     ///   - wheel: `Options.shared.logiWheel`; its `managedByScrollio` is the tab's main switch.
     ///   - heldReadbacks: settings the user just changed; their "On the mouse" line waits
     ///     until the mouse has had time to take the new value.
+    ///   - countsWholeClicks: "Smooth scrolling" is off or "Trackpad-style scrolling" is on in
+    ///     the Scrolling pane.
     init(
         devices: [LogiMouseDeviceState],
         settings: LogiMouseSettings,
         wheel: LogiWheelSettings,
-        heldReadbacks: Set<MouseSetting> = []
+        heldReadbacks: Set<MouseSetting> = [],
+        countsWholeClicks: Bool = false
     ) {
         let managed = wheel.managedByScrollio
         self.managed = managed
@@ -262,6 +270,21 @@ struct MousePaneModel: Equatable {
             firmness = nil
         }
 
+        // The high-resolution mode: off until the user switches it on.
+        self.countsWholeClicks = countsWholeClicks
+        if let state = mice.lazy.compactMap({ $0.wheel }).first(where: { $0.supportsHighResolution }) {
+            let onMouse = state.highResolution.onMouse
+            highResolution = Toggle(
+                isOn: shown(mine: wheel.highResolution, onMouse: onMouse, fallback: false),
+                isEnabled: managed,
+                readback: readback(
+                    .highResolution, mine: wheel.highResolution, onMouse: onMouse, why: state.highResolution.mismatch, text: MouseText.onOff
+                )
+            )
+        } else {
+            highResolution = nil
+        }
+
         // Haptics: the switch, and the strength while it is on.
         if let state = mice.lazy.compactMap({ $0.haptics }).first {
             let isOn = shown(mine: settings.hapticsOn, onMouse: state.isOn.onMouse, fallback: false)
@@ -323,7 +346,8 @@ struct MousePaneModel: Equatable {
             pressForce = nil
         }
 
-        let hasSettings = pointerSpeed != nil || wheelMode != nil || firmness != nil || haptics != nil || pressForce != nil
+        let hasSettings = pointerSpeed != nil || wheelMode != nil || firmness != nil || highResolution != nil
+            || haptics != nil || pressForce != nil
         if !hasMouse || !hasSettings {
             managedNote = nil
         } else if !managed {
@@ -567,6 +591,12 @@ enum MouseText {
         case .ratchet: return text("mouse-wheel-mode-ratchet-hint")
         case .freeSpin: return text("mouse-wheel-mode-free-spin-hint")
         }
+    }
+
+    /// Under "High-resolution wheel": what it does, or that the scrolling set up now counts
+    /// whole clicks all the same.
+    static func highResolutionHint(countsWholeClicks: Bool) -> String {
+        return text(countsWholeClicks ? "mouse-wheel-high-resolution-whole-clicks-hint" : "mouse-wheel-high-resolution-hint")
     }
 
     private static let percentFormatter: NumberFormatter = {

@@ -112,6 +112,11 @@ enum LogiUsageBootstrap {
     static func frontApplicationChanged(to front: ShortcutRingChoice.FrontApp?) {
         refreshButtonUsage(front: front)
         refreshGestureTracking(front: front)
+        // "Scrolling speed" may have changed meanwhile, in System Settings: a wheel in its
+        // high-resolution mode needs it (`WheelAcceleration`), and macOS tells of no change.
+        if MouseEventGate.hasFineWheels {
+            ScrollCore.shared.fineWheel.readScaling()
+        }
     }
 
     /// Tells the mice which of their Logitech buttons Scrollio takes for the bindings that

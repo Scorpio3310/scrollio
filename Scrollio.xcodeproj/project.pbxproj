@@ -36,6 +36,7 @@
 		1A5E00000000000000000602 /* ScrollioTests/LegacyAppQuitterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A5E00000000000000000601 /* ScrollioTests/LegacyAppQuitterTests.swift */; };
 		C0DE4EA10000000000000502 /* ScrollioTests/ScrollPosterStopHandoffTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000501 /* ScrollioTests/ScrollPosterStopHandoffTests.swift */; };
 		C0DE4EA10000000000009A02 /* ScrollioTests/TrackpadGestureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000009A01 /* ScrollioTests/TrackpadGestureTests.swift */; };
+		155100060000000000000002 /* ScrollioTests/FineWheelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155100060000000000000001 /* ScrollioTests/FineWheelTests.swift */; };
 		C0DE4EA10000000000000402 /* ScrollioTests/LoginItemTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000401 /* ScrollioTests/LoginItemTests.swift */; };
 		C0DE4EA10000000000000302 /* ScrollioTests/ScrollCoreEnableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000301 /* ScrollioTests/ScrollCoreEnableTests.swift */; };
 		C0DE4EA10000000000000202 /* ScrollioTests/LogiDebugPanelTimestampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */; };
@@ -95,6 +96,7 @@
 		A7E1C0DF0000000000000003 /* ScrollioTests/LogiGestureControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DF0000000000000004 /* ScrollioTests/LogiGestureControllerTests.swift */; };
 		A7E1C0DF0000000000000001 /* ScrollioTests/LogiGestureProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DF0000000000000002 /* ScrollioTests/LogiGestureProtocolTests.swift */; };
 		A7E1C0DE0000000000000001 /* ScrollioTests/LogiWheelProtocolTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DE0000000000000002 /* ScrollioTests/LogiWheelProtocolTests.swift */; };
+		155100060000000000000004 /* ScrollioTests/LogiHiResWheelControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 155100060000000000000003 /* ScrollioTests/LogiHiResWheelControllerTests.swift */; };
 		A7E1C0DE0000000000000003 /* ScrollioTests/LogiWheelControllerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DE0000000000000004 /* ScrollioTests/LogiWheelControllerTests.swift */; };
 		A7E1C0DE0000000000000005 /* ScrollioTests/LogiWheelSessionFixesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7E1C0DE0000000000000006 /* ScrollioTests/LogiWheelSessionFixesTests.swift */; };
 		4C0F1E5D0000000000000001 /* ScrollioTests/LogiReviewFixesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C0F1E5D0000000000000002 /* ScrollioTests/LogiReviewFixesTests.swift */; };
@@ -193,6 +195,7 @@
 		1A5E00000000000000000601 /* ScrollioTests/LegacyAppQuitterTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LegacyAppQuitterTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000000501 /* ScrollioTests/ScrollPosterStopHandoffTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ScrollPosterStopHandoffTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000009A01 /* ScrollioTests/TrackpadGestureTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/TrackpadGestureTests.swift; sourceTree = SOURCE_ROOT; };
+		155100060000000000000001 /* ScrollioTests/FineWheelTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/FineWheelTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000000401 /* ScrollioTests/LoginItemTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LoginItemTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000000301 /* ScrollioTests/ScrollCoreEnableTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ScrollCoreEnableTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiDebugPanelTimestampTests.swift; sourceTree = SOURCE_ROOT; };
@@ -250,6 +253,7 @@
 		A7E1C0DF0000000000000004 /* ScrollioTests/LogiGestureControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiGestureControllerTests.swift; sourceTree = SOURCE_ROOT; };
 		A7E1C0DF0000000000000002 /* ScrollioTests/LogiGestureProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiGestureProtocolTests.swift; sourceTree = SOURCE_ROOT; };
 		A7E1C0DE0000000000000002 /* ScrollioTests/LogiWheelProtocolTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiWheelProtocolTests.swift; sourceTree = SOURCE_ROOT; };
+		155100060000000000000003 /* ScrollioTests/LogiHiResWheelControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiHiResWheelControllerTests.swift; sourceTree = SOURCE_ROOT; };
 		A7E1C0DE0000000000000004 /* ScrollioTests/LogiWheelControllerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiWheelControllerTests.swift; sourceTree = SOURCE_ROOT; };
 		A7E1C0DE0000000000000006 /* ScrollioTests/LogiWheelSessionFixesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiWheelSessionFixesTests.swift; sourceTree = SOURCE_ROOT; };
 		4C0F1E5D0000000000000002 /* ScrollioTests/LogiReviewFixesTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiReviewFixesTests.swift; sourceTree = SOURCE_ROOT; };
@@ -385,6 +389,7 @@
 				1A5E00000000000000000601 /* ScrollioTests/LegacyAppQuitterTests.swift */,
 				C0DE4EA10000000000000501 /* ScrollioTests/ScrollPosterStopHandoffTests.swift */,
 				C0DE4EA10000000000009A01 /* ScrollioTests/TrackpadGestureTests.swift */,
+				155100060000000000000001 /* ScrollioTests/FineWheelTests.swift */,
 				C0DE4EA10000000000000401 /* ScrollioTests/LoginItemTests.swift */,
 				C0DE4EA10000000000000301 /* ScrollioTests/ScrollCoreEnableTests.swift */,
 				C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */,
@@ -427,6 +432,7 @@
 				A7E1C0DF0000000000000004 /* ScrollioTests/LogiGestureControllerTests.swift */,
 				A7E1C0DF0000000000000002 /* ScrollioTests/LogiGestureProtocolTests.swift */,
 				A7E1C0DE0000000000000002 /* ScrollioTests/LogiWheelProtocolTests.swift */,
+				155100060000000000000003 /* ScrollioTests/LogiHiResWheelControllerTests.swift */,
 				A7E1C0DE0000000000000004 /* ScrollioTests/LogiWheelControllerTests.swift */,
 				A7E1C0DE0000000000000006 /* ScrollioTests/LogiWheelSessionFixesTests.swift */,
 				4C0F1E5D0000000000000002 /* ScrollioTests/LogiReviewFixesTests.swift */,
@@ -675,6 +681,7 @@
 				1A5E00000000000000000602 /* ScrollioTests/LegacyAppQuitterTests.swift in Sources */,
 				C0DE4EA10000000000000502 /* ScrollioTests/ScrollPosterStopHandoffTests.swift in Sources */,
 				C0DE4EA10000000000009A02 /* ScrollioTests/TrackpadGestureTests.swift in Sources */,
+				155100060000000000000002 /* ScrollioTests/FineWheelTests.swift in Sources */,
 				C0DE4EA10000000000000402 /* ScrollioTests/LoginItemTests.swift in Sources */,
 				C0DE4EA10000000000000302 /* ScrollioTests/ScrollCoreEnableTests.swift in Sources */,
 				C0DE4EA10000000000000202 /* ScrollioTests/LogiDebugPanelTimestampTests.swift in Sources */,
@@ -716,6 +723,7 @@
 				A7E1C0DF0000000000000003 /* ScrollioTests/LogiGestureControllerTests.swift in Sources */,
 				A7E1C0DF0000000000000001 /* ScrollioTests/LogiGestureProtocolTests.swift in Sources */,
 				A7E1C0DE0000000000000001 /* ScrollioTests/LogiWheelProtocolTests.swift in Sources */,
+				155100060000000000000004 /* ScrollioTests/LogiHiResWheelControllerTests.swift in Sources */,
 				A7E1C0DE0000000000000003 /* ScrollioTests/LogiWheelControllerTests.swift in Sources */,
 				A7E1C0DE0000000000000005 /* ScrollioTests/LogiWheelSessionFixesTests.swift in Sources */,
 				4C0F1E5D0000000000000001 /* ScrollioTests/LogiReviewFixesTests.swift in Sources */,

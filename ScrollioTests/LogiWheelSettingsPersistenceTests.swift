@@ -63,6 +63,21 @@ final class LogiWheelSettingsPersistenceTests: XCTestCase {
         XCTAssertEqual(Options.decodeLogiWheelSettings(try JSONEncoder().encode(oneValue)), oneValue)
     }
 
+    /// "High-resolution wheel" came later: settings from before have no such name and read as
+    /// before, and it has none until the user moves the switch.
+    func testTheHighResolutionModeIsAnotherName_onlyOnceItIsSet() throws {
+        let before = #"{"managedByScrollio":true,"mode":"smartShift","smartShiftSensitivity":51,"scrollForce":100}"#
+        XCTAssertNil(decode(before).highResolution)
+        XCTAssertNil(try encodedObject(decode(before))["highResolution"], "saved again without it")
+        for on in [true, false] {
+            let settings = LogiWheelSettings(managedByScrollio: true, highResolution: on)
+            XCTAssertEqual(try encodedObject(settings)["highResolution"] as? Bool, on)
+            XCTAssertEqual(decode(#"{"managedByScrollio":true,"highResolution":\#(on)}"#), settings)
+        }
+        XCTAssertEqual(decode(#"{"managedByScrollio":true,"highResolution":"yes","scrollForce":40}"#),
+                       LogiWheelSettings(managedByScrollio: true, scrollForce: 40), "unreadable: not set, the others stay")
+    }
+
     func testGarbageMeansNothingSet() {
         XCTAssertEqual(decode("not json"), .default)
         XCTAssertEqual(decode("[1, 2, 3]"), .default)

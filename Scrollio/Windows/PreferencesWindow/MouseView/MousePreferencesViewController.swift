@@ -44,6 +44,7 @@ final class MousePreferencesViewController: NSViewController {
         static let wheelMode = NSUserInterfaceItemIdentifier("mouse-wheel-mode")
         static let sensitivity = NSUserInterfaceItemIdentifier("mouse-wheel-sensitivity")
         static let firmness = NSUserInterfaceItemIdentifier("mouse-wheel-firmness")
+        static let highResolution = NSUserInterfaceItemIdentifier("mouse-wheel-high-resolution")
         static let haptics = NSUserInterfaceItemIdentifier("mouse-haptics")
         static let strength = NSUserInterfaceItemIdentifier("mouse-haptics-strength")
         static let pressForce = NSUserInterfaceItemIdentifier("mouse-press-force")
@@ -128,6 +129,7 @@ final class MousePreferencesViewController: NSViewController {
     private(set) var wheelModeRow: PreferencesGroupRow!
     private(set) var sensitivityRow: PreferencesSliderRow!
     private(set) var firmnessRow: PreferencesSliderRow!
+    private(set) var highResolutionRow: PreferencesSwitchRow!
     private(set) var hapticsRow: PreferencesSwitchRow!
     private(set) var strengthRow: PreferencesSliderRow!
     private(set) var pressForceRow: PreferencesSliderRow!
@@ -139,6 +141,7 @@ final class MousePreferencesViewController: NSViewController {
     private(set) var wheelModeControl: NSSegmentedControl!
     private(set) var sensitivitySlider: NSSlider!
     private(set) var firmnessSlider: NSSlider!
+    private(set) var highResolutionSwitch: NSSwitch!
     private(set) var hapticsSwitch: NSSwitch!
     private(set) var strengthSlider: NSSlider!
     private(set) var pressForceSlider: NSSlider!
@@ -192,7 +195,7 @@ final class MousePreferencesViewController: NSViewController {
         )
         wheelSection = PreferencesGroupSection(
             title: MouseText.text("mouse-wheel-label"), width: width,
-            rows: [makeWheelModeRow(), makeSensitivityRow(), makeFirmnessRow()]
+            rows: [makeWheelModeRow(), makeSensitivityRow(), makeFirmnessRow(), makeHighResolutionRow()]
         )
         hapticsSection = PreferencesGroupSection(
             title: MouseText.text("mouse-haptics-header"), width: width,
@@ -222,7 +225,7 @@ final class MousePreferencesViewController: NSViewController {
         rowParts = [
             (trackingSpeedRow, .body), (pointerAccelerationRow, .body),
             (pointerSpeedRow, .body),
-            (wheelModeRow, .wheel), (sensitivityRow, .wheel), (firmnessRow, .wheel),
+            (wheelModeRow, .wheel), (sensitivityRow, .wheel), (firmnessRow, .wheel), (highResolutionRow, .wheel),
             (hapticsRow, .thumbPanel), (strengthRow, .thumbPanel), (pressForceRow, .thumbPanel),
         ]
         for (row, part) in rowParts {
@@ -348,7 +351,8 @@ final class MousePreferencesViewController: NSViewController {
             devices: devices,
             settings: options.logiMouse,
             wheel: options.logiWheel,
-            heldReadbacks: heldReadbacks
+            heldReadbacks: heldReadbacks,
+            countsWholeClicks: !options.scroll.smooth || (options.scroll.smoothSimTrackpad && ScrollHardwareRecord.isTriedHere)
         )
         self.model = model
 
@@ -374,6 +378,17 @@ final class MousePreferencesViewController: NSViewController {
         }
         apply(model.sensitivity, to: sensitivityRow, hint: "mouse-wheel-sensitivity-hint")
         apply(model.firmness, to: firmnessRow, hint: "mouse-wheel-force-hint")
+
+        if let highResolution = model.highResolution {
+            highResolutionRow.isHidden = false
+            highResolutionRow.isOn = highResolution.isOn
+            highResolutionRow.explanation = MouseText.explanation(
+                MouseText.highResolutionHint(countsWholeClicks: model.countsWholeClicks), readback: highResolution.readback
+            )
+            highResolutionRow.isEnabled = highResolution.isEnabled
+        } else {
+            highResolutionRow.isHidden = true
+        }
 
         if let haptics = model.haptics {
             hapticsRow.isHidden = false
@@ -405,7 +420,7 @@ final class MousePreferencesViewController: NSViewController {
     /// Every row of the tab, top to bottom.
     private var settingRows: [PreferencesGroupRow] {
         return [trackingSpeedRow, pointerAccelerationRow, managedRow, pointerSpeedRow, wheelModeRow,
-                sensitivityRow, firmnessRow, hapticsRow, strengthRow, pressForceRow]
+                sensitivityRow, firmnessRow, highResolutionRow, hapticsRow, strengthRow, pressForceRow]
     }
 
     /// The "All mice (macOS)" box. A knob the user is dragging stays where the pointer has it.
@@ -617,6 +632,11 @@ final class MousePreferencesViewController: NSViewController {
         let value = MousePaneModel.clamp(Int(sender.doubleValue.rounded()), to: LogiWheelSettings.scrollForceRange)
         updateWheelSettings(.firmness) { $0.scrollForce = value }
         firmnessRow.valueText = MouseText.percent(value)
+    }
+
+    @objc func highResolutionToggled(_ sender: NSSwitch) {
+        let on = sender.state == .on
+        updateWheelSettings(.highResolution) { $0.highResolution = on }
     }
 
     @objc func hapticsToggled(_ sender: NSSwitch) {
@@ -958,6 +978,19 @@ final class MousePreferencesViewController: NSViewController {
         )
         firmnessRow = row
         firmnessSlider = row.slider
+        return row
+    }
+
+    private func makeHighResolutionRow() -> PreferencesGroupRow {
+        let row = PreferencesSwitchRow(
+            title: MouseText.text("mouse-wheel-high-resolution"),
+            explanation: MouseText.highResolutionHint(countsWholeClicks: false),
+            target: self,
+            action: #selector(highResolutionToggled(_:))
+        )
+        row.toggle.identifier = Identifier.highResolution
+        highResolutionRow = row
+        highResolutionSwitch = row.toggle
         return row
     }
 

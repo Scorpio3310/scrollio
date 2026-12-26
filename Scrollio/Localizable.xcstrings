@@ -1572,6 +1572,42 @@
         }
       }
     },
+    "mouse-wheel-high-resolution": {
+      "comment": "Mouse, Scroll wheel: title of the switch for the wheel's high-resolution mode.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High-resolution wheel (Beta)"
+          }
+        }
+      }
+    },
+    "mouse-wheel-high-resolution-hint": {
+      "comment": "Mouse, Scroll wheel: line under \"High-resolution wheel (Beta)\".",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The page follows small turns of the wheel, not only whole clicks. One click still scrolls as far."
+          }
+        }
+      }
+    },
+    "mouse-wheel-high-resolution-whole-clicks-hint": {
+      "comment": "Mouse, Scroll wheel: line under \"High-resolution wheel (Beta)\" while Smooth scrolling is off or Trackpad-style scrolling is on under Scrolling; the switch changes nothing then.",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Counts whole clicks while Smooth scrolling is off or Trackpad-style scrolling is on, so scrolling stays as it is."
+          }
+        }
+      }
+    },
     "mouse-gesture-device-tracking": {
       "extractionState": "manual",
       "localizations": {

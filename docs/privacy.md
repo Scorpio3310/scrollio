@@ -168,6 +168,10 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     says how many settings and apps there were, never which;
   - the macOS pointer settings, which it shows, and changes only as described under
     [Logitech MX mice](features.md#logitech-mx-mice);
+  - the macOS "Scrolling speed", while the wheel of a Logitech mouse is in its
+    high-resolution mode: when it goes into it, when a mouse comes or goes and when
+    another app comes to the front, so that one click scrolls as far as it does without
+    the mode;
   - while it runs, macOS's list of the connected input devices (without opening any),
     for [Mouse › Mice](features.md#mice): of each mouse its maker's and model's numbers,
     its serial number, its name and how it is connected, and from which source its

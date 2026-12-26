@@ -216,7 +216,8 @@ final class LogiCenter {
 
     // MARK: - Scroll wheel hardware settings (contract: Scrollio/Logi/Wheel/LogiWheelTypes.swift)
 
-    /// Connected Logitech mice that expose wheel settings (SmartShift 0x2110 / 0x2111).
+    /// Connected Logitech mice that expose wheel settings (SmartShift 0x2110 / 0x2111, the
+    /// high-resolution mode 0x2121).
     /// Values are the last ones read from each device. Main thread only.
     func wheelDeviceStates() -> [LogiWheelDeviceState] {
         #if DEBUG
@@ -242,6 +243,28 @@ final class LogiCenter {
         precondition(Thread.isMainThread, "LogiCenter is main-thread-only")
         #endif
         manager.applyWheelSettings(settings)
+    }
+
+    // MARK: - High-resolution wheel (Scrollio/Logi/Wheel/LogiHiResWheelController.swift)
+
+    /// The event taps have to read a wheel in its high-resolution mode by its counts. `mayUse`:
+    /// whether they can, and can tell this device's events from every other's; asked before
+    /// the mode is used. `changed`: a device's wheel is in the mode (the counts in one click),
+    /// or no longer (nil). Main thread.
+    func setFineWheels(mayUse: @escaping (IOHIDDevice) -> Bool, changed: @escaping (IOHIDDevice, Int?) -> Void) {
+        #if DEBUG
+        precondition(Thread.isMainThread)
+        #endif
+        manager.mayUseFineWheel = mayUse
+        manager.fineWheelChanged = changed
+    }
+
+    /// `mayUse` may answer otherwise than before (the mice were read again). Main thread.
+    func reconsiderFineWheels() {
+        #if DEBUG
+        precondition(Thread.isMainThread)
+        #endif
+        manager.reconsiderFineWheels()
     }
 
     // MARK: - Basic mouse settings (contract: Scrollio/Logi/Basics/LogiMouseBasicsTypes.swift)

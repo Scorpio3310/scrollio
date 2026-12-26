@@ -79,6 +79,24 @@ final class LogiTeardownTests: XCTestCase {
         XCTAssertEqual(lastResortSignal, SIGUSR2)
     }
 
+    /// A wheel left in its high-resolution mode scrolls many times too far, so its ordinary mode
+    /// is the first thing a teardown gives back: before the controllers that know of it are
+    /// dropped (nobody is left to give it back then), before the buttons, and never to a
+    /// device that is gone. Read from the source while no session can be made without a device.
+    func testTheWheelsOrdinaryModeIsGivenBackFirst() throws {
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Scrollio/Logi/Core/LogiDeviceSession.swift")
+        let source = try String(contentsOf: file, encoding: .utf8)
+        let start = try XCTUnwrap(source.range(of: "    func teardown(deviceGone: Bool = false"))
+        let end = try XCTUnwrap(source.range(of: "\n    }\n", range: start.upperBound..<source.endIndex))
+        let teardown = String(source[start.lowerBound..<end.lowerBound])
+        let givesBack = try XCTUnwrap(teardown.range(of: "        if !deviceGone {\n            giveBackHighResolution()\n        }\n"))
+        for later in ["dropAllWheelControllers()", "disarmAllGestureControllers()", "setControlReporting(", "drainWrites("] {
+            let range = try XCTUnwrap(teardown.range(of: later), later)
+            XCTAssertLessThan(givesBack.lowerBound, range.lowerBound, later)
+        }
+    }
+
     func testTheTestHostDoesNotWatchSIGTERM() {
         XCTAssertFalse(LogiTerminationSignal.shared.isInstalled, "under XCTest LogiCenter.start() installs nothing")
         XCTAssertEqual(LogiTerminationSignal.defaultGrace, 4, "longer than the 2 s the give-back waits for a mouse")

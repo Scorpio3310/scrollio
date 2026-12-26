@@ -4,7 +4,8 @@
 //
 //  Public surface for Logitech scroll-wheel hardware settings (SmartShift mode,
 //  SmartShift sensitivity, ratchet force). UI and Options use only these types and
-//  the LogiCenter methods below; the HID++ work stays inside Scrollio/Logi.
+//  the LogiCenter methods below; the HID++ work stays inside Scrollio/Logi. The
+//  high-resolution mode of the wheel (0x2121, LogiHiResWheelController) goes with them.
 //
 //  Writing follows the rule of the basic mouse settings (LogiMouseBasicsTypes): a value is
 //  written only when "Let Scrollio manage this mouse" (`managedByScrollio`) is on, the user has set
@@ -33,8 +34,9 @@ enum LogiWheelMode: String, Codable, CaseIterable, Equatable {
 /// user, leave the mouse's own value", and a value is set only when the user moves that control.
 ///
 /// Stored format: `{"managedByScrollio": Bool}` plus the keys of the values the user set
-/// (`mode`, `smartShiftSensitivity`, `scrollForce`); an unset value has no key. Settings stored
-/// before the values were optional always carry all three keys and so load as set by the user.
+/// (`mode`, `smartShiftSensitivity`, `scrollForce`, `highResolution`); an unset value has no key.
+/// Settings stored before the values were optional always carry the first three keys and so load
+/// as set by the user.
 struct LogiWheelSettings: Codable, Equatable {
     /// "Let Scrollio manage this mouse": the one switch for everything Scrollio writes to a
     /// Logitech mouse, the wheel settings here and the basic settings of LogiMouseSettings
@@ -47,6 +49,10 @@ struct LogiWheelSettings: Codable, Equatable {
     var smartShiftSensitivity: Int?
     /// 1...100 %, like Logi Options+ "Scrolling force" (MX Master 4 class devices only).
     var scrollForce: Int?
+    /// "High-resolution wheel": the wheel reports small turns and the page follows them. Unlike
+    /// the other values it does not stay on the mouse: the mode is given back whenever Scrollio
+    /// lets the mouse go (LogiHiResWheelController).
+    var highResolution: Bool?
 
     static let sensitivityRange: ClosedRange<Int> = 1...100
     static let scrollForceRange: ClosedRange<Int> = 1...100
@@ -68,12 +74,14 @@ struct LogiWheelSettings: Codable, Equatable {
         managedByScrollio: Bool = false,
         mode: LogiWheelMode? = nil,
         smartShiftSensitivity: Int? = nil,
-        scrollForce: Int? = nil
+        scrollForce: Int? = nil,
+        highResolution: Bool? = nil
     ) {
         self.managedByScrollio = managedByScrollio
         self.mode = mode
         self.smartShiftSensitivity = smartShiftSensitivity.map { Self.clamp($0, Self.sensitivityRange) }
         self.scrollForce = scrollForce.map { Self.clamp($0, Self.scrollForceRange) }
+        self.highResolution = highResolution
     }
 
     /// Missing, unreadable or wrongly typed values fall back to nil one by one (the others are
@@ -84,7 +92,11 @@ struct LogiWheelSettings: Codable, Equatable {
         let mode = (try? c.decodeIfPresent(LogiWheelMode.self, forKey: .mode)) ?? nil
         let sensitivity = (try? c.decodeIfPresent(Int.self, forKey: .smartShiftSensitivity)) ?? nil
         let force = (try? c.decodeIfPresent(Int.self, forKey: .scrollForce)) ?? nil
-        self.init(managedByScrollio: managed ?? false, mode: mode, smartShiftSensitivity: sensitivity, scrollForce: force)
+        let highResolution = (try? c.decodeIfPresent(Bool.self, forKey: .highResolution)) ?? nil
+        self.init(
+            managedByScrollio: managed ?? false, mode: mode, smartShiftSensitivity: sensitivity,
+            scrollForce: force, highResolution: highResolution
+        )
     }
 
     private static func clamp(_ value: Int, _ range: ClosedRange<Int>) -> Int {
@@ -111,6 +123,31 @@ struct LogiWheelDeviceState: Equatable {
     let smartShiftSensitivity: Value<Int>
     /// The mouse's value is nil when it cannot tune the force (or has not said yet).
     let scrollForce: Value<Int>
+    /// The wheel has a high-resolution mode (0x2121).
+    let supportsHighResolution: Bool
+    let highResolution: Value<Bool>
+
+    init(
+        id: String,
+        deviceName: String,
+        supportsSmartShift: Bool,
+        supportsScrollForce: Bool,
+        mode: Value<LogiWheelMode>,
+        smartShiftSensitivity: Value<Int>,
+        scrollForce: Value<Int>,
+        supportsHighResolution: Bool = false,
+        highResolution: Value<Bool> = Value(onMouse: nil, setByYou: nil)
+    ) {
+        self.id = id
+        self.deviceName = deviceName
+        self.supportsSmartShift = supportsSmartShift
+        self.supportsScrollForce = supportsScrollForce
+        self.mode = mode
+        self.smartShiftSensitivity = smartShiftSensitivity
+        self.scrollForce = scrollForce
+        self.supportsHighResolution = supportsHighResolution
+        self.highResolution = highResolution
+    }
 }
 
 extension LogiCenter {

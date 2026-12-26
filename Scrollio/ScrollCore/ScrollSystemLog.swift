@@ -29,6 +29,9 @@ enum ScrollSystemLog {
     struct Session {
         var inputs = 0
         var inputDistance = 0.0
+        /// How far a wheel in its high-resolution mode turned, in clicks of an ordinary one;
+        /// 0 for every other wheel.
+        var fineClicks = 0.0
         var frames = 0
         var postedDistance = 0.0
         var largestFrame = 0.0
@@ -112,7 +115,7 @@ enum ScrollSystemLog {
             session.duration, tau * 1000,
             trackpadStyle,
             reason.rawValue
-        )
+        ) + (session.fineClicks > 0 ? String(format: ", high-resolution wheel: %.1f clicks", session.fineClicks) : "")
     }
 
 #if DEBUG

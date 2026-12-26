@@ -67,6 +67,9 @@ class ScrollCore: ScrollActionPort {
     var handover = ScrollHandover()
     /// The sideways wheel's functions and its log line. Main thread (scroll tap, main queue).
     var thumbWheelEngine = ThumbWheelEngine()
+    /// Puts the counts of a wheel in its high-resolution mode together (`FineWheel`). Main
+    /// thread. Untouched while no mouse is in the mode.
+    var fineWheel = FineWheelReader()
 #if DEBUG
     /// Tests: receives what a smoothed wheel event would give the poster, instead of the
     /// poster (nothing glides, nothing is posted).
@@ -143,9 +146,40 @@ class ScrollCore: ScrollActionPort {
             }
             return Unmanaged.passUnretained(event)
         }
+        // A wheel in its high-resolution mode ("High-resolution wheel" in Mouse): the deltas of
+        // its events take every count for a whole click, so the counts are read instead. One
+        // comparison while no mouse is in the mode.
+        var fineTurn: FineWheelTurn?
+        var fineTurnIsAcrossAxis2 = false
+        if let multiplier = MouseEventGate.fineMultiplier(event) {
+            switch ScrollCore.shared.fineWheel.read(event, multiplier: multiplier) {
+            case .notTheWheel:
+                break
+            case .held:
+                // A count of a wheel at rest, or against its turn: the page does not move, no
+                // glide ends and no held key counts as used. What another wheel of the mouse
+                // turned in the same event goes on without it.
+                let rest = ScrollEvent(with: event)
+                guard rest.Y.usableValue != 0.0 && rest.X.usableValue != 0.0 else { return nil }
+                ScrollEvent.clearY(rest)
+            case .turned(let turn, let acrossAxis2):
+                fineTurn = turn
+                fineTurnIsAcrossAxis2 = acrossAxis2
+            }
+        }
         // 滚动事件
         let scrollEvent = ScrollEvent(with: event)
-        let hasVerticalDelta = scrollEvent.Y.valid && scrollEvent.Y.usableValue != 0.0
+        if let fineTurn = fineTurn {
+            // In clicks, a part of one as a rule; made a distance where the axis is smoothed.
+            if fineTurnIsAcrossAxis2 {
+                scrollEvent.X.valid = true
+                scrollEvent.X.usableValue = fineTurn.clicks
+            } else {
+                scrollEvent.Y.valid = true
+                scrollEvent.Y.usableValue = fineTurn.clicks
+            }
+        }
+        var hasVerticalDelta = scrollEvent.Y.valid && scrollEvent.Y.usableValue != 0.0
         let hasHorizontalDelta = scrollEvent.X.valid && scrollEvent.X.usableValue != 0.0
         if hasVerticalDelta || hasHorizontalDelta {
             // 只有真实滚动才会取消 tap replay, 同时触发丢失 mouseUp 的轻量兜底释放。
@@ -162,7 +196,8 @@ class ScrollCore: ScrollActionPort {
         // 不处理触控板
         // 无法区分黑苹果, 因为黑苹果的触控板驱动直接模拟鼠标输入
         // 无法区分 Magic Mouse, 因为其滚动特征与内置的 Trackpad 一致
-        if scrollEvent.isTrackpad() {
+        // (A turn read from its counts is a mouse's: the event's sender said so.)
+        if fineTurn == nil, scrollEvent.isTrackpad() {
             // Trackpad and wheel together (ScrollHandover): a finger that begins to scroll
             // stops the wheel's glide; the rest of a trackpad glide the wheel took over is dropped.
             let scrollPhase = event.getDoubleValueField(.scrollWheelEventScrollPhase)
@@ -209,7 +244,7 @@ class ScrollCore: ScrollActionPort {
             hasVerticalDelta: hasVerticalDelta,
             hasHorizontalDelta: hasHorizontalDelta,
             remoteSmoothed: remoteSmoothed,
-            shiftDown: event.flags.contains(.maskShift)
+            shiftDown: event.flags.contains(.maskShift) || fineTurnIsAcrossAxis2
         )
         // Its X deltas as they arrived, before any direction rule, and its own time (for the
         // stepper and the log).
@@ -296,6 +331,24 @@ class ScrollCore: ScrollActionPort {
             enableSmoothVertical = false
             enableSmoothHorizontal = false
         }
+        // Parts of a click are for the smoothed page only. Everything else is tuned to whole
+        // clicks and gets them, put together from the counts, as an ordinary wheel sends them:
+        // Trackpad-style scrolling, Shift and the wheel, and what is not smoothed.
+        if let turn = fineTurn, !ScrollCore.staysFine(
+            acrossAxis2: fineTurnIsAcrossAxis2,
+            smoothed: enableSmooth
+                && (ScrollCore.shared.toggleScroll && !hasHorizontalDelta ? enableSmoothHorizontal : enableSmoothVertical),
+            trackpadStyle: ScrollHardwareRecord.isTriedHere
+                && ScrollPoster.trackpadStyleIsOn(application: ScrollCore.shared.application, global: Options.shared.scroll)
+        ) {
+            if !ScrollEvent.writeWholeClicks(turn, to: scrollEvent, acrossAxis2: fineTurnIsAcrossAxis2) {
+                // No click is complete. (Another wheel's delta in the same event goes on.)
+                guard !fineTurnIsAcrossAxis2, hasHorizontalDelta else { return nil }
+                ScrollEvent.clearY(scrollEvent)
+                hasVerticalDelta = false
+            }
+            fineTurn = nil
+        }
         let willShiftVerticalToHorizontal = ScrollCore.shared.toggleScroll && hasVerticalDelta && !hasHorizontalDelta
         let verticalReversePreference = willShiftVerticalToHorizontal ? enableReverseHorizontal : enableReverseVertical
         // The event itself, when it goes on unsmoothed (smoothing off, a silent display link),
@@ -352,7 +405,10 @@ class ScrollCore: ScrollActionPort {
         var smoothedX = 0.0
 
         if shouldSmoothVertical {
-            if scrollEvent.Y.usableValue.magnitude < step {
+            if let turn = fineTurn {
+                // The same distance a click, shared out over its counts.
+                scrollEvent.Y.usableValue *= max(step, turn.points)
+            } else if scrollEvent.Y.usableValue.magnitude < step {
                 ScrollEvent.normalizeY(scrollEvent, step)
             }
             smoothedY = scrollEvent.Y.usableValue
@@ -380,7 +436,7 @@ class ScrollCore: ScrollActionPort {
                 smoothedY: smoothedY, smoothedX: smoothedX, step: step, speed: speed,
                 dash: ScrollCore.shared.dashAmplification,
                 sidewaysSpeed: sideways ? thumbWheel.speed : 1.0,
-                duration: duration
+                duration: duration, fine: fineTurn
             )
             if !input.isUsable {
                 notTaken = .unusableSettings
@@ -398,6 +454,14 @@ class ScrollCore: ScrollActionPort {
                 if !taken {
                     notTaken = ScrollPoster.shared.notTakenReason
                 }
+            }
+        }
+        if let turn = fineTurn, shouldSmoothVertical, !taken {
+            // The event goes on by itself after all: with whole clicks, never with the deltas
+            // it came with. (Its own direction, as for every event that goes on.)
+            if !ScrollEvent.writeWholeClicks(turn, to: scrollEvent, acrossAxis2: false, reversed: rawVerticalReverse) {
+                guard hasHorizontalDelta else { return nil }
+                ScrollEvent.clearY(scrollEvent)
             }
         }
 
@@ -453,6 +517,15 @@ class ScrollCore: ScrollActionPort {
         return hasHorizontalDelta && !hasVerticalDelta && !remoteSmoothed && !shiftDown
     }
 
+    /// Whether the turn of a wheel in its high-resolution mode moves the page by parts of a
+    /// click: only where the page is smoothed without gestures. The gestures of "Trackpad-style
+    /// scrolling" are made from the time between clicks; an event that goes on by itself, and
+    /// the sideways events macOS makes of the main wheel while Shift is held, are an app's or
+    /// the thumb wheel's to read, in whole clicks.
+    static func staysFine(acrossAxis2: Bool, smoothed: Bool, trackpadStyle: Bool) -> Bool {
+        return smoothed && !acrossAxis2 && !trackpadStyle
+    }
+
     /// Whether X of a scrolling event is turned around: by "Reverse wheel direction" with
     /// "Reverse sideways scrolling too" (global or the app's: `reverseRule` is the main flag
     /// and the horizontal one), or by the thumb wheel's "Reverse direction" of Scroll
@@ -474,9 +547,17 @@ class ScrollCore: ScrollActionPort {
     /// |delta|), done before) × Speed × dash, and for a sideways event × the thumb wheel's own
     /// speed as well; the notch the same way. With `sidewaysSpeed` 1 it is exactly what it was
     /// before the thumb wheel had a speed (× 1 changes no Double).
-    static func posterInput(smoothedY: Double, smoothedX: Double, step: Double, speed: Double, dash: Double, sidewaysSpeed: Double, duration: Double) -> ScrollPosterInput {
+    /// `fine`: the turn of a wheel in its high-resolution mode that `smoothedY` is part of. Its
+    /// speed goes along: the poster cannot measure it from the last three events, which are a
+    /// fifth of a click together.
+    static func posterInput(smoothedY: Double, smoothedX: Double, step: Double, speed: Double, dash: Double, sidewaysSpeed: Double, duration: Double, fine: FineWheelTurn? = nil) -> ScrollPosterInput {
         let gain = speed * dash * sidewaysSpeed
-        return ScrollPosterInput(y: smoothedY * gain, x: smoothedX * gain, notch: step * gain, duration: duration)
+        var input = ScrollPosterInput(y: smoothedY * gain, x: smoothedX * gain, notch: step * gain, duration: duration)
+        if let fine = fine {
+            input.wheelSpeed = abs(fine.pace * max(step, fine.points) * gain)
+            input.fineClicks = fine.clicks.magnitude
+        }
+        return input
     }
 
     /// Why an event with an unsmoothed axis is let through.
@@ -1056,6 +1137,8 @@ class ScrollCore: ScrollActionPort {
         releaseHeldScrollKeys()
         // Without the tap the end of a glide is not seen: the next start knows of none.
         handover = ScrollHandover()
+        // Counts that came meanwhile were not seen: the next turn starts anew.
+        fineWheel.reset()
         // Steps of the thumb wheel not yet run are dropped; the next turn starts a new roll.
         thumbWheelEngine.reset()
     }
