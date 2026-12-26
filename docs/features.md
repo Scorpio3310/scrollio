@@ -1082,9 +1082,10 @@ row also shows after Logi Options+ was removed, as long as its settings are stil
   its gestures on the gesture button, and the Actions Ring on the button MX Master 4 has for
   it. If you had set up Gestures in Scrollio, the gestures Logi Options+ comes with do not
   replace them: the gesture button runs yours.
-- Scrollio's Back and Forward press ⌘← and ⌘→. Browsers go back and forward with these keys,
-  Finder does not: for Finder, add it under Apps and record the keys its Go menu shows (⌘[ and
-  ⌘] on a US keyboard) for the two buttons under Finder › Buttons.
+- Scrollio's Back and Forward press ⌘← and ⌘→. Browsers go back and forward with these keys
+  (while you type in a text field they move the cursor there instead). Finder does not, it only
+  selects another item: add Finder under Apps and record the keys its Go menu shows (⌘[ and ⌘]
+  on a US keyboard) for the two buttons under Finder › Buttons.
 - What is set in Logi Options+ replaces the same thing in Scrollio: the action of a button, the
   directions of the gestures, the thumb wheel's action, a value of the mouse. The sheet names
   every change and what it replaces ("Back button: Lock Screen, instead of Find"). Every other
