@@ -630,14 +630,14 @@ final class OpenAddressAndShortcutRunTests: XCTestCase {
         waitFor { ToastManager.shared.testingToasts.contains { $0.message.contains(name) } }
         XCTAssertEqual(recorded.allLaunches.map(\.arguments), [["run", "--", name]])
         XCTAssertEqual(library.names, ["Other"], "asked again which shortcuts there are")
-        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "Shortcut \"\(name)\" can't be found in the Shortcuts app.")
+        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "Shortcut “\(name)” can't be found in the Shortcuts app.")
 
         // One that is there and fails says so.
         let there = "There \(UUID().uuidString)"
         executor.appleShortcuts = AppleShortcuts(lister: { [there] }, runsInBackground: false)
         _ = executor.execute(action: .openTarget(payload: .shortcut(named: there)), phase: .down)
         waitFor { ToastManager.shared.testingToasts.contains { $0.message.contains(there) } }
-        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "Shortcut \"\(there)\" ended with an error.")
+        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "Shortcut “\(there)” ended with an error.")
 
         // Nothing on the up of the press.
         _ = executor.execute(action: .openTarget(payload: .shortcut(named: there)), phase: .up)
@@ -662,7 +662,7 @@ final class OpenAddressAndShortcutRunTests: XCTestCase {
         let scheme = "nothing\(Int.random(in: 1000...9999))"
         _ = executor.execute(action: .openTarget(payload: .address(url(scheme + "://x"))), phase: .down)
         waitFor { ToastManager.shared.testingToasts.contains { $0.message.contains(scheme) } }
-        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "No app on this Mac opens \"\(scheme)://x\".")
+        XCTAssertEqual(ToastManager.shared.testingToasts.last?.message, "No app on this Mac opens “\(scheme)://x”.")
     }
 
     /// Everything a press opens or runs went through one queue: one that was stuck (a file

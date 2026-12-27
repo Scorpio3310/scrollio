@@ -271,9 +271,9 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-paused-hint", "general-resume",
         // Round 4 D5: under "Scrollio is paused until 14:30"
         "general-paused-until-hint",
-        // Under "Scrollio can't send events to apps"
+        // Under "Scrollio can't control apps"
         "general-cannot-post-events-hint",
-        // Under "Smooth scrolling is off: no display frames"
+        // Under "Smooth scrolling has stopped: no display updates"
         "general-no-display-frames-hint",
         "general-permissions-header", "general-accessibility", "general-accessibility-hint",
         "general-accessibility-hint-not-allowed",

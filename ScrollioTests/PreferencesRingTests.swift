@@ -683,12 +683,12 @@ final class PreferencesRingTests: XCTestCase {
 
     /// Every explanation of the pane is plain sentences that fit two lines where it
     /// stands: the row's beside its button, the hint across the box.
-    /// "Freeze pointer while the ring is held": a switch under what opens the ring, off for
+    /// "Freeze pointer while the ring is held open": a switch under what opens the ring, off for
     /// a new ring, that shows and stores the ring's own setting (Gestures keeps its own).
     func testTheFreezeSwitchShowsAndStoresTheRingsOwnSetting() throws {
         let gestureFreeze = Options.shared.gesture.freezePointer
         let controller = makeController()
-        XCTAssertEqual(controller.freezeRow.title, "Freeze pointer while the ring is held")
+        XCTAssertEqual(controller.freezeRow.title, "Freeze pointer while the ring is held open")
         XCTAssertEqual(controller.freezeRow.explanation,
                        "The pointer stays where it is while you hold the button or key. The way your hand moves still chooses.")
         XCTAssertTrue(controller.freezeRow.accessory === controller.freezeToggle)

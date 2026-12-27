@@ -107,7 +107,7 @@ final class ShortcutRingSettingsTests: XCTestCase {
         XCTAssertEqual(target["kind"] as? String, "application")
     }
 
-    /// "Freeze pointer while the ring is held" is the ring's own switch: off for a new ring
+    /// "Freeze pointer while the ring is held open" is the ring's own switch: off for a new ring
     /// and for data of the first version, which has no such key; stored with the places;
     /// kept when a file's unknown actions are emptied; and data with the switch alone
     /// keeps it and gets the places of a new ring.

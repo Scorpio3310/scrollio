@@ -22,7 +22,7 @@ what this page describes and nothing else.
 - **"Choose Apps" is not enough.** Allowed for some apps only, Scrollio would see the
   wheel in those apps alone, no button press, and macOS would not let it send any event,
   so nothing would be smoothed. Scrollio counts it as not allowed: the Welcome Guide and
-  General say "Not allowed for all apps", and Scrollio does not start. To change it,
+  General say "Allowed for some apps only", and Scrollio does not start. To change it,
   select Scrollio in the list, remove it with −, and add it again with +, clicking
   Override System Protections, not Choose Apps.
 - **The menu bar shows it.** While Scrollio runs, macOS shows an icon in the menu bar

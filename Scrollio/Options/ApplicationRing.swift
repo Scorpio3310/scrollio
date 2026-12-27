@@ -45,7 +45,7 @@ struct ApplicationRing: Codable, Equatable {
     var inherit: Bool
     /// Always `ShortcutRingSettings.placeCount` places.
     private(set) var places: [ShortcutRingPlace]
-    /// "Freeze pointer while the ring is held", the app's own; nil: the general ring's (a
+    /// "Freeze pointer while the ring is held open", the app's own; nil: the general ring's (a
     /// ring from before it was an app's, or a value that cannot be read).
     var freezePointer: Bool?
     /// The places were filled from the app's suggested shortcuts (`ShortcutRingSuggestions`:
@@ -171,7 +171,7 @@ extension Application {
         ring = replaced
     }
 
-    /// "Freeze pointer while the ring is held" of the app's own ring while it is in use
+    /// "Freeze pointer while the ring is held open" of the app's own ring while it is in use
     /// (its row on the app's page). Nothing happens while the app uses the general ring,
     /// or when nothing changes.
     func setOwnRingFreezePointer(_ freezes: Bool) {

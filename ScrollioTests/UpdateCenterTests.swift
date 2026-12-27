@@ -490,7 +490,7 @@ final class UpdateCenterTests: XCTestCase {
         XCTAssertEqual(world.asked, [])
     }
 
-    /// "Restart to Update to Scrollio 1.2.0…": Sparkle's window opens where the user is, as
+    /// "Restart Scrollio to Update to 1.2.0…": Sparkle's window opens where the user is, as
     /// for an asked-for check (no Dock icon before it). "Install on Quit" there leaves the
     /// version waiting for the quit.
     func testTheRestartIsOfferedInSparklesWindowAndTheVersionGoesOnWaiting() {

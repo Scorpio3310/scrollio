@@ -1484,7 +1484,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         let copy = [Fixture.master3: ["c83": Fixture.system("COPY")] as JSON]
         let apps = [Fixture.App(path: "/Applications/VLC.app", slots: copy), Fixture.App(path: "/Applications/Later.app", slots: copy)]
         let preview = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: slots], apps: apps), mouse: nil).get()
-        XCTAssertEqual(preview.leftOut, ["Later: this version of Scrollio does not know its settings here"])
+        XCTAssertEqual(preview.leftOut, ["Later: its settings on this Mac are from a newer version of Scrollio"])
         let sheet = SettingsImportSheetViewController(content: .optionsPlus(preview))
         _ = sheet.view
         XCTAssertNil(sheet.unreadableLabel, "nothing of what comes over is left out")

@@ -2436,7 +2436,7 @@ final class PreferencesButtonsTests: XCTestCase {
         let popover = try XCTUnwrap(pane.showProblem(of: pane.rows[0], relativeTo: pane.rows[0].infoButton))
         _ = popover.view
         XCTAssertEqual(popover.titleLabel.stringValue, "Gestures need a mouse button")
-        XCTAssertEqual(popover.detailLabel.stringValue, "A key cannot be held while the mouse moves.")
+        XCTAssertEqual(popover.detailLabel.stringValue, "Gestures don't work with a key of the keyboard.")
         XCTAssertNil(popover.standardButton)
         pane.problemPopover?.close()
         XCTAssertEqual(Options.shared.buttons.binding, stored)
@@ -2836,7 +2836,7 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(pane.refusalHint(recorder, event: key), "Gestures need a mouse button", "not \"Duplicate key\"")
         pane.onEventRecorded(recorder, didRecordEvent: key, isDuplicate: true)
         XCTAssertEqual(pane.headerView.content.title, "Gestures need a mouse button")
-        XCTAssertEqual(pane.headerView.content.subtitle, "A key cannot be held while the mouse moves.")
+        XCTAssertEqual(pane.headerView.content.subtitle, "Gestures don't work with a key of the keyboard.")
         pane.onRecordingStopped(recorder, didRecord: true)
         flush()
         XCTAssertTrue(Options.shared.buttons.binding.isEmpty, "nothing was added")

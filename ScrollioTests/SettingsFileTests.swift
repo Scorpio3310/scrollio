@@ -473,7 +473,7 @@ final class SettingsFileFormatTests: XCTestCase {
         }
     }
 
-    /// The ring's switch "Freeze pointer while the ring is held" travels with the ring. By
+    /// The ring's switch "Freeze pointer while the ring is held open" travels with the ring. By
     /// itself it is no action: a file whose places are a new ring's does not get the
     /// sheet's list of actions for it, and no place is listed as changed.
     func testTheRingsFreezeSwitchComesWithTheRingAndIsNoAction() throws {
@@ -3005,7 +3005,7 @@ final class SettingsFileTextTests: XCTestCase {
             (.newerFormat, "It was saved by a newer version of Scrollio. Update Scrollio, then import it again."),
             (.damaged("speed"), "The file is damaged: “speed” in it cannot be read."),
             (.nothingToImport, "It holds no settings this version of Scrollio knows."),
-            (.tooManyEntries, "It holds more than 1000 buttons and keys, or more than that many apps: more than Scrollio takes from a file."),
+            (.tooManyEntries, "It holds more than 1000 buttons and keys, or more than 1000 apps: more than Scrollio takes from a file."),
             (.cannotStore, "Scrollio could not store these settings, so nothing was changed."),
             (.cannotWrite("The folder is read-only."), "Scrollio could not save the file there. The folder is read-only."),
             (.backupFailed(""), "Your current settings could not be saved first, so nothing was changed."),
@@ -3572,7 +3572,7 @@ final class PreferencesGeneralSettingsFileTests: XCTestCase {
         XCTAssertFalse(previous.isHidden)
         XCTAssertEqual(previous.title, "Settings from before an import")
         let backup = try XCTUnwrap(own.center.latestBackup())
-        XCTAssertEqual(previous.explanation, "Scrollio keeps the last 5. The newest is from \(SettingsFileText.moment(backup.date)).")
+        XCTAssertEqual(previous.explanation, "Scrollio keeps your settings from before the last 5 imports. The newest are from \(SettingsFileText.moment(backup.date)).")
         let pullDown = try XCTUnwrap(pane.restoreSettingsPullDown)
         XCTAssertTrue(pullDown.pullsDown)
         XCTAssertEqual(pullDown.title, "Restore…")
@@ -3614,7 +3614,7 @@ final class PreferencesGeneralSettingsFileTests: XCTestCase {
         XCTAssertNotEqual(newest.url.lastPathComponent, backup.url.lastPathComponent)
         XCTAssertEqual(try own.center.read(newest.url).get().scrollNumbers["speed"], 3)
         XCTAssertEqual(own.center.backups.entries().count, 2)
-        XCTAssertEqual(previous.explanation, "Scrollio keeps the last 5. The newest is from \(SettingsFileText.moment(newest.date)).")
+        XCTAssertEqual(previous.explanation, "Scrollio keeps your settings from before the last 5 imports. The newest are from \(SettingsFileText.moment(newest.date)).")
         let titles = PreferencesGeneralViewController.restoreTitles(for: [newest.date, backup.date])
         XCTAssertEqual(try restoreItems(of: pane).map(\.title), titles + ["", "Show in Finder"])
         XCTAssertEqual(try restoreItems(of: pane).compactMap { $0.representedObject as? URL }, [newest.url, backup.url])

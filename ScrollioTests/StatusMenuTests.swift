@@ -250,7 +250,7 @@ final class StatusMenuTests: XCTestCase {
     func testADownloadedUpdateOffersTheRestartAtTheTopOfTheMenu() throws {
         let ready = state(updates: .ready(version: "1.1.0"))
         XCTAssertEqual(rows(ready), [
-            Row(title: "Restart to Update to Scrollio 1.1.0…"),
+            Row(title: "Restart Scrollio to Update to 1.1.0…"),
             .separator,
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -259,7 +259,7 @@ final class StatusMenuTests: XCTestCase {
             .separator,
             Row(title: "Quit Scrollio", shortcut: "⌘Q"),
         ])
-        try choose("Restart to Update to Scrollio 1.1.0…", in: menu(ready))
+        try choose("Restart Scrollio to Update to 1.1.0…", in: menu(ready))
         XCTAssertEqual(calls.log, ["updates"], "the updater's window asks first; nothing quits from here")
 
         let status = UpdateStatus(availability: .available, canCheck: true, readyVersion: "1.1.0")
@@ -479,7 +479,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(StatusMenu.title(hasAccess: false, isPaused: false, startProblem: .cannotPostEvents), .needsAccess)
 
         XCTAssertEqual(rows(state(startProblem: .cannotPostEvents)), [
-            Row.title("Scrollio can't send events to apps"),
+            Row.title("Scrollio can't control apps"),
             Row(title: "Open Accessibility Settings…"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -496,7 +496,7 @@ final class StatusMenuTests: XCTestCase {
 
         let look = StatusMenu.IconLook(hasAccess: true, coresActive: true, isPaused: false, canPostEvents: false, displaySendsFrames: true)
         XCTAssertTrue(look.appearsDisabled)
-        XCTAssertEqual(look.toolTip, "Scrollio can't send events to apps.")
+        XCTAssertEqual(look.toolTip, "Scrollio can't control apps.")
         // The live menu reads the shared poster: under tests the right is there.
         XCTAssertNil(StatusItemManager.liveState().startProblem)
     }
@@ -519,7 +519,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(StatusMenu.title(hasAccess: false, isPaused: false, startProblem: .noDisplayFrames), .needsAccess)
 
         XCTAssertEqual(rows(state(startProblem: .noDisplayFrames)), [
-            Row.title("Smooth scrolling is off: no display frames"),
+            Row.title("Smooth scrolling has stopped: no display updates"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
             .separator,
@@ -531,7 +531,7 @@ final class StatusMenuTests: XCTestCase {
         let look = StatusMenu.IconLook(hasAccess: true, coresActive: true, isPaused: false, canPostEvents: true,
                                        displaySendsFrames: false)
         XCTAssertTrue(look.appearsDisabled)
-        XCTAssertEqual(look.toolTip, "Smooth scrolling is off: no display frames.")
+        XCTAssertEqual(look.toolTip, "Smooth scrolling has stopped: no display updates.")
         // The live menu reads the shared poster: under tests its links send frames.
         XCTAssertTrue(ScrollPoster.shared.displaySendsFrames)
     }
@@ -2640,7 +2640,7 @@ final class SecondaryWindowNamingTests: XCTestCase {
         ]
         XCTAssertEqual(texts[0], "Back button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+.")
         XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button.")
-        XCTAssertEqual(texts[3], "Script \"build.sh\" can't run: it isn't marked as executable.")
+        XCTAssertEqual(texts[3], "Script “build.sh” can't run: it isn't marked as executable.")
         for text in texts {
             for jargon in ["HID++", "BLE", "Bolt", "Unifying", "chmod", "capture"] {
                 XCTAssertFalse(text.contains(jargon), "\(jargon) in \(text)")

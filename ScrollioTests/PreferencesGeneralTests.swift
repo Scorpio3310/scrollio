@@ -432,7 +432,7 @@ final class PreferencesGeneralTests: XCTestCase {
         click(pane.statusButton)
         XCTAssertEqual(world.pauses, 1)
         XCTAssertEqual(pane.statusRow.title, "Scrollio is paused")
-        XCTAssertEqual(pane.statusRow.explanation, "Scrolling, buttons, gestures and the Shortcut Ring are off until you resume.")
+        XCTAssertEqual(pane.statusRow.explanation, "Smooth scrolling, buttons, gestures and the Shortcut Ring are off until you resume.")
         XCTAssertEqual(pane.statusButton.title, "Resume")
         XCTAssertTrue(pane.statusButton.accessibilityTitleUIElement() as? NSTextField === pane.statusRow.titleLabel)
         XCTAssertEqual(pane.statusButton.accessibilityHelp(), pane.statusRow.explanation)
@@ -525,7 +525,7 @@ final class PreferencesGeneralTests: XCTestCase {
         world.pauseEnd = end
         NotificationCenter.default.post(name: AppRunController.didChangeNotification, object: nil)
         XCTAssertEqual(pane.statusRow.title, until)
-        XCTAssertEqual(pane.statusRow.explanation, "Scrolling, buttons, gestures and the Shortcut Ring are off until then.")
+        XCTAssertEqual(pane.statusRow.explanation, "Smooth scrolling, buttons, gestures and the Shortcut Ring are off until then.")
         XCTAssertEqual(pane.statusButton.title, "Resume")
         XCTAssertTrue(pane.statusButton.accessibilityTitleUIElement() as? NSTextField === pane.statusRow.titleLabel)
         XCTAssertEqual(pane.statusButton.accessibilityHelp(), pane.statusRow.explanation)
@@ -556,7 +556,7 @@ final class PreferencesGeneralTests: XCTestCase {
         world.pauseEnd = nil
         NotificationCenter.default.post(name: AppRunController.didChangeNotification, object: nil)
         XCTAssertEqual(pane.statusRow.title, "Scrollio is paused")
-        XCTAssertEqual(pane.statusRow.explanation, "Scrolling, buttons, gestures and the Shortcut Ring are off until you resume.")
+        XCTAssertEqual(pane.statusRow.explanation, "Smooth scrolling, buttons, gestures and the Shortcut Ring are off until you resume.")
 
         // Resume ends a pause of either kind; the end by itself reads the same.
         world.pauseEnd = end
@@ -621,7 +621,7 @@ final class PreferencesGeneralTests: XCTestCase {
 
         world.startProblem = .cannotPostEvents
         NotificationCenter.default.post(name: ScrollPoster.postEventAccessDidChangeNotification, object: nil)
-        XCTAssertEqual(pane.statusRow.title, "Scrollio can't send events to apps")
+        XCTAssertEqual(pane.statusRow.title, "Scrollio can't control apps")
         // More than scrolling stops, and Pause comes before the removal: removing Scrollio
         // from that list while its event taps run can stop the mouse and keyboard.
         XCTAssertEqual(pane.statusRow.explanation, "Scrolling isn't smoothed, and buttons, gestures and the Shortcut Ring may not work. Pause Scrollio, then in Privacy & Security › Accessibility remove it with − and add it again. This usually brings it back.")
@@ -669,7 +669,7 @@ final class PreferencesGeneralTests: XCTestCase {
 
         world.startProblem = .noDisplayFrames
         NotificationCenter.default.post(name: ScrollPoster.displayFramesDidChangeNotification, object: nil)
-        XCTAssertEqual(pane.statusRow.title, "Smooth scrolling is off: no display frames")
+        XCTAssertEqual(pane.statusRow.title, "Smooth scrolling has stopped: no display updates")
         XCTAssertEqual(pane.statusRow.explanation, "The wheel scrolls without smoothing. Quit and reopen Scrollio.")
         XCTAssertEqual(pane.statusButton.title, "Pause")
         XCTAssertEqual(shownButtons(titled: "Open System Settings", in: pane), [], "nothing to do in System Settings")
@@ -937,7 +937,7 @@ final class PreferencesGeneralTests: XCTestCase {
         XCTAssertEqual(pane.statusRow.title, "Scrollio needs System & App Protection Override")
         XCTAssertEqual(
             pane.accessibilityRow.explanation,
-            "Not allowed for all apps. Scrollio needs full access: remove it with − and add it again with +, "
+            "Allowed for some apps only. Scrollio needs full access: remove it with − and add it again with +, "
                 + "clicking Override System Protections, not Choose Apps."
         )
         // Allowed for all apps: the row's usual words.

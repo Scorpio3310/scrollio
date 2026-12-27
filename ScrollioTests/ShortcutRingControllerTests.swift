@@ -398,7 +398,7 @@ final class ShortcutRingControllerTests: XCTestCase {
         }
     }
 
-    // MARK: Freeze pointer while the ring is held
+    // MARK: Freeze pointer while the ring is held open
 
     /// The ring's own switch: the pointer is kept still from the press to the release and
     /// not a moment longer, and the hand's movement chooses as before.
@@ -1927,7 +1927,7 @@ final class ShortcutRingInputTests: XCTestCase {
         XCTAssertEqual(harness.log.last, "run appExpose")
     }
 
-    // MARK: Freeze pointer while the ring is held
+    // MARK: Freeze pointer while the ring is held open
 
     private func motion(deltaX: Double, deltaY: Double, at location: CGPoint) -> CGEvent {
         let event = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDragged, mouseCursorPosition: location, mouseButton: .center)!

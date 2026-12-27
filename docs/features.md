@@ -585,7 +585,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Near the edge of a screen the whole ring stays visible, a little away from the
   pointer, and while you hold the button it is still the direction of your hand that
   chooses.
-- "Freeze pointer while the ring is held" (off for a new ring) keeps the pointer where
+- "Freeze pointer while the ring is held open" (off for a new ring) keeps the pointer where
   it was while you hold the button, as the same switch of Gestures does for a gesture:
   the direction of your hand chooses, and the pointer is where you left it when the
   shortcut runs. A ring that stays open always has a free pointer, for the click.
@@ -610,7 +610,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
 - An app can have a ring of its own. Its page in Apps (add the app there, or open it in
   the list) has a "Shortcut Ring" part. "Use settings from Shortcut Ring" is on for
   every app; turn it off and the app gets eight places of its own and its own "Freeze
-  pointer while the ring is held", which start as a copy of the ring as it is at that
+  pointer while the ring is held open", which start as a copy of the ring as it is at that
   moment and are set like the pane's. That ring opens while the app is in front (the app
   in front, not the one under the pointer: the shortcuts go to it); while Scrollio's own
   Settings are in front, the general ring opens. The ring that opened stays until it
@@ -664,7 +664,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   zoom out, Outlook's place stays empty rather than Delete, and Excel gets its font
   size.
 - "Reset to Defaults" at the bottom of the Shortcut Ring pane puts that new ring back:
-  its eight places, and "Freeze pointer while the ring is held" off. The button or key
+  its eight places, and "Freeze pointer while the ring is held open" off. The button or key
   that opens the ring stays as it is. The reset can be taken back: for a few seconds
   the button reads "Undo Reset" (Edit › Undo does the same).
 - While nothing opens the ring, the Shortcut Ring pane folds its shortcuts under their
@@ -984,31 +984,31 @@ them, while it runs, and again when a mouse comes or goes.
   General say what to do: pause Scrollio first, as removing it from Privacy & Security ›
   Accessibility while it runs can stop the mouse and keyboard, then remove it with −
   and add it again. This usually brings the right back; if the title stays, quit
-  Scrollio and open it again); "Smooth scrolling is off: no display frames" with the
+  Scrollio and open it again); "Smooth scrolling has stopped: no display updates" with the
   pause items (three display links in a row sent no frame; the wheel goes through
   unsmoothed; quit and reopen Scrollio. The first frame ends it).
 - On macOS 27.3 and later the menu, General and the Welcome Guide name the permission as
   macOS does there, System & App Protection Override ("Scrollio needs System & App
   Protection Override" with "Allow System & App Protection Override…"; "Open System
-  Settings…" for "can't send events to apps", whose line then says to quit and reopen
+  Settings…" for "can't control apps", whose line then says to quit and reopen
   Scrollio first), and give its steps: + below the list, Override System Protections,
   the warnings, the password. Scrollio allowed with "Choose Apps", for some apps only,
   counts as not allowed (it would see the wheel in those apps alone and could send no
-  event): the Welcome Guide and General say "Not allowed for all apps" and how to
+  event): the Welcome Guide and General say "Allowed for some apps only" and how to
   allow all apps, and the `app` log says why Scrollio does not start. A change from all
   apps to some stops Scrollio as a removal does.
 - The icon is dimmed in the same five cases; its tooltip says which.
 - General says the same under its card, always: "Scrollio is on" with "Pause" (until
   you resume), or the
   menu's title with "Resume", "Try Again Now" (with "Pause" while an event tap is kept
-  off and comes back by itself, as in the menu, and for "can't send events to apps",
+  off and comes back by itself, as in the menu, and for "can't control apps",
   with a line that says what to do; Permissions then shows its own "Open System
-  Settings"; and for "no display frames", with a line that says to quit and reopen
+  Settings"; and for "no display updates", with a line that says to quit and reopen
   Scrollio) or, for the access, "Open System Settings". The Welcome Guide does not
   say "Allowed" alone then either: its Accessibility step says the same with an orange
-  sign, and its sample page "Not smoothed: Scrollio can't send events" (for "no display
-  frames": "Allowed, but smooth scrolling is off: no display frames" and "Not smoothed:
-  no display frames").
+  sign, and its sample page "Not smoothed: Scrollio can't control apps" (for "no display
+  updates": "Allowed, but smooth scrolling has stopped: no display updates" and "Not smoothed:
+  no display updates").
 - The icon can be hidden (General › Show in menu bar). Opening Scrollio again then shows
   its settings, or the Welcome Guide while Accessibility access is missing.
 - General also has "Open at login", the state of the Accessibility access (without it

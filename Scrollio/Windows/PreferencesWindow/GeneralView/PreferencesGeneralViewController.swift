@@ -14,9 +14,9 @@
 //  "Scrollio couldn't
 //  start and is trying again" with "Try Again" (or "Pause" while an event tap is kept off
 //  and comes back by itself); "Scrollio needs Accessibility access" with "Open System
-//  Settings"; "Scrollio can't send events to apps" with a line that says what to do and
+//  Settings"; "Scrollio can't control apps" with a line that says what to do and
 //  "Pause" (Permissions then has its own "Open System Settings"); "Smooth scrolling is off:
-//  no display frames" with a line that says to quit and reopen Scrollio, and "Pause". With
+//  no display updates" with a line that says to quit and reopen Scrollio, and "Pause". With
 //  the menu bar icon hidden this is the way to pause and back. Then
 //  two boxes:
 //  - "Open at login" (with a row to approve it in System Settings while macOS waits for
@@ -714,11 +714,11 @@ class PreferencesGeneralViewController: NSViewController {
             center.addObserver(forName: Interceptor.restartThrottleDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
             },
-            // macOS stopped or started letting Scrollio post events: "can't send events to apps".
+            // macOS stopped or started letting Scrollio post events: "can't control apps".
             center.addObserver(forName: ScrollPoster.postEventAccessDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
             },
-            // Display links sent no frame, or one did again: "no display frames".
+            // Display links sent no frame, or one did again: "no display updates".
             center.addObserver(forName: ScrollPoster.displayFramesDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
             },
@@ -912,7 +912,7 @@ class PreferencesGeneralViewController: NSViewController {
         }
 
         /// The pause needs a line: what is off until Resume, or until the time the title
-        /// names. So does "can't send events to apps": what is off, and what to do, Pause first.
+        /// names. So does "can't control apps": what is off, and what to do, Pause first.
         var explanationKey: String? {
             switch title {
             case .paused?: return pauseEnd == nil ? "general-paused-hint" : "general-paused-until-hint"

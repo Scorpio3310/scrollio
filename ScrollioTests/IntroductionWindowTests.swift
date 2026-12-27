@@ -494,7 +494,7 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.accessState, .missing)
         XCTAssertEqual(world.grantsReported, 0)
         let status = controller.accessStep.statusBox!
-        XCTAssertEqual(status.titleLabel.stringValue, "Not allowed for all apps")
+        XCTAssertEqual(status.titleLabel.stringValue, "Allowed for some apps only")
         XCTAssertEqual(
             status.detailLabel.stringValue,
             "Scrollio needs full access, to all apps. Select Scrollio in the list and remove it with −. "
@@ -615,7 +615,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
         XCTAssertEqual(controller.accessState, .cannotPostEvents)
-        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but Scrollio can't send events to apps")
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but Scrollio can't control apps")
         XCTAssertEqual(
             controller.accessStep.statusBox.detailLabel.stringValue,
             "Scrolling isn't smoothed, and buttons, gestures and the Shortcut Ring may not work. Pause Scrollio, then in "
@@ -641,7 +641,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
         XCTAssertEqual(controller.accessState, .noDisplayFrames)
-        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling is off: no display frames")
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling has stopped: no display updates")
         XCTAssertEqual(controller.accessStep.statusBox.detailLabel.stringValue,
                        "The wheel scrolls without smoothing. Quit and reopen Scrollio.")
         XCTAssertEqual(controller.accessStep.statusBox.iconView.contentTintColor, .systemOrange)
@@ -954,8 +954,8 @@ final class IntroductionWindowTests: XCTestCase {
             (.notRunning, "Not smoothed: Scrollio isn't running"),
             (.notInAppList, "Not smoothed: Scrollio isn't on the app list"),
             (.smoothingOff, "Not smoothed: Smooth scrolling is off"),
-            (.cannotPostEvents, "Not smoothed: Scrollio can't send events"),
-            (.noDisplayFrames, "Not smoothed: no display frames"),
+            (.cannotPostEvents, "Not smoothed: Scrollio can't control apps"),
+            (.noDisplayFrames, "Not smoothed: no display updates"),
         ]
         for (state, line) in cases {
             world.tryArea = state
@@ -1146,7 +1146,7 @@ final class IntroductionWindowTests: XCTestCase {
         let (controller, options, center) = try makeOptionsPlusController()
         let step = controller.optionsPlusStep
         XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
-        XCTAssertEqual(step.textLabel.stringValue, "Scrollio found its settings on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
+        XCTAssertEqual(step.textLabel.stringValue, "Scrollio found the settings of Logi Options+ on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
         XCTAssertEqual(step.importRow.title, "Settings from Logi Options+", "General's row")
         XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
         XCTAssertEqual(step.importButton.title, "Import…")
@@ -2948,7 +2948,7 @@ final class IntroductionWindowTests: XCTestCase {
         result.append(("welcome", welcome.makeController()))
         for (name, granted, run) in [("waiting", false, WelcomeGuideRunState.stopped), ("allowed", true, .running),
                                      ("could not start", true, .retrying), ("starting", true, .stopped), ("paused", true, .paused),
-                                     ("cannot post events", true, .cannotPostEvents), ("no display frames", true, .noDisplayFrames)] {
+                                     ("cannot post events", true, .cannotPostEvents), ("no display updates", true, .noDisplayFrames)] {
             let access = GuideWorld()
             access.accessGranted = granted
             access.run = run

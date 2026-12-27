@@ -450,7 +450,7 @@ final class RingPreferencesViewController: NSViewController {
     var triggerButton: TriggerChoicePullDown! {
         return triggerChooser?.pullDown
     }
-    /// "Freeze pointer while the ring is held" and its switch (the app's own on its page).
+    /// "Freeze pointer while the ring is held open" and its switch (the app's own on its page).
     private(set) var freezeRow: PreferencesGroupRow!
     private(set) var freezeToggle: NSControl!
     /// Top, Top right … Top left.
@@ -1090,7 +1090,7 @@ final class RingPreferencesViewController: NSViewController {
     }
 
     /// "Reset to Defaults": the ring of a new installation, its eight places and "Freeze
-    /// pointer while the ring is held" off. The button or key that opens the ring is a
+    /// pointer while the ring is held open" off. The button or key that opens the ring is a
     /// binding of the Buttons pane and is not touched. Edit › Undo ("Undo Reset Shortcut
     /// Ring") brings back the ring that was there.
     private func makeReset() -> PreferencesPaneReset {
@@ -1154,7 +1154,7 @@ final class RingPreferencesViewController: NSViewController {
         return row
     }
 
-    /// "Freeze pointer while the ring is held": the ring's own switch, as Gestures has one
+    /// "Freeze pointer while the ring is held open": the ring's own switch, as Gestures has one
     /// for a gesture. Off for a new ring; an app's own ring starts with the general one's.
     private func makeFreezeRow() -> PreferencesGroupRow {
         let toggle = PreferencesGroupedForm.makeSwitch(target: self, action: #selector(freezeToggled(_:)))

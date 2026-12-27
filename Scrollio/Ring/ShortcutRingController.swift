@@ -478,7 +478,7 @@ final class ShortcutRingController {
         /// The held state changed: the pointer-movement tap follows it.
         var refreshMotionTap: () -> Void
         /// Keeps the pointer where it is, and lets it go again: for a hold of a ring whose
-        /// "Freeze pointer while the ring is held" is on.
+        /// "Freeze pointer while the ring is held open" is on.
         var lockPointer: () -> Void
         var unlockPointer: () -> Void
         /// Whether the ring needs the keyboard changed: the keys tap follows it.
