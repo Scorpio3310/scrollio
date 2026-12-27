@@ -217,7 +217,8 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
     }
     private static let keyButtonWidth: CGFloat = 150
     private static let keyClearButtonSize: CGFloat = 20
-    /// The thumb wheel's pop-up: room for the longest function with its symbol.
+    /// The thumb wheel's pop-up: room for the longest function with its symbol; wider in a
+    /// language that needs it.
     static let thumbWheelPopUpWidth: CGFloat = 180
 
     // MARK: - State
@@ -664,7 +665,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         }
     }
 
-    /// "The action is also set in Safari › Buttons. …", a long name cut short where the line
+    /// "You can also set the action in Safari › Buttons. …", a long name cut short where the line
     /// would take more than two lines (the whole name is in the app's box).
     static func applicationThumbWheelNote(name: String) -> String {
         let format = NSLocalizedString("apps-detail-thumb-wheel-shared", comment: "")
@@ -1405,7 +1406,6 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         popUp.target = self
         popUp.action = #selector(thumbWheelFunctionChanged(_:))
         popUp.translatesAutoresizingMaskIntoConstraints = false
-        popUp.widthAnchor.constraint(equalToConstant: Self.thumbWheelPopUpWidth).isActive = true
         let menu = NSMenu()
         menu.autoenablesItems = false
         for function in ThumbWheelFunction.allCases {
@@ -1415,6 +1415,9 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         // macOS 27 hides menu item images unless asked: every function keeps its symbol.
         menu.keepItemImagesVisible()
         popUp.menu = menu
+        // (AppKit asks for 8 pt more than the longest title takes.)
+        let width = max(Self.thumbWheelPopUpWidth, ceil(popUp.intrinsicContentSize.width) - 8)
+        popUp.widthAnchor.constraint(equalToConstant: width).isActive = true
         thumbWheelFunctionPopUp = popUp
 
         let row = PreferencesGroupRow(

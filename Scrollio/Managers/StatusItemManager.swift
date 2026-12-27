@@ -21,12 +21,12 @@
 //  Guide; the menu then has only the updater and Quit besides); "Scrollio couldn't start and
 //  is trying again" with "Try Again Now" (a start that failed, `AppRunController`) and
 //  the two pause items, or with the pause items alone (an event tap whose restarts are refused
-//  for a while comes back by itself, `Interceptor`); "Scrollio can't send events to apps" with
+//  for a while comes back by itself, `Interceptor`); "Scrollio can't control apps" with
 //  "Open Accessibility Settings…" and the pause items (macOS does not let Scrollio post events,
 //  `ScrollPoster.canPostEvents`: nothing is smoothed, and shortcuts may not reach apps; the
 //  item's tooltip is General's line with the way out, which starts with Pause: removing
 //  Scrollio from that list while its event taps run can stop the mouse and keyboard);
-//  "Smooth scrolling is off: no display frames" with the pause items (three display links in
+//  "Smooth scrolling has stopped: reopen Scrollio" with the pause items (three display links in
 //  a row sent no frame, `ScrollPoster.displaySendsFrames`; quitting and reopening is the way
 //  out). The menu is built when it opens. Each
 //  item says what it does: Pause pauses and Resume resumes, so "Resume Scrollio" in a menu
@@ -35,7 +35,7 @@
 //  In a copy that updates itself (UpdateCenter) "Check for Updates…" follows "Settings…";
 //  while a found update waits for an answer, "Update to Scrollio 1.1.0…" stands at the top
 //  (under the title, when there is one) instead, which brings the updater's window to the
-//  front; while one is downloaded and waits for the quit, "Restart to Update to Scrollio
+//  front; while one is downloaded and waits for the quit, "Restart Scrollio to Update to
 //  1.1.0…" stands there. All are there without the access too: an update may be what is
 //  needed.
 //
@@ -107,7 +107,7 @@ class StatusItemManager: NSMenu, NSMenuDelegate {
             ) { [weak self] _ in
                 self?.updateIcon()
             },
-            // macOS stopped or started letting Scrollio post events: "can't send events to apps".
+            // macOS stopped or started letting Scrollio post events: "can't control apps".
             NotificationCenter.default.addObserver(
                 forName: ScrollPoster.postEventAccessDidChangeNotification,
                 object: nil,
@@ -115,7 +115,7 @@ class StatusItemManager: NSMenu, NSMenuDelegate {
             ) { [weak self] _ in
                 self?.updateIcon()
             },
-            // Display links sent no frame, or one did again: "no display frames".
+            // Display links sent no frame, or one did again: "smooth scrolling has stopped".
             NotificationCenter.default.addObserver(
                 forName: ScrollPoster.displayFramesDidChangeNotification,
                 object: nil,
@@ -444,7 +444,7 @@ enum StatusMenu {
         case check(enabled: Bool)
         /// "Update to Scrollio 1.1.0…": a found update waits for the user's answer.
         case waiting(version: String)
-        /// "Restart to Update to Scrollio 1.1.0…": it is downloaded and installed when
+        /// "Restart Scrollio to Update to 1.1.0…": it is downloaded and installed when
         /// Scrollio quits.
         case ready(version: String)
     }
@@ -529,7 +529,7 @@ enum StatusMenu {
         case resume
         case tryAgain
         /// "Open Accessibility Settings…": System Settings › Privacy & Security ›
-        /// Accessibility, under "Scrollio can't send events to apps". Its tooltip says what
+        /// Accessibility, under "Scrollio can't control apps". Its tooltip says what
         /// to do there, Pause first (General's line).
         case openAccessibilitySettings
         case settings
@@ -872,7 +872,7 @@ final class StatusMenuActions: NSObject {
     var showDiagnostics: () -> Void = { LogiCenter.shared.showDebugPanel() }
     var showTestToasts: () -> Void = { Toast.showTestPanel() }
     /// "Check for Updates…", "Update to Scrollio …" (the same call brings a waiting
-    /// update's window to the front) and "Restart to Update to Scrollio …" (it opens the
+    /// update's window to the front) and "Restart Scrollio to Update to …" (it opens the
     /// window of the downloaded one).
     var checkForUpdates: () -> Void = { UpdateCenter.shared.checkForUpdates() }
     var quit: () -> Void = { NSApp.terminate(nil) }

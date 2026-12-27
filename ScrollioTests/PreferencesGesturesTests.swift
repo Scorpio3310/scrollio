@@ -555,9 +555,8 @@ final class PreferencesGesturesTests: XCTestCase {
     }
 
     /// What the row says when the pointer rests on it.
-    static let followNote = "With a view open, the same move closes it at once, and the opposite move puts it away "
-        + "with your hand instead of opening its own view on top. A view you close with Esc may still count as "
-        + "open: the next opposite move then does nothing, or shows the desktop, once."
+    static let followNote = "While a view is open, the same move closes it at once, and the opposite move closes it with "
+        + "your hand. If you close a view with Esc, the next opposite move may do nothing, or show the desktop."
 
     /// The switch is no longer marked "(Experimental)": what a person may meet is said
     /// where the pointer rests, on the title, the line, the switch and the room between
@@ -1290,8 +1289,13 @@ final class PreferencesGesturesTests: XCTestCase {
             for view in [controller.previewView!, controller.gestureButtonRow!, controller.modeRow!, controller.footer!] as [NSView] {
                 XCTAssertFalse(view.isHiddenOrHasHiddenAncestor)
             }
-            // The titles a section's room apart, the footer as far under the last.
-            let titles = controller.foldingSections.filter { !$0.isHidden }.map { rect($0, in: controller) }
+            // The titles a section's room apart, the footer as far under the last. "Desktops"
+            // between them shows its row: it is for every button, not for gestures alone.
+            XCTAssertFalse(controller.desktopSpeedRow.isHiddenOrHasHiddenAncestor)
+            let sections: [NSView] = [
+                controller.directionsSection, controller.behaviourSection, controller.desktopsSection, controller.logitechSection,
+            ]
+            let titles = sections.filter { !$0.isHidden }.map { rect($0, in: controller) }
             for (upper, lower) in zip(titles, titles.dropFirst()) {
                 XCTAssertEqual(upper.minY - lower.maxY, PreferencesGroupedForm.sectionSpacing, accuracy: 0.5)
             }
@@ -1408,13 +1412,15 @@ final class PreferencesGesturesTests: XCTestCase {
         controller.foldingSections.forEach { $0.prefersReducedMotion = { true } }
         let folded = controller.view.frame.height
 
-        // No Logitech mouse: "Behavior" opens as the last box, the footer a section's room
-        // under it (no line asks for a Logitech mouse).
+        // No Logitech mouse: "Behavior" opens, "Desktops" under it is the last box, the
+        // footer a section's room under that (no line asks for a Logitech mouse).
         XCTAssertTrue(controller.behaviourSection.disclosure.accessibilityPerformPress())
         controller.view.layoutSubtreeIfNeeded()
         XCTAssertTrue(controller.behaviourSection.showsBody)
         XCTAssertFalse(controller.directionsSection.showsBody)
-        XCTAssertEqual(rect(controller.behaviourSection, in: controller).minY - rect(controller.footer, in: controller).maxY,
+        XCTAssertEqual(rect(controller.behaviourSection, in: controller).minY - rect(controller.desktopsSection, in: controller).maxY,
+                       PreferencesGroupedForm.sectionSpacing, accuracy: 0.5)
+        XCTAssertEqual(rect(controller.desktopsSection, in: controller).minY - rect(controller.footer, in: controller).maxY,
                        PreferencesGroupedForm.sectionSpacing, accuracy: 0.5)
         XCTAssertGreaterThan(controller.view.frame.height, folded)
         XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
@@ -1979,7 +1985,7 @@ final class PreferencesGesturesTests: XCTestCase {
     }
 
     /// The button is the Scrolling pane's, in a footer that is the last thing in the pane,
-    /// with a section's room above it whatever shows last: "Behavior" (no Logitech
+    /// with a section's room above it whatever shows last: "Desktops" (no Logitech
     /// mouse), the Logitech box, or the line under that box.
     func testResetToDefaultsSitsLastUnderWhateverShowsAboveIt() throws {
         let savedMouse = Options.shared.logiMouse
@@ -2005,7 +2011,7 @@ final class PreferencesGesturesTests: XCTestCase {
             XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize, what, line: line)
             XCTAssertFalse(controller.view.hasAmbiguousLayout, what, line: line)
         }
-        check(under: controller.behaviourSection, "no Logitech mouse: Behavior is the last box")
+        check(under: controller.desktopsSection, "no Logitech mouse: Desktops is the last box")
 
         support = master4
         controller.reload()
@@ -2491,7 +2497,7 @@ final class PreferencesGesturesRenderTests: XCTestCase {
         let host = NSView(frame: view.frame)
         host.addSubview(view)
         defer { view.removeFromSuperview() }
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             host.appearance = appearance
             view.layoutSubtreeIfNeeded()

@@ -81,6 +81,38 @@ enum SuggestionFixtures {
         return layout
     }
 
+    /// Three layouts made up for the tests with the keys they have on macOS, as far as the
+    /// suggestions need them, and how macOS writes a menu's shortcuts there (seen in Finder,
+    /// Notes, Preview and Terminal of macOS 26: ⌘Ö is Finder's Back on German).
+    static let german = made(
+        keys: [6: ("y", "Y"), 16: ("z", "Z"), 33: ("ü", "Ü"), 30: ("+", "*"), 41: ("ö", "Ö"), 39: ("ä", "Ä"), 42: ("#", "'"),
+               24: ("´", "`"), 27: ("ß", "?"), 29: ("0", "="), 43: (",", ";"), 47: (".", ":"), 44: ("-", "_"), 50: ("<", ">")],
+        menu: ["[": MenuKey(code: 41), "]": MenuKey(code: 39), "<": MenuKey(code: 43, withShift: true),
+               ">": MenuKey(code: 47, withShift: true), "+": MenuKey(code: 30), "-": MenuKey(code: 44)]
+    )
+    static let swiss = made(
+        keys: [6: ("y", "Y"), 16: ("z", "Z"), 33: ("ü", "è"), 30: ("¨", "!"), 41: ("ö", "é"), 39: ("ä", "à"), 42: ("$", "£"), 18: ("1", "+"),
+               24: ("^", "`"), 27: ("'", "?"), 29: ("0", "="), 43: (",", ";"), 47: (".", ":"), 44: ("-", "_"), 50: ("<", ">")],
+        menu: ["[": MenuKey(code: 41), "]": MenuKey(code: 39), "<": MenuKey(code: 43, withShift: true),
+               ">": MenuKey(code: 47, withShift: true), "+": MenuKey(code: 30, withShift: true), "-": MenuKey(code: 44)]
+    )
+    static let french = made(
+        keys: [0: ("q", "Q"), 12: ("a", "A"), 6: ("w", "W"), 13: ("z", "Z"), 41: ("m", "M"), 46: (",", "?"), 43: (";", "."), 47: (":", "/"),
+               44: ("=", "+"), 24: ("-", "_"), 33: ("^", "¨"), 30: ("$", "*"), 27: (")", "°"), 50: ("<", ">"), 18: ("&", "1"), 29: ("à", "0")],
+        menu: ["[": MenuKey(code: 33), "]": MenuKey(code: 30), "<": MenuKey(code: 43, withShift: true),
+               ">": MenuKey(code: 47, withShift: true), "+": MenuKey(code: 44, withShift: true), "-": MenuKey(code: 24)]
+    )
+
+    private static func made(keys: [CGKeyCode: (plain: String, shift: String)], menu: [String: MenuKey]) -> KeyboardLayoutLayers {
+        var layout = KeyboardLayoutLayers.us
+        layout.plain.merge(keys.mapValues(\.plain)) { $1 }
+        layout.shift.merge(keys.mapValues(\.shift)) { $1 }
+        layout.command = layout.plain
+        layout.commandShift = layout.shift
+        layout.menu = menu
+        return layout
+    }
+
     /// A keyboard layout of this Mac's system by its input source id; the test is skipped
     /// when the system does not have it.
     static func layout(_ id: String) throws -> KeyboardLayoutLayers {
@@ -151,6 +183,7 @@ final class ShortcutRingSuggestionsFileTests: XCTestCase {
             "Microsoft Copilot ring-place-top", "Microsoft Copilot ring-place-top-right",
             "Microsoft Copilot ring-place-bottom", "Microsoft Copilot ring-place-top-left",
             "Microsoft Outlook ring-place-bottom",
+            "Music ring-place-bottom-right",
             "Perplexity ring-place-top", "Perplexity ring-place-top-right", "Perplexity ring-place-bottom",
             "Perplexity ring-place-top-left",
             "WhatsApp ring-place-top", "WhatsApp ring-place-right", "WhatsApp ring-place-bottom", "WhatsApp ring-place-left",
@@ -491,7 +524,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
                 let what = "\(app.appName): \(suggested.name)"
                 XCTAssertTrue(place.runs, what)
                 if let listed = place.shortcut {
-                    XCTAssertEqual(listed.localizedName, suggested.name, what)
+                    XCTAssertEqual(listed.englishName, suggested.name, what)
                 } else {
                     XCTAssertEqual(place.label, ShortcutLabel(name: suggested.name, icon: .symbol(suggested.symbol)), what)
                 }
@@ -523,16 +556,34 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         }
     }
 
+    /// A suggested place is shown with the app's own word for it ("Nazaj" in Slovenian) and
+    /// stored with the English one: the ring is the same in every language.
+    func testTheNamesTheAppHasAreShownInItsLanguage() throws {
+        let used = Set(catalog.apps.flatMap { $0.slots.compactMap { $0.place?.name } })
+        for (name, key) in ShortcutRingSuggestion.translatedNames {
+            XCTAssertEqual(LocalizedText.englishString(forKey: key), name, "the same word in English")
+            XCTAssertTrue(used.contains(name), "\(name): no suggestion is called so")
+            let label = try XCTUnwrap(ShortcutLabel(name: name, icon: .symbol("star")))
+            XCTAssertEqual(ShortcutRingSuggestion.shown(label), ShortcutLabel(name: NSLocalizedString(key, comment: ""), icon: .symbol("star")))
+        }
+        let own = try XCTUnwrap(ShortcutLabel(name: "My Shortcut", icon: nil))
+        XCTAssertEqual(ShortcutRingSuggestion.shown(own), own)
+        let back = try XCTUnwrap(SuggestionFixtures.app("Finder").places(on: .us).first { $0.label?.name == "Back" })
+        XCTAssertEqual(back.inUse.label?.name, ShortcutLabel(name: NSLocalizedString("navigateBack", comment: ""), icon: nil)?.name)
+    }
+
     /// Blender's three keypad places are the keypad's keys, named in the rows.
     func testBlendersKeypadPlacesAreTheKeypadsKeys() throws {
         let blender = try SuggestionFixtures.app("Blender").places(on: .us)
         XCTAssertEqual(blender[0].action, custom(65, []))
         XCTAssertEqual(blender[1].action, custom(82, []))
         XCTAssertEqual(blender[3].action, custom(75, []))
-        XCTAssertEqual(KeyCode.name(of: 65), "Keypad .")
-        XCTAssertEqual(KeyCode.name(of: 82), "Keypad 0")
-        XCTAssertEqual(KeyCode.name(of: 75), "Keypad /")
-        XCTAssertEqual(ButtonActionPullDown.keyComponents(of: blender[1].action), ["Keypad 0"])
+        // ("Keypad 0" in English)
+        func keypad(_ sign: String) -> String { return String(format: NSLocalizedString("key-name-keypad", comment: ""), sign) }
+        XCTAssertEqual(KeyCode.name(of: 65), keypad("."))
+        XCTAssertEqual(KeyCode.name(of: 82), keypad("0"))
+        XCTAssertEqual(KeyCode.name(of: 75), keypad("/"))
+        XCTAssertEqual(ButtonActionPullDown.keyComponents(of: blender[1].action), [keypad("0")])
     }
 
     /// German QWERTZ: Z and Y trade places, "+" and "-" have keys of their own, "=" is
@@ -579,13 +630,136 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         XCTAssertEqual(try SuggestionFixtures.app("Adobe Lightroom Classic").places(on: german)[7], .empty, "\\")
     }
 
+    /// The places of `app` as (key code, modifiers), nil for one that is no key combination.
+    private func sent(_ app: String, on layout: KeyboardLayoutLayers) throws -> [String?] {
+        return try SuggestionFixtures.app(app).places(on: layout).map {
+            ShortcutRingPlace.keyCombination(named: $0.action) == nil ? nil : $0.action
+        }
+    }
+
+    /// macOS moves the shortcuts of its menus to keys the layout has: Finder's ⌘[ is ⌘Ö on
+    /// German. Back and Forward of Finder and Slack, Back of Music and the zoom of Notes, TextEdit, Pages,
+    /// Numbers and Keynote were empty places there, and on Swiss German the zoom of Preview,
+    /// Photos, Freeform, Terminal and Messages was sent as ⇧⌘0, which chooses nothing: the
+    /// menu's ⌘+ is ⇧⌘ and the key right of Ü. Pressed in macOS 26, in these apps.
+    func testAShortcutInTheAppsMenuIsTheKeyMacOSGivesIt() throws {
+        let shiftCommand: CGEventFlags = [.maskShift, .maskCommand]
+        for name in ["Finder", "Music", "Slack"] {
+            for (layout, back, forward) in [(SuggestionFixtures.german, 41, 39), (SuggestionFixtures.swiss, 41, 39), (SuggestionFixtures.french, 33, 30)] as [(KeyboardLayoutLayers, UInt16, UInt16)] {
+                let places = try SuggestionFixtures.app(name).places(on: layout)
+                XCTAssertEqual(places.first { $0.label?.name == "Back" }?.action, custom(back, .maskCommand), name)
+                // (Music has no Forward in its menus: its place is empty.)
+                XCTAssertEqual(places.first { $0.label?.name == "Forward" }?.action, name == "Music" ? nil : custom(forward, .maskCommand), name)
+            }
+        }
+        for name in ["Notes", "TextEdit", "Pages", "Numbers", "Keynote"] {
+            for layout in [SuggestionFixtures.german, SuggestionFixtures.swiss, SuggestionFixtures.french] {
+                let places = try sent(name, on: layout)
+                XCTAssertEqual(places[0], custom(47, shiftCommand), name)
+                XCTAssertEqual(places[4], custom(43, shiftCommand), name)
+            }
+        }
+        for name in ["Preview", "Photos", "Freeform", "Terminal", "Messages"] {
+            XCTAssertEqual(try sent(name, on: SuggestionFixtures.german)[0], custom(30, .maskCommand), name)
+            XCTAssertEqual(try sent(name, on: SuggestionFixtures.swiss)[0], custom(30, shiftCommand), name)
+            XCTAssertEqual(try sent(name, on: SuggestionFixtures.french)[0], custom(44, .maskCommand), "\(name): ⌘= is ⌘+ there")
+            XCTAssertEqual(try sent(name, on: SuggestionFixtures.german)[4], custom(44, .maskCommand), name)
+        }
+        // On US nothing changes, whether macOS was asked or not.
+        var asked = KeyboardLayoutLayers.us
+        asked.menu = ["[": MenuKey(code: 33), "]": MenuKey(code: 30), "<": MenuKey(code: 43, withShift: true),
+                      ">": MenuKey(code: 47, withShift: true), "+": MenuKey(code: 24, withShift: true), "-": MenuKey(code: 27)]
+        for app in catalog.apps {
+            XCTAssertEqual(app.places(on: asked), app.places(on: .us), app.appName)
+        }
+    }
+
+    /// Only the apps whose menu was looked at (Slack's is one of macOS, although its window is
+    /// a web page): an app that draws its own menu or reads the keys itself does not follow
+    /// macOS, and ⌘Ö could be anything there. What a suggestion
+    /// asks for is what macOS is asked (`menuCharacters`).
+    func testOnlyAppsWhoseMenuWasLookedAtFollowMacOS() throws {
+        var following: Set<String> = []
+        for app in catalog.apps {
+            for place in app.slots.compactMap(\.place) {
+                guard case .keys(let inMenu)? = place.alternative,
+                      ShortcutRingSuggestion.Keys.namedKeys[inMenu.character] == nil else { continue }
+                following.insert(app.appName)
+                let written = inMenu.modifiers.contains(.maskShift) ? KeyboardLayoutLayers.usShifted[inMenu.character] : inMenu.character
+                XCTAssertTrue(KeyboardLayoutLayers.menuCharacters.contains(written ?? ""), "\(app.appName): \(place.name)")
+                XCTAssertEqual(inMenu.modifiers, place.keys.modifiers, "\(app.appName): \(place.name)")
+                XCTAssertNotNil(SuggestionFixtures.german.menuKey(for: inMenu.character, modifiers: inMenu.modifiers), place.name)
+            }
+        }
+        XCTAssertEqual(following, [
+            "Finder", "Music", "Notes", "TextEdit", "Pages", "Numbers", "Keynote", "Preview", "Photos", "Freeform", "Terminal", "Messages",
+            "Slack",
+        ])
+        for name in ["BBEdit", "Notion", "Todoist", "Evernote", "LibreOffice", "Microsoft Teams"] {
+            let suggestion = try SuggestionFixtures.app(name)
+            let brackets = suggestion.slots.indices.filter { ["[", "]"].contains(suggestion.slots[$0].place?.keys.character) }
+            XCTAssertFalse(brackets.isEmpty, name)
+            for index in brackets { XCTAssertEqual(suggestion.places(on: SuggestionFixtures.german)[index], .empty, name) }
+        }
+    }
+
+    /// The layout is asked for a menu's ⌘ and ⇧⌘ shortcuts only, and never answers with the
+    /// key whose ⌘ switches windows. Without an answer a place is what it was.
+    func testWhatTheMenuDoesNotSayIsLookedUpAsBefore() throws {
+        let german = SuggestionFixtures.german
+        XCTAssertNil(german.menuKey(for: "[", modifiers: .maskControl))
+        XCTAssertNil(german.menuKey(for: "[", modifiers: [.maskAlternate, .maskCommand]))
+        XCTAssertNil(german.menuKey(for: "\\", modifiers: .maskCommand), "not asked for")
+        var other = german
+        other.menu["["] = MenuKey(code: KeyboardLayoutLayers.windowSwitchingKeyCode)
+        XCTAssertNil(other.menuKey(for: "[", modifiers: .maskCommand))
+        other.menu = [:]
+        XCTAssertEqual(try SuggestionFixtures.app("Finder").places(on: other)[6], .empty)
+        XCTAssertEqual(try sent("Preview", on: other)[0], custom(30, .maskCommand))
+    }
+
+    /// With Hebrew macOS types a ⌘ shortcut with the Latin layout beside it. Its own table has
+    /// the keys of a US keyboard: beside a French layout Bold and the rest would press others.
+    func testUnderCommandALayoutCanTypeWithTheLatinOneBesideIt() {
+        var hebrew = KeyboardLayoutLayers.us
+        hebrew.plain = [0: "ש", 12: "/", 6: "ז", 13: "'", 47: "ץ"]
+        XCTAssertEqual(hebrew.key(for: "a", modifiers: .maskCommand)?.code, 0, "by the table")
+        let beside = hebrew.withCommand(typing: SuggestionFixtures.french)
+        XCTAssertEqual(beside.plain, hebrew.plain, "without ⌘ it types what it did")
+        XCTAssertEqual(beside.key(for: "a", modifiers: .maskCommand)?.code, 12)
+        XCTAssertEqual(beside.key(for: "z", modifiers: [.maskShift, .maskCommand])?.code, 13)
+        let stop = beside.key(for: ".", modifiers: .maskCommand)
+        XCTAssertEqual(stop?.code, 43, "Shift and the ; key, as on French")
+        XCTAssertEqual(stop?.modifiers, [.maskShift, .maskCommand])
+        XCTAssertNil(beside.key(for: "[", modifiers: .maskCommand), "French has it with Option only")
+        // A layout that drops Shift under Command.
+        var dropping = SuggestionFixtures.french
+        dropping.commandShift = dropping.command
+        XCTAssertEqual(hebrew.withCommand(typing: dropping).commandShift[43], ".")
+    }
+
+    /// A place filled on US follows when the layout changes, and says so.
+    func testFindersBackFollowsTheLayout() throws {
+        SuggestionFixtures.use(SuggestionFixtures.german, id: "German", for: self)
+        let back = try SuggestionFixtures.app("Finder").places(on: .us)[6]
+        XCTAssertEqual(back.action, custom(33, .maskCommand))
+        XCTAssertEqual(back.content, .keyCombination(code: 41, modifiers: command))
+        XCTAssertEqual(back.label?.name, "Back")
+        // Stored and read again it is the same place, in the form versions before this read too.
+        let data = try JSONEncoder().encode(back)
+        XCTAssertEqual(try JSONDecoder().decode(ShortcutRingPlace.self, from: data), back)
+        let stored = try XCTUnwrap((JSONSerialization.jsonObject(with: data) as? [String: Any])?["suggested"] as? NSDictionary)
+        XCTAssertEqual(stored, ["character": "[", "modifiers": ["command"], "alternative": ["character": "[", "modifiers": ["command"]]])
+    }
+
     /// ⌘ and ⇧⌘ with the key that is "`" on US (code 50: beside left Shift on ISO, "<"
     /// and ">" on German, Slovenian, Swiss, French, Swedish, Spanish) are macOS's "Move
     /// focus to next window" and back, and a sent shortcut goes through them. ⇧⌘. and ⇧⌘,
     /// (zoom in Notes, Pages, Keynote, Numbers and TextEdit, Excel's font size) would land
     /// there as ⇧⌘> and ⌘<: those places stay empty, and the page counts them. On US they
     /// are the "." and "," keys as before, and ⌘` is still that key where a shortcut asks
-    /// for it.
+    /// for it. (A layout that is not in use, as here, does not say what macOS makes of a
+    /// menu's shortcut: `testAShortcutInTheAppsMenuIsTheKeyMacOSGivesIt`.)
     func testOnISOLayoutsNoPlaceIsTheKeyThatSwitchesWindows() throws {
         let windowKeys: Set<UInt64> = [CGEventFlags.maskCommand.rawValue, CGEventFlags([.maskShift, .maskCommand]).rawValue]
         let modifierKeys: CGEventFlags = [.maskControl, .maskAlternate, .maskShift, .maskCommand]
@@ -644,7 +818,8 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
                     guard suggested.keys.combination(on: layout) != nil else {
                         switch suggested.alternative {
                         case .listed(let shortcut)?: XCTAssertEqual(place, ShortcutRingPlace(shortcut), what)
-                        case .keys?: XCTAssertNotEqual(place.action, "", what)
+                        // (A menu's shortcut has no key here: only the layout in use says it.)
+                        case .keys(let other)?: XCTAssertEqual(place == .empty, other.combination(on: layout) == nil, what)
                         case nil: XCTAssertEqual(place, .empty, what)
                         }
                         continue
@@ -787,7 +962,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         XCTAssertTrue(redo.runs)
         let binding = redo.asBinding()
         XCTAssertEqual(binding.systemShortcutName, custom(6, .maskCommand))
-        XCTAssertEqual(binding.label?.name, "Redo")
+        XCTAssertEqual(binding.label?.name, SystemShortcut.redo.localizedName)
         guard case .customKey(let code, let modifiers)? = redo.resolvedAction else {
             return XCTFail("a key combination")
         }
@@ -798,7 +973,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         KeyboardLayoutKeys.shared.setTestingLayout(FixedLayoutSource(source: germanSource))
         addTeardownBlock { KeyboardLayoutKeys.shared.setTestingLayout(nil) }
         let shown = ShortcutRingFace.place(redo)
-        XCTAssertEqual(shown.title, "Redo")
+        XCTAssertEqual(shown.title, SystemShortcut.redo.localizedName)
         XCTAssertEqual(shown.keys, "⌘Y")
         XCTAssertFalse(shown.isEmpty)
 
@@ -835,7 +1010,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
                     for index in filled.indices where filled[index].suggested != nil {
                         kept += 1
                         let now = filled[index].inUse
-                        guard now.suggested != nil || now.action != there[index].action || now.label != there[index].label
+                        guard now.suggested != nil || now.action != there[index].action || now.label != there[index].label.map(ShortcutRingSuggestion.shown)
                                 || filled[index].content != there[index].content || filled[index].runs == there[index].isEmpty else { continue }
                         XCTFail("\(app.appName) place \(index), filled on \(filledOn.id), used on \(inUse.id): "
                             + "\(now.action) and not \(there[index].action)")
@@ -948,8 +1123,12 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         let safariBack = try SuggestionFixtures.app("Safari").places(on: .us)[6]
         XCTAssertEqual(try written(safariBack)["suggested"] as? NSDictionary,
                        ["character": "[", "modifiers": ["command"], "alternative": ["action": "navigateBack"]])
-        let notesZoom = try SuggestionFixtures.app("Notes").places(on: .us)[0]
-        XCTAssertEqual(try written(notesZoom)["suggested"] as? NSDictionary, ["character": ".", "modifiers": ["shift", "command"]])
+        let excelFont = try SuggestionFixtures.app("Microsoft Excel").places(on: .us)[0]
+        XCTAssertEqual(try written(excelFont)["suggested"] as? NSDictionary, ["character": ".", "modifiers": ["shift", "command"]])
+        // The shortcut as the app's menu has it is written as other keys are.
+        let previewZoom = try SuggestionFixtures.app("Preview").places(on: .us)[0]
+        XCTAssertEqual(try written(previewZoom)["suggested"] as? NSDictionary,
+                       ["character": "=", "modifiers": ["command"], "alternative": ["character": "+", "modifiers": ["command"]]])
         for app in catalog.apps {
             for place in app.places(on: .us) {
                 XCTAssertEqual(try JSONDecoder().decode(ShortcutRingPlace.self, from: JSONEncoder().encode(place)), place, app.appName)
@@ -966,7 +1145,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ShortcutRingPlace.self, from: JSONEncoder().encode(withKeys)), withKeys)
         SuggestionFixtures.use(SuggestionFixtures.withoutBrackets, id: "made up", for: self)
         XCTAssertEqual(withKeys.inUse.action, custom(123, [.maskControl, .maskCommand, .maskSecondaryFn]), "its other keys")
-        XCTAssertEqual(withKeys.inUse.label?.name, "Back")
+        XCTAssertEqual(withKeys.inUse.label?.name, SystemShortcut.navigateBack.localizedName)
         XCTAssertEqual(safariBack.inUse, ShortcutRingPlace(SystemShortcut.navigateBack), "its listed alternative")
 
         // What cannot be read is no layout-free form: the keys stay.
@@ -1029,12 +1208,8 @@ private struct FixedLayoutSource: KeyboardLayoutSource {
         return SystemKeyboardLayoutSource.id(of: source)
     }
 
-    func currentCharacters() -> [CGKeyCode: String] {
-        return SystemKeyboardLayoutSource.characters(of: source)
-    }
-
-    func currentCommandCharacters() -> [CGKeyCode: String] {
-        return SystemKeyboardLayoutSource.characters(of: source, modifierKeyState: SystemKeyboardLayoutSource.commandKeyState)
+    func currentLayers(askingTheMenu: Bool) -> KeyboardLayoutLayers? {
+        return .of(source)
     }
 }
 

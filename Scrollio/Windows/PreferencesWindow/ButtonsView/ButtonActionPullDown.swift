@@ -85,11 +85,39 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         }
     }
 
-    static let width: CGFloat = 240
+    /// 240 pt in English. In a language whose "Default (Scroll Sideways)" or whose actions
+    /// need more room it is as wide as they are, up to 272: the name of the button beside it
+    /// can spare the difference.
+    static let width = width(
+        forTitles: [ButtonsMousePart.back, .forward, .middle, .modeShift].map { ButtonsMousePart.defaultTitle(effect: $0) }
+            + [ThumbWheelPresentation.buttonsTitle(for: .scroll)],
+        actions: SystemShortcut.allShortcuts.values.map(\.localizedName),
+        from: 240, to: 272
+    )
+
+    /// The width that shows every one of `titles` whole, and every one of `actions`, which
+    /// have a symbol before them, between two bounds. An action too long for the wider bound
+    /// does not count: its title is cut anyway ("Screenshot and Recording Options" in English).
+    static func width(forTitles titles: [String], actions: [String] = [], from narrowest: CGFloat, to widest: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        // (Of 240 pt a title has 199.5, and 178 behind a symbol.)
+        func needed(_ title: String, besides: CGFloat) -> CGFloat {
+            return ceil(NSAttributedString(string: title, attributes: [.font: font]).size().width + besides)
+        }
+        let all = titles.map { needed($0, besides: 40.5) } + actions.map { needed($0, besides: 62) }.filter { $0 <= widest }
+        return min(widest, max(narrowest, all.max() ?? 0))
+    }
+
     /// A direction of the Gestures pane (and of an app's Gestures part): room for the
     /// longest sentence its title can be, "Mission Control follows the hand" (197 pt at
-    /// 13 pt; a 240 pt pull-down has 199.5 pt for a title and AppKit asks for 245).
-    static let gestureWidth: CGFloat = 264
+    /// 13 pt; a 240 pt pull-down has 199.5 pt for a title and AppKit asks for 245), up to
+    /// 290 pt in a language that says it longer: the name of a direction is short.
+    static let gestureWidth = width(
+        forTitles: [SystemShortcut.missionControl, SystemShortcut.showDesktop].map {
+            String(format: NSLocalizedString("gesture-follow-action-value", comment: ""), $0.localizedName)
+        } + ["gesture-follow-apps-value", "gesture-follow-horizontal-value"].map { NSLocalizedString($0, comment: "") },
+        from: 264, to: 290
+    )
 
     /// How wide a pull-down is for what it chooses.
     static func width(for use: Use) -> CGFloat {
@@ -836,6 +864,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         if !isOpeningAway {
             awayAnchor = nil
         }
+        ShortcutManager.addSymbols(to: menu)
         tickShownAction(in: menu)
         enableKeyEquivalents(in: menu)
     }

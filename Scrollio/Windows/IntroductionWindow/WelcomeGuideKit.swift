@@ -110,13 +110,17 @@ enum WelcomeGuideText {
         return NSFont.systemFont(ofSize: NSFont.systemFontSize)
     }
 
-    /// The step's title, centred.
+    /// The step's title, centred, on one line as a rule; a language that needs more room
+    /// for it gets a second one.
     static func makeTitle(_ string: String) -> NSTextField {
-        let label = NSTextField(labelWithString: string)
+        let label = NSTextField(wrappingLabelWithString: string)
         label.font = titleFont
         label.textColor = .labelColor
         label.alignment = .center
-        label.lineBreakMode = .byTruncatingTail
+        label.isSelectable = false
+        label.maximumNumberOfLines = 2
+        label.cell?.truncatesLastVisibleLine = true
+        label.preferredMaxLayoutWidth = WelcomeGuideLayout.windowSize.width - 2 * WelcomeGuideLayout.sideMargin
         label.translatesAutoresizingMaskIntoConstraints = false
         label.setAccessibilityRole(.staticText)
         return label

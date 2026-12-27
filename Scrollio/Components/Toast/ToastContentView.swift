@@ -103,6 +103,7 @@ class ToastContentView: NSView {
         if let wrapWidth, wrapWidth > 0 {
             messageLabel.maximumNumberOfLines = 0
             messageLabel.lineBreakMode = .byWordWrapping
+            messageLabel.lineBreakStrategy = .standard   // (Korean between words)
             messageLabel.preferredMaxLayoutWidth = wrapWidth
             messageLabel.cell?.usesSingleLineMode = false
             messageLabel.cell?.wraps = true

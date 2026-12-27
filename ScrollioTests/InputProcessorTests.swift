@@ -2308,6 +2308,34 @@ final class InputProcessorTests: XCTestCase {
         XCTAssertTrue(SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: ["79": "nonsense", "81": 4]).isEmpty)
     }
 
+    /// The user can move Spotlight, the screenshots, "Move focus to next window" and the
+    /// window keys in System Settings, and Scrollio sent the standard keys all the same:
+    /// "Spotlight" pressed ⌘Space where another app had it.
+    func testSystemShortcuts_theUsersKeysOfTheOtherShortcutsOfMacOS() {
+        func entry(_ parameters: [Any], enabled: Bool = true) -> [String: Any] {
+            return ["enabled": enabled, "value": ["parameters": parameters, "type": "standard"]]
+        }
+        let ids = ["27": "nextWindow", "64": "spotlight", "28": "screenshot", "30": "screenshotSelection",
+                   "184": "screenshotAndRecording", "237": "windowFill", "238": "windowCenter",
+                   "239": "windowPreviousSize", "21": "invertColors"]
+        for (id, name) in ids {
+            XCTAssertNotNil(SystemShortcut.getShortcut(named: name), name)
+            let resolved = SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: [id: entry([32, 49, 524288])])
+            XCTAssertEqual(resolved.count, 1, name)
+            XCTAssertEqual(resolved[name]?.code, 49, name)
+            XCTAssertEqual(resolved[name]?.modifiers, 524288, name)
+            // Off (another app may have taken the standard keys over): those are sent, and
+            // no toast says that the action cannot work.
+            let off = [id: entry([32, 49, 524288], enabled: false)]
+            XCTAssertTrue(SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: off).isEmpty, name)
+            XCTAssertTrue(SystemShortcut.switchedOffShortcuts(fromSymbolicHotKeys: off).isEmpty, name)
+            // Switched on without a key.
+            XCTAssertTrue(SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: [id: entry([65535, 65535, 0])]).isEmpty, name)
+        }
+        // Shortcuts that are no listed action.
+        XCTAssertTrue(SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: ["60": entry([32, 49, 262144])]).isEmpty)
+    }
+
     // MARK: - The release of a native button that ran a trigger action
 
     private func bindNativeButton3(to action: String) {

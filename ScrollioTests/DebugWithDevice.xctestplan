@@ -16,6 +16,7 @@
   "defaultOptions" : {
     "codeCoverage" : false,
     "defaultTestExecutionTimeAllowance" : 60,
+    "language" : "en",
     "performanceAntipatternCheckerEnabled" : true,
     "targetForVariableExpansion" : {
       "containerPath" : "container:Scrollio.xcodeproj",

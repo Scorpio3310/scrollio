@@ -150,6 +150,11 @@ struct KeyCode {
         65: "Keypad .", 67: "Keypad *", 69: "Keypad +", 71: "Keypad Clear", 75: "Keypad /", 78: "Keypad -",
         81: "Keypad =", 82: "Keypad 0", 83: "Keypad 1", 84: "Keypad 2", 85: "Keypad 3", 86: "Keypad 4",
         87: "Keypad 5", 88: "Keypad 6", 89: "Keypad 7", 91: "Keypad 8", 92: "Keypad 9",
+        // The extra keys of ISO keyboards (left of 1) and of Japanese ones (¥, _, the keypad's
+        // comma, and the two beside the space bar), as they are printed there.
+        10: "§", 93: "¥", 94: "_", 95: "Keypad ,", 102: "英数", 104: "かな",
+        // Keys of a full-size keyboard
+        114: "Help", 117: "⌦",
         // Modifier keys
         63: "Fn", 59: "⌃", 58: "⌥", 55: "⌘", 56: "⇧",
         62: "⌃ (R)", 61: "⌥ (R)", 54: "⌘ (R)", 60: "⇧ (R)", // 键盘不会直接触发这些右侧修饰键, 但是系统预留了
@@ -198,7 +203,32 @@ struct KeyCode {
            ) {
             return typed
         }
-        return keyMap[code]
+        return localizedName(of: code) ?? keyMap[code]
+    }
+
+    /// The keys whose legend is a word: called as the Mac calls them in the app's language.
+    private static let wordKeys: [UInt16: String] = [
+        57: "key-name-caps-lock", 116: "key-name-page-up", 121: "key-name-page-down",
+        115: "key-name-home", 119: "key-name-end", 71: "key-name-keypad-clear",
+        114: "main-menu-help",   // the Help key of a full-size keyboard: the same word as the menu
+    ]
+
+    private static func localizedName(of code: UInt16) -> String? {
+        if let key = wordKeys[code] {
+            return NSLocalizedString(key, comment: "")
+        }
+        let keypad = "Keypad "
+        guard let name = keyMap[code], name.hasPrefix(keypad) else { return nil }
+        return String(format: NSLocalizedString("key-name-keypad", comment: ""), String(name.dropFirst(keypad.count)))
+    }
+
+    /// What a mouse button is called on a key cap: its number, or a word for Back and Forward.
+    static func mouseName(of code: UInt16) -> String? {
+        switch code {
+        case 3: return "🖱️ " + NSLocalizedString("buttons-default-effect-back", comment: "")
+        case 4: return "🖱️ " + NSLocalizedString("buttons-default-effect-forward", comment: "")
+        default: return mouseMap[code]
+        }
     }
 
     /// 鼠标字符映射

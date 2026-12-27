@@ -54,9 +54,10 @@ private enum Fixture {
         return card("advanced_click", "ADVANCED_CLICK", ["type": "ADVANCED_CLICK", "advancedclick": click])
     }
 
-    static func key(_ code: Int?, _ modifiers: [Int] = []) -> JSON {
+    static func key(_ code: Int?, _ modifiers: [Int] = [], virtualKey: String? = nil) -> JSON {
         var keystroke: JSON = ["modifiers": modifiers]
         keystroke["code"] = code
+        keystroke["virtualKeyId"] = virtualKey
         return card("keyboard_shortcut", "KEYBOARD_SHORTCUT", ["type": "KEYSTROKE", "keystroke": keystroke])
     }
 
@@ -782,6 +783,53 @@ final class OptionsPlusTranslationTests: XCTestCase {
             XCTAssertEqual(OptionsPlusCard.keyCodes[88 + number].flatMap { KeyCode.keyMap[$0] }, "Keypad \(number)")
         }
         XCTAssertEqual(OptionsPlusCard.keyCodes[98].flatMap { KeyCode.keyMap[$0] }, "Keypad 0")
+        XCTAssertEqual(OptionsPlusCard.keyCodes[83].flatMap { KeyCode.keyMap[$0] }, "Keypad Clear")
+        XCTAssertEqual(OptionsPlusCard.keyCodes[103].flatMap { KeyCode.keyMap[$0] }, "Keypad =")
+    }
+
+    /// A card names its key twice, by its place and by what it types ("virtualKeyId"), and
+    /// Options+ presses the second. Taken by its place alone, "Z" from Options+'s list of keys
+    /// was a Y on a German keyboard, and its ⌘R (Refresh) was ⌘P on Dvorak.
+    func testAKeyIsTheOneOptionsPlusPressesOnTheLayoutInUse() {
+        func layout(_ moved: [CGKeyCode: String], command: [CGKeyCode: String]? = nil) -> KeyboardLayoutLayers {
+            var layers = KeyboardLayoutLayers.us
+            layers.plain.merge(moved) { $1 }
+            layers.command = command ?? layers.plain
+            return layers
+        }
+        let us = KeyboardLayoutLayers.us
+        let german = layout([6: "y", 16: "z", 33: "ü", 30: "+", 41: "ö", 39: "ä", 44: "-", 27: "ß", 24: "´", 42: "#", 50: "<"])
+        let french = layout([0: "q", 12: "a", 6: "w", 13: "z", 41: "m", 46: ",", 43: ";", 47: ":", 44: "=", 24: "-", 18: "&", 21: "'"])
+        let dvorak = layout([15: "p", 31: "r", 17: "y", 40: "t", 35: "l", 37: "n", 14: ".", 2: "e"])
+        let dvorakQwertyCommand = layout(dvorak.plain, command: us.plain)
+        func key(_ usage: Int, _ name: String?, _ modifiers: [Int] = [], on layout: KeyboardLayoutLayers) -> CGKeyCode? {
+            SuggestionFixtures.use(layout, id: "made up", for: self)
+            guard case .action(let name, _) = action(Fixture.key(usage, modifiers, virtualKey: name)) else { return nil }
+            return ShortcutRingPlace.keyCombination(named: name)?.code
+        }
+        // From Options+'s own list: the place and the name are those of a US keyboard.
+        XCTAssertEqual(key(29, "VK_Z", on: us), 6)
+        XCTAssertEqual(key(29, "VK_Z", on: german), 16)
+        XCTAssertEqual(key(4, "VK_A", on: french), 12)
+        XCTAssertEqual(key(21, "VK_R", [227], on: dvorak), 31, "⌘R")
+        XCTAssertEqual(key(21, "VK_R", [227], on: dvorakQwertyCommand), 15, "⌘R, where ⌘ has the keys of QWERTY")
+        XCTAssertEqual(key(45, "VK_MINUS", on: german), 44)
+        XCTAssertEqual(key(30, "VK_1", on: french), 18, "no key types it alone: its US key")
+        // Recorded on the layout in use: the place is the key that was pressed.
+        XCTAssertEqual(key(28, "VK_Z", [227], on: german), 16, "Z")
+        XCTAssertEqual(key(20, "VK_A", [227], on: french), 12, "A")
+        XCTAssertEqual(key(51, "VK_COMMA", [227], on: french), 41, "M, which Options+ calls a comma")
+        XCTAssertEqual(key(51, "VK_SEMICOLON", [227], on: german), 41, "Ö")
+        // Recorded on another layout: what it typed there.
+        XCTAssertEqual(key(28, "VK_Z", [227], on: us), 6, "Z of a German keyboard")
+        XCTAssertEqual(key(4, "VK_Q", [224, 227], on: us), 12, "Options+'s own ⌃⌘Q, recorded on a French keyboard")
+        // A key that types nothing, and cards without a name, or with one that is not known.
+        for layout in [us, german, french] {
+            XCTAssertEqual(key(80, "VK_LEFT", [227], on: layout), 123)
+            XCTAssertEqual(key(29, nil, [227], on: layout), 6)
+            XCTAssertEqual(key(29, "", [227], on: layout), 6)
+            XCTAssertEqual(key(100, "VK_OEM_102", on: layout), 10)
+        }
     }
 
     func testScreenshots() {
@@ -1484,7 +1532,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         let copy = [Fixture.master3: ["c83": Fixture.system("COPY")] as JSON]
         let apps = [Fixture.App(path: "/Applications/VLC.app", slots: copy), Fixture.App(path: "/Applications/Later.app", slots: copy)]
         let preview = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: slots], apps: apps), mouse: nil).get()
-        XCTAssertEqual(preview.leftOut, ["Later: this version of Scrollio does not know its settings here"])
+        XCTAssertEqual(preview.leftOut, ["Later: its settings on this Mac are from a newer version of Scrollio"])
         let sheet = SettingsImportSheetViewController(content: .optionsPlus(preview))
         _ = sheet.view
         XCTAssertNil(sheet.unreadableLabel, "nothing of what comes over is left out")

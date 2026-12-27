@@ -954,7 +954,7 @@ final class PreferencesListEmptyRow: NSView {
     }
 
     init(title: String, explanation: String?, width: CGFloat) {
-        titleLabel = NSTextField(labelWithString: title)
+        titleLabel = NSTextField(wrappingLabelWithString: title)
         explanationLabel = NSTextField(wrappingLabelWithString: explanation ?? "")
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
@@ -963,7 +963,8 @@ final class PreferencesListEmptyRow: NSView {
         titleLabel.font = PreferencesGroupedForm.titleFont
         titleLabel.textColor = .secondaryLabelColor
         titleLabel.alignment = .center
-        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.isSelectable = false
+        titleLabel.preferredMaxLayoutWidth = max(0, width - 2 * inset)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
         explanationLabel.font = PreferencesGroupedForm.explanationFont
         explanationLabel.textColor = .secondaryLabelColor

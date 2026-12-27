@@ -1632,7 +1632,7 @@ final class PreferencesApplicationTests: XCTestCase {
         XCTAssertTrue(page.ringPart.children.contains(ring))
         XCTAssertEqual(ring.sections.count, 3, "the drawing, the freeze switch and the box of rows")
         let freezeRow = try XCTUnwrap(ring.freezeRow)
-        XCTAssertEqual(freezeRow.title, "Freeze pointer while the ring is held")
+        XCTAssertEqual(freezeRow.title, "Freeze pointer while the ring is held open")
         XCTAssertTrue(freezeRow.isDescendant(of: ring.sections[1]))
         let freeze = try XCTUnwrap(ring.freezeToggle as? NSSwitch)
         XCTAssertEqual(freeze.state, .off, "a copy of the general ring's switch")

@@ -142,13 +142,13 @@ final class LogiGestureSectionTests: XCTestCase {
         XCTAssertTrue(controller.hapticsOffNote.isHidden)
         let shown = controller.sections.filter { !$0.isHidden }
         XCTAssertTrue(shown.last === controller.footer)
-        XCTAssertTrue(shown.dropLast().last === controller.behaviourSection, "Behavior is the last box")
+        XCTAssertTrue(shown.dropLast().last === controller.desktopsSection, "Desktops is the last box")
         func frame(_ view: NSView) -> NSRect {
             controller.view.convert(view.alignmentRect(forFrame: view.frame), from: view.superview)
         }
         // The root view is not flipped: lower on screen means a smaller y.
         XCTAssertEqual(
-            frame(controller.behaviourSection).minY - frame(controller.footer).maxY, PreferencesGroupedForm.sectionSpacing, accuracy: 0.5
+            frame(controller.desktopsSection).minY - frame(controller.footer).maxY, PreferencesGroupedForm.sectionSpacing, accuracy: 0.5
         )
         let visibleTexts = Self.allSubviews(of: controller.view)
             .filter { !$0.isHiddenOrHasHiddenAncestor }
@@ -477,7 +477,7 @@ final class LogiGestureSectionTests: XCTestCase {
         XCTAssertEqual(text("gesture-freeze-pointer-mouse-holds"),
                        "The mouse holds the pointer still while “Let the mouse track the gesture” is on.")
         XCTAssertEqual(text("gesture-freeze-pointer-mouse-holds-some"),
-                       "For buttons the mouse does not track. It holds the pointer still for the ones it tracks.")
+                       "Only for buttons the mouse doesn't track. For the others, the mouse holds the pointer still.")
         XCTAssertTrue(text("mouse-gesture-device-tracking").hasPrefix("Let the mouse track the gesture"), "the line names the switch")
     }
 

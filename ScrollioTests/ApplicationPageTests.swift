@@ -988,6 +988,11 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertFalse(page.view.hasAmbiguousLayout)
         // A name that fits is said whole.
         XCTAssertEqual(ApplicationPagePart.name("Calculator", fittingTwoLinesOf: 200) { [$0] }, "Calculator")
+        // Where the words around it fill the two lines by themselves (a long language), the
+        // name still can be told: "Safari" was "Sa…".
+        let words = String(repeating: "Einstellungen ", count: 12)
+        XCTAssertEqual(ApplicationPagePart.name("Safari", fittingTwoLinesOf: 200) { [words + $0] }, "Safari")
+        XCTAssertEqual(ApplicationPagePart.name("Microsoft Word for Mac", fittingTwoLinesOf: 200) { [words + $0] }, "Microsoft…")
 
         // The line under the app's box (the limit on, the app smoothed: the picks above
         // left its own values not smoothed and not reversed) and the thumb wheel's.
@@ -1002,7 +1007,7 @@ final class ApplicationPageTests: XCTestCase {
         pick(.ownSettings, on: page)
         page.view.layoutSubtreeIfNeeded()
         let thumbWheelNote = try XCTUnwrap(page.scrollingController.thumbWheelNote)
-        XCTAssertTrue(thumbWheelNote.stringValue.hasPrefix("The action is also set in An Application With A"))
+        XCTAssertTrue(thumbWheelNote.stringValue.hasPrefix("You can also set the action in An Application With A"))
         XCTAssertLessThanOrEqual(thumbWheelNote.fittingSize.height, twoLines)
     }
 
@@ -2501,7 +2506,8 @@ final class ApplicationPageTests: XCTestCase {
     private func drainMainQueue() {
         let drained = expectation(description: "the run loop's timers and the main queue ran")
         UpdateWindows.fromTheRunLoop { DispatchQueue.main.async { drained.fulfill() } }
-        wait(for: [drained], timeout: 1)
+        // (A busy Mac took longer than a second; the wait ends as soon as they ran.)
+        wait(for: [drained], timeout: 10)
     }
 
     /// "None in Calculator" because a row of the app's own is on the button that does it

@@ -749,6 +749,179 @@ final class PreferencesSidebarTests: XCTestCase {
     }
 }
 
+// MARK: - A closed window
+
+/// A window that was closed is let go with everything in it: only the menu bar icon is left,
+/// and the panes with their previews, menus and pictures are the largest thing Scrollio
+/// ever holds.
+final class ClosedWindowTests: XCTestCase {
+
+    /// What must be gone, by name.
+    private struct Remains {
+        weak var object: AnyObject?
+        let name: String
+    }
+
+    /// Lets AppKit finish with what was closed (it holds on to a window for a few turns of
+    /// the run loop), at most `seconds`; the names of what is still there then.
+    private func remains(_ held: [Remains], within seconds: TimeInterval = 5) -> [String] {
+        let end = Date(timeIntervalSinceNow: seconds)
+        while held.contains(where: { $0.object != nil }), Date() < end {
+            autoreleasepool {
+                _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
+            }
+        }
+        return held.compactMap { $0.object == nil ? nil : $0.name }
+    }
+
+    /// Orders `window` in without showing it: the panes start their previews and observers
+    /// only when they appear.
+    private func orderInUnseen(_ window: NSWindow) {
+        window.alphaValue = 0
+        window.ignoresMouseEvents = true
+        window.animationBehavior = .none
+        window.orderBack(nil)
+    }
+
+    /// Opens Settings as the app does, shows every pane, and closes it. What it was made of.
+    private func openAndCloseSettings(defaults: UserDefaults, lastPane: String? = nil) throws -> [Remains] {
+        try autoreleasepool {
+            let storyboard = NSStoryboard(name: "Main", bundle: Bundle(for: PreferencesSplitViewController.self))
+            let controller = try XCTUnwrap(
+                storyboard.instantiateController(withIdentifier: WINDOW_IDENTIFIER.preferencesWindowController) as? PreferencesWindowController
+            )
+            let window = try XCTUnwrap(controller.window)
+            let preferences = PreferencesSplitViewController(storyboard: storyboard, uiStateDefaults: defaults)
+            controller.contentViewController = preferences
+            controller.configure(window, remembersFrame: false)
+            WindowManager.shared.refs[WINDOW_IDENTIFIER.preferencesWindowController] = controller
+            orderInUnseen(window)
+            var held = [
+                Remains(object: controller, name: "the window's controller"),
+                Remains(object: window, name: "the window"),
+                Remains(object: preferences, name: "the window's content"),
+                Remains(object: preferences.sidebar, name: "the sidebar"),
+                Remains(object: preferences.host, name: "the column of the panes"),
+            ]
+            for pane in preferences.panes {
+                autoreleasepool {
+                    XCTAssertTrue(preferences.selectPane(withIdentifier: pane.identifier))
+                    window.contentView?.layoutSubtreeIfNeeded()
+                    _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.05))
+                }
+                held.append(Remains(object: preferences.controller(for: pane.identifier), name: "the pane \(pane.identifier)"))
+                held.append(Remains(object: preferences.controller(for: pane.identifier)?.view, name: "the view of the pane \(pane.identifier)"))
+                if let buttons = preferences.controller(for: pane.identifier) as? PreferencesButtonsViewController {
+                    held += buttons.rows.map { Remains(object: $0, name: "a row of Buttons") }
+                    held += buttons.rows.map { Remains(object: $0.pullDown, name: "the pull-down of a row of Buttons") }
+                }
+            }
+            if let lastPane {
+                XCTAssertTrue(preferences.selectPane(withIdentifier: lastPane))
+            }
+            window.close()
+            return held
+        }
+    }
+
+    /// Every pane, and the rows of Buttons, each of which has a menu of some 130 actions.
+    func testClosingSettingsLetsGoOfTheWindowAndOfEveryPane() throws {
+        let saved = Options.shared.buttons.binding
+        addTeardownBlock { Options.shared.buttons.binding = saved }
+        let actions: [(code: UInt16, action: SystemShortcut.Shortcut)] = [
+            (3, SystemShortcut.missionControl), (4, SystemShortcut.copy), (5, SystemShortcut.paste),
+        ]
+        Options.shared.buttons.binding = actions.map {
+            ButtonBinding(
+                triggerEvent: RecordedEvent(type: .mouse, code: $0.code, modifiers: 0, deviceFilter: nil),
+                systemShortcutName: $0.action.identifier
+            )
+        }
+        let held = try openAndCloseSettings(defaults: TestDefaults.make(for: self))
+        XCTAssertGreaterThanOrEqual(held.filter { $0.name == "a row of Buttons" }.count, 3)
+        XCTAssertNil(WindowManager.shared.refs[WINDOW_IDENTIFIER.preferencesWindowController])
+        XCTAssertEqual(remains(held), [])
+    }
+
+    /// The next window is a new one, on the pane the closed one showed last.
+    func testSettingsOpensAgainOnThePaneItWasClosedOn() throws {
+        let defaults = TestDefaults.make(for: self)
+        for pane in [PANEL_IDENTIFIER.buttons, PANEL_IDENTIFIER.general] {
+            let held = try openAndCloseSettings(defaults: defaults, lastPane: pane)
+            XCTAssertEqual(remains(held), [])
+            let next = PreferencesSplitViewController(uiStateDefaults: defaults)
+            _ = next.view
+            XCTAssertEqual(next.selectedPaneIdentifier, pane)
+        }
+    }
+
+    /// macOS 26 holds the window that had the keyboard last, for hours in a menu bar app: here
+    /// the test holds it. Its content has to go all the same.
+    func testAClosedWindowThatIsHeldGivesUpItsContent() {
+        let identifier = "ScrollioTests.heldWindow"
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let held: [Remains] = autoreleasepool {
+            let content = NSViewController()
+            content.view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+            window.contentViewController = content
+            WindowManager.shared.refs[identifier] = NSWindowController(window: window)
+            return [Remains(object: content, name: "the content"), Remains(object: content.view, name: "its view")]
+        }
+        XCTAssertEqual(held.filter { $0.object == nil }.count, 0)
+        WindowManager.shared.hideWindow(withIdentifier: identifier, destroy: true)
+        XCTAssertEqual(remains(held, within: WindowManager.contentDelay + 4), [])
+        XCTAssertNil(window.contentViewController)
+    }
+
+    /// AppKit gives a frame name to one living window at a time, and a closed one lives on for
+    /// a moment (on macOS 26 for hours): without its name back, every other Settings window
+    /// forgot its size and place.
+    func testAClosedWindowGivesItsFrameNameBackAtOnce() {
+        let name = "ScrollioTests.closedWindow"
+        let identifier = "ScrollioTests.closedWindow"
+        addTeardownBlock { NSWindow.removeFrame(usingName: name) }
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        let closed = window()
+        let next = window()
+        XCTAssertTrue(closed.setFrameAutosaveName(name))
+        // (macOS 14 and 15 let two windows have it.)
+        if #available(macOS 26, *) { XCTAssertFalse(next.setFrameAutosaveName(name), "one window at a time") }
+        WindowManager.shared.refs[identifier] = NSWindowController(window: closed)
+        WindowManager.shared.hideWindow(withIdentifier: identifier, destroy: true)
+        XCTAssertTrue(next.setFrameAutosaveName(name))
+        _ = next.setFrameAutosaveName("")
+    }
+
+    func testClosingTheWelcomeGuideLetsGoOfIt() throws {
+        let held: [Remains] = try autoreleasepool {
+            let controller: NSWindowController = Utils.instantiateControllerFromStoryboard(
+                withIdentifier: WINDOW_IDENTIFIER.introductionWindowController
+            )
+            let window = try XCTUnwrap(controller.window)
+            let guide = try XCTUnwrap(controller.contentViewController as? IntroductionViewController)
+            guide.begin(.full)
+            WindowManager.shared.refs[WINDOW_IDENTIFIER.introductionWindowController] = controller
+            orderInUnseen(window)
+            _ = RunLoop.main.run(mode: .default, before: Date(timeIntervalSinceNow: 0.1))
+            let held = [
+                Remains(object: controller, name: "the guide's controller"),
+                Remains(object: window, name: "the guide's window"),
+                Remains(object: guide, name: "the guide's content"),
+                Remains(object: guide.view, name: "the guide's view"),
+            ]
+            window.close()
+            return held
+        }
+        XCTAssertNil(WindowManager.shared.refs[WINDOW_IDENTIFIER.introductionWindowController])
+        XCTAssertEqual(remains(held), [])
+    }
+}
+
 /// Names the redesign changed. Only what the user reads changed: the identifiers that are
 /// stored in the settings or used as keys are frozen below.
 final class PreferencesNamingTests: XCTestCase {

@@ -1591,6 +1591,8 @@ class InputProcessor: ModifierFlagsProviding {
             what = "sent nothing: \(action.logName) is switched off in System Settings"
         case .sentNothing(.notOnThisMacOS):
             what = "sent nothing: \(action.logName) needs a newer macOS"
+        case .sentNothing(.noKeyOnThisLayout):
+            what = "sent nothing: the keyboard layout has no key for \(action.logName)"
         }
         let whose = buttonsOwn ? ", the button has its own gestures"
             : appsOwn ? ", the app in front has its own gestures" : ""
@@ -1846,16 +1848,21 @@ class InputProcessor: ModifierFlagsProviding {
             case .begin(let axis):
                 beganInThisPass = true
                 if axis != .horizontal, DockSwipeSynthesizer.shared.isActive {
-                    // Only the thumb wheel's swipe of the desktops can run here (one hold
-                    // drives at a time), or its tail while the wheel rests. A motion towards
-                    // a view never takes it over: the Dock would get the end of one motion
-                    // and the begin of another in one go. The direction runs its action
-                    // once instead, beside the wheel's slide, which finishes by itself (the
-                    // settle of an instant toggle leaves a swipe of the desktops alone);
-                    // the rest of this hold's commands are dropped.
-                    runOnceInsteadOfFollowing(session)
+                    // The thumb wheel's swipe of the desktops runs (one hold drives at a
+                    // time), or its tail while the wheel rests, or a slide of the
+                    // `DesktopSwitcher`, for 0.3 s at most. A motion towards a view never
+                    // takes it over: the Dock would get the end of one motion and the begin
+                    // of another in one go. The direction runs its action once instead,
+                    // beside that swipe, which finishes by itself (the settle of an instant
+                    // toggle leaves a swipe of the desktops alone); the rest of this hold's
+                    // commands are dropped.
+                    runOnceInsteadOfFollowing(
+                        session, because: DockSwipeSynthesizer.shared.isHeld ? .wheelSwipeRunning : .desktopSwitching
+                    )
                     return
                 }
+                // (Sideways a slide of the `DesktopSwitcher` is put at its end first, and the
+                // hand goes on from the next desktop: `begin`.)
                 interactiveSwipeGeneration += 1
                 DockSwipeSynthesizer.shared.begin(axis: axis)
                 session.swipeNumber = DockSwipeSynthesizer.shared.swipeNumber
@@ -1942,7 +1949,7 @@ class InputProcessor: ModifierFlagsProviding {
     /// A motion up or down that may not begin (`perform`): for the state machine the hold
     /// is over, nothing of it reached the Dock, and its direction runs its action once, as
     /// it does without the switch.
-    private func runOnceInsteadOfFollowing(_ session: ActiveMouseGestureSession) {
+    private func runOnceInsteadOfFollowing(_ session: ActiveMouseGestureSession, because reason: DockFollowHold.Reason) {
         guard let direction = session.interactive?.followedDirection else { return }
         _ = session.interactive?.cancel()
         if let key = interactiveGestureKey, activeMouseGestures[key] === session {
@@ -1953,7 +1960,7 @@ class InputProcessor: ModifierFlagsProviding {
         if let part = session.follow?[direction], !action.isEmpty {
             let appsOwn = session.isAppsOwn
             noteMouseGesture {
-                DockFollowHold.ranOnceLine(direction, insteadOf: part, reason: .wheelSwipeRunning, appsOwn: appsOwn)
+                DockFollowHold.ranOnceLine(direction, insteadOf: part, reason: reason, appsOwn: appsOwn)
             }
         }
         playLockInHaptic(for: session, action: action)
@@ -2013,6 +2020,7 @@ class InputProcessor: ModifierFlagsProviding {
     /// the next turn of the main queue is not sent. A motion towards a view says so
     /// in its own line; a swipe of the desktops, which writes none otherwise, gets one here
     /// (a hold that is dead until its button is up should not be a riddle in the log).
+    /// A slide of the `DesktopSwitcher` is put at its end instead, and its line says that.
     /// - onlyTowardsAView: only a motion towards a view of the Dock (vertical, pinch); the
     ///   desktops' swipe goes on.
     private func takeBackSwipe(onlyTowardsAView: Bool, because interruption: DockFollowedMotion.Interruption) {
@@ -2034,9 +2042,12 @@ class InputProcessor: ModifierFlagsProviding {
             isInteractiveFlushScheduled = false
             interactiveFlushToken += 1
         }
+        let isSlide = DockSwipeSynthesizer.shared.isActive && !DockSwipeSynthesizer.shared.isHeld
         DockSwipeSynthesizer.shared.cancel()
         if axis == .horizontal {
-            noteMouseGesture { DockFollowedMotion.desktopsSwipeTakenBackLine(interruption) }
+            noteMouseGesture {
+                isSlide ? DockFollowedMotion.desktopsSlideFinishedLine(interruption) : DockFollowedMotion.desktopsSwipeTakenBackLine(interruption)
+            }
         }
     }
 

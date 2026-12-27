@@ -185,7 +185,7 @@ struct MouseGestureBindingSummary: Equatable {
         let line = isOne ? NSLocalizedString("gestures-gesture-button-one", comment: "") : gestureButtonExplanation
         let offer = isOne ? nil : NSLocalizedString("gestures-own-offer", comment: "")
         guard let sentence = Self.ownSentence(ownTitles, of: buttonTitles) ?? offer else { return line }
-        let whole = line + " " + sentence
+        let whole = LocalizedText.joined([line, sentence])
         return ShortcutRingBindingSummary.fitsTwoLines(whole, width: width) ? whole : line
     }
 

@@ -43,7 +43,7 @@
 //    for it in the menu;
 //  - with "Install updates automatically" on, a scheduled check downloads the version and
 //    Sparkle's installer puts it in place when Scrollio quits. A menu bar app may not quit
-//    for weeks, so the menu bar menu says "Restart to Update to Scrollio 1.1.0…" and
+//    for weeks, so the menu bar menu says "Restart Scrollio to Update to 1.1.0…" and
 //    General "Scrollio 1.1.0 is ready to install" (`readyVersion`). Both open Sparkle's
 //    window ("Install and Relaunch", "Install on Quit"); nothing restarts by itself. No
 //    window opens for it and the Dock is left alone; after a week Sparkle offers it again,
@@ -440,7 +440,7 @@ final class UpdateCenter: NSObject {
     /// "Check for Updates…": asks now and says what it found, in Sparkle's windows. While
     /// an update already waits ("Update to Scrollio 1.1.0…", "Update…" in General), this
     /// puts its window in front of the user. While one is downloaded and waits for the
-    /// quit ("Restart to Update to Scrollio 1.1.0…", "Restart…" in General), Sparkle asks
+    /// quit ("Restart Scrollio to Update to 1.1.0…", "Restart…" in General), Sparkle asks
     /// no feed and opens that version's window, with "Install and Relaunch".
     func checkForUpdates() {
         guard updaterIsReady() else { return }

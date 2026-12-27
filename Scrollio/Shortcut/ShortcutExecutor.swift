@@ -153,6 +153,8 @@ enum ShortcutRefusal: Equatable {
     /// An action the running macOS does not have (`SystemShortcut.isOffered`: Move & Resize
     /// before macOS 15), stored on a Mac with a newer one.
     case notOnThisMacOS
+    /// The keyboard layout in use has no key for its sign (`KeyboardLayoutKeys`).
+    case noKeyOnThisLayout
 }
 
 struct MouseTapReplayContext {
@@ -431,6 +433,15 @@ class ShortcutExecutor {
         ? { _ in }
         : { WindowTiling.shared.tile($0) }
 
+    /// The app in front, which gets the keys: in some apps Back and Forward have others
+    /// (`BackForwardKeys`). Under XCTest there is none.
+    var frontAppIdentifier: () -> String? = AppRuntime.isRunningXCTest
+        ? { nil }
+        : { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+    /// The keys of Back and Forward in those apps. Tests give their own.
+    var backForwardKeys: BackForwardKeys = .shared
+
     /// One press of a special key of an Apple keyboard (a listed action of Media or
     /// Display): its down and its up, through `post`, as `SystemVolumeKeys` presses the
     /// volume keys for the thumb wheel.
@@ -446,6 +457,14 @@ class ShortcutExecutor {
     var toggleDockMode: (DockMode) -> Bool = AppRuntime.isRunningXCTest
         ? { _ in false }
         : { ShortcutExecutor.askDock(for: $0) }
+
+    /// "Desktop on the Right" (true) or "Desktop on the Left" with a "Switching speed" of
+    /// Scrollio's own (`DesktopSwitcher`, which presses the shortcut itself where it has to:
+    /// `pressDesktopShortcut`). False: it is left to macOS, or cannot be done here, and the
+    /// user's shortcut is pressed. Under XCTest always false.
+    var switchDesktop: (_ towardNext: Bool) -> Bool = AppRuntime.isRunningXCTest
+        ? { _ in false }
+        : { DesktopSwitcher.shared.takes(towardNext: $0) }
 
     /// Told right before Scrollio asks the Dock for one of its views in one go (Mission
     /// Control or Show Desktop by name or by key, Apps by its key), whoever runs the action:
@@ -688,6 +707,12 @@ class ShortcutExecutor {
             ))
         }
         event.setIntegerValueField(.eventSourceUserData, value: ScrollioEventMarker.syntheticCustom)
+        // An app reads the key by the type of keyboard the event has: the one the key was
+        // looked up for (a Japanese keyboard beside another).
+        let type = Int64(SystemKeyboardLayoutSource.keyboardType)
+        if event.getIntegerValueField(.keyboardEventKeyboardType) != type {
+            event.setIntegerValueField(.keyboardEventKeyboardType, value: type)
+        }
         return event
     }
 
@@ -696,12 +721,12 @@ class ShortcutExecutor {
     /// layout in use, not with the US key: apps match a shortcut by the character, and on a
     /// French keyboard the US key of "Select All" is ⌘Q (`KeyboardLayoutKeys`).
     /// - Parameter shortcut: SystemShortcut.Shortcut对象
-    func execute(_ shortcut: SystemShortcut.Shortcut) {
-        execute(
-            code: KeyboardLayoutKeys.shared.keyCode(for: shortcut),
-            flags: UInt64(shortcut.modifiers.rawValue),
-            preserveFlagsOnKeyUp: shortcut.preserveFlagsOnKeyUp
-        )
+    /// - Returns: false when the layout has no key for it, and nothing was sent.
+    @discardableResult
+    func execute(_ shortcut: SystemShortcut.Shortcut) -> Bool {
+        guard let sent = KeyboardLayoutKeys.shared.combination(for: shortcut) else { return false }
+        execute(code: sent.code, flags: sent.modifiers.rawValue, preserveFlagsOnKeyUp: shortcut.preserveFlagsOnKeyUp)
+        return true
     }
 
     /// 执行系统快捷键 (从名称解析, 支持动态读取系统配置)
@@ -879,15 +904,16 @@ class ShortcutExecutor {
             }
             return nil
         }
+        // With a "Switching speed" of Scrollio's own the desktop is not switched by a
+        // shortcut at all (`DesktopSwitcher`), so it does not matter whether that is on.
+        if let towardNext = DesktopSwitcher.direction(of: shortcutName), switchDesktop(towardNext) {
+            return nil
+        }
         // "Move left a space" and "Move right a space" work through the user's shortcut for
         // them. Switched off in System Settings, the standard keys (⌃← / ⌃→) used to be sent
         // anyway: no Space changed and the app in front got them (the text cursor jumped a
         // word). Nothing is sent now, and a toast says where to switch the shortcut on.
-        if SystemShortcut.isSwitchedOffInSystemSettings(shortcutName) {
-            let name = SystemShortcut.getShortcut(named: shortcutName)?.localizedName ?? shortcutName
-            switchedOffNotice(name)
-            return .switchedOffInSystemSettings
-        }
+        if noticesThatItIsSwitchedOff(shortcutName) { return .switchedOffInSystemSettings }
         // One voice to the Dock: before it is asked for one of its views in one go (by
         // name or by key, right below), what is left of a swipe is settled.
         if let view = DockFollowTarget(actionIdentifier: shortcutName) {
@@ -900,7 +926,15 @@ class ShortcutExecutor {
         }
         // 优先使用系统实际配置 (对于Mission Control相关快捷键)
         if let resolved = SystemShortcut.resolveSystemShortcut(shortcutName) {
-            execute(code: resolved.code, flags: resolved.modifiers)
+            guard let character = SystemShortcut.characterOfSystemShortcut(shortcutName) else {
+                execute(code: resolved.code, flags: resolved.modifiers)
+                return nil
+            }
+            guard let sent = KeyboardLayoutKeys.shared.combination(
+                typing: character, modifiers: CGEventFlags(rawValue: resolved.modifiers), usual: resolved.code,
+                cyclesWindows: shortcutName == SystemShortcut.nextWindow.identifier
+            ) else { return .noKeyOnThisLayout }
+            execute(code: sent.code, flags: sent.modifiers.rawValue)
             return nil
         }
 
@@ -909,8 +943,31 @@ class ShortcutExecutor {
             return nil
         }
 
-        execute(shortcut)
-        return nil
+        // Back and Forward in Finder and a few more apps: the keys of the app's own menu.
+        if let key = backForwardKeys.key(for: shortcutName, inApp: frontAppIdentifier()) {
+            execute(code: key.code, flags: key.modifiers.rawValue)
+            return nil
+        }
+
+        return execute(shortcut) ? nil : .noKeyOnThisLayout
+    }
+
+    /// The shortcut of an action is switched off in System Settings: a toast says so.
+    private func noticesThatItIsSwitchedOff(_ shortcutName: String) -> Bool {
+        guard SystemShortcut.isSwitchedOffInSystemSettings(shortcutName) else { return false }
+        switchedOffNotice(SystemShortcut.getShortcut(named: shortcutName)?.localizedName ?? shortcutName)
+        return true
+    }
+
+    /// The user's shortcut for "Desktop on the Left" or "Desktop on the Right", as pressed
+    /// with "Left to macOS": `DesktopSwitcher` leaves a press to it.
+    func pressDesktopShortcut(_ action: SystemShortcut.Shortcut) {
+        guard !noticesThatItIsSwitchedOff(action.identifier) else { return }
+        if let resolved = SystemShortcut.resolveSystemShortcut(action.identifier) {
+            execute(code: resolved.code, flags: resolved.modifiers)
+        } else {
+            execute(action)
+        }
     }
 
     // MARK: - Custom Binding Execution

@@ -8,6 +8,47 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Scrollio speaks your language:** it now comes in 15 languages, its shortcuts fit your
+keyboard, and desktops can switch faster.
+
+### New
+
+- **Fourteen more languages:** German, French, Spanish, Italian, Portuguese (Brazil), Dutch,
+  Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese (Simplified and
+  Traditional). Scrollio uses the language of your Mac. To choose another one, open System
+  Settings › General › Language & Region › Applications. If a word reads wrong, tell us on
+  GitHub.
+- **Desktops can switch faster.** Choose Fast, Faster or Instant in Gestures › Desktops ›
+  Switching speed, and you can click on the new desktop right away. It is for the actions
+  Desktop on the Left and Desktop on the Right and for the thumb wheel. The shortcuts and
+  swipes of macOS stay as they are.
+
+### Fixed
+
+- **Back and Forward work in Finder,** System Settings, Preview and Dictionary, and Back also
+  in Music, TV, Books and Font Book. Scrollio presses the keys of the app's own menu there,
+  such as ⌘[ on a US keyboard and ⌘Ö on a German one. (On macOS 14 with a US keyboard only.)
+- **Next Window** works on many more keyboards. Where yours has no key for it, it works in
+  apps with "Cycle Through Windows" in their Window menu, such as Finder and Terminal.
+- **Zoom with the thumb wheel** works on Czech, Slovak, Swiss, Hungarian, Turkish and Polish
+  QWERTZ keyboards. On some of them it pressed ⌘1 or even Cut.
+- **Spotlight, the screenshots, Next Window, Fill Screen, Center Window and Return to Previous
+  Size** use the keys you gave them in System Settings › Keyboard › Keyboard Shortcuts.
+- **Suggested rings have fewer empty places on keyboards other than US:** Back and Forward in
+  Finder and Slack, Back in Music, and zoom in Notes, TextEdit, Pages, Numbers and Keynote. Zooming in
+  works in Preview, Photos, Freeform, Terminal and Messages on Swiss and some other keyboards.
+  For a ring you already have, click "Use Suggested Shortcuts" in Apps › the app › Shortcut
+  Ring. It fills all eight places again.
+- **Select All, Undo and the other shortcuts** press the right keys when you type Hebrew or
+  Thai and your other keyboard is not a US one.
+- **Keys brought over from Logi Options+** are the ones it pressed on your keyboard. If one
+  came over wrong, import again.
+- **Less memory after you close Settings.** Scrollio kept much of what the window had shown.
+- Forward Delete, Help and the extra keys of Japanese keyboards show what is printed on them,
+  not a number.
+
 ## 1.2.3
 
 **More from the wheel and every button:** zoom with a key and the wheel, give each button

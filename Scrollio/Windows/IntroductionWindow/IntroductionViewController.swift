@@ -893,6 +893,7 @@ extension IntroductionViewController: SettingsImportOwner {
     func settingsWereImported(_ contents: SettingsFile.Contents) {
         optionsPlusStep.imported = contents.groups
         refreshSettingsWindow()
-        announce([optionsPlusStep.doneBox.titleLabel, optionsPlusStep.doneBox.detailLabel].map(\.stringValue).joined(separator: ". "))
+        guard let done = optionsPlusStep.doneBox else { return }
+        announce(LocalizedText.joined([done.titleLabel.stringValue + LocalizedText.fullStop, done.detailLabel.stringValue]))
     }
 }

@@ -22,7 +22,7 @@ what this page describes and nothing else.
 - **"Choose Apps" is not enough.** Allowed for some apps only, Scrollio would see the
   wheel in those apps alone, no button press, and macOS would not let it send any event,
   so nothing would be smoothed. Scrollio counts it as not allowed: the Welcome Guide and
-  General say "Not allowed for all apps", and Scrollio does not start. To change it,
+  General say "Allowed for some apps only", and Scrollio does not start. To change it,
   select Scrollio in the list, remove it with −, and add it again with +, clicking
   Override System Protections, not Choose Apps.
 - **The menu bar shows it.** While Scrollio runs, macOS shows an icon in the menu bar
@@ -100,7 +100,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     Shortcut" opens (from the Shortcuts app's tool, `shortcuts list`): to list them.
     They are kept only while Scrollio runs, and only the shortcut you choose is stored,
     by its name;
-  - the macOS keyboard shortcuts for Spaces (to run them), the keyboard layout in use
+  - the macOS keyboard shortcuts for Spaces, Spotlight, screenshots, windows
+    and Invert Colors (to press the keys you set), the keyboard layout in use
     (to press the right key for shortcuts such as ⌘A, and to name keys) and the macOS
     setting for natural scrolling: for "Follow the hand"; for the wheel's first
     direction, on a new installation and when an app under Apps gets scrolling settings
@@ -109,7 +110,10 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
   - for a swipe of the desktops ("Follow the hand", and the thumb wheel's "Follow the
     wheel"): the window server's list of the desktops (Spaces) of the display under the
     pointer, for how many there are, when a swipe begins; "Follow the wheel" also hears
-    from macOS that the desktop in use changed, to begin the next swipe;
+    from macOS that the desktop in use changed, to begin the next swipe. With a
+    "Switching speed" of Scrollio's own (Gestures › Desktops) the same list is read, for
+    how many there are and which is in use, each time an action switches the desktop, and
+    macOS's word that the desktop in use changed is heard;
   - for "Up and Down follow the hand too": four switches in the Dock's settings
     (`showMissionControlGestureEnabled`, `showDesktopGestureEnabled`,
     `showLaunchpadGestureEnabled` and `showAppExposeGestureEnabled` of `com.apple.dock`),
@@ -137,8 +141,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     it is Finder; the log counts it as "app 2", never by name), that the desktop in use
     changed, that the screens changed (it then looks at the screens' places and sizes)
     or that the displays went to sleep, to forget that view or to take a swipe back;
-  - which app is under the pointer or in front, for the per-app settings and "Smooth
-    Scrolling in …";
+  - which app is under the pointer or in front, for the per-app settings, "Smooth
+    Scrolling in …" and the keys of Back and Forward;
   - the bundle identifier in the `Info.plist` of an app whose page you open under Apps,
     wherever the app is, to find its suggested Shortcut Ring (in Settings only, never
     while you use the mouse);

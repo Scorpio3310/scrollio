@@ -2436,7 +2436,7 @@ final class PreferencesButtonsTests: XCTestCase {
         let popover = try XCTUnwrap(pane.showProblem(of: pane.rows[0], relativeTo: pane.rows[0].infoButton))
         _ = popover.view
         XCTAssertEqual(popover.titleLabel.stringValue, "Gestures need a mouse button")
-        XCTAssertEqual(popover.detailLabel.stringValue, "A key cannot be held while the mouse moves.")
+        XCTAssertEqual(popover.detailLabel.stringValue, "Gestures don't work with a keyboard key.")
         XCTAssertNil(popover.standardButton)
         pane.problemPopover?.close()
         XCTAssertEqual(Options.shared.buttons.binding, stored)
@@ -2751,7 +2751,8 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(pane.rows.last?.title, "⌥ Forward button")
         XCTAssertTrue(openedMenus.isEmpty, "the menu opens after the recorder has gone")
 
-        flush()
+        // (As long as a busy Mac takes for it.)
+        for _ in 0..<40 where openedMenus.isEmpty { flush(0.05) }
         XCTAssertEqual(openedMenus.count, 1)
         XCTAssertTrue(openedMenus.first === pane.rows.last?.pullDown)
         // The part just recorded stays lit for a moment, whatever is selected.
@@ -2836,7 +2837,7 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(pane.refusalHint(recorder, event: key), "Gestures need a mouse button", "not \"Duplicate key\"")
         pane.onEventRecorded(recorder, didRecordEvent: key, isDuplicate: true)
         XCTAssertEqual(pane.headerView.content.title, "Gestures need a mouse button")
-        XCTAssertEqual(pane.headerView.content.subtitle, "A key cannot be held while the mouse moves.")
+        XCTAssertEqual(pane.headerView.content.subtitle, "Gestures don't work with a keyboard key.")
         pane.onRecordingStopped(recorder, didRecord: true)
         flush()
         XCTAssertTrue(Options.shared.buttons.binding.isEmpty, "nothing was added")
@@ -3584,7 +3585,7 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(listed.map { $0.pullDown.noActionItem?.title }, ["No Action", "No Action"])
         XCTAssertEqual(listed.map(\.explanation), [
             "A press runs Mission Control.",
-            "Scrollio keeps it for another row, so a press does nothing.",
+            "Does nothing: Scrollio uses this button for another row.",
         ])
         XCTAssertEqual(listed.map(\.pullDown.toolTip), [nil, nil])
         XCTAssertEqual(listed.map(\.note?.tone), [.plain, .plain])
@@ -3600,7 +3601,7 @@ final class PreferencesButtonsTests: XCTestCase {
         // nothing either. The Back button's row has its action.
         let gestureRow = try XCTUnwrap(pane.row(for: AnyHashable(ButtonsMousePart.gesture)))
         XCTAssertEqual(shown(gestureRow.pullDown), "No Action")
-        XCTAssertEqual(gestureRow.explanation, "Scrollio keeps it for another row, so a press does nothing.")
+        XCTAssertEqual(gestureRow.explanation, "Does nothing: Scrollio uses this button for another row.")
         XCTAssertEqual(shown(try XCTUnwrap(pane.row(for: AnyHashable(ButtonsMousePart.back))).pullDown), "Mission Control")
 
         // ⌃ Gesture's own "Default" item: what choosing it gives (nothing then catches it).
@@ -3877,7 +3878,7 @@ final class PreferencesButtonsTests: XCTestCase {
         let caught = makePane([optionGesture])
         let caughtRow = try XCTUnwrap(caught.row(for: ButtonsMousePart.gesture))
         XCTAssertEqual(shown(caughtRow.pullDown), "No Action")
-        XCTAssertEqual(caughtRow.explanation, "Scrollio keeps it for another row, so a press does nothing.")
+        XCTAssertEqual(caughtRow.explanation, "Does nothing: Scrollio uses this button for another row.")
         XCTAssertEqual(caught.row(for: ButtonsMousePart.thumbPanel)?.explanation, "Good for Gestures or the Shortcut Ring.")
 
         // A row under "Other buttons and keys" without an action keeps its line.

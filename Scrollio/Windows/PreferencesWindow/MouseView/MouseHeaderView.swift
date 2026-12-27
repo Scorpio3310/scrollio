@@ -21,7 +21,7 @@ final class MouseHeaderView: NSView {
     /// Right of the text.
     static let textTrailingInset: CGFloat = 20
     /// The line under the name wraps; more than this many lines are cut off.
-    static let detailMaximumLines = 3
+    static let detailMaximumLines = 4
 
     static var nameFont: NSFont {
         return NSFont.systemFont(ofSize: 17, weight: .semibold)

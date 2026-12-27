@@ -91,7 +91,7 @@ final class SettingsImportFlow {
         case .failure(let problem):
             show(.problem(
                 title: text("general-settings-problem-import-title"),
-                text: SettingsFileText.explanation(of: problem) + " " + text("general-settings-problem-unchanged")
+                text: LocalizedText.joined([SettingsFileText.explanation(of: problem), text("general-settings-problem-unchanged")])
             ))
         case .success(let contents):
             let sheet = show(.confirm(contents, fileName: url.lastPathComponent))

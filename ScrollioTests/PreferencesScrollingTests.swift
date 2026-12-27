@@ -2180,7 +2180,7 @@ final class PreferencesScrollingTests: XCTestCase {
         XCTAssertEqual(global.thumbWheelNote.stringValue, "For the sideways wheel: an MX Master's thumb wheel, or a wheel that tilts.")
         let name = try XCTUnwrap(perApp.currentTargetApplication).getName()
         XCTAssertEqual(perApp.thumbWheelNote.stringValue,
-                       "The action is also set in \(name) › Buttons. With Same as Scrolling, speed, direction and Follow the wheel follow Scrolling.")
+                       "You can also set the action in \(name) › Buttons. With Same as Scrolling, everything but the action follows Scrolling.")
         XCTAssertEqual(perApp.thumbWheelSection.accessibilityHelp(), perApp.thumbWheelNote.stringValue)
         global.view.layoutSubtreeIfNeeded()
         perApp.view.layoutSubtreeIfNeeded()
@@ -2756,7 +2756,7 @@ final class PreferencesScrollingRenderTests: XCTestCase {
         let host = NSView(frame: view.frame)
         host.addSubview(view)
         defer { view.removeFromSuperview() }
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             host.appearance = appearance
             view.layoutSubtreeIfNeeded()

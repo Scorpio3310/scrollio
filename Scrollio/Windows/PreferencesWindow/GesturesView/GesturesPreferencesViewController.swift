@@ -12,8 +12,10 @@
 //  Down rows then say so in place of their action: `MouseGestureFollowPresentation`; the
 //  pane shows it anew when the Dock's own gesture switches change), a box with the action
 //  of every direction and of Click, a box with how a gesture behaves (invert, freeze,
-//  swipe speed) and, when a connected mouse can do it, a box with what a Logitech mouse
-//  does itself; under it, while the mouse has its haptics off because the user switched
+//  swipe speed), a box with how fast desktops switch ("Desktops": for every button, key,
+//  gesture, place of the ring and turn of the thumb wheel that switches them, so it does not
+//  fold with the gestures; `DesktopSwitcher`) and, when a connected mouse can do it, a box
+//  with what a Logitech mouse does itself; under it, while the mouse has its haptics off because the user switched
 //  them off under Mouse, a muted line that says so and leads there ("Show in Mouse").
 //  While that mouse tracks every button that runs the gestures, it holds the pointer
 //  itself: "Freeze pointer during a gesture" then reads on, dimmed, with the reason
@@ -68,6 +70,7 @@ final class GesturesPreferencesViewController: NSViewController {
         static let trackingSpeed = MouseGestureSettingsControls.Identifier.trackingSpeed
         static let deviceTracking = MouseGestureSettingsControls.Identifier.deviceTracking
         static let haptics = MouseGestureSettingsControls.Identifier.haptics
+        static let desktopSpeed = NSUserInterfaceItemIdentifier("gestures-desktops-speed")
         static let hapticsOffNote = NSUserInterfaceItemIdentifier("gestures-haptics-off-note")
         static let openMouse = NSUserInterfaceItemIdentifier("gestures-open-mouse")
         static let reset = NSUserInterfaceItemIdentifier("gestures-reset")
@@ -141,8 +144,14 @@ final class GesturesPreferencesViewController: NSViewController {
     private(set) var invertRow: PreferencesGroupRow!
     private(set) var freezeRow: PreferencesGroupRow!
     private(set) var trackingSpeedRow: PreferencesSliderRow!
+    /// "Desktops": "Switching speed", for whatever runs "Desktop on the Left" and "Desktop on
+    /// the Right" (`DesktopSwitcher`), so it never folds with the gestures. Not there where
+    /// macOS cannot be sent a swipe.
+    private(set) var desktopsSection: PreferencesGroupSection!
+    private(set) var desktopSpeedRow: PreferencesGroupRow!
+    private(set) var desktopSpeedPopUp: NSPopUpButton!
     /// "Logitech mouse": shown when a connected mouse supports one of its options; without
-    /// one the pane ends with "Behavior".
+    /// one the pane ends with "Desktops".
     private(set) var logitechSection: PreferencesDisclosureSection!
     private(set) var logitechBox: PreferencesGroupBox!
     private(set) var deviceTrackingRow: PreferencesSwitchRow!
@@ -224,6 +233,9 @@ final class GesturesPreferencesViewController: NSViewController {
             body: PreferencesGroupBox(width: width, rows: [makeInvertRow(), makeFreezeRow(), makeTrackingSpeedRow()])
         )
         behaviourSection = behaviour
+        let desktops = PreferencesGroupSection(title: text("gestures-desktops-header"), width: width, rows: [makeDesktopSpeedRow()])
+        desktops.isHidden = !isInteractiveAvailable()
+        desktopsSection = desktops
         logitechBox = PreferencesGroupBox(width: width, rows: [makeDeviceTrackingRow(), makeHapticsRow()])
         let logitech = PreferencesDisclosureSection(title: text("gestures-logitech-header"), body: logitechBox)
         logitechSection = logitech
@@ -235,11 +247,11 @@ final class GesturesPreferencesViewController: NSViewController {
         resetToDefaults = makeReset()
         footer = PreferencesGroupFooter(trailing: [resetToDefaults.button])
 
-        sections = [preview, first, directions, behaviour, logitech, hapticsOffNote, footer]
+        sections = [preview, first, directions, behaviour, desktops, logitech, hapticsOffNote, footer]
         PreferencesGroupedForm.add(sections, to: content)
         contentStack = content
         // The titled sections keep a section's room above them (`add`): without the Logitech
-        // box that is the footer's room under "Behavior". The muted line sits close under
+        // box that is the footer's room under "Desktops". The muted line sits close under
         // the Logitech box and folds with it. The footer keeps its room above whichever
         // view shows last: the muted line (here) or a section (`reload`).
         content.setCustomSpacing(PreferencesGroupedForm.sectionSpacing, after: first)
@@ -366,6 +378,8 @@ final class GesturesPreferencesViewController: NSViewController {
         // slider is moved.
         MouseGestureRows.show(gesture, presentation: presentation, buttonFollows: summary.buttonFollowsTheHand, in: trackingSpeedRow)
 
+        desktopSpeedPopUp.selectItem(withTag: Options.shared.desktopSwitchSpeed.rawValue)
+
         gestureSupport = deviceSource.support()
         // While the mouse tracks every button that runs the gestures, it holds the pointer
         // itself: the switch reads on, dimmed, with the reason. The stored value stays.
@@ -475,6 +489,14 @@ final class GesturesPreferencesViewController: NSViewController {
         resetToDefaults.settingsDidChange()
     }
 
+    @objc func desktopSpeedChanged(_ sender: NSPopUpButton) {
+        guard let speed = DesktopSwitchSpeed(rawValue: sender.selectedTag()) else { return }
+        if Options.shared.desktopSwitchSpeed != speed {
+            Options.shared.desktopSwitchSpeed = speed
+        }
+        resetToDefaults.settingsDidChange()
+    }
+
     @objc func deviceTrackingToggled(_ sender: NSSwitch) {
         controls.setDeviceTracking(sender.state == .on)
         reload()
@@ -502,18 +524,37 @@ final class GesturesPreferencesViewController: NSViewController {
         return paneUndoManager ?? view.window?.undoManager
     }
 
+    /// Everything the pane's rows set, for its reset.
+    private struct PaneSettings: Equatable {
+        var gesture: MouseGestureSettings
+        var desktopSwitchSpeed: DesktopSwitchSpeed
+
+        /// The stored settings; only what differs is written, so each group is told of its
+        /// own changes alone.
+        static var stored: PaneSettings {
+            get { PaneSettings(gesture: Options.shared.gesture, desktopSwitchSpeed: Options.shared.desktopSwitchSpeed) }
+            set {
+                if Options.shared.gesture != newValue.gesture { Options.shared.gesture = newValue.gesture }
+                if Options.shared.desktopSwitchSpeed != newValue.desktopSwitchSpeed {
+                    Options.shared.desktopSwitchSpeed = newValue.desktopSwitchSpeed
+                }
+            }
+        }
+    }
+
     /// "Reset to Defaults": the gesture settings of a new installation, all of them (the
     /// mode, the action of every direction and of Click, invert, freeze, the swipe speed,
-    /// and the two switches of a Logitech mouse, also while their box does not show). The
+    /// the desktops' switching speed, and the two switches of a Logitech mouse, also while
+    /// their box does not show). The
     /// button to hold is a binding of the Buttons pane and is not touched; "Haptic feedback"
     /// under Mouse is the Mouse pane's. Edit › Undo ("Undo Reset Gestures") brings back the
     /// settings that were there.
     private func makeReset() -> PreferencesPaneReset {
         let reset = PreferencesPaneReset(
             store: PreferencesPaneReset.Store(
-                defaults: MouseGestureSettings.default,
-                read: { Options.shared.gesture },
-                write: { Options.shared.gesture = $0 },
+                defaults: PaneSettings(gesture: .default, desktopSwitchSpeed: .defaultValue),
+                read: { PaneSettings.stored },
+                write: { PaneSettings.stored = $0 },
                 undoActionNameKey: "gestures-undo-reset"
             ),
             undoManager: { [weak self] in self?.undoTarget },
@@ -676,6 +717,24 @@ final class GesturesPreferencesViewController: NSViewController {
     private func makeTrackingSpeedRow() -> PreferencesGroupRow {
         let row = MouseGestureRows.trackingSpeed(target: self, action: #selector(trackingSpeedChanged(_:)))
         trackingSpeedRow = row
+        return row
+    }
+
+    /// "Switching speed": what it is for under the title, the four speeds on the right.
+    private func makeDesktopSpeedRow() -> PreferencesGroupRow {
+        let popUp = NSPopUpButton(frame: .zero, pullsDown: false)
+        popUp.identifier = Identifier.desktopSpeed
+        popUp.target = self
+        popUp.action = #selector(desktopSpeedChanged(_:))
+        for speed in DesktopSwitchSpeed.allCases {
+            popUp.addItem(withTitle: speed.localizedName)
+            popUp.lastItem?.tag = speed.rawValue
+        }
+        desktopSpeedPopUp = popUp
+        let row = PreferencesGroupRow(
+            title: text("gestures-desktops-speed"), explanation: text("gestures-desktops-speed-hint"), accessory: popUp
+        )
+        desktopSpeedRow = row
         return row
     }
 

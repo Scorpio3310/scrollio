@@ -63,7 +63,7 @@ extension CGEvent {
     }
 
     var mouseCodeName: String {
-        return KeyCode.mouseMap[mouseCode] ?? "Mouse(\(mouseCode))"
+        return KeyCode.mouseName(of: mouseCode) ?? "Mouse(\(mouseCode))"
     }
 
     /// 事件类型名 (用于调试日志)

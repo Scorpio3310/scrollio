@@ -32,6 +32,11 @@ Repeatable automation.
   whose public half is `SUPublicEDKey` in `Scrollio/Info.plist`. Without an argument it
   shows the keychain's public key and whether it is the app's; `create` makes the key
   (once, ever), `export <file>` and `import <file>` move the private half.
+- `localize.py`: the translations. `export` writes a file for each language with every
+  string, where it is seen, what its arguments are and how much room it has; `fill`, `check`
+  and `merge` bring it back into both string catalogs without touching anything else in
+  them; `fit` lists the texts the render tests found too long. `docs/translating.md` has
+  the way to work.
 - `qa/lint-logi-boundary.sh`: enforces the boundary around `Scrollio/Logi/` and
   `Scrollio/Integration/`. Run it by hand after changes there;
   `LogiBoundaryEnforcementTests` runs it as part of the test suite, and `release.sh`

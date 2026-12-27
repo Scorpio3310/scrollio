@@ -260,6 +260,7 @@ class MonitorViewController: NSViewController, ChartViewDelegate {
             target: self,
             action: #selector(onShortcutMenuItemSelected(_:))
         )
+        ShortcutManager.addSymbols(to: shortcutMenu)
 
         // 设置默认选择 placeholder
         shortcutPopUpButton?.selectItem(at: 0)

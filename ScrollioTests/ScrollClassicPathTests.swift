@@ -840,6 +840,7 @@ final class ScrollSystemLogTests: XCTestCase {
     func testActionMenuKeepsItsSymbolsVisible() {
         let menu = NSMenu()
         ShortcutManager.buildShortcutMenu(into: menu, target: self, action: #selector(NSObject.copy))
+        ShortcutManager.addSymbols(to: menu)
         var withImage = 0
         func check(_ menu: NSMenu) {
             for item in menu.items {

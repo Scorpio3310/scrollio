@@ -107,14 +107,10 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         let sentences = lines
             .map { $0.split(whereSeparator: \.isNewline).joined(separator: " ").trimmingCharacters(in: .whitespaces) }
             .filter { !$0.isEmpty }
-        var text = ""
-        for (index, sentence) in sentences.enumerated() {
-            text += sentence
-            if index < sentences.count - 1 {
-                text += ".!?…".contains(sentence.last!) ? " " : ". "
-            }
-        }
-        return text
+        return LocalizedText.joined(sentences.enumerated().map { index, sentence in
+            let isLast = index == sentences.count - 1
+            return isLast || ".!?…。！？".contains(sentence.last!) ? sentence : sentence + LocalizedText.fullStop
+        })
     }
 
     // MARK: - Visibility

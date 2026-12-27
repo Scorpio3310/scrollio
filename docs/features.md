@@ -24,7 +24,7 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   - Move & Resize (Fill Screen, Center Window, Left Half, Right Half, Top Half, Bottom
     Half, Return to Previous Size) runs the items of Window › Move & Resize in the app in
     front. Fill Screen, Center Window and Return to Previous Size send the items' own keys
-    (🌐⌃F, 🌐⌃C, 🌐⌃R): an app without the menu (some that draw their own) does nothing
+    (🌐⌃F, 🌐⌃C, 🌐⌃R, or yours from Keyboard Shortcuts › Windows): an app without the menu (some that draw their own) does nothing
     with them, and keys you gave those items in System Settings › Keyboard › Keyboard
     Shortcuts › App Shortcuts take their place. macOS takes no sent 🌐⌃ arrow for the
     halves, so a half presses its menu item itself, through Accessibility: the item is
@@ -100,7 +100,25 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   gives that button gestures of its own (see [Mouse gestures](#mouse-gestures)); it is
   ticked while the button has them.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
-  keyboard layout, and keys are named as your keyboard names them.
+  keyboard layout, and keys are named as your keyboard names them. Spotlight, the
+  screenshots, Next Window, Fill Screen, Center Window, Return to Previous Size, Desktop on
+  the Left and Desktop on the Right use the keys you gave them in System Settings › Keyboard ›
+  Keyboard Shortcuts. If one is switched off there, its standard keys are pressed, for an app
+  that has taken them over (the two desktop actions then send nothing and say so). macOS's own
+  key for Next Window depends on its language: ⌘` in English, ⌘´ in German, ⌘< in Italian and
+  Slovenian. Where your keyboard has no such key, Next Window presses the key of "Cycle Through
+  Windows", which Finder, Terminal and some other apps have in their Window menu, and where
+  there is none either, nothing: Scrollio never presses the shortcut of another letter or digit
+  instead.
+- Back and Forward (under Navigation) press ⌘← and ⌘→. Browsers go back and forward with these
+  keys (while you type in a text field they move the cursor there instead). Finder, System
+  Settings, Preview, Dictionary, Music, TV, Books and Font Book have other keys in their menu,
+  which depend on your keyboard layout: ⌘[ and ⌘] on a US keyboard, ⌘Ö and ⌘Ä on a German one.
+  There Scrollio presses those (Music, TV, Books and Font Book can only go back). macOS 14 does
+  not say which keys they are on another layout: there Back and Forward stay ⌘← and ⌘→ but with
+  a US keyboard. Other apps can use the same keys for something else, so they always get ⌘← and
+  ⌘→: for one that goes back with another key, add it under Apps and record that key for the
+  button there.
 - Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
   make the mouse itself scroll the view under the pointer, up and down and sideways:
   - Drag to Scroll: while the button is held the pointer stays where it is and the page
@@ -509,14 +527,43 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     pressed first.
 - With a Logitech MX Master, the mouse can track the gesture itself (Beta), and an MX
   Master 4 can pulse when a gesture locks in.
+- "Switching speed", under Desktops in the Gestures pane, says how fast Desktop on the Left
+  and Desktop on the Right bring the next desktop, whoever runs them: a button, a key, a
+  direction in "One action per hold", the Shortcut Ring, or the thumb wheel's Switch
+  Desktops in steps. It is one setting for all of them, and in every app.
+  - "Left to macOS" (the default) presses your shortcut for it, and macOS slides the
+    desktops in its own time: a good half second (0.55 s) on a display of 60 Hz, nearly a
+    second (0.95 s) in a test at 120 Hz, and until it is over a click reaches no window.
+    macOS has no setting for that.
+  - "Fast" takes 0.3 s and "Faster" 0.15 s for the slide, "Instant" shows the next desktop
+    at once. It takes clicks right after. Scrollio then sends the swipe a trackpad would,
+    the whole way by itself, so the shortcut is not needed and may be switched off in
+    System Settings. The times are the same whatever the display's refresh rate. With
+    "Reduce motion" on, the desktops fade in that time instead of sliding, as macOS does it.
+  - A press during a slide does not wait: the slide is put at its end and the next one
+    begins. At the first and the last desktop nothing happens, as with the shortcut. A
+    slide that began is always finished, also when Scrollio quits or pauses or the display
+    goes to sleep in the middle of it.
+  - The desktops of the display under the pointer switch. Full-screen apps count as desktops.
+  - Not changed by it: the keys you press yourself, a trackpad, "Follow the hand" and the
+    thumb wheel's "Follow the wheel" (there the desktop goes with your hand, and macOS
+    finishes it), a key combination you recorded, and macOS switching by itself when you
+    click an app in the Dock.
+  - While a swipe of "Follow the hand" or "Follow the wheel" runs, and until macOS has
+    finished it (a second at most), the action presses the shortcut, as with "Left to
+    macOS": macOS then does one after the other. With the shortcut switched off, a note says
+    so while the swipe runs, and once it is let go the action slides. A hand or the wheel that begins a swipe during a slide
+    goes on from the next desktop.
+  - It uses the same private macOS interface as those two; where that is missing,
+    "Desktops" is not in the pane.
 - "Reset to Defaults" at the bottom of the Gestures pane puts every gesture setting back
   to what a new installation has: the mode, the action of each direction and of the
-  click, and the pane's switches and swipe speed. The button to hold stays as it is. The
+  click, the pane's switches and swipe speed, and the desktops' switching speed. The button to hold stays as it is. The
   reset can be taken back: for a few seconds the button reads "Undo Reset" (Edit › Undo
   does the same).
 - While no button runs Gesture Navigation, the Gestures pane folds the settings under
-  the button's box under their titles: a click on a title opens them, and everything
-  can be set. Once a button runs it, they show as usual.
+  the button's box under their titles (all but Desktops, which is for every button): a
+  click on a title opens them, and everything can be set. Once a button runs it, they show as usual.
 
 ## Shortcut Ring
 
@@ -555,7 +602,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Near the edge of a screen the whole ring stays visible, a little away from the
   pointer, and while you hold the button it is still the direction of your hand that
   chooses.
-- "Freeze pointer while the ring is held" (off for a new ring) keeps the pointer where
+- "Freeze pointer while the ring is held open" (off for a new ring) keeps the pointer where
   it was while you hold the button, as the same switch of Gestures does for a gesture:
   the direction of your hand chooses, and the pointer is where you left it when the
   shortcut runs. A ring that stays open always has a free pointer, for the click.
@@ -580,7 +627,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
 - An app can have a ring of its own. Its page in Apps (add the app there, or open it in
   the list) has a "Shortcut Ring" part. "Use settings from Shortcut Ring" is on for
   every app; turn it off and the app gets eight places of its own and its own "Freeze
-  pointer while the ring is held", which start as a copy of the ring as it is at that
+  pointer while the ring is held open", which start as a copy of the ring as it is at that
   moment and are set like the pane's. That ring opens while the app is in front (the app
   in front, not the one under the pointer: the shortcuts go to it); while Scrollio's own
   Settings are in front, the general ring opens. The ring that opened stays until it
@@ -622,19 +669,22 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   − keys), and they follow it: after a switch to another layout a suggested place sends
   the same shortcut with that layout's keys, and the ring and its rows show those (a
   key combination you recorded yourself keeps its keys; a suggested place you only gave
-  another name still follows). A shortcut whose key your layout types only with Option
-  ("[" on those layouts) takes Scrollio's own Back or Forward in a browser, or other keys
-  the app has for it, and else its place is empty (the page says how many): filled on
-  such a layout it stays empty, filled on another one it is empty, and sends nothing,
-  only while such a layout is in use. So is a shortcut
-  that would be ⌘ or ⇧⌘ with the key beside the left Shift, which switches windows
-  there (⌘<): zoom in Notes, Pages, Keynote, Numbers and TextEdit, and Excel's font
+  another name still follows). macOS moves the shortcuts of an app's menu to keys your
+  layout has (Finder's Back is ⌘Ö on a German keyboard, zooming in ⇧⌘ and the key right of Ü
+  on a Swiss one). For Finder and Slack (Back and Forward), Music (Back), Notes, Pages, Keynote, Numbers
+  and TextEdit (zoom), and Preview, Photos, Freeform, Terminal and Messages (zoom, text size)
+  the place takes the key macOS shows in the app's menu. In other apps a shortcut whose key your
+  layout types only with Option ("[" on those layouts) takes Scrollio's own Back or Forward
+  in a browser, or other keys the app has for it, and else its place is empty (the page says
+  how many): filled on such a layout it stays empty, filled on another one it is empty, and
+  sends nothing, only while such a layout is in use. So is a shortcut that would be ⌘ or ⇧⌘
+  with the key beside the left Shift, which switches windows there (⌘<), as Excel's font
   size. Mail's arrow and
   Delete keys are not suggested (they would type into a text field); where other apps
   zoom out, Outlook's place stays empty rather than Delete, and Excel gets its font
   size.
 - "Reset to Defaults" at the bottom of the Shortcut Ring pane puts that new ring back:
-  its eight places, and "Freeze pointer while the ring is held" off. The button or key
+  its eight places, and "Freeze pointer while the ring is held open" off. The button or key
   that opens the ring stays as it is. The reset can be taken back: for a few seconds
   the button reads "Undo Reset" (Edit › Undo does the same).
 - While nothing opens the ring, the Shortcut Ring pane folds its shortcuts under their
@@ -693,13 +743,15 @@ the Buttons pane. They apply to every app, unless an app has settings of its own
 wheel.
 
 - Action: Scroll Sideways (the default), Zoom, Switch Tabs, Switch Desktops, Back and
-  Forward, or Volume. What a step sends: Zoom ⌘+ and ⌘− (the keys that type "+" and "−"
-  on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→, Volume
+  Forward, or Volume. What a step sends: Zoom ⌘+ and ⌘− (the keys that apps' menus have for
+  them on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→ (in Finder
+  and a few more apps the keys of their menu, see [Buttons and keys](#buttons-and-keys)), Volume
   the volume keys of an Apple keyboard. Switch Desktops in steps sends the keys that
   "Move left a space" and "Move right a space" have in System Settings › Keyboard ›
   Keyboard Shortcuts › Mission Control, so the two must be switched on there: with one
   off nothing is sent that way, and a note says where to switch it on. Follow the wheel
-  does not need them.
+  does not need them, nor do the steps with a "Switching speed" of Scrollio's own
+  (Gestures › Desktops, see [Mouse gestures](#mouse-gestures)).
 - Reverse direction, one switch for each action: the box shows the chosen action's, and
   each action keeps its own (Volume can be turned around without Switch Desktops). For
   Scroll Sideways it turns the wheel around on top of Scrolling's "Reverse wheel
@@ -943,8 +995,8 @@ them, while it runs, and again when a mouse comes or goes.
   the local time) with "Resume Scrollio"; "Scrollio needs
   Accessibility access" with "Allow Accessibility Access…"; "Scrollio couldn't start and
   is trying again" with "Try Again Now" (or, while an event tap is kept off for up to a
-  minute and comes back by itself, with the pause items alone); "Scrollio can't send
-  events to apps" with "Open Accessibility Settings…" and the pause items (macOS does
+  minute and comes back by itself, with the pause items alone); "Scrollio can't
+  control apps" with "Open Accessibility Settings…" and the pause items (macOS does
   not let Scrollio post events, while the access may still show as allowed: scrolling
   goes through unsmoothed, and shortcuts from buttons, gestures and the Shortcut Ring
   may not reach apps. Read when Scrollio starts and after a wake, every few seconds
@@ -952,31 +1004,31 @@ them, while it runs, and again when a mouse comes or goes.
   General say what to do: pause Scrollio first, as removing it from Privacy & Security ›
   Accessibility while it runs can stop the mouse and keyboard, then remove it with −
   and add it again. This usually brings the right back; if the title stays, quit
-  Scrollio and open it again); "Smooth scrolling is off: no display frames" with the
+  Scrollio and open it again); "Smooth scrolling has stopped: reopen Scrollio" with the
   pause items (three display links in a row sent no frame; the wheel goes through
   unsmoothed; quit and reopen Scrollio. The first frame ends it).
 - On macOS 27.3 and later the menu, General and the Welcome Guide name the permission as
   macOS does there, System & App Protection Override ("Scrollio needs System & App
   Protection Override" with "Allow System & App Protection Override…"; "Open System
-  Settings…" for "can't send events to apps", whose line then says to quit and reopen
+  Settings…" for "can't control apps", whose line then says to quit and reopen
   Scrollio first), and give its steps: + below the list, Override System Protections,
   the warnings, the password. Scrollio allowed with "Choose Apps", for some apps only,
   counts as not allowed (it would see the wheel in those apps alone and could send no
-  event): the Welcome Guide and General say "Not allowed for all apps" and how to
+  event): the Welcome Guide and General say "Allowed for some apps only" and how to
   allow all apps, and the `app` log says why Scrollio does not start. A change from all
   apps to some stops Scrollio as a removal does.
 - The icon is dimmed in the same five cases; its tooltip says which.
 - General says the same under its card, always: "Scrollio is on" with "Pause" (until
   you resume), or the
   menu's title with "Resume", "Try Again Now" (with "Pause" while an event tap is kept
-  off and comes back by itself, as in the menu, and for "can't send events to apps",
+  off and comes back by itself, as in the menu, and for "can't control apps",
   with a line that says what to do; Permissions then shows its own "Open System
-  Settings"; and for "no display frames", with a line that says to quit and reopen
+  Settings"; and for "Smooth scrolling has stopped", with a line that says to quit and reopen
   Scrollio) or, for the access, "Open System Settings". The Welcome Guide does not
   say "Allowed" alone then either: its Accessibility step says the same with an orange
-  sign, and its sample page "Not smoothed: Scrollio can't send events" (for "no display
-  frames": "Allowed, but smooth scrolling is off: no display frames" and "Not smoothed:
-  no display frames").
+  sign, and its sample page "Not smoothed: Scrollio can't control apps" (while
+  smooth scrolling has stopped: "Allowed, but smooth scrolling has stopped" and "Not
+  smoothed: reopen Scrollio").
 - The icon can be hidden (General › Show in menu bar). Opening Scrollio again then shows
   its settings, or the Welcome Guide while Accessibility access is missing.
 - General also has "Open at login", the state of the Accessibility access (without it
@@ -1035,7 +1087,7 @@ move to another Mac, to keep a copy, or to pass a setup on.
   editor opens. It holds what you set in Scrollio's panes: the scroll settings and the
   thumb wheel, the buttons and keys with their actions, the gestures, what the
   Shortcut Ring holds, the apps with their own settings (an app's own buttons, gestures and ring among them) and "Change scrolling only in these apps", the Logitech values,
-  Precise Pointer's speed, and "Show in menu bar".
+  Precise Pointer's speed, the desktops' switching speed, and "Show in menu bar".
 - It does not hold, and an import never changes: "Let Scrollio manage this mouse" (it
   stays as it is on each Mac: the Logitech values of a file are imported, but they are
   written to a mouse only where that switch is on), "Open at login", the Welcome Guide's
@@ -1115,10 +1167,8 @@ both.
   its gestures on the gesture button, and the Actions Ring on the button MX Master 4 has for
   it. If you had set up Gestures in Scrollio, the gestures Logi Options+ comes with do not
   replace them: the gesture button runs yours.
-- Scrollio's Back and Forward press ⌘← and ⌘→. Browsers go back and forward with these keys
-  (while you type in a text field they move the cursor there instead). Finder does not, it only
-  selects another item: add Finder under Apps and record the keys its Go menu shows (⌘[ and ⌘]
-  on a US keyboard) for the two buttons under Finder › Buttons.
+- Scrollio's Back and Forward press the keys described under [Buttons and
+  keys](#buttons-and-keys): ⌘← and ⌘→, and in Finder and a few more apps those of their menu.
 - What is set in Logi Options+ replaces the same thing in Scrollio: the action of a button, the
   directions of the gestures, the thumb wheel's action, a value of the mouse. The sheet names
   every change and what it replaces ("Back button: Lock Screen, instead of Find"). Every other
@@ -1165,8 +1215,8 @@ get the next version by hand, once.
   (its Dock icon, ⌘Tab, its settings) or choose that menu item, which opens it where
   you are.
 - With "Install updates automatically" on, a downloaded version waits until Scrollio
-  quits, and says so meanwhile: the menu bar menu starts with "Restart to Update to
-  Scrollio …" and General says that it is ready to install, with "Restart…". Both open a
+  quits, and says so meanwhile: the menu bar menu starts with "Restart Scrollio to
+  Update to …" and General says that it is ready to install, with "Restart…". Both open a
   window with what is new, "Install and Relaunch" and "Install on Quit"; Scrollio never
   restarts by itself. After a week it is offered again like a version the daily check
   found.

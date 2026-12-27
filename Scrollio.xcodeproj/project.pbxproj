@@ -42,7 +42,9 @@
 		C0DE4EA10000000000000202 /* ScrollioTests/LogiDebugPanelTimestampTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */; };
 		C0DE4EA10000000000000102 /* ScrollioTests/UtilsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0DE4EA10000000000000101 /* ScrollioTests/UtilsTests.swift */; };
 		F1D7D50B5A1C4E8F9A2B3C4D /* ScrollioTests/ShortcutRingDropsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D6D50B5A1C4E8F9A2B3C4D /* ScrollioTests/ShortcutRingDropsTests.swift */; };
+		C7A1E50B5A1C4E8F9A2B3C4D /* ScrollioTests/KeyboardLayoutTableTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7A0E50B5A1C4E8F9A2B3C4D /* ScrollioTests/KeyboardLayoutTableTests.swift */; };
 		B8A1C0DE5E1F4A2B9C3D4E02 /* ScrollioTests/PrecisePointerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8A1C0DE5E1F4A2B9C3D4E01 /* ScrollioTests/PrecisePointerTests.swift */; };
+		D5C7A1E05E1F4A2B9C3D5F02 /* ScrollioTests/DesktopSwitcherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C7A1E05E1F4A2B9C3D5F01 /* ScrollioTests/DesktopSwitcherTests.swift */; };
 		B9C1A55D0E1F4A2B9C3D4E02 /* ScrollioTests/ButtonPressKindsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9C1A55D0E1F4A2B9C3D4E01 /* ScrollioTests/ButtonPressKindsTests.swift */; };
 		F1D7D50B5A1C4E8F9A2B3C4E /* ScrollioTests/ApplicationRingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1D6D50B5A1C4E8F9A2B3C4E /* ScrollioTests/ApplicationRingTests.swift */; };
 		DA451FBDB9ADEA1F969D64DB /* ScrollioTests/ShortcutRingSuggestionsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 838EC657E4F693763B3E41BF /* ScrollioTests/ShortcutRingSuggestionsTests.swift */; };
@@ -201,7 +203,9 @@
 		C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiDebugPanelTimestampTests.swift; sourceTree = SOURCE_ROOT; };
 		C0DE4EA10000000000000101 /* ScrollioTests/UtilsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/UtilsTests.swift; sourceTree = SOURCE_ROOT; };
 		F1D6D50B5A1C4E8F9A2B3C4D /* ScrollioTests/ShortcutRingDropsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ShortcutRingDropsTests.swift; sourceTree = SOURCE_ROOT; };
+		C7A0E50B5A1C4E8F9A2B3C4D /* ScrollioTests/KeyboardLayoutTableTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/KeyboardLayoutTableTests.swift; sourceTree = SOURCE_ROOT; };
 		B8A1C0DE5E1F4A2B9C3D4E01 /* ScrollioTests/PrecisePointerTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/PrecisePointerTests.swift; sourceTree = SOURCE_ROOT; };
+		D5C7A1E05E1F4A2B9C3D5F01 /* ScrollioTests/DesktopSwitcherTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/DesktopSwitcherTests.swift; sourceTree = SOURCE_ROOT; };
 		B9C1A55D0E1F4A2B9C3D4E01 /* ScrollioTests/ButtonPressKindsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ButtonPressKindsTests.swift; sourceTree = SOURCE_ROOT; };
 		F1D6D50B5A1C4E8F9A2B3C4E /* ScrollioTests/ApplicationRingTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ApplicationRingTests.swift; sourceTree = SOURCE_ROOT; };
 		838EC657E4F693763B3E41BF /* ScrollioTests/ShortcutRingSuggestionsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ShortcutRingSuggestionsTests.swift; sourceTree = SOURCE_ROOT; };
@@ -283,6 +287,7 @@
 		AB7B00000000000000000101 /* ScrollioTests/ApplicationIdentityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ApplicationIdentityTests.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01212 /* ScrollioTests/LogiCenterDeviceIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiCenterDeviceIntegrationTests.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01214 /* DebugWithDevice.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = DebugWithDevice.xctestplan; sourceTree = "<group>"; };
+		5C0A7E1F9B3D4286A1E0C7D5 /* DebugInLanguage.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = DebugInLanguage.xctestplan; sourceTree = "<group>"; };
 		D1A2B3C4E5F6A7B8C9D01216 /* ScrollioTests/LogiTestDoubles/FakeLogiExternalBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiTestDoubles/FakeLogiExternalBridge.swift; sourceTree = SOURCE_ROOT; };
 		15512E0000000000000000A1 /* ScrollioTests/LogiTestDoubles/FakeLogiMouse.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiTestDoubles/FakeLogiMouse.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01218 /* ScrollioTests/LogiBridgeDispatchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiBridgeDispatchTests.swift; sourceTree = SOURCE_ROOT; };
@@ -355,6 +360,7 @@
 			children = (
 				0B2C591D2F7ADB79003D88C9 /* Debug.xctestplan */,
 				D1A2B3C4E5F6A7B8C9D01214 /* DebugWithDevice.xctestplan */,
+				5C0A7E1F9B3D4286A1E0C7D5 /* DebugInLanguage.xctestplan */,
 				F00A00000000000000000002 /* ScrollioTests/OpenTargetPayloadTests.swift */,
 				F00A00000000000000000004 /* ScrollioTests/OptionsButtonsLoaderTests.swift */,
 				F00A00000000000000000006 /* ScrollioTests/ShortcutExecutorOpenTargetTests.swift */,
@@ -395,7 +401,9 @@
 				C0DE4EA10000000000000201 /* ScrollioTests/LogiDebugPanelTimestampTests.swift */,
 				C0DE4EA10000000000000101 /* ScrollioTests/UtilsTests.swift */,
 				F1D6D50B5A1C4E8F9A2B3C4D /* ScrollioTests/ShortcutRingDropsTests.swift */,
+				C7A0E50B5A1C4E8F9A2B3C4D /* ScrollioTests/KeyboardLayoutTableTests.swift */,
 				B8A1C0DE5E1F4A2B9C3D4E01 /* ScrollioTests/PrecisePointerTests.swift */,
+				D5C7A1E05E1F4A2B9C3D5F01 /* ScrollioTests/DesktopSwitcherTests.swift */,
 				B9C1A55D0E1F4A2B9C3D4E01 /* ScrollioTests/ButtonPressKindsTests.swift */,
 				F1D6D50B5A1C4E8F9A2B3C4E /* ScrollioTests/ApplicationRingTests.swift */,
 				838EC657E4F693763B3E41BF /* ScrollioTests/ShortcutRingSuggestionsTests.swift */,
@@ -601,6 +609,20 @@
 			knownRegions = (
 				en,
 				Base,
+				de,
+				fr,
+				es,
+				it,
+				"pt-BR",
+				nl,
+				pl,
+				ru,
+				tr,
+				ja,
+				ko,
+				"zh-Hans",
+				"zh-Hant",
+				sl,
 			);
 			mainGroup = 22142D971E25344E00E4BFBF;
 			packageReferences = (
@@ -687,7 +709,9 @@
 				C0DE4EA10000000000000202 /* ScrollioTests/LogiDebugPanelTimestampTests.swift in Sources */,
 				C0DE4EA10000000000000102 /* ScrollioTests/UtilsTests.swift in Sources */,
 				F1D7D50B5A1C4E8F9A2B3C4D /* ScrollioTests/ShortcutRingDropsTests.swift in Sources */,
+				C7A1E50B5A1C4E8F9A2B3C4D /* ScrollioTests/KeyboardLayoutTableTests.swift in Sources */,
 				B8A1C0DE5E1F4A2B9C3D4E02 /* ScrollioTests/PrecisePointerTests.swift in Sources */,
+				D5C7A1E05E1F4A2B9C3D5F02 /* ScrollioTests/DesktopSwitcherTests.swift in Sources */,
 				B9C1A55D0E1F4A2B9C3D4E02 /* ScrollioTests/ButtonPressKindsTests.swift in Sources */,
 				F1D7D50B5A1C4E8F9A2B3C4E /* ScrollioTests/ApplicationRingTests.swift in Sources */,
 				DA451FBDB9ADEA1F969D64DB /* ScrollioTests/ShortcutRingSuggestionsTests.swift in Sources */,

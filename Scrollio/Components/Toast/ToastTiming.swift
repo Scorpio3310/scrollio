@@ -26,8 +26,10 @@ enum ToastTiming {
     /// How long `message` stays without a duration of its own: the time to notice it and to
     /// read it, between `minimumDuration` and `maximumDuration`. A sentence of 92 characters
     /// gets about 7 seconds.
+    /// A character of Chinese, Japanese or Korean says as much as two letters, and counts so.
     static func readingDuration(for message: String) -> TimeInterval {
-        let reading = noticeTime + Double(message.count) / charactersPerSecond
+        let wide = message.unicodeScalars.filter { $0.isIdeographOrKana || $0.isHangul }.count
+        let reading = noticeTime + Double(message.count + wide) / charactersPerSecond
         return min(maximumDuration, max(minimumDuration, reading))
     }
 }

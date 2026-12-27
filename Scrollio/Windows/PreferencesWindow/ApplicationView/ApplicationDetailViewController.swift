@@ -639,7 +639,7 @@ final class ApplicationDetailViewController: NSViewController {
 // MARK: - Header row
 
 /// The app's row at the top of its page: its 32 pt icon, its name, what it has of its own
-/// (one line, shortened at its end; the whole of it and where the app is in the tooltip)
+/// (two lines at most, shortened at the end; the whole of it and where the app is in the tooltip)
 /// and "Show in Finder".
 final class ApplicationDetailHeaderRow: PreferencesGroupRow {
 
@@ -666,10 +666,9 @@ final class ApplicationDetailHeaderRow: PreferencesGroupRow {
             leadingInset: inset + Self.iconSize + Self.iconSpacing
         )
         titleLabel.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        explanationLabel.usesSingleLineMode = true
-        explanationLabel.cell?.wraps = false
-        explanationLabel.lineBreakMode = .byTruncatingTail
-        explanationLabel.maximumNumberOfLines = 1
+        // One line mostly; a long list, and other languages, get a second one.
+        explanationLabel.maximumNumberOfLines = 2
+        explanationLabel.cell?.truncatesLastVisibleLine = true
         toolTip = ApplicationDetailViewController.toolTip(name: name, summary: summary, path: path)
         explanationLabel.toolTip = toolTip
 

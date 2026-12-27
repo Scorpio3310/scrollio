@@ -436,7 +436,8 @@ final class WelcomeGuideFeelButton: NSButton {
         let line = NSMutableParagraphStyle()
         line.alignment = .center
         line.lineBreakMode = .byTruncatingTail
-        let text = bounds.insetBy(dx: 6, dy: 0)
+        line.allowsDefaultTighteningForTruncation = true
+        let text = bounds.insetBy(dx: 4, dy: 0)
         NSAttributedString(string: feel.localizedName, attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: selected ? .semibold : .medium),
             .foregroundColor: NSColor.labelColor,

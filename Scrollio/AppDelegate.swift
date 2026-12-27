@@ -307,6 +307,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutRingController.prepareFacesAfterChanges()
         BatteryWatcher.shared.start()
         AppRunController.shared.start()
+        // Which keys the menus have for "[", "+" and other signs is asked of a menu item once
+        // the start is over: nothing of the start waits for it.
+        DispatchQueue.main.async { _ = KeyboardLayoutLayers.inUse() }
         // New versions: only a released copy has an update feed and starts the updater.
         UpdateCenter.shared.start()
         // A new user meets the Welcome Guide (without the access AppRunController opened it).

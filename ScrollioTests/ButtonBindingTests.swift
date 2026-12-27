@@ -488,6 +488,17 @@ final class ButtonBindingTests: XCTestCase {
         let pullDown = makePullDown(binding: makeBinding(SystemShortcut.scrollDash))
         XCTAssertTrue(pullDown.pullsDown)
         XCTAssertEqual(ButtonActionPullDown.width, 240)
+        // A language with longer words gets more, within limits: "Default (Scroll Sideways)" in
+        // Spanish, and one that is too long for any row.
+        func width(_ titles: [String], actions: [String] = []) -> CGFloat {
+            return ButtonActionPullDown.width(forTitles: titles, actions: actions, from: 240, to: 272)
+        }
+        XCTAssertEqual(width(["Default"], actions: ["Copy"]), 240)
+        XCTAssertEqual(width(["Por omisión (Desplazar en horizontal)"]), 268, accuracy: 3)
+        XCTAssertEqual(width([String(repeating: "Wort ", count: 20)]), 272)
+        XCTAssertEqual(width(["Default"], actions: ["Уменьшить скорость указателя"]), 260, accuracy: 3, "the symbol before it has its room")
+        XCTAssertEqual(width(["Default"], actions: [String(repeating: "Wort ", count: 20)]), 240, "cut in any case")
+        XCTAssertEqual(ButtonActionPullDown.gestureWidth, 264)
         XCTAssertEqual(ButtonActionPullDown.width, RingPreferencesViewController.popUpWidth)
         XCTAssertEqual(GesturesPreferencesViewController.popUpWidth, ButtonActionPullDown.gestureWidth)
         XCTAssertGreaterThan(ButtonActionPullDown.gestureWidth, ButtonActionPullDown.width)
@@ -1375,7 +1386,7 @@ final class ButtonBindingTests: XCTestCase {
         XCTAssertFalse(pullDown.validateRecordedEvent(KeyRecorder(), event: event))
         // The recorder says why (QA B1): it said "Already has an action" of a button that
         // has none; the reason is that a button cannot be its own shortcut.
-        XCTAssertEqual(pullDown.refusalHint(KeyRecorder(), event: event), "A button cannot send itself")
+        XCTAssertEqual(pullDown.refusalHint(KeyRecorder(), event: event), "A button can't press itself")
         let other = InputEvent(type: .mouse, code: 4, modifiers: [], phase: .down, source: .hidPP, device: nil)
         XCTAssertTrue(pullDown.validateRecordedEvent(KeyRecorder(), event: other))
         XCTAssertNil(pullDown.refusalHint(KeyRecorder(), event: other))
@@ -1387,7 +1398,7 @@ final class ButtonBindingTests: XCTestCase {
         ))
         let itsKey = InputEvent(type: .keyboard, code: 40, modifiers: .maskCommand, phase: .down, source: .hidPP, device: nil)
         XCTAssertFalse(keyRow.validateRecordedEvent(KeyRecorder(), event: itsKey))
-        XCTAssertEqual(keyRow.refusalHint(KeyRecorder(), event: itsKey), "A key cannot send itself")
+        XCTAssertEqual(keyRow.refusalHint(KeyRecorder(), event: itsKey), "A key can't press itself")
     }
 
     func testDuplicateCustomRecordingRestoresPreviousActionDisplay() {
@@ -1772,6 +1783,33 @@ private extension ButtonBinding {
 // MARK: - "Show in <Place>" (round 3)
 
 extension ButtonBindingTests {
+
+    /// The actions inside the categories get their symbols when the menu opens, not when a row
+    /// is made: Settings holds some twenty such menus, and few are ever opened. The menu's own
+    /// level has its symbols from the start, and an open menu every action's.
+    func testTheActionsOfTheCategoriesGetTheirSymbolsWhenTheMenuOpens() throws {
+        for use in [ButtonActionPullDown.Use.binding, .ringPlace, .gesture(showsLogiActions: true)] {
+            let pullDown = ButtonActionPullDown(binding: makeBinding(SystemShortcut.missionControl), use: use)
+            let menu = try XCTUnwrap(pullDown.menu)
+            func actions() -> [NSMenuItem] {
+                return menu.items.flatMap { $0.submenu?.items ?? [] }.filter { $0.representedObject is SystemShortcut.Shortcut }
+            }
+            XCTAssertGreaterThan(actions().count, 40)
+            XCTAssertEqual(actions().filter { $0.image != nil }.map(\.title), [])
+            XCTAssertTrue(menu.items.filter { $0.submenu != nil }.allSatisfy { $0.image != nil })
+            XCTAssertNotNil(menu.items.first?.image, "the row's own action has its symbol")
+
+            pullDown.menuWillOpen(menu)
+            for item in actions() {
+                let shortcut = try XCTUnwrap(item.representedObject as? SystemShortcut.Shortcut)
+                let exists = NSImage(systemSymbolName: shortcut.symbolName, accessibilityDescription: nil) != nil
+                XCTAssertEqual(item.image != nil, exists, item.title)
+                if #available(macOS 27.0, *), exists {
+                    XCTAssertEqual(item.preferredImageVisibility, .visible, item.title)
+                }
+            }
+        }
+    }
 
     /// "Show in Shortcut Ring" stands right under the Shortcut Ring while the ring is the
     /// action, as "Show in Gestures" under Gesture Navigation; it asks for the pane and

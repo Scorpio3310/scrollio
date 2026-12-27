@@ -438,6 +438,21 @@ final class DockSwipeSynthesizer {
     private(set) var isActive = false
     /// The motion of the swipe that runs; nil while none does.
     private(set) var runningAxis: DockSwipeAxis?
+    /// Where the swipe that runs ends when somebody else takes it back or over; nil: where it
+    /// began, as a swipe of the hand or the wheel. Only a slide has it, which Scrollio runs by
+    /// itself to a whole desktop (`DesktopSwitcher`): the desktop was asked for, and going
+    /// back would have to be drawn by the Dock, after Scrollio stopped perhaps.
+    private var completion: Double?
+    /// A hand or the wheel drives the swipe that runs: another one waits for it. A slide is no
+    /// obstacle, `begin` puts it at its end first.
+    var isHeld: Bool {
+        return isActive && completion == nil
+    }
+    /// The last swipe of the desktops that was let go or taken back, by its number, and when
+    /// (`clock`): the Dock goes on drawing it for up to half a second.
+    private(set) var lastDesktopsSwipe: (number: Int, at: TimeInterval)?
+    /// Monotonic seconds; tests give their own.
+    var clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     /// Counts the swipes begun. Two drivers share the one swipe the Dock can follow (a
     /// gesture hold and the thumb wheel's "Follow the wheel"): a swipe is the caller's while
     /// it is active and still has the number its `begin` gave it. A `begin` of the other
@@ -455,11 +470,13 @@ final class DockSwipeSynthesizer {
         return driver.isAvailable()
     }
 
-    func begin(axis: DockSwipeAxis) {
+    /// - completion: only for a slide that runs by itself (`completion` above).
+    func begin(axis: DockSwipeAxis, completion: Double? = nil) {
         // A swipe that was never finished must not be left hanging in the Dock.
         if isActive { cancel() }
         isActive = true
         runningAxis = axis
+        self.completion = completion
         swipeNumber &+= 1
         driver.begin(axis)
     }
@@ -480,8 +497,7 @@ final class DockSwipeSynthesizer {
     func end(velocity: Double) {
         guard isActive else { return }
         let wasOfTheDesktops = runningAxis == .horizontal
-        isActive = false
-        runningAxis = nil
+        over()
         driver.end(velocity)
         if wasOfTheDesktops {
             desktopsSwipeDidEnd?()
@@ -489,12 +505,25 @@ final class DockSwipeSynthesizer {
     }
 
     /// Returns to what the swipe started from (the Space it began on; the desktop, or the
-    /// view that was showing). Safe to call when idle.
+    /// view that was showing). A slide that runs by itself is put at its end instead, with no
+    /// speed, and its end is told as any other. Safe to call when idle.
     func cancel() {
         guard isActive else { return }
+        if let completion {
+            driver.update(completion)
+            end(velocity: 0)
+            return
+        }
+        over()
+        driver.cancel()
+    }
+
+    /// The swipe that runs is no longer: its last event is about to be posted.
+    private func over() {
+        if runningAxis == .horizontal { lastDesktopsSwipe = (swipeNumber, clock()) }
         isActive = false
         runningAxis = nil
-        driver.cancel()
+        completion = nil
     }
 
     /// The Dock hears one voice about its views at a time. Before Scrollio asks it for a
@@ -521,11 +550,13 @@ final class DockSwipeSynthesizer {
     #if DEBUG
     func setTestingDriver(_ driver: DockSwipeDriver) {
         cancel()
+        lastDesktopsSwipe = nil
         testDriver = driver
     }
 
     func clearTestingDriver() {
         cancel()
+        lastDesktopsSwipe = nil
         testDriver = nil
     }
     #endif
@@ -792,25 +823,59 @@ enum DockSwipeGeometry {
     /// Number of Spaces (full-screen apps included) on a display, read from the window
     /// server. Nil when the private calls are missing or the display is not listed.
     static func spaceCount(forDisplay displayID: CGDirectDisplayID) -> Int? {
-        guard let api = spacesAPI,
-              let displays = api.copySpaces(api.mainConnection())?.takeRetainedValue() as? [[String: Any]] else {
-            return nil
-        }
-
-        var identifier: String?
-        if let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() {
-            identifier = CFUUIDCreateString(nil, uuid) as String?
-        }
-        return spaceCount(inManagedDisplaySpaces: displays, displayIdentifier: identifier)
+        guard let displays = managedDisplaySpaces() else { return nil }
+        return spaceCount(inManagedDisplaySpaces: displays, displayIdentifier: identifier(ofDisplay: displayID))
     }
 
     /// With "Displays have separate Spaces" off there is a single entry named "Main".
     static func spaceCount(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> Int? {
-        let match = displays.first { ($0["Display Identifier"] as? String) == displayIdentifier }
-        guard let entry = match ?? (displays.count == 1 ? displays.first : nil),
-              let spaces = entry["Spaces"] as? [Any] else {
+        return (entry(inManagedDisplaySpaces: displays, displayIdentifier: displayIdentifier)?["Spaces"] as? [Any])?.count
+    }
+
+    /// The desktops of the display under the pointer and the current one of them (a swipe
+    /// moves that display's; `DesktopSwitcher`). Nil as for `spaceCount(forDisplay:)`.
+    static func desktopRowUnderPointer() -> DesktopRow? {
+        guard let number = screenUnderPointer()?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              let displays = managedDisplaySpaces() else { return nil }
+        return desktopRow(inManagedDisplaySpaces: displays, displayIdentifier: identifier(ofDisplay: number.uint32Value))
+    }
+
+    /// One refresh of the display under the pointer (s).
+    static func frameDurationUnderPointer() -> TimeInterval {
+        guard let rate = screenUnderPointer()?.maximumFramesPerSecond, rate > 0 else {
+            return InteractiveGestureEnvironment.fallbackScreen.frameDuration
+        }
+        return 1 / TimeInterval(rate)
+    }
+
+    private static func screenUnderPointer() -> NSScreen? {
+        let location = NSEvent.mouseLocation
+        let screens = NSScreen.screens
+        return screens.first { NSMouseInRect(location, $0.frame, false) } ?? NSScreen.main ?? screens.first
+    }
+
+    static func desktopRow(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> DesktopRow? {
+        guard let entry = entry(inManagedDisplaySpaces: displays, displayIdentifier: displayIdentifier),
+              let spaces = entry["Spaces"] as? [[String: Any]],
+              let current = ((entry["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? NSNumber)?.int64Value,
+              let index = spaces.firstIndex(where: { ($0["ManagedSpaceID"] as? NSNumber)?.int64Value == current }) else {
             return nil
         }
-        return spaces.count
+        return DesktopRow(display: entry["Display Identifier"] as? String ?? "", count: spaces.count, current: index)
+    }
+
+    private static func managedDisplaySpaces() -> [[String: Any]]? {
+        guard let api = spacesAPI else { return nil }
+        return api.copySpaces(api.mainConnection())?.takeRetainedValue() as? [[String: Any]]
+    }
+
+    private static func identifier(ofDisplay displayID: CGDirectDisplayID) -> String? {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String?
+    }
+
+    private static func entry(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> [String: Any]? {
+        let match = displays.first { ($0["Display Identifier"] as? String) == displayIdentifier }
+        return match ?? (displays.count == 1 ? displays.first : nil)
     }
 }

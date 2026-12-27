@@ -494,7 +494,7 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.accessState, .missing)
         XCTAssertEqual(world.grantsReported, 0)
         let status = controller.accessStep.statusBox!
-        XCTAssertEqual(status.titleLabel.stringValue, "Not allowed for all apps")
+        XCTAssertEqual(status.titleLabel.stringValue, "Allowed for some apps only")
         XCTAssertEqual(
             status.detailLabel.stringValue,
             "Scrollio needs full access, to all apps. Select Scrollio in the list and remove it with −. "
@@ -615,7 +615,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
         XCTAssertEqual(controller.accessState, .cannotPostEvents)
-        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but Scrollio can't send events to apps")
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but Scrollio can't control apps")
         XCTAssertEqual(
             controller.accessStep.statusBox.detailLabel.stringValue,
             "Scrolling isn't smoothed, and buttons, gestures and the Shortcut Ring may not work. Pause Scrollio, then in "
@@ -641,7 +641,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
         XCTAssertEqual(controller.accessState, .noDisplayFrames)
-        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling is off: no display frames")
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling has stopped")
         XCTAssertEqual(controller.accessStep.statusBox.detailLabel.stringValue,
                        "The wheel scrolls without smoothing. Quit and reopen Scrollio.")
         XCTAssertEqual(controller.accessStep.statusBox.iconView.contentTintColor, .systemOrange)
@@ -954,8 +954,8 @@ final class IntroductionWindowTests: XCTestCase {
             (.notRunning, "Not smoothed: Scrollio isn't running"),
             (.notInAppList, "Not smoothed: Scrollio isn't on the app list"),
             (.smoothingOff, "Not smoothed: Smooth scrolling is off"),
-            (.cannotPostEvents, "Not smoothed: Scrollio can't send events"),
-            (.noDisplayFrames, "Not smoothed: no display frames"),
+            (.cannotPostEvents, "Not smoothed: Scrollio can't control apps"),
+            (.noDisplayFrames, "Not smoothed: reopen Scrollio"),
         ]
         for (state, line) in cases {
             world.tryArea = state
@@ -1146,7 +1146,7 @@ final class IntroductionWindowTests: XCTestCase {
         let (controller, options, center) = try makeOptionsPlusController()
         let step = controller.optionsPlusStep
         XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
-        XCTAssertEqual(step.textLabel.stringValue, "Scrollio found its settings on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
+        XCTAssertEqual(step.textLabel.stringValue, "Scrollio found the settings of Logi Options+ on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
         XCTAssertEqual(step.importRow.title, "Settings from Logi Options+", "General's row")
         XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
         XCTAssertEqual(step.importButton.title, "Import…")
@@ -1505,10 +1505,8 @@ final class IntroductionWindowTests: XCTestCase {
             realClick(primary, at: middle(of: primary))
             XCTAssertEqual(controller.currentStep, .feel, "no press while the steps change")
 
-            let animations = reduceMotion
-                ? IntroductionViewController.crossfadeDuration
-                : IntroductionViewController.textOutDuration + IntroductionViewController.textInDuration
-            settle(animations + controller.stepArrivalGrace + 0.25)
+            // (Waited for, not timed: on a Mac whose cores are all busy it comes later.)
+            settle(until: { !controller.isChangingStep })
             XCTAssertFalse(controller.isChangingStep, "reduce motion \(reduceMotion)")
             // The step that came is all there, the one that went is gone.
             XCTAssertEqual(controller.feelStep.content.alphaValue, 1)
@@ -1739,6 +1737,30 @@ final class IntroductionWindowTests: XCTestCase {
     func testTheStepsShareOneGrid() throws {
         XCTAssertEqual(WelcomeGuideLayout.metrics, .roomy)
         try assertTheStepsShareOneGrid()
+    }
+
+    /// The longest texts of the guide are on the Accessibility step. In the window for a short
+    /// screen, a language that needs more room for them than there is gets the width of the
+    /// picture for them; the status line was cut in the middle of a sentence. English keeps
+    /// its narrower column.
+    func testTheAccessTextsTakeMoreWidthWhenTheyNeedIt() {
+        WelcomeGuideLayout.metrics = .tight
+        addTeardownBlock { WelcomeGuideLayout.metrics = .roomy }
+        AccessText.overrideList = true
+        addTeardownBlock { AccessText.overrideList = false }
+        let selector = #selector(NSObject.description)
+        let step = WelcomeGuideAccessStep(target: self, helpAction: selector, inputMonitoringAction: selector)
+        var context = WelcomeGuideAccessStep.Context()
+        context.settingsOpened = true
+        step.show(.missing, context: context)
+        XCTAssertEqual(step.textLabel.preferredMaxLayoutWidth, WelcomeGuideLayout.textWidth)
+
+        step.textLabel.stringValue += String(repeating: " Und noch ein Satz, den Englisch nicht braucht.", count: 3)
+        step.show(.missing, context: context)
+        XCTAssertEqual(step.textLabel.preferredMaxLayoutWidth, WelcomeGuideLayout.pictureSize.width)
+        step.content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(step.statusBox.frame.width, WelcomeGuideLayout.pictureSize.width, accuracy: 0.5)
+        XCTAssertEqual(TextFit.finds(in: step.content), [], "nothing is cut")
     }
 
     /// The same rules in the 620 pt window of a screen too short for the roomy one.
@@ -2070,6 +2092,15 @@ final class IntroductionWindowTests: XCTestCase {
     /// 0.48 s without.
     private func settle(_ seconds: TimeInterval = 0.3) {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
+    /// Runs the run loop until `condition` holds, at most `limit` seconds: the assertion after
+    /// it says whether it came.
+    private func settle(until condition: () -> Bool, limit: TimeInterval = 10) {
+        let end = Date(timeIntervalSinceNow: limit)
+        while !condition(), Date() < end {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
     }
 
     private func chosenFeels(_ step: WelcomeGuideFeelStep) -> [ScrollFeel] {
@@ -2863,6 +2894,28 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.welcomeStep.features.map(\.model), [.mxMaster4, .mxMaster4, .mxMaster4])
     }
 
+    /// The name of the pane in the System Settings window that is drawn stays inside it, in
+    /// every language: a long one is written smaller, every other at the window's own size.
+    func testTheDrawnWindowsTitleStaysInIt() throws {
+        let app = Bundle(for: IntroductionViewController.self)
+        let languages = app.localizations.filter { $0 != "Base" }
+        XCTAssertGreaterThanOrEqual(languages.count, 15)
+        for language in languages {
+            let strings = try XCTUnwrap(app.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)), language)
+            for key in ["general-accessibility", "general-accessibility" + AccessText.overrideSuffix] {
+                let name = strings.localizedString(forKey: key, value: nil, table: nil)
+                XCTAssertNotEqual(name, key, language)
+                let size = WelcomeGuideAccessPicture.titleSize(for: name)
+                XCTAssertGreaterThan(size, 11, "\(language): still easy to read")
+                let width = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+                XCTAssertLessThanOrEqual(98 + width, WelcomeGuideAccessPicture.windowRect.width - 14, "\(language): \(name)")
+                if language == "en" {
+                    XCTAssertEqual(size, 13, name)
+                }
+            }
+        }
+    }
+
     func testTheSwitchLoopAndItsStills() {
         let target = WelcomeGuideAccessPicture.pointerTarget
         let early = WelcomeGuideAccessPicture.frame(at: 0.2)
@@ -2924,7 +2977,7 @@ final class IntroductionWindowTests: XCTestCase {
         result.append(("welcome", welcome.makeController()))
         for (name, granted, run) in [("waiting", false, WelcomeGuideRunState.stopped), ("allowed", true, .running),
                                      ("could not start", true, .retrying), ("starting", true, .stopped), ("paused", true, .paused),
-                                     ("cannot post events", true, .cannotPostEvents), ("no display frames", true, .noDisplayFrames)] {
+                                     ("cannot post events", true, .cannotPostEvents), ("no display updates", true, .noDisplayFrames)] {
             let access = GuideWorld()
             access.accessGranted = granted
             access.run = run
@@ -3155,7 +3208,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
         wholeWindow: Bool = false,
         prepare: (IntroductionViewController, GuideWorld) -> Void
     ) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let world = GuideWorld()
             worlds.append(world)
             configure(world)
@@ -3259,7 +3312,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
             controller.accessibilityPermissionsChecker(nil)
         }
         // The help, in its popover's material.
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let help = WelcomeGuideHelpViewController(showInFinder: {})
             let view = help.view
@@ -3484,6 +3537,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
         _ view: NSView, rect: NSRect? = nil, appearance: NSAppearance, focused: NSView? = nil, to url: URL
     ) throws {
         view.display()
+        try TextFit.write(view, picture: url)
         let area = rect ?? view.bounds
         let bounds = NSRect(origin: .zero, size: area.size)
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: area))

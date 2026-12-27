@@ -81,6 +81,8 @@ struct DockFollowHold: Equatable {
         /// The thumb wheel's swipe of the desktops was still running when the motion would
         /// have begun; a hold never takes that swipe over for another motion.
         case wheelSwipeRunning
+        /// Likewise with a slide of an action that switches the desktop (`DesktopSwitcher`).
+        case desktopSwitching
 
         /// For the log.
         var logText: String {
@@ -94,6 +96,7 @@ struct DockFollowHold: Equatable {
             case .showing(.showDesktop): return "Show Desktop was taken to show"
             case .showing(.apps): return "Apps was taken to show"
             case .wheelSwipeRunning: return "the wheel's swipe was running"
+            case .desktopSwitching: return "the desktop was being switched"
             }
         }
     }
@@ -230,6 +233,12 @@ struct DockFollowedMotion: Equatable {
     /// no other line.
     static func desktopsSwipeTakenBackLine(_ interruption: Interruption) -> String {
         return "Gestures: a swipe of the desktops was taken back (\(interruption.logText))"
+    }
+
+    /// The line of a slide of the desktops (`DesktopSwitcher`) that was put at its end for
+    /// the same reasons.
+    static func desktopsSlideFinishedLine(_ interruption: Interruption) -> String {
+        return "Desktops: the slide was put at its end (\(interruption.logText))"
     }
 
     var direction: MouseGestureDirection

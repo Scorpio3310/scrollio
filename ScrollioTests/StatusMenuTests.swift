@@ -177,10 +177,10 @@ final class StatusMenuTests: XCTestCase {
     /// The groups: the batteries | the app in front and Pause | Settings and the check for
     /// updates | Quit.
     func testTheGroups() throws {
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         let smoothing = try XCTUnwrap(safariItem(.usesScrollingSettings))
         XCTAssertEqual(rows(state(batteries: [battery], appSmoothing: smoothing, updates: .check(enabled: true))), [
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Smooth Scrolling in Safari", checked: true),
             Row(title: "Pause Scrollio"),
@@ -226,12 +226,12 @@ final class StatusMenuTests: XCTestCase {
     /// A found update that waits for an answer is the first thing in the menu, above the
     /// batteries; it takes the place of "Check for Updates…".
     func testAWaitingUpdateLeadsTheMenu() throws {
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         let waiting = state(batteries: [battery], updates: .waiting(version: "1.1.0"))
         XCTAssertEqual(rows(waiting), [
             Row(title: "Update to Scrollio 1.1.0…"),
             .separator,
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -250,7 +250,7 @@ final class StatusMenuTests: XCTestCase {
     func testADownloadedUpdateOffersTheRestartAtTheTopOfTheMenu() throws {
         let ready = state(updates: .ready(version: "1.1.0"))
         XCTAssertEqual(rows(ready), [
-            Row(title: "Restart to Update to Scrollio 1.1.0…"),
+            Row(title: "Restart Scrollio to Update to 1.1.0…"),
             .separator,
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -259,7 +259,7 @@ final class StatusMenuTests: XCTestCase {
             .separator,
             Row(title: "Quit Scrollio", shortcut: "⌘Q"),
         ])
-        try choose("Restart to Update to Scrollio 1.1.0…", in: menu(ready))
+        try choose("Restart Scrollio to Update to 1.1.0…", in: menu(ready))
         XCTAssertEqual(calls.log, ["updates"], "the updater's window asks first; nothing quits from here")
 
         let status = UpdateStatus(availability: .available, canCheck: true, readyVersion: "1.1.0")
@@ -447,13 +447,13 @@ final class StatusMenuTests: XCTestCase {
     /// An event tap kept off for a while comes back by itself: the title over Pause, no
     /// "Try Again Now" (the wait keeps input usable).
     func testATapKeptOffSaysSoWithoutTryingAgain() {
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         XCTAssertEqual(rows(state(batteries: [battery], startProblem: .tapOff)), [
             Self.couldNotStartTitle,
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
             .separator,
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Settings…", shortcut: "⌘,"),
             .separator,
@@ -479,7 +479,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(StatusMenu.title(hasAccess: false, isPaused: false, startProblem: .cannotPostEvents), .needsAccess)
 
         XCTAssertEqual(rows(state(startProblem: .cannotPostEvents)), [
-            Row.title("Scrollio can't send events to apps"),
+            Row.title("Scrollio can't control apps"),
             Row(title: "Open Accessibility Settings…"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -496,7 +496,7 @@ final class StatusMenuTests: XCTestCase {
 
         let look = StatusMenu.IconLook(hasAccess: true, coresActive: true, isPaused: false, canPostEvents: false, displaySendsFrames: true)
         XCTAssertTrue(look.appearsDisabled)
-        XCTAssertEqual(look.toolTip, "Scrollio can't send events to apps.")
+        XCTAssertEqual(look.toolTip, "Scrollio can't control apps.")
         // The live menu reads the shared poster: under tests the right is there.
         XCTAssertNil(StatusItemManager.liveState().startProblem)
     }
@@ -519,7 +519,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(StatusMenu.title(hasAccess: false, isPaused: false, startProblem: .noDisplayFrames), .needsAccess)
 
         XCTAssertEqual(rows(state(startProblem: .noDisplayFrames)), [
-            Row.title("Smooth scrolling is off: no display frames"),
+            Row.title("Smooth scrolling has stopped: reopen Scrollio"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
             .separator,
@@ -531,7 +531,7 @@ final class StatusMenuTests: XCTestCase {
         let look = StatusMenu.IconLook(hasAccess: true, coresActive: true, isPaused: false, canPostEvents: true,
                                        displaySendsFrames: false)
         XCTAssertTrue(look.appearsDisabled)
-        XCTAssertEqual(look.toolTip, "Smooth scrolling is off: no display frames.")
+        XCTAssertEqual(look.toolTip, "Smooth scrolling has stopped: reopen Scrollio.")
         // The live menu reads the shared poster: under tests its links send frames.
         XCTAssertTrue(ScrollPoster.shared.displaySendsFrames)
     }
@@ -540,7 +540,7 @@ final class StatusMenuTests: XCTestCase {
     /// header; and it says what the icon's tooltip says, in every state (regression: paused
     /// without the access, the menu said "needs access" and the tooltip "paused").
     func testTheTitleOnlyWhileScrollioDoesNotWork() {
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         // A pause until resumed, and one that ends by itself.
         let pauses: [(paused: Bool, end: Date?)] = [(false, nil), (true, nil), (true, Self.pauseEnd)]
         for access in [true, false] {
@@ -593,7 +593,7 @@ final class StatusMenuTests: XCTestCase {
         // Paused or not, batteries or not: only the way to the access and Quit.
         for paused in [false, true] {
             for diagnostics in [false, true] {
-                let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+                let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
                 XCTAssertEqual(rows(state(access: false, paused: paused, diagnostics: diagnostics, batteries: [battery])), [
                     Self.needsAccessTitle,
                     Row(title: "Allow Accessibility Access…"),
@@ -658,8 +658,8 @@ final class StatusMenuTests: XCTestCase {
         ])
         let built = menu(state(batteries: batteries))
         XCTAssertEqual(built.items.map(Row.init), [
-            Row(title: "MX Master 4: 75%"),
-            Row(title: "MX Master 3S: 40%, charging"),
+            Row(title: "MX Master 4 battery: 75%"),
+            Row(title: "MX Master 3S battery: 40%, charging"),
             .separator,
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
@@ -670,7 +670,7 @@ final class StatusMenuTests: XCTestCase {
         ])
         XCTAssertNotNil(built.items[0].image, "a battery symbol")
         XCTAssertEqual(built.items[0].tag, StatusMenu.batteryTag)
-        for title in ["MX Master 4: 75%", "MX Master 3S: 40%, charging"] {
+        for title in ["MX Master 4 battery: 75%", "MX Master 3S battery: 40%, charging"] {
             calls.log = []
             try choose(title, in: built)
             XCTAssertEqual(calls.log, ["mouse"], title)
@@ -679,7 +679,7 @@ final class StatusMenuTests: XCTestCase {
         // sessions run (paused and a failed start stop them, and the mice with them).
         XCTAssertEqual(rows(state(batteries: batteries, startProblem: .tapOff)).map(\.title), [
             "Scrollio couldn't start and is trying again", "Pause Scrollio", "Pause For", "—",
-            "MX Master 4: 75%", "MX Master 3S: 40%, charging", "—",
+            "MX Master 4 battery: 75%", "MX Master 3S battery: 40%, charging", "—",
             "Settings…", "—", "Quit Scrollio",
         ])
     }
@@ -692,19 +692,19 @@ final class StatusMenuTests: XCTestCase {
     func testBatteryLines() {
         let fixtures = MouseDeviceFixtures.self
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4()]), [
-            StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent"),
+            StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent"),
         ])
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: fixtures.battery(100, level: .full, charging: .full))]), [
-            StatusMenu.Battery(title: "MX Master 4: 100%, charging", symbolName: "battery.100percent.bolt"),
+            StatusMenu.Battery(title: "MX Master 4 battery: 100%, charging", symbolName: "battery.100percent.bolt"),
         ])
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: fixtures.battery(8, level: .low))]), [
-            StatusMenu.Battery(title: "MX Master 4: 8%", symbolName: "battery.0percent"),
+            StatusMenu.Battery(title: "MX Master 4 battery: 8%", symbolName: "battery.0percent"),
         ])
         // A coarse reading, and a level without a number.
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: fixtures.battery(50, approximate: true))]).map(\.title),
-                       ["MX Master 4: About 50%"])
+                       ["MX Master 4 battery: About 50%"])
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: fixtures.battery(nil, level: .low))]).map(\.title),
-                       ["MX Master 4: Low"])
+                       ["MX Master 4 battery: Low"])
         // Nothing reported yet, or nothing known: no line.
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: nil)]), [])
         XCTAssertEqual(StatusMenu.batteries(from: [fixtures.mxMaster4(battery: fixtures.battery(nil, level: .unknown))]), [])
@@ -716,16 +716,16 @@ final class StatusMenuTests: XCTestCase {
         let built = menu(state(batteries: before))
         let after = StatusMenu.batteries(from: [MouseDeviceFixtures.mxMaster4(battery: MouseDeviceFixtures.battery(74))])
         StatusMenu.updateBatteryItems(in: built, with: after)
-        XCTAssertEqual(built.items[0].title, "MX Master 4: 74%")
+        XCTAssertEqual(built.items[0].title, "MX Master 4 battery: 74%")
         XCTAssertEqual(built.items.count, 8)
 
         // A mouse that came or went waits for the next opening.
         StatusMenu.updateBatteryItems(in: built, with: [])
-        XCTAssertEqual(built.items[0].title, "MX Master 4: 74%")
+        XCTAssertEqual(built.items[0].title, "MX Master 4 battery: 74%")
     }
 
     func testNoIconsNoLeadingSpacesNoRawKeys() {
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         for access in [true, false] {
             for paused in [true, false] {
               for problem in [nil, .retrying, .tapOff] as [StatusMenu.StartProblem?] {
@@ -773,10 +773,10 @@ final class StatusMenuTests: XCTestCase {
             Row(title: "Quit Scrollio", shortcut: "⌘Q"),
         ])
         // Under the battery lines; unchecked for an app that is not smoothed.
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         let unchecked = try XCTUnwrap(safariItem(.own(smooth: false)))
         XCTAssertEqual(rows(state(batteries: [battery], appSmoothing: unchecked)), [
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Smooth Scrolling in Safari"),
             Row(title: "Pause Scrollio"),
@@ -848,9 +848,9 @@ final class StatusMenuTests: XCTestCase {
     func testSettingsForTheAppInFrontStandsUnderItsSmoothingItem() throws {
         let smoothing = try XCTUnwrap(safariItem(.usesScrollingSettings))
         let settings = try XCTUnwrap(StatusMenu.appSettingsItem(front: Self.safari, isScrollio: false))
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         XCTAssertEqual(rows(state(batteries: [battery], appSmoothing: smoothing, appSettings: settings)), [
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Smooth Scrolling in Safari", checked: true),
             Row(title: "Settings for Safari…"),
@@ -881,14 +881,14 @@ final class StatusMenuTests: XCTestCase {
             .separator,
             Row(title: "Quit Scrollio", shortcut: "⌘Q"),
         ])
-        let battery = StatusMenu.Battery(title: "MX Master 4: 75%", symbolName: "battery.75percent")
+        let battery = StatusMenu.Battery(title: "MX Master 4 battery: 75%", symbolName: "battery.75percent")
         XCTAssertEqual(rows(state(batteries: [battery], appSettings: settings, startProblem: .retrying)), [
             Self.couldNotStartTitle,
             Row(title: "Try Again Now"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
             .separator,
-            Row(title: "MX Master 4: 75%"),
+            Row(title: "MX Master 4 battery: 75%"),
             .separator,
             Row(title: "Settings for Safari…"),
             .separator,
@@ -959,7 +959,7 @@ final class StatusMenuTests: XCTestCase {
         try choose("Try Again Now", in: menu(state(startProblem: .retrying)))
         XCTAssertEqual(calls.log, ["try again"])
         calls.log = []
-        try choose("MX Master 4: 75%", in: menu(state(batteries: StatusMenu.batteries(from: [MouseDeviceFixtures.mxMaster4()]))))
+        try choose("MX Master 4 battery: 75%", in: menu(state(batteries: StatusMenu.batteries(from: [MouseDeviceFixtures.mxMaster4()]))))
         XCTAssertEqual(calls.log, ["mouse"])
     }
 
@@ -2639,8 +2639,8 @@ final class SecondaryWindowNamingTests: XCTestCase {
             String(format: NSLocalizedString("openTargetScriptNotExecutable", comment: ""), "build.sh"),
         ]
         XCTAssertEqual(texts[0], "Back button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+.")
-        XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button.")
-        XCTAssertEqual(texts[3], "Script \"build.sh\" can't run: it isn't marked as executable.")
+        XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button. Turn off Logi Options+ to use it in Scrollio.")
+        XCTAssertEqual(texts[3], "Script “build.sh” can't run: it isn't marked as executable.")
         for text in texts {
             for jargon in ["HID++", "BLE", "Bolt", "Unifying", "chmod", "capture"] {
                 XCTAssertFalse(text.contains(jargon), "\(jargon) in \(text)")

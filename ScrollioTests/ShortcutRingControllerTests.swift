@@ -398,7 +398,7 @@ final class ShortcutRingControllerTests: XCTestCase {
         }
     }
 
-    // MARK: Freeze pointer while the ring is held
+    // MARK: Freeze pointer while the ring is held open
 
     /// The ring's own switch: the pointer is kept still from the press to the release and
     /// not a moment longer, and the hand's movement chooses as before.
@@ -1927,7 +1927,7 @@ final class ShortcutRingInputTests: XCTestCase {
         XCTAssertEqual(harness.log.last, "run appExpose")
     }
 
-    // MARK: Freeze pointer while the ring is held
+    // MARK: Freeze pointer while the ring is held open
 
     private func motion(deltaX: Double, deltaY: Double, at location: CGPoint) -> CGEvent {
         let event = CGEvent(mouseEventSource: nil, mouseType: .otherMouseDragged, mouseCursorPosition: location, mouseButton: .center)!
@@ -2613,6 +2613,49 @@ final class ShortcutRingPanelTests: XCTestCase {
         XCTAssertEqual(ShortcutRingScreens.flipped(above, mainScreenHeight: 900), CGRect(x: 0, y: -1080, width: 1920, height: 1080))
         let rect = CGRect(x: 40, y: 100, width: 300, height: 200)
         XCTAssertEqual(ShortcutRingScreens.flipped(ShortcutRingScreens.flipped(rect, mainScreenHeight: 900), mainScreenHeight: 900), rect)
+    }
+
+    /// A word wider than the hub was broken in its middle ("Скопироват" / "ь"): the name gets
+    /// as much smaller as its longest word needs, and stays as it is where every word fits.
+    func testALongWordInTheHubGetsSmallerAndIsNotBroken() {
+        func width(_ word: String, _ size: CGFloat) -> CGFloat {
+            return (word as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width
+        }
+        func size(of title: String, from size: CGFloat = 10) -> CGFloat {
+            return ShortcutRingArtwork.sizeForTheLongestWord(of: title, width: room, pointSize: size)
+        }
+        let room = width("Скопировать", 10) - 4
+        let layout = ShortcutRingArtwork.titleLayout("Скопировать", width: room, pointSize: 10)
+        XCTAssertEqual(layout.lines, 1)
+        XCTAssertLessThan(layout.pointSize, 10)
+        XCTAssertLessThanOrEqual(width("Скопировать", layout.pointSize), room)
+        XCTAssertEqual(size(of: "Copy"), 10)
+        XCTAssertEqual(size(of: "Desktop on the Left"), 10, "it has its spaces")
+        XCTAssertEqual(size(of: "スクリーンショットを撮る"), 10, "breaks anywhere")
+        XCTAssertEqual(ShortcutRingArtwork.unbrokenPieces(of: "Smart-Zoom Play/Pause ズーム"), ["Smart-", "Zoom", "Play/", "Pause"])
+        XCTAssertEqual(size(of: String(repeating: "w", count: 60), from: 9), 5.4, accuracy: 0.01, "never too small to read")
+    }
+
+    /// No action's name is broken inside a word, in any language, on the screen or in the
+    /// smaller drawing of the Settings: German had "Bildschirmfot" / "o" in a new ring.
+    func testNoNameOfAnActionIsBrokenInTheHubInAnyLanguage() throws {
+        let keys = SystemShortcut.allShortcuts.values.map(\.identifier)
+        var broken: [String] = []
+        for language in Bundle.main.localizations where language != "Base" {
+            let bundle = try XCTUnwrap(LocalizedText.bundle(of: language, in: .main), language)
+            for key in keys {
+                let name = bundle.localizedString(forKey: key, value: nil, table: nil)
+                for scale in [1, 0.74] as [CGFloat] {
+                    let width = ShortcutRingArtwork.titleWidth * scale
+                    let size = ShortcutRingArtwork.titleLayout(name, width: width, pointSize: ShortcutRingArtwork.titleFont.pointSize * scale).pointSize
+                    let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+                    let isWhole = ShortcutRingArtwork.unbrokenPieces(of: name)
+                        .allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+                    if !isWhole { broken.append("\(language) \(name) at \(scale)") }
+                }
+            }
+        }
+        XCTAssertEqual(broken, [])
     }
 
     /// The name in the hub: one or two lines as it is; a name that needs a third gets it

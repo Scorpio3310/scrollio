@@ -472,11 +472,11 @@
       "places": [
         {"name": "Enclosing Folder", "symbol": "arrow.up", "character": "up", "modifiers": ["command"], "modifierless": false},
         {"name": "Move to Trash", "symbol": "trash", "character": "delete", "modifiers": ["command"], "modifierless": false},
-        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false},
+        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "]", "modifiers": ["command"]}},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
         {"name": "Quick Look", "symbol": "eye", "character": "y", "modifiers": ["command"], "modifierless": false},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
-        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false},
+        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "[", "modifiers": ["command"]}},
         {"name": "New Folder", "symbol": "folder", "character": "n", "modifiers": ["shift", "command"], "modifierless": false}
       ]
     },
@@ -512,11 +512,11 @@
       "name": "Freeform",
       "bundleIdentifiers": ["com.apple.freeform"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "+", "modifiers": ["command"]}},
         {"name": "Group", "symbol": "square.grid.2x2", "character": "g", "modifiers": ["option", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "-", "modifiers": ["command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "Duplicate", "symbol": "plus.rectangle.on.rectangle", "character": "right", "modifiers": ["option"], "modifierless": false}
@@ -638,11 +638,11 @@
       "name": "Keynote",
       "bundleIdentifiers": ["com.apple.Keynote", "com.apple.iWork.Keynote"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ".", "modifiers": ["shift", "command"]}},
         {"name": "Play Slideshow", "symbol": "play", "character": "p", "modifiers": ["option", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ",", "modifiers": ["shift", "command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "New Slide", "symbol": "plus.rectangle.on.rectangle", "character": "n", "modifiers": ["shift", "command"], "modifierless": false}
@@ -708,11 +708,11 @@
       "name": "Messages",
       "bundleIdentifiers": ["com.apple.MobileSMS"],
       "places": [
-        {"name": "Bigger Text", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false},
+        {"name": "Bigger Text", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "+", "modifiers": ["command"]}},
         {"name": "Reply", "symbol": "arrowshape.turn.up.left", "character": "r", "modifiers": ["command"], "modifierless": false},
         {"name": "Next Chat", "symbol": "chevron.right", "character": "tab", "modifiers": ["control"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Smaller Text", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false},
+        {"name": "Smaller Text", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "-", "modifiers": ["command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Previous Chat", "symbol": "chevron.left", "character": "tab", "modifiers": ["control", "shift"], "modifierless": false},
         {"name": "New Message", "symbol": "square.and.pencil", "character": "n", "modifiers": ["command"], "modifierless": false}
@@ -837,9 +837,9 @@
         {"name": "Volume Up", "symbol": "speaker.wave.3", "character": "up", "modifiers": ["command"], "modifierless": false},
         {"name": "Play/Pause", "symbol": "playpause", "character": "space", "modifiers": [], "modifierless": true},
         {"name": "Next Track", "symbol": "forward.end", "character": "right", "modifiers": ["command"], "modifierless": false},
-        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false},
+        {"empty": "Music's menus have Back and no Forward"},
         {"name": "Volume Down", "symbol": "speaker.wave.1", "character": "down", "modifiers": ["command"], "modifierless": false},
-        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false},
+        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "[", "modifiers": ["command"]}},
         {"name": "Previous Track", "symbol": "backward.end", "character": "left", "modifiers": ["command"], "modifierless": false},
         {"name": "MiniPlayer", "symbol": "pip", "character": "m", "modifiers": ["option", "command"], "modifierless": false}
       ]
@@ -848,11 +848,11 @@
       "name": "Notes",
       "bundleIdentifiers": ["com.apple.Notes"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ".", "modifiers": ["shift", "command"]}},
         {"name": "Checklist", "symbol": "checklist", "character": "l", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ",", "modifiers": ["shift", "command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "New Note", "symbol": "square.and.pencil", "character": "n", "modifiers": ["command"], "modifierless": false}
@@ -890,11 +890,11 @@
       "name": "Numbers",
       "bundleIdentifiers": ["com.apple.Numbers", "com.apple.iWork.Numbers"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ".", "modifiers": ["shift", "command"]}},
         {"name": "Toggle Sidebar", "symbol": "sidebar.right", "character": "i", "modifiers": ["option", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ",", "modifiers": ["shift", "command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "Add Row Below", "symbol": "rectangle.bottomthird.inset.filled", "character": "down", "modifiers": ["option"], "modifierless": false}
@@ -960,11 +960,11 @@
       "name": "Pages",
       "bundleIdentifiers": ["com.apple.Pages", "com.apple.iWork.Pages"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ".", "modifiers": ["shift", "command"]}},
         {"name": "Paste and Match Style", "symbol": "doc.plaintext", "character": "v", "modifiers": ["option", "shift", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ",", "modifiers": ["shift", "command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "Bold", "symbol": "bold", "character": "b", "modifiers": ["command"], "modifierless": false}
@@ -988,11 +988,11 @@
       "name": "Photos",
       "bundleIdentifiers": ["com.apple.Photos"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "+", "modifiers": ["command"]}},
         {"name": "Delete", "symbol": "trash", "character": "delete", "modifiers": [], "modifierless": true},
         {"name": "Next Photo", "symbol": "chevron.right", "character": "right", "modifiers": [], "modifierless": true},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "-", "modifiers": ["command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Previous Photo", "symbol": "chevron.left", "character": "left", "modifiers": [], "modifierless": true},
         {"name": "Favorite", "symbol": "heart", "character": ".", "modifiers": [], "modifierless": true}
@@ -1030,11 +1030,11 @@
       "name": "Preview",
       "bundleIdentifiers": ["com.apple.Preview"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "+", "modifiers": ["command"]}},
         {"name": "Rotate Right", "symbol": "rotate.right", "character": "r", "modifiers": ["command"], "modifierless": false},
         {"name": "Next Page", "symbol": "chevron.right", "character": "down", "modifiers": ["option"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "-", "modifiers": ["command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Previous Page", "symbol": "chevron.left", "character": "up", "modifiers": ["option"], "modifierless": false},
         {"name": "Rotate Left", "symbol": "rotate.left", "character": "l", "modifiers": ["command"], "modifierless": false}
@@ -1131,11 +1131,11 @@
       "places": [
         {"name": "Previous Unread", "symbol": "arrow.up", "character": "up", "modifiers": ["option", "shift"], "modifierless": false},
         {"name": "Activity", "symbol": "bell", "character": "m", "modifiers": ["shift", "command"], "modifierless": false},
-        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false},
+        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "]", "modifiers": ["command"]}},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
         {"name": "Next Unread", "symbol": "arrow.down", "character": "down", "modifiers": ["option", "shift"], "modifierless": false},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
-        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false},
+        {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "[", "modifiers": ["command"]}},
         {"name": "Jump To", "symbol": "number", "character": "k", "modifiers": ["command"], "modifierless": false}
       ]
     },
@@ -1185,11 +1185,11 @@
       "name": "Terminal",
       "bundleIdentifiers": ["com.apple.Terminal"],
       "places": [
-        {"name": "Bigger Text", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false},
+        {"name": "Bigger Text", "symbol": "plus.magnifyingglass", "character": "=", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "+", "modifiers": ["command"]}},
         {"name": "Split Pane", "symbol": "rectangle.split.1x2", "character": "d", "modifiers": ["command"], "modifierless": false},
         {"name": "Next Tab", "symbol": "arrow.right", "character": "tab", "modifiers": ["control"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Smaller Text", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false},
+        {"name": "Smaller Text", "symbol": "minus.magnifyingglass", "character": "-", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "-", "modifiers": ["command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Previous Tab", "symbol": "arrow.left", "character": "tab", "modifiers": ["control", "shift"], "modifierless": false},
         {"name": "New Tab", "symbol": "plus.rectangle.on.rectangle", "character": "t", "modifiers": ["command"], "modifierless": false}
@@ -1199,11 +1199,11 @@
       "name": "TextEdit",
       "bundleIdentifiers": ["com.apple.TextEdit"],
       "places": [
-        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": ".", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ".", "modifiers": ["shift", "command"]}},
         {"name": "Paste and Match Style", "symbol": "doc.plaintext", "character": "v", "modifiers": ["option", "shift", "command"], "modifierless": false},
         {"name": "Redo", "symbol": "arrow.uturn.forward", "character": "z", "modifiers": ["shift", "command"], "modifierless": false},
         {"name": "Paste", "symbol": "doc.on.clipboard", "character": "v", "modifiers": ["command"], "modifierless": false},
-        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false},
+        {"name": "Zoom Out", "symbol": "minus.magnifyingglass", "character": ",", "modifiers": ["shift", "command"], "modifierless": false, "alternative": {"character": ",", "modifiers": ["shift", "command"]}},
         {"name": "Copy", "symbol": "doc.on.doc", "character": "c", "modifiers": ["command"], "modifierless": false},
         {"name": "Undo", "symbol": "arrow.uturn.backward", "character": "z", "modifiers": ["command"], "modifierless": false},
         {"name": "Bold", "symbol": "bold", "character": "b", "modifiers": ["command"], "modifierless": false}

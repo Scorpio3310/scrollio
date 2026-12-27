@@ -1397,6 +1397,7 @@ final class DockFollowHoldTests: XCTestCase {
             (.obstacle(.cannotPostEvents), "cannot post events"),
             (.obstacle(.swipeUnavailable), "the swipe cannot be made on this Mac"),
             (.wheelSwipeRunning, "the wheel's swipe was running"),
+            (.desktopSwitching, "the desktop was being switched"),
             (.showing(.missionControl), "Mission Control was taken to show"),
             (.showing(.showDesktop), "Show Desktop was taken to show"),
             (.showing(.apps), "Apps was taken to show"),

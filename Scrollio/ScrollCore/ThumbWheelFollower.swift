@@ -68,7 +68,8 @@
 //  eases toward where the wheel put it (`followEasePerFrame`), so an event is a short slide.
 //
 //  One swipe at a time: a swipe begins only while none runs (a gesture hold that follows
-//  the hand may be swiping): the stroke then waits for the rest and sends nothing. A
+//  the hand may be swiping): the stroke then waits for the rest and sends nothing. (Not for a
+//  slide of the `DesktopSwitcher`, which takes 0.3 s at most: it is put at its end.) A
 //  gesture that begins a swipe during a stroke takes the Dock over (the synthesizer cancels
 //  the wheel's swipe); the stroke sees its swipe is not the one running and sends nothing
 //  more. A stop (`cancel`) cancels the swipe at once.
@@ -534,7 +535,7 @@ final class ThumbWheelFollower {
                 return true
             }
             // Another swipe began since the event was taken: this stroke waits.
-            guard !synthesizer.isActive else {
+            guard !synthesizer.isHeld else {
                 state = .waiting
                 strokeWaited = true
                 pendingTravel = 0
@@ -755,7 +756,7 @@ final class ThumbWheelFollower {
     /// The stroke at the gate goes on: it follows again (its kept travel begins a swipe,
     /// when it is half a Space or more), or waits for its rest while another swipe runs.
     private func openGateForTheStroke() {
-        if synthesizer.isActive {
+        if synthesizer.isHeld {
             state = .waiting
             strokeWaited = true
             pendingTravel = 0
@@ -930,10 +931,12 @@ final class ThumbWheelFollower {
         if gate != nil {
             // The last swipe is settling: wait for the Space change (or the timeout).
             state = .gated
-        } else if synthesizer.isActive {
+        } else if synthesizer.isHeld {
             state = .waiting
             strokeWaited = true
         } else {
+            // (A slide of the `DesktopSwitcher` that runs is no obstacle: the stroke's first
+            // swipe puts it at its end, on the main queue.)
             state = .following
         }
     }

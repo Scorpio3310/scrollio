@@ -69,6 +69,12 @@ struct OptionItem {
         static let PreciseSpeed = "precisePointerSpeed"
     }
 
+    /// How fast Scrollio's actions switch desktops (Gestures › Desktops).
+    struct Desktops {
+        /// The number of a `DesktopSwitchSpeed`.
+        static let SwitchSpeed = "desktopSwitchSpeed"
+    }
+
     struct Application {
         static let Allowlist = "allowlist"
         static let Applications = "applications"
@@ -80,6 +86,8 @@ enum OptionsGroup: CaseIterable {
     case general, scroll, buttons, application, gesture, logiWheel, logiMouse, thumbWheel, ring
     /// Precise Pointer's speed.
     case pointer
+    /// How fast desktops switch.
+    case desktops
 }
 
 class Options {
@@ -150,6 +158,11 @@ class Options {
     /// (`PrecisePointerSpeed`). Read at each press.
     var precisePointerSpeed = PrecisePointerSpeed.defaultValue {
         didSet { markChanged(.pointer) }
+    }
+    /// How fast "Desktop on the Left" and "Desktop on the Right" switch (`DesktopSwitcher`).
+    /// Read at each press.
+    var desktopSwitchSpeed = DesktopSwitchSpeed.defaultValue {
+        didSet { markChanged(.desktops) }
     }
     /// "Reverse screen zoom" (Scrolling › Advanced): the zoom macOS makes while a key is held
     /// and the wheel turned goes the other way (`ScreenZoomTap`). Saved with the scroll
@@ -349,6 +362,8 @@ extension Options {
         // Precise Pointer: missing or not a number is the default; out of range is brought in.
         precisePointerSpeed = (defaults.object(forKey: OptionItem.Pointer.PreciseSpeed) as? Double)
             .map(PrecisePointerSpeed.clamped) ?? PrecisePointerSpeed.defaultValue
+        // The desktops' switching speed: missing or not a number is macOS's own.
+        desktopSwitchSpeed = DesktopSwitchSpeed(stored: defaults.object(forKey: OptionItem.Desktops.SwitchSpeed) as? Double)
         // What the Scrolling tab can no longer show is brought in line (global and per app),
         // and the keys of retired settings are removed. Still inside the lock: nothing is
         // notified or saved, the next save writes it.
@@ -506,6 +521,8 @@ extension Options {
             }
         case .pointer:
             defaults.set(precisePointerSpeed, forKey: OptionItem.Pointer.PreciseSpeed)
+        case .desktops:
+            defaults.set(desktopSwitchSpeed.rawValue, forKey: OptionItem.Desktops.SwitchSpeed)
         }
     }
 
