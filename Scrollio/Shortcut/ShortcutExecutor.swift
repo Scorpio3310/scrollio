@@ -431,6 +431,15 @@ class ShortcutExecutor {
         ? { _ in }
         : { WindowTiling.shared.tile($0) }
 
+    /// The app in front, which gets the keys: in some apps Back and Forward have others
+    /// (`BackForwardKeys`). Under XCTest there is none.
+    var frontAppIdentifier: () -> String? = AppRuntime.isRunningXCTest
+        ? { nil }
+        : { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+
+    /// The keys of Back and Forward in those apps. Tests give their own.
+    var backForwardKeys: BackForwardKeys = .shared
+
     /// One press of a special key of an Apple keyboard (a listed action of Media or
     /// Display): its down and its up, through `post`, as `SystemVolumeKeys` presses the
     /// volume keys for the thumb wheel.
@@ -906,6 +915,12 @@ class ShortcutExecutor {
 
         // Fallback到内置快捷键定义
         guard let shortcut = SystemShortcut.getShortcut(named: shortcutName) else {
+            return nil
+        }
+
+        // Back and Forward in Finder and a few more apps: the keys of the app's own menu.
+        if let code = backForwardKeys.keyCode(for: shortcutName, inApp: frontAppIdentifier()) {
+            execute(code: code, flags: UInt64(shortcut.modifiers.rawValue))
             return nil
         }
 

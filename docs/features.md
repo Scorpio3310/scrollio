@@ -101,6 +101,13 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   ticked while the button has them.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
   keyboard layout, and keys are named as your keyboard names them.
+- Back and Forward (under Navigation) press ⌘← and ⌘→. Browsers go back and forward with these
+  keys (while you type in a text field they move the cursor there instead). Finder, System
+  Settings, Preview, Dictionary, Music and Books have other keys in their menu, which depend
+  on your keyboard layout: ⌘[ and ⌘] on a US keyboard, ⌘Ö and ⌘Ä on a German one. There
+  Scrollio presses those. Other apps can use the same keys for something else, so they always
+  get ⌘← and ⌘→: for one that goes back with another key, add it under Apps and record that
+  key for the button there.
 - Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
   make the mouse itself scroll the view under the pointer, up and down and sideways:
   - Drag to Scroll: while the button is held the pointer stays where it is and the page
@@ -694,7 +701,8 @@ wheel.
 
 - Action: Scroll Sideways (the default), Zoom, Switch Tabs, Switch Desktops, Back and
   Forward, or Volume. What a step sends: Zoom ⌘+ and ⌘− (the keys that type "+" and "−"
-  on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→, Volume
+  on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→ (in Finder
+  and a few more apps the keys of their menu, see [Buttons and keys](#buttons-and-keys)), Volume
   the volume keys of an Apple keyboard. Switch Desktops in steps sends the keys that
   "Move left a space" and "Move right a space" have in System Settings › Keyboard ›
   Keyboard Shortcuts › Mission Control, so the two must be switched on there: with one
@@ -1115,10 +1123,8 @@ both.
   its gestures on the gesture button, and the Actions Ring on the button MX Master 4 has for
   it. If you had set up Gestures in Scrollio, the gestures Logi Options+ comes with do not
   replace them: the gesture button runs yours.
-- Scrollio's Back and Forward press ⌘← and ⌘→. Browsers go back and forward with these keys
-  (while you type in a text field they move the cursor there instead). Finder does not, it only
-  selects another item: add Finder under Apps and record the keys its Go menu shows (⌘[ and ⌘]
-  on a US keyboard) for the two buttons under Finder › Buttons.
+- Scrollio's Back and Forward press the keys described under [Buttons and
+  keys](#buttons-and-keys): ⌘← and ⌘→, and in Finder and a few more apps those of their menu.
 - What is set in Logi Options+ replaces the same thing in Scrollio: the action of a button, the
   directions of the gestures, the thumb wheel's action, a value of the mouse. The sheet names
   every change and what it replaces ("Back button: Lock Screen, instead of Find"). Every other

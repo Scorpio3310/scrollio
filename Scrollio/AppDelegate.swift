@@ -286,6 +286,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Control and Show Desktop can follow the hand ("Up and Down follow the hand too").
         DockGestureSwitches.reload()
         KeyboardLayoutKeys.shared.warmUp()
+        BackForwardKeys.shared.warmUp()
         // 上次运行若在手势冻结指针时退出, 先恢复指针与鼠标的关联
         MouseGesturePointerLock.shared.forceRelease()
         LogiCenter.shared.installBridge(LogiIntegrationBridge.shared)

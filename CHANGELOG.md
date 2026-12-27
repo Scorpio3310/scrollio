@@ -8,6 +8,17 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Back and Forward work in Finder too,** on every keyboard layout.
+
+### Fixed
+
+- **Back and Forward in Finder,** System Settings, Preview, Dictionary, Music and Books. They
+  pressed ⌘← and ⌘→, which these apps do not go back and forward with. Now they press the
+  keys of the app's own menu, also on keyboards that have others, such as ⌘Ö and ⌘Ä on a
+  German one. Browsers work as before.
+
 ## 1.2.3
 
 **More from the wheel and every button:** zoom with a key and the wheel, give each button
