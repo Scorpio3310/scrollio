@@ -3201,6 +3201,15 @@ class LogiDeviceSession {
     private func handleDeviceDisconnectionNotification(slot: UInt8) {
         LogiDebugPanel.log(device: deviceInfo.name, type: .info,
             message: "Device taken off the receiver in slot \(slot)")
+        // What takes its place is another device: a mouse in the slot of a keyboard was left
+        // alone as the keyboard, and one in the slot of a mouse kept that one's name.
+        receiverNonMouseSlots.remove(slot)
+        modelNames[slot] = nil
+        deviceNameReads[slot] = nil
+        if let index = receiverPairedDevices.firstIndex(where: { $0.slot == slot }) {
+            receiverPairedDevices[index].deviceType = 0
+            receiverPairedDevices[index].name = ""
+        }
         applyReceiverSlotLink(slot: slot, connected: false, source: "taken off the receiver")
     }
 
@@ -6564,6 +6573,12 @@ class LogiDeviceSession {
             if removed {
                 LogiSystemLog.note("\(logTag(slot: deviceIndex)) Button action \(name) was removed from Scrollio: the binding does nothing")
             }
+            return
+        }
+        // They are a mouse's actions. With no mouse on a receiver the cursor rests on its
+        // keyboard, and "Switch to Computer 2" would have sent that one away.
+        guard slotIsMouse(deviceIndex) || discoveredControls.isEmpty else {
+            LogiSystemLog.note("\(logTag(slot: deviceIndex)) Button action \(name): not a mouse, nothing is done")
             return
         }
         switch action {

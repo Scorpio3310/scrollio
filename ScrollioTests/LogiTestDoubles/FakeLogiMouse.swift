@@ -47,6 +47,8 @@ final class FakeLogiMouse {
     var silent: Set<UInt16> = []
     /// How many of the next look-ups of a feature (IRoot getFeature) get no answer.
     var lostLookUps: [UInt16: Int] = [:]
+    /// Every request it got, feature index and function.
+    private(set) var requests: [(feature: UInt8, function: UInt8)] = []
     /// SetControlReporting requests in the order they came: control, flags.
     private(set) var writes: [(cid: UInt16, flags: UInt8)] = []
     /// The wheel's mode (0x2121: bit 1 the high-resolution mode); it stays until the mouse is
@@ -132,6 +134,20 @@ final class FakeLogiMouse {
         return session
     }
 
+    /// A keyboard with Easy-Switch (0x1814) on a receiver: no left and no right click.
+    static func keyboard(product: UInt16, slot: UInt8) -> FakeLogiMouse {
+        return FakeLogiMouse(
+            link: .receiver(product: product, slot: slot), name: "MX Keys",
+            features: [0x0001: 1, 0x0003: 2, 0x0005: 3, 0x1B04: 0x0A, 0x1814: 0x0B],
+            controls: [Control(cid: 0x00C7, task: 0x00A8, flags: 0x30), Control(cid: 0x00C8, task: 0x00A9, flags: 0x30)]
+        )
+    }
+
+    /// The receiver's notification that the device was taken off it (sub-ID 0x40).
+    func receiverTellsItWasUnpaired() {
+        report([0x10, index, 0x40, 0x02])
+    }
+
     /// The receiver's notification that the mouse connected or went away.
     func receiverTellsOfTheLink() {
         report([0x10, index, 0x41, 0x04, isConnected ? 0x02 : 0x42])
@@ -177,6 +193,7 @@ final class FakeLogiMouse {
             }
         }
         let echo = request[3], function = request[3] >> 4
+        requests.append((request[2], function))
         if request[2] == 0x00 {
             if function == 1 {
                 report([0x11, index, 0x00, echo, 4, 5, request.count > 6 ? request[6] : 0])

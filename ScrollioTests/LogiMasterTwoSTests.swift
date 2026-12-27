@@ -139,6 +139,50 @@ final class LogiMasterTwoSTests: XCTestCase {
         session.teardown()
     }
 
+    /// Only a keyboard is on the receiver: "Switch to Computer 2" from a key or the Shortcut
+    /// Ring is a mouse's action, and it must not send the keyboard to the other computer.
+    func testAMouseActionNeverReachesAKeyboard() {
+        let keyboard = FakeLogiMouse.keyboard(product: 0xC548, slot: 1)
+        let session = keyboard.connect(featureCache: TestDefaults.make(for: self))
+        wait("looked at") { session.debugHandshakeComplete && !session.debugDiscoveryInFlight && !session.debugDiscoveredControls.isEmpty }
+        settle(session)
+        let before = keyboard.requests.count
+        for name in ["logiHost2", "logiSmartShiftToggle", "logiDPICycleUp"] { session.executeLogiAction(name) }
+        settle(session)
+        XCTAssertEqual(keyboard.requests.count, before, "nothing is asked of it")
+        session.teardown()
+
+        let mouse = FakeLogiMouse.mxMaster2S(.receiver(product: 0xC548, slot: 1))
+        mouse.features[0x1814] = 0x0B
+        let mouseSession = connect(mouse)
+        mouseSession.executeLogiAction("logiHost2")
+        settle(mouseSession)
+        XCTAssertTrue(mouse.requests.contains { $0.feature == 0x0B && $0.function == 1 }, "a mouse goes")
+        mouseSession.teardown()
+    }
+
+    /// A mouse is paired into the slot a keyboard had: it was left alone as the keyboard until
+    /// Scrollio started anew.
+    func testAMouseInTheSlotOfAnUnpairedKeyboardIsAMouse() {
+        let device = FakeLogiMouse.keyboard(product: 0xC548, slot: 1)
+        let session = device.connect(featureCache: TestDefaults.make(for: self))
+        wait("looked at") { session.debugHandshakeComplete && !session.debugDiscoveryInFlight && !session.debugDiscoveredControls.isEmpty }
+        settle(session)
+        XCTAssertFalse(session.debugReprogInitComplete, "a keyboard is left alone")
+
+        device.isConnected = false
+        device.receiverTellsItWasUnpaired()
+        settle(session)
+        let mouse = FakeLogiMouse.mxMaster2S(.receiver(product: 0xC548, slot: 1))
+        device.features = mouse.features
+        device.controls = mouse.controls
+        device.isConnected = true
+        device.receiverTellsOfTheLink()
+        wait("the mouse is taken over") { session.debugReprogInitComplete }
+        XCTAssertEqual(session.debugDiscoveredControls.count, 8)
+        session.teardown()
+    }
+
     /// A mouse's buttons are recorded before the Mouse and the Buttons pane name the mouse:
     /// the card follows once some twenty features were looked up, one after the other, and one
     /// lost answer holds that up for seconds. The line about Logi Options+ waited for the
