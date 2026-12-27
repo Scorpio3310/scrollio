@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.3.1
 
 **An MX Master 3 over Bluetooth gets everything Scrollio has for it:** it was taken for a
 keyboard.
