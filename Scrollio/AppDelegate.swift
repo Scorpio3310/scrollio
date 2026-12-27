@@ -300,6 +300,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         LogiUsageBootstrap.installOptionsObservers()
         // One more re-read of the Logitech buttons after a re-read that wrote a divert again.
         LogiUsageBootstrap.installReadAgainObserver()
+        // A Logitech mouse that connected on the lock screen is opened anew after it.
+        NotificationCenter.default.addObserver(forName: LogiCenter.needsStartingAnew, object: nil, queue: nil) { _ in
+            AppRunController.shared.startAnew()
+        }
         LogiUsageBootstrap.refreshAll()
         // A Shortcut Ring that opens an app shows its icon from the first ring on, also
         // after a change of the settings made it a ring that can open.

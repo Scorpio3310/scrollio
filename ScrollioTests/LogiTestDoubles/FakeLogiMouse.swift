@@ -64,6 +64,8 @@ final class FakeLogiMouse {
         /// SetControlReporting that ends a divert.
         case giveBack(UInt16)
     }
+    /// macOS refuses what is sent to it (the screen is locked).
+    var isWithheld = false
     /// The session listens no more (it was torn down): what the mouse says goes nowhere.
     var isUnheard = false
     /// Another mouse of the same receiver, in a slot of its own. It talks to this one's session.
@@ -114,6 +116,7 @@ final class FakeLogiMouse {
         asked = []
         isUnheard = false
         let send: LogiReportWriter.Send = { [weak self] report in
+            if self?.isWithheld == true { return kIOReturnNotPermitted }
             DispatchQueue.main.async { self?.receive(report) }
             return kIOReturnSuccess
         }

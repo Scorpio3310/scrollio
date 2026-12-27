@@ -139,6 +139,50 @@ final class LogiMasterTwoSTests: XCTestCase {
         session.teardown()
     }
 
+    /// macOS refuses every request to a mouse that types too while the screen is locked. One
+    /// refused before it is known is opened anew afterwards; one that was known only has its
+    /// buttons read again. A mouse that is only a mouse, and any other refusal, wait for nothing.
+    func testWhatIsRefusedOnTheLockScreenIsMadeUpForAfterwards() {
+        let access = manager.keyboardAccess
+        let live = access.isWithheld
+        defer { access.isWithheld = live; access.cancel() }
+        let mouse = FakeLogiMouse.mxMaster3OverBluetooth()
+        let session = connect(mouse)
+        mouse.isWithheld = true
+        access.isWithheld = { false }
+        session.refreshReportingState()
+        settle(session)
+        XCTAssertNil(access.waiting, "refused for another reason, such as Input Monitoring")
+        access.isWithheld = { true }
+        session.teardown()
+
+        let known = connectedThenLocked(.mxMaster3OverBluetooth())
+        XCTAssertEqual(access.waiting, .readAgain)
+        known.teardown()
+        access.cancel()
+
+        let locked = FakeLogiMouse.mxMaster3OverBluetooth()
+        locked.isWithheld = true
+        let early = locked.connect(featureCache: TestDefaults.make(for: self))
+        settle(early)
+        XCTAssertEqual(access.waiting, .openAnew)
+        early.teardown()
+        access.cancel()
+
+        connectedThenLocked(.mxMaster2S(.bluetooth)).teardown()
+        XCTAssertNil(access.waiting, "a mouse that declares a mouse first")
+    }
+
+    private func connectedThenLocked(_ mouse: FakeLogiMouse) -> LogiDeviceSession {
+        let session = connect(mouse)
+        wait("the first questions are over", seconds: 15) { !session.isActivityInProgress }
+        settle(session)
+        mouse.isWithheld = true
+        session.refreshReportingState()
+        settle(session)
+        return session
+    }
+
     /// Only a keyboard is on the receiver: "Switch to Computer 2" from a key or the Shortcut
     /// Ring is a mouse's action, and it must not send the keyboard to the other computer.
     func testAMouseActionNeverReachesAKeyboard() {

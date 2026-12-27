@@ -1741,6 +1741,7 @@ class LogiDeviceSession {
                 if let line = self.writeTiming.recordFailure(result: outcome.result, now: now, request: request, link: link) {
                     LogiSystemLog.note("\(self.sessionLogTag) \(line)")
                 }
+                LogiSessionManager.shared.requestWasRefused(by: self, result: outcome.result)
             }
             if let line = self.writeTiming.record(duration: outcome.duration, now: now, request: request, link: link) {
                 LogiSystemLog.note("\(self.sessionLogTag) \(line)")

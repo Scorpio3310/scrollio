@@ -28,6 +28,8 @@
 //    quietly: no window opens. Between going to sleep and waking it ends nothing (timers
 //    also run in a dark wake): the wake looks. The end, like the pause, is only in memory.
 //  - tryAgainNow(): "Try Again Now" in the status-bar menu: a failed start's next try, now.
+//  - startAnew(): a Logitech mouse connected while macOS withheld it (the lock screen after a
+//    wake, a password field; `LogiCenter.needsStartingAnew`) and has to be opened anew.
 //
 //  Starting: the event taps first, then the Logitech sessions, and only when every tap runs.
 //  A start that fails half-way (a tap could not be created) stops everything again, so no tap
@@ -217,6 +219,7 @@ final class AppRunController {
         case accessBack = "Accessibility access is back"
         case retry = "retry"
         case pauseEnded = "the pause ended"
+        case mouseIsBack = "macOS withholds a Logitech mouse no more"
     }
 
     /// How long a pause lasts.
@@ -412,6 +415,16 @@ final class AppRunController {
         } else {
             postChange()
         }
+    }
+
+    /// Stops the cores and starts them again, when they run. The whole of them: the Logitech
+    /// sessions wait at their end until the mice have their buttons back, and no event tap may
+    /// run meanwhile.
+    func startAnew() {
+        guard coresActive else { return }
+        stopCores()
+        startCoresOrRetry(.mouseIsBack)
+        postChange()
     }
 
     /// "Try Again Now" in the status-bar menu: a start that failed with the access there is

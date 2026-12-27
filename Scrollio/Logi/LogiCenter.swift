@@ -435,6 +435,8 @@ final class LogiCenter {
     static let sessionChanged        = LogiSessionManager.sessionChangedNotification
     static let reportingDidComplete  = LogiSessionManager.reportingQueryDidCompleteNotification
     static let activityChanged       = LogiSessionManager.activityStateDidChangeNotification
+    /// The Logitech mice have to be opened anew: `AppRunController.startAnew()`. Main thread.
+    static let needsStartingAnew     = LogiSessionManager.needsStartingAnewNotification
     static let conflictChanged       = LogiSessionManager.conflictChangedNotification
     static let buttonEventRelay      = LogiSessionManager.buttonEventNotification
     static let rawButtonEvent        = NSNotification.Name("LogiRawButtonEvent")  // Step 4 fills in posters

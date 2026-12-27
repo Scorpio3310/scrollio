@@ -50,6 +50,34 @@ final class LogiSessionAttachTests: XCTestCase {
         XCTAssertFalse(LogiSessionManager.shouldAttachSession(usagePage: 0x0001, usage: 0x0006, isBluetooth: false, productId: 0xB023))
     }
 
+    /// The wait ends once macOS withholds the device no more, says so once, and opening anew
+    /// is not made less by a later wish to read again.
+    func testTheWaitForTheLockScreenEndsOnceAndKeepsTheLargerWish() {
+        let access = LogiKeyboardAccess()
+        XCTAssertFalse(access.isWithheld(), "nothing is asked of the Mac under tests")
+        var withheld = true
+        var told: [LogiKeyboardAccess.Wait] = []
+        access.isWithheld = { withheld }
+        access.isBack = { told.append($0) }
+        access.look()
+        access.wait(.readAgain)
+        access.wait(.openAnew)
+        access.wait(.readAgain)
+        access.look()
+        XCTAssertEqual(told, [])
+        withheld = false
+        access.look()
+        access.look()
+        XCTAssertEqual(told, [.openAnew])
+        XCTAssertNil(access.waiting)
+        access.wait(.readAgain)
+        access.cancel()
+        access.look()
+        XCTAssertEqual(told, [.openAnew], "stopped: nothing waits")
+        XCTAssertTrue(LogiKeyboardAccess.isNeeded(usagePage: 0x0001, usage: 0x0006))
+        XCTAssertFalse(LogiKeyboardAccess.isNeeded(usagePage: 0x0001, usage: 0x0002))
+    }
+
     func test_shouldAttachSession_attachesMouseAndHIDPPInterfaces() {
         // Generic Desktop Mouse (0x0002) — BLE HID++ candidate.
         XCTAssertTrue(attaches(usagePage: 0x0001, usage: 0x0002))

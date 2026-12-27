@@ -33,6 +33,14 @@ internal class LogiSessionManager {
     /// a device gets no new session before (a new one would open the device that the old
     /// one is about to close).
     private var retiring: [IOHIDDevice: LogiDeviceSession] = [:]
+    /// Mice that connected while macOS withheld devices that type (`LogiKeyboardAccess`): no
+    /// session until the manager opened them anew.
+    private var withheld: Set<IOHIDDevice> = []
+    private(set) lazy var keyboardAccess: LogiKeyboardAccess = {
+        let access = LogiKeyboardAccess()
+        access.isBack = { [weak self] in self?.keyboardAccessIsBack($0) }
+        return access
+    }()
     private(set) var isActive = false
     /// Whether a device is left to macOS (Mouse › Mice): then it gets no session, so none
     /// of its buttons is diverted and nothing is written to it. Set by the app through
@@ -139,6 +147,8 @@ internal class LogiSessionManager {
             session.teardown()
         }
         sessions.removeAll()
+        withheld.removeAll()
+        keyboardAccess.cancel()
         // A device left to macOS a moment ago: its buttons go back before the manager closes
         // it. (Its session stays in `retiring` until the device was closed.)
         for (_, session) in retiring {
@@ -220,6 +230,16 @@ internal class LogiSessionManager {
             return
         }
 
+        // The screen is locked, or a password is being typed: this mouse would refuse every
+        // request, also afterwards.
+        if LogiKeyboardAccess.isNeeded(usagePage: usagePage, usage: usage), keyboardAccess.isWithheld() {
+            withheld.insert(device)
+            LogiSystemLog.note(String(format: "%04X:%04X connected while the screen is locked or a password is typed: opened when that is over",
+                                      vendorId & 0xFFFF, productId & 0xFFFF))
+            keyboardAccess.wait(.openAnew)
+            return
+        }
+
         // 创建会话
         let session = LogiDeviceSession(hidDevice: device)
         sessions[device] = session
@@ -251,6 +271,7 @@ internal class LogiSessionManager {
     }
 
     private func deviceDisconnected(_ device: IOHIDDevice) {
+        withheld.remove(device)
         // One that was being let go: nothing more to give back (its writer closes it).
         retiring.removeValue(forKey: device)
         guard let session = sessions.removeValue(forKey: device) else { return }
@@ -264,6 +285,34 @@ internal class LogiSessionManager {
         notifyGestureStateChanged()
         // 断开的 session 可能曾处于 busy 状态, 重新聚合一次防止 spinner 卡住.
         recomputeAndNotifyActivityState()
+    }
+
+    // MARK: - Mice that macOS withholds while the screen is locked
+
+    /// The HID manager has to open its devices anew: the app stops and starts the event taps
+    /// and the sessions (`AppRunController`, the only one that does). Main thread.
+    static let needsStartingAnewNotification = NSNotification.Name("LogiNeedsStartingAnew")
+
+    /// A session's request was refused. Anything but macOS withholding a mouse that types too
+    /// (Input Monitoring switched off, a device that is gone) is none of this.
+    func requestWasRefused(by session: LogiDeviceSession, result: IOReturn) {
+        guard result == kIOReturnNotPermitted,
+              LogiKeyboardAccess.isNeeded(usagePage: session.usagePage, usage: session.usage),
+              keyboardAccess.isWithheld() else { return }
+        keyboardAccess.wait(session.debugReprogInitComplete ? .readAgain : .openAnew)
+    }
+
+    private func keyboardAccessIsBack(_ wait: LogiKeyboardAccess.Wait) {
+        guard isActive else { return }
+        let mice = sessions.values.filter { LogiKeyboardAccess.isNeeded(usagePage: $0.usagePage, usage: $0.usage) }
+        // (The mouse may be gone again meanwhile.)
+        if wait == .openAnew, !withheld.isEmpty || mice.contains(where: { !$0.debugReprogInitComplete }) {
+            LogiSystemLog.note("The screen is unlocked and no password is typed: the Logitech mice are opened anew")
+            NotificationCenter.default.post(name: Self.needsStartingAnewNotification, object: nil)
+            return
+        }
+        guard Self.reportingRefreshMayStart(recording: isRecording) else { return }
+        mice.forEach { $0.refreshReportingState() }
     }
 
     // MARK: - Mice left to macOS

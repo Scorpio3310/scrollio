@@ -1107,6 +1107,23 @@ final class AppRunControllerTests: XCTestCase {
         XCTAssertFalse(controller.isWaitingForAccess)
     }
 
+    /// A Logitech mouse that connected on the lock screen: everything stops and starts once,
+    /// and nothing starts that did not run.
+    func testStartingAnewStopsAndStartsOnlyWhatRuns() {
+        let world = World()
+        let controller = make(world)
+        controller.startAnew()
+        XCTAssertEqual(world.log, [], "not started yet")
+        controller.start()
+        XCTAssertEqual(changes(of: controller) { controller.startAnew() }, 1)
+        XCTAssertEqual(world.log, ["start", "stop", "start"])
+        XCTAssertTrue(controller.coresActive)
+        controller.setPaused(true)
+        world.log = []
+        controller.startAnew()
+        XCTAssertEqual(world.log, [], "paused")
+    }
+
     func testWithoutAccessTheGuideOpensAndATimerWaits() {
         let world = World()
         world.access = false
