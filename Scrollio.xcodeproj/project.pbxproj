@@ -283,6 +283,7 @@
 		AB7B00000000000000000101 /* ScrollioTests/ApplicationIdentityTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/ApplicationIdentityTests.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01212 /* ScrollioTests/LogiCenterDeviceIntegrationTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiCenterDeviceIntegrationTests.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01214 /* DebugWithDevice.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = DebugWithDevice.xctestplan; sourceTree = "<group>"; };
+		5C0A7E1F9B3D4286A1E0C7D5 /* DebugInLanguage.xctestplan */ = {isa = PBXFileReference; lastKnownFileType = text; path = DebugInLanguage.xctestplan; sourceTree = "<group>"; };
 		D1A2B3C4E5F6A7B8C9D01216 /* ScrollioTests/LogiTestDoubles/FakeLogiExternalBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiTestDoubles/FakeLogiExternalBridge.swift; sourceTree = SOURCE_ROOT; };
 		15512E0000000000000000A1 /* ScrollioTests/LogiTestDoubles/FakeLogiMouse.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiTestDoubles/FakeLogiMouse.swift; sourceTree = SOURCE_ROOT; };
 		D1A2B3C4E5F6A7B8C9D01218 /* ScrollioTests/LogiBridgeDispatchTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ScrollioTests/LogiBridgeDispatchTests.swift; sourceTree = SOURCE_ROOT; };
@@ -355,6 +356,7 @@
 			children = (
 				0B2C591D2F7ADB79003D88C9 /* Debug.xctestplan */,
 				D1A2B3C4E5F6A7B8C9D01214 /* DebugWithDevice.xctestplan */,
+				5C0A7E1F9B3D4286A1E0C7D5 /* DebugInLanguage.xctestplan */,
 				F00A00000000000000000002 /* ScrollioTests/OpenTargetPayloadTests.swift */,
 				F00A00000000000000000004 /* ScrollioTests/OptionsButtonsLoaderTests.swift */,
 				F00A00000000000000000006 /* ScrollioTests/ShortcutExecutorOpenTargetTests.swift */,
@@ -601,6 +603,20 @@
 			knownRegions = (
 				en,
 				Base,
+				de,
+				fr,
+				es,
+				it,
+				"pt-BR",
+				nl,
+				pl,
+				ru,
+				tr,
+				ja,
+				ko,
+				"zh-Hans",
+				"zh-Hant",
+				sl,
 			);
 			mainGroup = 22142D971E25344E00E4BFBF;
 			packageReferences = (

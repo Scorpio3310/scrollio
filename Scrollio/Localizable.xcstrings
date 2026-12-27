@@ -2,36 +2,47 @@
   "sourceLanguage": "en",
   "strings": {
     "⚠️ Warning": {
-      "comment": "Toast debug style button"
+      "comment": "Toast debug style button",
+      "shouldTranslate": false
     },
     "✅ Success": {
-      "comment": "Toast debug style button"
+      "comment": "Toast debug style button",
+      "shouldTranslate": false
     },
     "❌ Error": {
-      "comment": "Toast debug style button"
+      "comment": "Toast debug style button",
+      "shouldTranslate": false
     },
     "🎨 All Styles": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "📏 Long Text": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "📚 Stack Test": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "🔁 Overflow": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "🔇 Dedup": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "🧹 Dismiss All": {
-      "comment": "Toast debug quick test title"
+      "comment": "Toast debug quick test title",
+      "shouldTranslate": false
     },
     "0 = single line": {
-      "comment": "Toast debug wrap width hint"
+      "comment": "Toast debug wrap width hint",
+      "shouldTranslate": false
     },
     "appExpose": {
+      "comment": "Action: Launchpad, as macOS before 26 calls it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -186,7 +197,8 @@
       }
     },
     "Clear all toasts": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "closeAllWindows": {
       "extractionState": "manual",
@@ -211,10 +223,12 @@
       }
     },
     "Component testing & configuration": {
-      "comment": "Toast debug panel subtitle"
+      "comment": "Toast debug panel subtitle",
+      "shouldTranslate": false
     },
     "CONFIGURATION": {
-      "comment": "Toast debug section header"
+      "comment": "Toast debug section header",
+      "shouldTranslate": false
     },
     "copy": {
       "extractionState": "manual",
@@ -228,9 +242,11 @@
       }
     },
     "Custom Icon (app icon)": {
-      "comment": "Toast debug custom icon checkbox"
+      "comment": "Toast debug custom icon checkbox",
+      "shouldTranslate": false
     },
     "custom-shortcut": {
+      "comment": "Action menu: records a keyboard shortcut",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -265,10 +281,12 @@
       }
     },
     "Dedup test - same message": {
-      "comment": "Toast debug dedup test message"
+      "comment": "Toast debug dedup test message",
+      "shouldTranslate": false
     },
     "Default": {
-      "comment": "Toast position default status"
+      "comment": "Toast position default status",
+      "shouldTranslate": false
     },
     "dictation": {
       "extractionState": "manual",
@@ -293,6 +311,7 @@
       }
     },
     "duplicateFile": {
+      "comment": "Action: Finder's Duplicate (⌘D)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -315,7 +334,8 @@
       }
     },
     "Duration": {
-      "comment": "Toast debug duration label"
+      "comment": "Toast debug duration label",
+      "shouldTranslate": false
     },
     "emptyTrash": {
       "extractionState": "manual",
@@ -329,15 +349,19 @@
       }
     },
     "Enter toast message...": {
-      "comment": "Toast debug message placeholder"
+      "comment": "Toast debug message placeholder",
+      "shouldTranslate": false
     },
     "Error style": {
-      "comment": "Toast debug quick test message"
+      "comment": "Toast debug quick test message",
+      "shouldTranslate": false
     },
     "Exceed max, test eviction": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "featureNotAvailable": {
+      "comment": "Toast: a Logitech action was run on a mouse that cannot do it; the first %@ is the mouse (\"MX Master 3S\"), the second what it lacks (\"haptic feedback\")",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -348,9 +372,11 @@
       }
     },
     "Fill to max count": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "find": {
+      "comment": "Action: Find (⌘F)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -395,7 +421,8 @@
       }
     },
     "Hello, this is a toast message": {
-      "comment": "Toast debug default message"
+      "comment": "Toast debug default message",
+      "shouldTranslate": false
     },
     "hideApplication": {
       "extractionState": "manual",
@@ -420,10 +447,12 @@
       }
     },
     "ℹ️ Info": {
-      "comment": "Toast debug style button"
+      "comment": "Toast debug style button",
+      "shouldTranslate": false
     },
     "Info style": {
-      "comment": "Toast debug quick test message"
+      "comment": "Toast debug quick test message",
+      "shouldTranslate": false
     },
     "invertColors": {
       "extractionState": "manual",
@@ -503,6 +532,7 @@
       }
     },
     "logiHiResScrollToggle": {
+      "comment": "Action of a Logitech mouse: turns the finer wheel steps on or off",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -525,6 +555,7 @@
       }
     },
     "logiHost1": {
+      "comment": "Action of a Logitech mouse: goes to the first computer it is paired with",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -569,6 +600,7 @@
       }
     },
     "logiPointerSpeedCycle": {
+      "comment": "Action of a Logitech mouse: goes through its pointer speeds",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -613,6 +645,7 @@
       }
     },
     "logiSmartShiftToggle": {
+      "comment": "Action of a Logitech mouse: switches the wheel between clicking and spinning freely",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -635,6 +668,7 @@
       }
     },
     "logiThumbWheelToggle": {
+      "comment": "Action of a Logitech mouse: turns the thumb wheel on or off",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -668,7 +702,8 @@
       }
     },
     "Max Simultaneous": {
-      "comment": "Toast debug max count label"
+      "comment": "Toast debug max count label",
+      "shouldTranslate": false
     },
     "minimizeWindow": {
       "extractionState": "manual",
@@ -693,6 +728,7 @@
       }
     },
     "mouseBackClick": {
+      "comment": "Action: presses the mouse's Back button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -704,6 +740,7 @@
       }
     },
     "mouseForwardClick": {
+      "comment": "Action: presses the mouse's Forward button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -715,6 +752,7 @@
       }
     },
     "mouseGestureNavigation": {
+      "comment": "Action and feature: hold a button and move the mouse up, down, left or right; each direction runs an action",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -792,6 +830,7 @@
       }
     },
     "gesture-action-none": {
+      "comment": "Gestures: nothing is set for this direction",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -803,6 +842,7 @@
       }
     },
     "gesture-invert-horizontal": {
+      "comment": "Gestures: a switch: moving left counts as moving right, and the other way around. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -825,6 +865,7 @@
       }
     },
     "gesture-mode-discrete": {
+      "comment": "Gestures, Mode: each hold of the button runs one action once",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -836,6 +877,7 @@
       }
     },
     "gesture-mode-interactive": {
+      "comment": "Gestures, Mode: the desktop or view moves together with the hand, not after it. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -902,6 +944,7 @@
       }
     },
     "gestures-tab-title": {
+      "comment": "The name of a place in Settings (sidebar)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1001,6 +1044,7 @@
       }
     },
     "gestures-directions-header": {
+      "comment": "Gestures: the title of the box with an action for each direction",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1023,6 +1067,7 @@
       }
     },
     "gestures-behaviour-header": {
+      "comment": "Gestures: the title of the box with the mode, the speed and the switches",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1034,6 +1079,7 @@
       }
     },
     "mouse-battery-about": {
+      "comment": "Mouse: the battery's charge where the mouse reports only a rough value: about in the sense of approximately; %@ is a percentage (\"50%\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1045,6 +1091,7 @@
       }
     },
     "mouse-battery-accessibility": {
+      "comment": "Mouse: what VoiceOver reads for the battery; %@ is its percentage or level (\"80%\", \"Good\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1056,6 +1103,7 @@
       }
     },
     "mouse-battery-accessibility-charging": {
+      "comment": "Mouse: what VoiceOver reads for the battery while it charges; %@ is its percentage or level",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1067,6 +1115,7 @@
       }
     },
     "mouse-battery-critical": {
+      "comment": "Mouse: the battery's level, for a mouse that reports no percentage",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1078,6 +1127,7 @@
       }
     },
     "mouse-battery-full": {
+      "comment": "Mouse: the battery's level, for a mouse that reports no percentage",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1089,6 +1139,7 @@
       }
     },
     "mouse-battery-good": {
+      "comment": "Mouse: the battery's level, for a mouse that reports no percentage",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1100,6 +1151,7 @@
       }
     },
     "mouse-battery-low": {
+      "comment": "Mouse: the battery's level, for a mouse that reports no percentage",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1111,6 +1163,7 @@
       }
     },
     "mouse-battery-not-charging": {
+      "comment": "Mouse: the battery's text when the mouse is on its cable and does not charge; %@ is its percentage or level",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1122,6 +1175,7 @@
       }
     },
     "mouse-haptics": {
+      "comment": "Mouse: short vibrations of the mouse",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1177,6 +1231,7 @@
       }
     },
     "mouse-haptics-strength-light": {
+      "comment": "Mouse: the weak end of the slider for the strength of the pulses",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1188,6 +1243,7 @@
       }
     },
     "mouse-haptics-strength-strong": {
+      "comment": "Mouse: the strong end of the slider for the strength of the pulses",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1210,6 +1266,7 @@
       }
     },
     "mouse-header-connected-several": {
+      "comment": "Mouse: under the mouse's name when several Logitech mice are connected; %@ is the other mice as a list (\"MX Master 3S and MX Anywhere 3\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1221,6 +1278,7 @@
       }
     },
     "mouse-pointer-header": {
+      "comment": "Mouse: the title of the box about the mouse's sensor",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1276,6 +1334,7 @@
       }
     },
     "mouse-pointer-speed-value": {
+      "comment": "Mouse: the value next to the Pointer speed slider; %d is the sensor's resolution (1000). DPI stays",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1287,6 +1346,7 @@
       }
     },
     "mouse-press-force": {
+      "comment": "Mouse: how hard the thumb panel has to be pressed for a click",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1298,6 +1358,7 @@
       }
     },
     "mouse-press-force-firm": {
+      "comment": "Mouse: the hard end of the slider Thumb panel press (how hard to press)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1320,6 +1381,7 @@
       }
     },
     "mouse-press-force-light": {
+      "comment": "Mouse: the light end of the slider Thumb panel press (how hard to press)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1331,6 +1393,7 @@
       }
     },
     "mouse-tab-title": {
+      "comment": "The name of a place in Settings (sidebar)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1364,6 +1427,7 @@
       }
     },
     "mouse-wheel-force-firm": {
+      "comment": "Mouse: the hard end of the slider Click firmness",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1386,6 +1450,7 @@
       }
     },
     "mouse-wheel-force-label": {
+      "comment": "Mouse: how firmly each step of the scroll wheel clicks",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1397,6 +1462,7 @@
       }
     },
     "mouse-wheel-force-soft": {
+      "comment": "Mouse: the soft end of the slider Click firmness",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1408,6 +1474,7 @@
       }
     },
     "mouse-wheel-label": {
+      "comment": "Mouse: the title of the box about the scroll wheel",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1419,6 +1486,7 @@
       }
     },
     "mouse-wheel-managed": {
+      "comment": "Mouse: the switch that lets Scrollio write settings to a Logitech mouse. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1441,6 +1509,7 @@
       }
     },
     "mouse-wheel-mode-free-spin": {
+      "comment": "Mouse, Wheel mode: the wheel always spins freely (Logitech's word)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1463,6 +1532,7 @@
       }
     },
     "mouse-wheel-mode-label": {
+      "comment": "Mouse: how the scroll wheel turns (Ratchet, SmartShift, Free-spin)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1474,6 +1544,7 @@
       }
     },
     "mouse-wheel-mode-ratchet": {
+      "comment": "Mouse, Wheel mode: the wheel always clicks from step to step (Logitech's word)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1518,6 +1589,7 @@
       }
     },
     "mouse-wheel-readback-one": {
+      "comment": "Mouse: under a setting, what the mouse reports; %@ is a value (\"1000 DPI\", \"SmartShift\", \"40%\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1551,6 +1623,7 @@
       }
     },
     "mouse-wheel-sensitivity-later": {
+      "comment": "Mouse: the slow end of SmartShift sensitivity: a flick lets the wheel spin freely later",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1562,6 +1635,7 @@
       }
     },
     "mouse-wheel-sensitivity-sooner": {
+      "comment": "Mouse: the fast end of SmartShift sensitivity: a flick lets the wheel spin freely sooner",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1686,6 +1760,7 @@
       }
     },
     "about-version": {
+      "comment": "General's card: the version (%1$@) and the build number (%2$@)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1697,6 +1772,7 @@
       }
     },
     "about-credit": {
+      "comment": "General and the About panel: the credit the licence asks for. Mos, Caldis and CC BY-NC 4.0 stay",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1708,6 +1784,7 @@
       }
     },
     "about-welcome-guide": {
+      "comment": "General: the window with the first steps",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1719,6 +1796,7 @@
       }
     },
     "main-menu-application": {
+      "comment": "The application menu's title: the app's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -1906,6 +1984,7 @@
       }
     },
     "main-menu-zoom": {
+      "comment": "Window menu: macOS's command Zoom (makes the window larger)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2107,6 +2186,7 @@
       }
     },
     "modifierCommand": {
+      "comment": "Action: holds the modifier key Command; macOS's name of the key",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2118,6 +2198,7 @@
       }
     },
     "modifierControl": {
+      "comment": "Action: holds the modifier key Control; macOS's name of the key",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2129,6 +2210,7 @@
       }
     },
     "modifierFn": {
+      "comment": "Action: holds the key fn; macOS's name of the key",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2140,6 +2222,7 @@
       }
     },
     "modifierOption": {
+      "comment": "Action: holds the modifier key Option; macOS's name of the key",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2151,6 +2234,7 @@
       }
     },
     "modifierShift": {
+      "comment": "Action: holds the modifier key Shift; macOS's name of the key",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2162,6 +2246,7 @@
       }
     },
     "mouseLeftClick": {
+      "comment": "Action: clicks with the left mouse button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2173,6 +2258,7 @@
       }
     },
     "mouseMiddleClick": {
+      "comment": "Action: clicks with the middle mouse button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2184,6 +2270,7 @@
       }
     },
     "mouseRightClick": {
+      "comment": "Action: clicks with the right mouse button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2195,6 +2282,7 @@
       }
     },
     "scrollBlock": {
+      "comment": "Action: while it is held, the wheel moves in plain steps",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2206,6 +2294,7 @@
       }
     },
     "scrollDash": {
+      "comment": "Action: while it is held, the wheel scrolls faster",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2217,6 +2306,7 @@
       }
     },
     "scrollToggle": {
+      "comment": "Action: while it is held, the wheel scrolls left and right",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2228,6 +2318,7 @@
       }
     },
     "moveSpaceLeft": {
+      "comment": "Action: goes to the desktop (Space) on the left",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2239,6 +2330,7 @@
       }
     },
     "moveSpaceRight": {
+      "comment": "Action: goes to the desktop (Space) on the right",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2261,6 +2353,7 @@
       }
     },
     "navigateBack": {
+      "comment": "Action: goes back, as in a browser (⌘←)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2272,6 +2365,7 @@
       }
     },
     "navigateForward": {
+      "comment": "Action: goes forward, as in a browser (⌘→)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2305,6 +2399,7 @@
       }
     },
     "nextTab": {
+      "comment": "Action: the next tab (⌃⇥)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2316,6 +2411,7 @@
       }
     },
     "nextWindow": {
+      "comment": "Action: the next window of the same app",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2335,9 +2431,11 @@
             "value": "Overflow %1$d of %2$d"
           }
         }
-      }
+      },
+      "shouldTranslate": false
     },
     "openTargetAppLaunchFailed": {
+      "comment": "Toast: %@ is the app's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2349,6 +2447,7 @@
       }
     },
     "openTargetAppNotFound": {
+      "comment": "Toast: %@ is the app's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2360,6 +2459,7 @@
       }
     },
     "openTargetScriptFailed": {
+      "comment": "Toast: %@ is the script's file name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2371,6 +2471,7 @@
       }
     },
     "openTargetScriptExitedWithError": {
+      "comment": "Toast: %1$@ is the script's file name, %2$d the number it ended with",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2382,6 +2483,7 @@
       }
     },
     "openTargetScriptNotExecutable": {
+      "comment": "Toast: %@ is the script's file name; executable: the file's permission to be run",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2393,6 +2495,7 @@
       }
     },
     "openTargetScriptNotFound": {
+      "comment": "Toast: %@ is the script's file name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2426,6 +2529,7 @@
       }
     },
     "open-target-arguments-label": {
+      "comment": "Open App or File: what a script or program is started with (the word of the command line)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2605,6 +2709,7 @@
       }
     },
     "openTargetFileNotFound": {
+      "comment": "Toast: %@ is the file's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2616,6 +2721,7 @@
       }
     },
     "openTargetFileFailed": {
+      "comment": "Toast: %@ is the file's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2660,7 +2766,8 @@
       }
     },
     "Position": {
-      "comment": "Toast debug position label"
+      "comment": "Toast debug position label",
+      "shouldTranslate": false
     },
     "preferences-sidebar": {
       "comment": "Accessibility label of the list of panes on the left of the Preferences window.",
@@ -2698,6 +2805,7 @@
       }
     },
     "previousTab": {
+      "comment": "Action: the previous tab (⌃⇧⇥)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2720,7 +2828,8 @@
       }
     },
     "Rapid same message": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "redo": {
       "extractionState": "manual",
@@ -2734,16 +2843,20 @@
       }
     },
     "Reset": {
-      "comment": "Toast debug reset position button"
+      "comment": "Toast debug reset position button",
+      "shouldTranslate": false
     },
     "Ribbon": {
-      "comment": "Toast debug accent indicator checkbox"
+      "comment": "Toast debug accent indicator checkbox",
+      "shouldTranslate": false
     },
     "Saved": {
-      "comment": "Toast position saved status"
+      "comment": "Toast position saved status",
+      "shouldTranslate": false
     },
     "SCENARIO TESTS": {
-      "comment": "Toast debug section header"
+      "comment": "Toast debug section header",
+      "shouldTranslate": false
     },
     "screenshot": {
       "extractionState": "manual",
@@ -2757,6 +2870,7 @@
       }
     },
     "screenshotAndRecording": {
+      "comment": "Action: opens macOS's bar with the options for screenshots and recordings",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2790,13 +2904,16 @@
       }
     },
     "SEND TOAST": {
-      "comment": "Toast debug section header"
+      "comment": "Toast debug section header",
+      "shouldTranslate": false
     },
     "Show each style": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "Show Icon": {
-      "comment": "Toast debug show icon checkbox"
+      "comment": "Toast debug show icon checkbox",
+      "shouldTranslate": false
     },
     "showDesktop": {
       "extractionState": "manual",
@@ -2810,6 +2927,7 @@
       }
     },
     "shutdownDialog": {
+      "comment": "Action: asks whether to shut down the Mac",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2832,6 +2950,7 @@
       }
     },
     "spotlightSys": {
+      "comment": "Action: what the keyboard's Spotlight key (F4) does; the other Spotlight is the shortcut ⌘Space",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2843,12 +2962,15 @@
       }
     },
     "Style: %@": {
-      "comment": "Toast debug quick test format"
+      "comment": "Toast debug quick test format",
+      "shouldTranslate": false
     },
     "Success style": {
-      "comment": "Toast debug quick test message"
+      "comment": "Toast debug quick test message",
+      "shouldTranslate": false
     },
     "switchApp": {
+      "comment": "Action: the next app, as with ⌘⇥",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2860,6 +2982,7 @@
       }
     },
     "switchAppReverse": {
+      "comment": "Action: the previous app, as with ⇧⌘⇥",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2871,6 +2994,7 @@
       }
     },
     "switchTabLeft": {
+      "comment": "Action: the tab on the left (⌥⌘←)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2882,6 +3006,7 @@
       }
     },
     "switchTabRight": {
+      "comment": "Action: the tab on the right (⌥⌘→)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -2905,10 +3030,12 @@
       }
     },
     "Test Toast": {
-      "comment": "Toast debug fallback message"
+      "comment": "Toast debug fallback message",
+      "shouldTranslate": false
     },
     "This is a very long toast message used to preview wrapping and truncation behavior in the toast notification.": {
-      "comment": "Toast debug long text test message"
+      "comment": "Toast debug long text test message",
+      "shouldTranslate": false
     },
     "Toast %d of %d": {
       "comment": "Toast debug stack fill format",
@@ -2919,7 +3046,8 @@
             "value": "Toast %1$d of %2$d"
           }
         }
-      }
+      },
+      "shouldTranslate": false
     },
     "Toast Debug": {
       "comment": "Toast debug panel menu item\nToast debug panel title\nToast debug panel window title",
@@ -2930,9 +3058,11 @@
             "value": "Test Toasts"
           }
         }
-      }
+      },
+      "shouldTranslate": false
     },
     "unbound": {
+      "comment": "Buttons: nothing is set for this button",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3010,10 +3140,12 @@
       }
     },
     "Warning style": {
-      "comment": "Toast debug quick test message"
+      "comment": "Toast debug quick test message",
+      "shouldTranslate": false
     },
     "Wrap Width": {
-      "comment": "Toast debug wrap width label"
+      "comment": "Toast debug wrap width label",
+      "shouldTranslate": false
     },
     "apps-limit": {
       "comment": "Apps pane: switch that limits smooth scrolling and reversing to the listed apps (the allowlist)",
@@ -3112,7 +3244,8 @@
       }
     },
     "Wrap/truncate preview": {
-      "comment": "Toast debug quick test subtitle"
+      "comment": "Toast debug quick test subtitle",
+      "shouldTranslate": false
     },
     "zoomIn": {
       "extractionState": "manual",
@@ -3159,6 +3292,7 @@
       }
     },
     "button_contended_title": {
+      "comment": "A button's problem: Logi Options+ takes the button again and again",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3181,6 +3315,7 @@
       }
     },
     "button_use_native_mouse": {
+      "comment": "A button's problem: the button that solves it: uses the mouse's standard button in place of Logitech's",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3236,6 +3371,7 @@
       }
     },
     "logi_ble_hidpp_unstable_toast": {
+      "comment": "Toast: %@ is a button (\"Gesture button\") at the start of the sentence, or \"A button\"",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3247,6 +3383,7 @@
       }
     },
     "logi_ble_contention_standard_mouse_alias_toast": {
+      "comment": "Toast: %@ is a button (\"Back button\") inside the sentence, or \"a button\"",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3258,6 +3395,7 @@
       }
     },
     "logi_hidpp_contention_toast": {
+      "comment": "Toast: %@ is a button (\"Gesture button\") inside the sentence, or \"a button\"",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3485,25 +3623,25 @@
       }
     },
     "buttons-header-count": {
-      "comment": "Buttons pane card: how many buttons have an action (2 or more)",
+      "comment": "Buttons pane card: how many buttons have an action (1 or more)",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d buttons have actions"
-          }
-        }
-      }
-    },
-    "buttons-header-one": {
-      "comment": "Buttons pane card",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 button has an action"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d button has an action"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d buttons have actions"
+                }
+              }
+            }
           }
         }
       }
@@ -3833,6 +3971,7 @@
       }
     },
     "scrolling-smooth": {
+      "comment": "Scrolling: the main switch: the wheel's steps become even movement. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3855,6 +3994,7 @@
       }
     },
     "scrolling-feel-label": {
+      "comment": "Scrolling: how scrolling feels, a choice of five (Direct, Quick, Smooth, Glide, Float)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3866,6 +4006,7 @@
       }
     },
     "scrolling-feel-direct": {
+      "comment": "Scrolling, Feel 1 of 5: moves with the wheel and stops with it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3877,6 +4018,7 @@
       }
     },
     "scrolling-feel-quick": {
+      "comment": "Scrolling, Feel 2 of 5: a short, soft stop",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3888,6 +4030,7 @@
       }
     },
     "scrolling-feel-smooth": {
+      "comment": "Scrolling, Feel 3 of 5: glides a little, like a trackpad",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3899,6 +4042,7 @@
       }
     },
     "scrolling-feel-glide": {
+      "comment": "Scrolling, Feel 4 of 5: keeps gliding for a moment",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3910,6 +4054,7 @@
       }
     },
     "scrolling-feel-float": {
+      "comment": "Scrolling, Feel 5 of 5: a long, slow glide, almost weightless",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -3987,6 +4132,7 @@
       }
     },
     "scrolling-speed-label": {
+      "comment": "Scrolling: a slider, how far the page moves for each click of the wheel",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4086,6 +4232,7 @@
       }
     },
     "scrolling-glide-time-label": {
+      "comment": "Scrolling: a slider, how long the page glides on after the wheel stops",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4108,6 +4255,7 @@
       }
     },
     "scrolling-step-label": {
+      "comment": "Scrolling: a slider, the least the page moves for one slow click of the wheel",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4130,6 +4278,7 @@
       }
     },
     "scrolling-trackpad-events": {
+      "comment": "Scrolling: a switch, the page moves as with two fingers on a trackpad and bounces at its end. (Beta) stays",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4187,6 +4336,7 @@
       }
     },
     "scrolling-keys-header": {
+      "comment": "Scrolling: the title of the box with the keys that change the wheel while they are held",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4198,6 +4348,7 @@
       }
     },
     "scrolling-key-faster": {
+      "comment": "Scrolling, While you hold a key: the wheel scrolls faster while its key is held",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4220,6 +4371,7 @@
       }
     },
     "scrolling-key-sideways": {
+      "comment": "Scrolling, While you hold a key: the wheel scrolls left and right while its key is held",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4242,6 +4394,7 @@
       }
     },
     "scrolling-key-pause": {
+      "comment": "Scrolling, While you hold a key: the wheel moves in plain steps while its key is held (smoothing: what Smooth scrolling does)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4502,6 +4655,7 @@
       }
     },
     "general-accessibility": {
+      "comment": "General, Permissions: macOS's name of the permission",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4682,9 +4836,11 @@
             "value": "Test Toasts"
           }
         }
-      }
+      },
+      "shouldTranslate": false
     },
     "status-menu-battery": {
+      "comment": "Status-bar menu: a mouse and its battery; %1$@ is the mouse (\"MX Master 3S\"), %2$@ the charge (\"80%\", \"Good\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4696,6 +4852,7 @@
       }
     },
     "status-menu-battery-charging": {
+      "comment": "Status-bar menu: a mouse whose battery charges; %1$@ is the mouse, %2$@ the charge",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4749,7 +4906,8 @@
             "value": "Scroll Monitor"
           }
         }
-      }
+      },
+      "shouldTranslate": false
     },
     "logitech-diagnostics-title": {
       "extractionState": "manual",
@@ -4858,6 +5016,7 @@
       }
     },
     "toast-battery-low": {
+      "comment": "Toast: %1$@ is the mouse (\"MX Master 3S\"), %2$@ the charge (\"10%\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4869,6 +5028,7 @@
       }
     },
     "toast-battery-low-plain": {
+      "comment": "Toast: the same without a percentage; %@ is the mouse",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4880,6 +5040,7 @@
       }
     },
     "toast-battery-critical": {
+      "comment": "Toast: %1$@ is the mouse (\"MX Master 3S\"), %2$@ the charge (\"5%\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -4891,6 +5052,7 @@
       }
     },
     "toast-battery-critical-plain": {
+      "comment": "Toast: the same without a percentage; %@ is the mouse",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5667,6 +5829,7 @@
       }
     },
     "intro-step-of": {
+      "comment": "Welcome Guide: what VoiceOver reads for the dots at the bottom; the step's number and how many there are",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -5711,6 +5874,7 @@
       }
     },
     "intro-feature-buttons": {
+      "comment": "Welcome Guide, first step: a feature's title",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6646,6 +6810,7 @@
       }
     },
     "status-menu-update-waiting": {
+      "comment": "Status-bar menu: a newer version can be installed; %@ is its number (\"1.3.0\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6657,6 +6822,7 @@
       }
     },
     "status-menu-update-ready": {
+      "comment": "Status-bar menu: a newer version is downloaded and is installed by restarting Scrollio; %@ is its number",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6745,6 +6911,7 @@
       }
     },
     "general-updates-last-checked": {
+      "comment": "General, under Check for updates; %@ is a date with its time in the Mac's format (\"27 Dec 2026 at 08:12\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6767,6 +6934,7 @@
       }
     },
     "general-updates-waiting": {
+      "comment": "General: the title of a row; %@ is the newer version's number (\"1.3.0\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6789,6 +6957,7 @@
       }
     },
     "general-updates-show": {
+      "comment": "General: the button that opens the window of the new version",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6800,6 +6969,7 @@
       }
     },
     "general-updates-ready": {
+      "comment": "General: the title of a row; %@ is the newer version's number (\"1.3.0\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6877,6 +7047,7 @@
       }
     },
     "general-settings-file": {
+      "comment": "General: a file with all of Scrollio's settings. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6932,6 +7103,7 @@
       }
     },
     "general-settings-file-previous-hint": {
+      "comment": "General: how many files with the settings from before an import are kept (%1$d, always 5), and the date and time of the newest (%2$@)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6943,6 +7115,7 @@
       }
     },
     "general-settings-file-restore": {
+      "comment": "General: the button that brings back the settings from before an import; it opens a menu. Sentences name it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6954,6 +7127,7 @@
       }
     },
     "general-settings-file-default-name": {
+      "comment": "The name the save panel offers for a settings file; %@ is the date (2026-12-27)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -6998,6 +7172,7 @@
       }
     },
     "general-settings-file-exported": {
+      "comment": "Toast after an export; %@ is the file's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7031,6 +7206,7 @@
       }
     },
     "general-settings-import-source": {
+      "comment": "Import sheet, under the title: %1$@ is the file's name, %2$@ a version of Scrollio, %3$@ a date with its time. \"It says\": the file itself says so, nobody checked it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7042,6 +7218,7 @@
       }
     },
     "general-settings-import-source-version": {
+      "comment": "Import sheet, under the title: %1$@ is the file's name, %2$@ a version of Scrollio",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7053,6 +7230,7 @@
       }
     },
     "general-settings-import-source-plain": {
+      "comment": "Import sheet, under the title: %@ is the file's name in quotation marks",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7096,24 +7274,26 @@
         }
       }
     },
-    "general-settings-import-actions-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 button or key action"
-          }
-        }
-      }
-    },
     "general-settings-import-actions-other": {
+      "comment": "Import sheet: what the file holds; %d is the number of buttons and keys with an action",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d button and key actions"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d button or key action"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d button and key actions"
+                }
+              }
+            }
           }
         }
       }
@@ -7151,24 +7331,26 @@
         }
       }
     },
-    "general-settings-import-apps-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 app on the list"
-          }
-        }
-      }
-    },
     "general-settings-import-apps-other": {
+      "comment": "Import sheet: what the file holds; %d is the number of apps on its list",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d apps on the list"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d app on the list"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d apps on the list"
+                }
+              }
+            }
           }
         }
       }
@@ -7206,24 +7388,26 @@
         }
       }
     },
-    "general-settings-import-launch-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 action opens an app or a file, or runs a script"
-          }
-        }
-      }
-    },
     "general-settings-import-launch-other": {
+      "comment": "Import sheet, the title of a box with a warning: %d is the number of actions that start something",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d actions open an app or a file, or run a script"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action opens an app or a file, or runs a script"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions open an app or a file, or run a script"
+                }
+              }
+            }
           }
         }
       }
@@ -7240,6 +7424,7 @@
       }
     },
     "general-settings-import-launch-app": {
+      "comment": "Import sheet, a line of the warning: %1$@ is the button or key (\"⌥ Button 5\"), %2$@ the app's path",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7251,6 +7436,7 @@
       }
     },
     "general-settings-import-launch-file": {
+      "comment": "Import sheet, a line of the warning: %1$@ is the button or key, %2$@ the file's path",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7262,6 +7448,7 @@
       }
     },
     "general-settings-import-launch-script": {
+      "comment": "Import sheet, a line of the warning: %1$@ is the button or key, %2$@ the script's path",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7273,6 +7460,7 @@
       }
     },
     "general-settings-import-launch-arguments": {
+      "comment": "Import sheet, the end of such a line: %1$@ is a path, %2$@ what the script or app is started with",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7294,36 +7482,26 @@
         }
       }
     },
-    "general-settings-import-unreadable-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 entry this version of Scrollio does not know is left out."
-          }
-        }
-      }
-    },
     "general-settings-import-unreadable-other": {
+      "comment": "Import sheet, at the bottom: %d is the number of entries of the file that this version does not know",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d entries this version of Scrollio does not know are left out."
-          }
-        }
-      }
-    },
-    "general-settings-import-kept-one": {
-      "comment": "Sheet of \"Restore…\": an entry a newer version of Scrollio had stored comes back unchanged",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 entry this version of Scrollio does not know is kept as it is."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d entry this version of Scrollio does not know is left out."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d entries this version of Scrollio does not know are left out."
+                }
+              }
+            }
           }
         }
       }
@@ -7333,9 +7511,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d entries this version of Scrollio does not know are kept as they are."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d entry this version of Scrollio does not know is kept as it is."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d entries this version of Scrollio does not know are kept as they are."
+                }
+              }
+            }
           }
         }
       }
@@ -7451,6 +7641,7 @@
       }
     },
     "general-settings-problem-damaged": {
+      "comment": "Alert: a file cannot be imported; %@ is the name of the entry in it that cannot be read (\"scroll\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7506,6 +7697,7 @@
       }
     },
     "general-settings-import-launch-identifier": {
+      "comment": "Import sheet, the end of such a line: %1$@ is the app's path, %2$@ its identifier (\"com.apple.Notes\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7516,24 +7708,26 @@
         }
       }
     },
-    "general-settings-import-corrected-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 value was out of range and was corrected."
-          }
-        }
-      }
-    },
     "general-settings-import-corrected-other": {
+      "comment": "Import sheet, at the bottom: %d is the number of values of the file that were too large or too small",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d values were out of range and were corrected."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d value was out of range and was corrected."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d values were out of range and were corrected."
+                }
+              }
+            }
           }
         }
       }
@@ -7550,6 +7744,7 @@
       }
     },
     "general-settings-problem-too-many": {
+      "comment": "Alert: a file cannot be imported; %d is always 1000",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7583,6 +7778,7 @@
       }
     },
     "general-settings-import-action-line": {
+      "comment": "Import sheet: %1$@ is the button or key (\"⌥ F5\"), %2$@ its action (\"Mission Control\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7594,6 +7790,7 @@
       }
     },
     "general-settings-import-action-line-app": {
+      "comment": "Import sheet: %1$@ is the button or key (\"⌥ F5\"), %2$@ the app it works in (\"Notes\"), %3$@ its action",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7605,6 +7802,7 @@
       }
     },
     "general-settings-import-action-open": {
+      "comment": "Import sheet: the action Open App or File with what it opens; %@ is a file's name",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7616,6 +7814,7 @@
       }
     },
     "general-settings-import-gesture-line": {
+      "comment": "Import sheet: %1$@ is a direction of Gesture Navigation (\"Up\", \"Click\"), %2$@ its action",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7627,6 +7826,7 @@
       }
     },
     "scrolling-key-slower": {
+      "comment": "Scrolling, While you hold a key: the wheel scrolls slower while its key is held",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7673,6 +7873,7 @@
       }
     },
     "scrollSlow": {
+      "comment": "Action: while it is held, the wheel scrolls slower",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7696,6 +7897,7 @@
       }
     },
     "preferences-back": {
+      "comment": "The arrow that goes back to the list of apps",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -7707,6 +7909,7 @@
       }
     },
     "shortcutRing": {
+      "comment": "Action and feature: a ring of eight shortcuts that opens around the pointer while a button is held",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -8045,26 +8248,26 @@
         }
       }
     },
-    "general-settings-import-app-rings-one": {
-      "comment": "Import sheet: one app of the file has a Shortcut Ring of its own in use",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 app with a Shortcut Ring of its own"
-          }
-        }
-      }
-    },
     "general-settings-import-app-rings-other": {
       "comment": "Import sheet: %d apps of the file have a Shortcut Ring of their own in use",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d apps with a Shortcut Ring of their own"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d app with a Shortcut Ring of its own"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d apps with a Shortcut Ring of their own"
+                }
+              }
+            }
           }
         }
       }
@@ -8417,26 +8620,26 @@
         }
       }
     },
-    "general-settings-import-app-buttons-one": {
-      "comment": "Import sheet: one app of the file has buttons of its own (only those that differ from Buttons)",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 app with buttons of its own"
-          }
-        }
-      }
-    },
     "general-settings-import-app-buttons-other": {
       "comment": "Import sheet: how many apps of the file have buttons of their own; %d is the number",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d apps with buttons of their own"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d app with buttons of its own"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d apps with buttons of their own"
+                }
+              }
+            }
           }
         }
       }
@@ -8633,26 +8836,26 @@
         }
       }
     },
-    "general-settings-import-app-gestures-one": {
-      "comment": "Import sheet: one app of the file has gestures of its own in use",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 app with gestures of its own"
-          }
-        }
-      }
-    },
     "general-settings-import-app-gestures-other": {
       "comment": "Import sheet: how many apps of the file have gestures of their own in use; %d is the number",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d apps with gestures of their own"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d app with gestures of its own"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d apps with gestures of their own"
+                }
+              }
+            }
           }
         }
       }
@@ -8909,26 +9112,26 @@
         }
       }
     },
-    "apps-detail-ring-suggested-empty-on-purpose-one": {
-      "comment": "An app's page, Shortcut Ring part: added to the line of \"Suggested shortcuts\" after how many places the keyboard layout leaves empty, when the suggestion itself leaves one place empty on purpose (so the places showing \"No Action\" add up); fits the line's two lines",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 more is left empty on purpose."
-          }
-        }
-      }
-    },
     "apps-detail-ring-suggested-empty-on-purpose-other": {
-      "comment": "An app's page, Shortcut Ring part: added to the line of \"Suggested shortcuts\" after how many places the keyboard layout leaves empty, when the suggestion itself leaves several places empty on purpose; %d is how many; fits the line's two lines",
+      "comment": "An app's page, Shortcut Ring part: added to the line of \"Suggested shortcuts\" after how many places the keyboard layout leaves empty; %d is how many more the suggestion itself leaves empty on purpose (so the places showing \"No Action\" add up); fits the line's two lines",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d more are left empty on purpose."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more is left empty on purpose."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more are left empty on purpose."
+                }
+              }
+            }
           }
         }
       }
@@ -10657,26 +10860,26 @@
         }
       }
     },
-    "apps-summary-buttons-one": {
-      "comment": "Apps: a kind in “Own %@”: one button or key of the app's own",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 button"
-          }
-        }
-      }
-    },
     "apps-summary-buttons-other": {
-      "comment": "Apps: a kind in “Own %@”: several buttons or keys of the app's own",
+      "comment": "Apps: a kind in “Own: %@”: how many buttons or keys of the app's own",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d buttons"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d button"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d buttons"
+                }
+              }
+            }
           }
         }
       }
@@ -10885,50 +11088,50 @@
         }
       }
     },
-    "apps-ring-layout-empty-one": {
-      "comment": "An app's Shortcut Ring part: the quiet line under the switch while its ring started from the suggested shortcuts and one of their places stays empty on this keyboard layout",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 place stays empty: its keys can't be typed on this keyboard layout."
-          }
-        }
-      }
-    },
     "apps-ring-layout-empty-other": {
-      "comment": "An app's Shortcut Ring part: the same for several places; %d how many",
+      "comment": "An app's Shortcut Ring part: the quiet line under the switch while its ring started from the suggested shortcuts and %d of their places stay empty on this keyboard layout",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d places stay empty: their keys can't be typed on this keyboard layout."
-          }
-        }
-      }
-    },
-    "apps-ring-layout-would-empty-one": {
-      "comment": "An app's Shortcut Ring part: the quiet line under the switch while its ring did not start from the suggested shortcuts, which would leave one place empty on this keyboard layout",
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Suggested Shortcuts leaves 1 place empty: its keys can't be typed on this keyboard layout."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d place stays empty: its keys can't be typed on this keyboard layout."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d places stay empty: their keys can't be typed on this keyboard layout."
+                }
+              }
+            }
           }
         }
       }
     },
     "apps-ring-layout-would-empty-other": {
-      "comment": "An app's Shortcut Ring part: the same for several places; %d how many",
+      "comment": "An app's Shortcut Ring part: the quiet line under the switch while its ring did not start from the suggested shortcuts, which would leave %d places empty on this keyboard layout",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Use Suggested Shortcuts leaves %d places empty: their keys can't be typed on this keyboard layout."
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Use Suggested Shortcuts leaves %d place empty: its keys can't be typed on this keyboard layout."
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Use Suggested Shortcuts leaves %d places empty: their keys can't be typed on this keyboard layout."
+                }
+              }
+            }
           }
         }
       }
@@ -11778,9 +11981,21 @@
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d more"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more"
+                }
+              }
+            }
           }
         }
       }
@@ -12998,6 +13213,7 @@
       }
     },
     "categoryPointer": {
+      "comment": "A header of the action menu: actions about the mouse pointer",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13009,6 +13225,7 @@
       }
     },
     "pointerPrecise": {
+      "comment": "Action: the pointer moves slower while the button is held, for exact work",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13086,6 +13303,7 @@
       }
     },
     "general-settings-import-precise-pointer": {
+      "comment": "Import sheet: the speed of the action Precise Pointer; %@ is a percentage",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13141,6 +13359,7 @@
       }
     },
     "open-target-address-opens": {
+      "comment": "Under the field of Open Web Address: what will be opened; %@ is the address",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13174,6 +13393,7 @@
       }
     },
     "open-target-shortcut-action": {
+      "comment": "Action menu: runs a shortcut of the Shortcuts app (not of the keyboard); its submenu lists them",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13218,6 +13438,7 @@
       }
     },
     "general-settings-import-launch-address": {
+      "comment": "Import sheet, a line of the warning: %1$@ is the button or key, %2$@ a web address",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13229,6 +13450,7 @@
       }
     },
     "general-settings-import-launch-shortcut": {
+      "comment": "Import sheet, a line of the warning: %1$@ is the button or key, %2$@ a shortcut of the Shortcuts app",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13239,29 +13461,32 @@
         }
       }
     },
-    "general-settings-import-launch-any-one": {
-      "extractionState": "manual",
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "1 action opens an app, a file or an address, or runs a script or a shortcut"
-          }
-        }
-      }
-    },
     "general-settings-import-launch-any-other": {
+      "comment": "Import sheet, the title of a box with a warning: %d is the number of actions that start something",
       "extractionState": "manual",
       "localizations": {
         "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%d actions open an app, a file or an address, or run a script or a shortcut"
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action opens an app, a file or an address, or runs a script or a shortcut"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions open an app, a file or an address, or run a script or a shortcut"
+                }
+              }
+            }
           }
         }
       }
     },
     "general-settings-import-action-address": {
+      "comment": "Import sheet: the action Open Web Address with the address (%@)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13273,6 +13498,7 @@
       }
     },
     "general-settings-import-action-shortcut": {
+      "comment": "Import sheet: the action Run Shortcut with the shortcut's name (%@)",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13284,6 +13510,7 @@
       }
     },
     "toast-open-address-failed": {
+      "comment": "Toast: %@ is the address",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13295,6 +13522,7 @@
       }
     },
     "toast-open-address-no-app": {
+      "comment": "Toast: %@ is an address (\"obsidian://…\")",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13306,6 +13534,7 @@
       }
     },
     "toast-shortcut-not-found": {
+      "comment": "Toast: %@ is the shortcut's name. Shortcut: one of the Shortcuts app, not of the keyboard",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13317,6 +13546,7 @@
       }
     },
     "toast-shortcut-failed": {
+      "comment": "Toast: %@ is the shortcut's name. Shortcut: one of the Shortcuts app, not of the keyboard",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13328,6 +13558,7 @@
       }
     },
     "toast-shortcut-could-not-start": {
+      "comment": "Toast: %@ is the shortcut's name. Shortcut: one of the Shortcuts app, not of the keyboard",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13363,6 +13594,7 @@
       }
     },
     "scrollDrag": {
+      "comment": "Action: hold a button and move the mouse, the page follows as if a hand dragged it",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13374,6 +13606,7 @@
       }
     },
     "scrollAuto": {
+      "comment": "Action: press a button, a mark appears, and the page scrolls by itself, faster the further the pointer is from the mark",
       "extractionState": "manual",
       "localizations": {
         "en": {
@@ -13692,6 +13925,114 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gestures with %@: the default actions"
+          }
+        }
+      }
+    },
+    "key-name-caps-lock": {
+      "comment": "A key cap in the recorder and in Buttons: the Caps Lock key",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "CapsLock"
+          }
+        }
+      }
+    },
+    "key-name-page-up": {
+      "comment": "A key cap: the Page Up key",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PageUp"
+          }
+        }
+      }
+    },
+    "key-name-page-down": {
+      "comment": "A key cap: the Page Down key",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PageDown"
+          }
+        }
+      }
+    },
+    "key-name-home": {
+      "comment": "A key cap: the Home key (to the beginning)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        }
+      }
+    },
+    "key-name-end": {
+      "comment": "A key cap: the End key (to the end)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "End"
+          }
+        }
+      }
+    },
+    "key-name-keypad": {
+      "comment": "A key cap: a key of the number pad; %@ is its digit or sign (\"5\", \"+\")",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keypad %@"
+          }
+        }
+      }
+    },
+    "key-name-keypad-clear": {
+      "comment": "A key cap: the Clear key of the number pad",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keypad Clear"
+          }
+        }
+      }
+    },
+    "general-options-plus-name-app-expose": {
+      "comment": "The name given to a shortcut that comes over from Logi Options+: macOS's view of all windows of one app",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Exposé"
+          }
+        }
+      }
+    },
+    "general-options-plus-name-look-up": {
+      "comment": "The name given to a shortcut that comes over from Logi Options+: macOS's Look Up (the definition of the word under the pointer)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Look Up"
           }
         }
       }

@@ -32,6 +32,8 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
     private(set) var state: WelcomeGuideAccessState = .missing
     private(set) var context = Context()
     private var isShown = false
+    /// The step's texts and controls, one under the other.
+    private let column: NSStackView
 
     /// What the status line says besides the state.
     struct Context: Equatable {
@@ -70,6 +72,7 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         stack.setCustomSpacing(WelcomeGuideLayout.textToControl, after: text)
         stack.setCustomSpacing(12, after: status)
         content = view
+        column = stack
 
         titleLabel = title
         textLabel = text
@@ -95,6 +98,27 @@ final class WelcomeGuideAccessStep: WelcomeGuideStepView {
         helpButton.isHidden = state.isGranted
         inputMonitoringButton.isHidden = state != .cannotListen
         statusBox.show(state, texts: Self.statusTexts(for: state, context: context), waits: Self.waits(state, context: context))
+        fitTexts()
+    }
+
+    /// The longest texts of the guide are on this step. Where a language needs more room for
+    /// them than there is between the picture and the bar (in the window for a short screen),
+    /// they take the width of the picture instead of their narrower column, a little closer
+    /// together.
+    private func fitTexts() {
+        setTextsWide(false)
+        // (The text area ends 8 pt above the bar; the steps keep 16.)
+        if column.fittingSize.height > WelcomeGuideLayout.contentHeight - WelcomeGuideLayout.titleTop - 8 {
+            setTextsWide(true)
+        }
+    }
+
+    private func setTextsWide(_ wide: Bool) {
+        let full = WelcomeGuideLayout.pictureSize.width
+        textLabel.preferredMaxLayoutWidth = wide ? full : WelcomeGuideLayout.textWidth
+        statusBox.setWidth(wide ? full : WelcomeGuideStatusBox.width)
+        column.setCustomSpacing(wide ? min(12, WelcomeGuideLayout.textToControl) : WelcomeGuideLayout.textToControl, after: textLabel)
+        column.setCustomSpacing(wide ? 8 : 12, after: statusBox)
     }
 
     /// The spinner turns while something is under way: the user went to System Settings and
@@ -166,6 +190,7 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
 
     private(set) var titleLabel: NSTextField!
     private(set) var detailLabel: NSTextField!
+    private var widthConstraint: NSLayoutConstraint!
     private(set) var iconView: NSImageView!
     private(set) var spinner: NSProgressIndicator!
     private var animating = false
@@ -195,15 +220,16 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
         title.lineBreakMode = .byWordWrapping
         title.maximumNumberOfLines = 0
         title.translatesAutoresizingMaskIntoConstraints = false
-        let textWidth = Self.width - Self.padding.left - Self.padding.right - Self.iconSize - 10
+        let textWidth = Self.textWidth(inBox: Self.width)
         title.preferredMaxLayoutWidth = textWidth
         let detail = WelcomeGuideText.makeText("", font: PreferencesForm.hintFont, alignment: .left, width: textWidth)
 
         for view in [icon, spinner, title, detail] as [NSView] {
             addSubview(view)
         }
+        widthConstraint = widthAnchor.constraint(equalToConstant: Self.width)
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Self.width),
+            widthConstraint,
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding.left),
             icon.topAnchor.constraint(equalTo: topAnchor, constant: Self.padding.top - 1),
             icon.widthAnchor.constraint(equalToConstant: Self.iconSize),
@@ -230,6 +256,17 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
 
     required init?(coder: NSCoder) {
         fatalError("built in code")
+    }
+
+    private static func textWidth(inBox width: CGFloat) -> CGFloat {
+        return width - padding.left - padding.right - iconSize - 10
+    }
+
+    func setWidth(_ width: CGFloat) {
+        widthConstraint.constant = width
+        for label in [titleLabel!, detailLabel!] {
+            label.preferredMaxLayoutWidth = Self.textWidth(inBox: width)
+        }
     }
 
     /// The symbol before the texts.

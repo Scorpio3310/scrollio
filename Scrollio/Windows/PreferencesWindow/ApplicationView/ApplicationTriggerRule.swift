@@ -345,7 +345,7 @@ struct ApplicationTriggerRow: Equatable {
         let withTheirOwn = zip(here, names).filter { $0.0.gestures != nil }.map(\.1)
         func withOwnGestures(_ line: String) -> String {
             guard let sentence = MouseGestureBindingSummary.ownSentence(withTheirOwn, of: names) else { return line }
-            let whole = line + ". " + sentence
+            let whole = LocalizedText.joined([line + LocalizedText.fullStop, sentence])
             return ShortcutRingBindingSummary.fitsTwoLines(whole, width: width) ? whole : line
         }
         guard let first = onlyHere.first else {

@@ -54,7 +54,7 @@ struct ScrollHotkey: Codable, Equatable {
             if LogiCenter.shared.isLogiCode(code) {
                 return (LogiCenter.shared.name(forScrollioCode: code) ?? "")
             }
-            return KeyCode.mouseMap[code] ?? "🖱\(code)"
+            return KeyCode.mouseName(of: code) ?? "🖱\(code)"
         }
     }
 

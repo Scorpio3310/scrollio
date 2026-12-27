@@ -8,9 +8,26 @@ import XCTest
 /// the UI.
 final class PreferencesLocalizationTests: XCTestCase {
 
-    /// English only for now. The string catalogs stay, so adding a language means adding
-    /// its translations to the catalogs, its region to the project and its code here.
-    static let locales = ["en"]
+    /// The languages of the app besides English, each with the plural forms it needs
+    /// (`scripts/localize.py` has the same table; `knownRegions` of the project the same
+    /// languages).
+    static let languages: [String: Set<String>] = [
+        "de": ["one", "other"], "fr": ["one", "other"], "es": ["one", "other"], "it": ["one", "other"],
+        "pt-BR": ["one", "other"], "nl": ["one", "other"], "tr": ["one", "other"],
+        "pl": ["one", "few", "many", "other"], "ru": ["one", "few", "many", "other"],
+        "sl": ["one", "two", "few", "other"],
+        "ja": ["other"], "ko": ["other"], "zh-Hans": ["other"], "zh-Hant": ["other"],
+    ]
+
+    /// English and every language the catalogs have a translation in. One translated string
+    /// makes a language count: then every other one must be there too. (A language nobody
+    /// has translated yet is not in the app: the build makes no folder for it.)
+    static let locales: [String] = {
+        let catalogs = [StringCatalog.localizable, .main].compactMap { $0 }
+        return ["en"] + languages.keys.sorted().filter { language in
+            catalogs.contains { $0.strings.values.contains { $0.texts[language] != nil } }
+        }
+    }()
 
     // MARK: - Keys, per area
     // Each task edits only the arrays of its own area; `keys` is their union.
@@ -102,7 +119,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "buttons-trigger-logitech", "buttons-trigger-logitech-twin", "buttons-trigger-key",
         "buttons-trigger-choice-choose", "buttons-trigger-choice-several", "buttons-trigger-choice-mouse",
         "buttons-trigger-choice-item", "buttons-trigger-choice-replaced", "buttons-trigger-choice-show",
-        "buttons-header-your-mouse", "buttons-header-count", "buttons-header-one", "buttons-header-none",
+        "buttons-header-your-mouse", "buttons-header-count", "buttons-header-none",
         "buttons-header-recording", "buttons-header-recording-hint",
         "buttons-header-find-hint", "buttons-header-find-this-one", "buttons-header-answer", "buttons-note-extra-button",
         "buttons-header-recording-hint-gesture", "buttons-gesture-needs-mouse-button",
@@ -158,6 +175,9 @@ final class PreferencesLocalizationTests: XCTestCase {
         "open-target-mode-run", "open-target-mode-run-tooltip",
         "Press ESC to cancel recording", "button-recording-duplicate-hint",
         "buttons-recorder-in-list", "buttons-recorder-own-button", "buttons-recorder-own-key", "buttons-undo-add",
+        // The keys whose legend is a word
+        "key-name-caps-lock", "key-name-page-up", "key-name-page-down", "key-name-home", "key-name-end", "key-name-keypad",
+        "key-name-keypad-clear",
         "key-recorder-needs-access-hint", "key-recorder-could-not-start", "key-recorder-try-again", "key-recorder-paused",
         "key-recorder-button-taken", "key-recorder-button-taken-by",
         "buttons-default", "buttons-default-back", "buttons-default-forward", "buttons-default-middle",
@@ -219,17 +239,16 @@ final class PreferencesLocalizationTests: XCTestCase {
         "apps-trigger-only-in", "apps-buttons-note-thumb-wheel",
         "apps-detail-thumb-wheel-shared",
         "apps-trigger-own-ring", "apps-trigger-own-rings", "apps-trigger-own-gestures", "apps-trigger-own-gestures-each",
-        "apps-detail-ring-suggested-empty-on-purpose-one", "apps-detail-ring-suggested-empty-on-purpose-other",
+        "apps-detail-ring-suggested-empty-on-purpose-other",
         "apps-trigger-only-in-each", "apps-trigger-app-with",
         "apps-buttons-remove-all", "apps-gestures-copy", "apps-ring-copy", "apps-ring-use-suggested", "apps-scrolling-copy",
         "apps-part-undo", "apps-undo-remove-buttons", "apps-undo-copy-gestures", "apps-undo-copy-ring",
         "apps-undo-use-suggested", "apps-undo-copy-scrolling",
-        "apps-ring-layout-empty-one", "apps-ring-layout-empty-other",
-        "apps-ring-layout-would-empty-one", "apps-ring-layout-would-empty-other",
+        "apps-ring-layout-empty-other", "apps-ring-layout-would-empty-other",
         "apps-ring-suggestion-offer", "apps-add-suggested-ring",
         "apps-trigger-everywhere", "apps-trigger-only-here", "apps-trigger-mixed", "apps-trigger-none",
         "apps-trigger-show-in-buttons",
-        "apps-summary-own", "apps-summary-scrolling", "apps-summary-buttons-one", "apps-summary-buttons-other",
+        "apps-summary-own", "apps-summary-scrolling", "apps-summary-buttons-other",
         "apps-summary-thumb-wheel", "apps-summary-gestures", "apps-summary-ring", "apps-summary-none",
         "apps-empty", "apps-show-in-finder",
         // Round 2 B1: "Scrolling in Safari"
@@ -281,20 +300,20 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-file-exported", "general-settings-file-imported",
         "general-settings-import-title", "general-settings-import-source", "general-settings-import-source-version",
         "general-settings-import-source-plain", "general-settings-import-scrolling", "general-settings-import-thumb-wheel",
-        "general-settings-import-actions-none", "general-settings-import-actions-one", "general-settings-import-actions-other",
+        "general-settings-import-actions-none", "general-settings-import-actions-other",
         "general-settings-import-gestures", "general-settings-import-logitech", "general-settings-import-precise-pointer",
-        "general-settings-import-apps-none", "general-settings-import-apps-one", "general-settings-import-apps-other",
+        "general-settings-import-apps-none", "general-settings-import-apps-other",
         "general-settings-import-apps-limit", "general-settings-import-menu-bar-on", "general-settings-import-menu-bar-off",
-        "general-settings-import-launch-one", "general-settings-import-launch-other", "general-settings-import-launch-hint",
+        "general-settings-import-launch-other", "general-settings-import-launch-hint",
         "general-settings-import-launch-app", "general-settings-import-launch-file", "general-settings-import-launch-script",
         "general-settings-import-launch-arguments", "general-settings-import-launch-identifier",
         "general-settings-import-launch-address", "general-settings-import-launch-shortcut",
-        "general-settings-import-launch-any-one", "general-settings-import-launch-any-other",
+        "general-settings-import-launch-any-other",
         "general-settings-import-action-address", "general-settings-import-action-shortcut",
         "general-settings-import-note",
-        "general-settings-import-unreadable-one", "general-settings-import-unreadable-other",
-        "general-settings-import-kept-one", "general-settings-import-kept-other",
-        "general-settings-import-corrected-one", "general-settings-import-corrected-other",
+        "general-settings-import-unreadable-other",
+        "general-settings-import-kept-other",
+        "general-settings-import-corrected-other",
         "general-settings-import-actions-title", "general-settings-import-action-line",
         "general-settings-import-action-line-app", "general-settings-import-action-open", "general-settings-import-action-named",
         "general-settings-import-action-unknown",
@@ -313,7 +332,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-file-show-in-finder",
         // "Settings from Logi Options+": the row, its sheet and what the sheet lists.
         "general-options-plus", "general-options-plus-hint", "general-options-plus-title", "general-options-plus-source",
-        "general-options-plus-mouse", "general-options-plus-item", "general-options-plus-launch-hint", "general-options-plus-note",
+        "general-options-plus-mouse", "general-options-plus-name-app-expose", "general-options-plus-name-look-up", "general-options-plus-item", "general-options-plus-launch-hint", "general-options-plus-note",
         "general-options-plus-instead", "general-options-plus-gestures-button", "general-options-plus-gestures-app",
         "general-options-plus-invert-off",
         "general-options-plus-not-managed", "general-options-plus-running", "general-options-plus-left-out",
@@ -417,9 +436,9 @@ final class PreferencesLocalizationTests: XCTestCase {
         "ring-recorder-waiting", "ring-recorder-refused",
         "general-settings-import-ring", "general-settings-import-ring-line", "general-settings-import-ring-trigger",
         "general-settings-import-ring-line-app", "general-settings-import-ring-trigger-app",
-        "general-settings-import-app-rings-one", "general-settings-import-app-rings-other",
-        "general-settings-import-app-buttons-one", "general-settings-import-app-buttons-other",
-        "general-settings-import-app-gestures-one", "general-settings-import-app-gestures-other",
+        "general-settings-import-app-rings-other",
+        "general-settings-import-app-buttons-other",
+        "general-settings-import-app-gestures-other",
         "general-settings-import-gesture-line-app", "general-settings-import-launch-trigger-app",
         "general-settings-import-gesture-defaults-app", "general-settings-import-gesture-invert-app",
         "general-settings-import-gesture-line-button", "general-settings-import-gesture-defaults-button",
@@ -444,6 +463,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         // The recorder's popover: the icon well, and a typed character in the chooser
         "key-recorder-icon-well": "@",
         "key-recorder-icon-use-character": "@",
+        // "Keypad 5"
+        "key-name-keypad": "@",
         // The app that takes a mouse button before the recorder
         "key-recorder-button-taken-by": "@",
         // Mouse pane
@@ -691,6 +712,13 @@ final class PreferencesLocalizationTests: XCTestCase {
 
     private static let missing = "\u{1}missing"
 
+    /// A test that reads the app's English text: not for a run in another language (the test
+    /// plan `DebugInLanguage`).
+    private static func needsEnglish() throws {
+        let language = Bundle.main.preferredLocalizations.first ?? "?"
+        try XCTSkipUnless(language == "en", "reads English; the app is in \(language)")
+    }
+
     private func bundle(for locale: String) -> Bundle? {
         let app = Bundle(for: PreferencesSplitViewController.self)
         guard let path = app.path(forResource: locale, ofType: "lproj") else { return nil }
@@ -725,13 +753,15 @@ final class PreferencesLocalizationTests: XCTestCase {
         XCTAssertEqual(repeated, [])
     }
 
+    /// What the app answers for a listed key is a text, in every language it has.
     func testEveryLocaleTranslatesThePreferencesStrings() throws {
         for locale in Self.locales {
             guard let localized = bundle(for: locale) else {
                 XCTFail("\(locale).lproj is missing")
                 continue
             }
-            for key in Self.keys {
+            // (What only the debug build shows is English alone.)
+            for key in Self.keys where locale == "en" || StringCatalog.localizable?.strings[key]?.isTranslated == true {
                 let value = localized.localizedString(forKey: key, value: Self.missing, table: nil)
                 XCTAssertNotEqual(value, Self.missing, "\(locale): \(key) missing")
                 XCTAssertNotEqual(value, key, "\(locale): \(key) shows the raw key")
@@ -740,47 +770,231 @@ final class PreferencesLocalizationTests: XCTestCase {
         }
     }
 
-    /// In every locale, a formatted string takes what its call site passes: as many
-    /// arguments, of the same types, in the same order.
-    func testEveryFormattedStringTakesWhatItsCallSitePasses() throws {
-        for locale in Self.locales {
-            let localized = try XCTUnwrap(bundle(for: locale), "\(locale).lproj")
-            for (key, passed) in Self.formatArguments.sorted(by: { $0.key < $1.key }) {
-                let value = localized.localizedString(forKey: key, value: Self.missing, table: nil)
-                XCTAssertNotEqual(value, Self.missing, "\(locale): \(key) missing")
-                XCTAssertEqual(Self.arguments(ofFormat: value), passed, "\(locale): \(key) = \"\(value)\"")
+    /// The project offers the languages of the table, no more and no fewer.
+    func testTheProjectHasEveryLanguage() throws {
+        let project = try String(contentsOf: StringCatalog.root.appendingPathComponent("Scrollio.xcodeproj/project.pbxproj"), encoding: .utf8)
+        let list = try XCTUnwrap(project.range(of: #"knownRegions = \(([^)]*)\)"#, options: .regularExpression))
+        let regions = project[list].components(separatedBy: "(")[1].components(separatedBy: CharacterSet(charactersIn: ",\n\t\" )"))
+        XCTAssertEqual(Set(regions).subtracting([""]), Set(Self.languages.keys).union(["en", "Base"]))
+    }
+
+    /// `scripts/localize.py`, which hands the texts out and takes them back, has the same
+    /// languages with the same plural forms.
+    func testTheScriptHasTheSameLanguages() throws {
+        let script = try String(contentsOf: StringCatalog.root.appendingPathComponent("scripts/localize.py"), encoding: .utf8)
+        let line = try NSRegularExpression(pattern: #"^    "([A-Za-z-]+)": Language\("[^"]+", \(([^)]*)\)"#, options: .anchorsMatchLines)
+        var found: [String: Set<String>] = [:]
+        for match in line.matches(in: script, range: NSRange(script.startIndex..., in: script)) {
+            let text = script as NSString
+            let forms = text.substring(with: match.range(at: 2)).components(separatedBy: CharacterSet(charactersIn: ", \""))
+            found[text.substring(with: match.range(at: 1))] = Set(forms).subtracting([""])
+        }
+        XCTAssertEqual(found, Self.languages)
+    }
+
+    /// A translated language has every string of both catalogs, with the plural forms it
+    /// needs, not empty, not the key, and with the spaces at its ends that English has.
+    func testEveryLanguageHasEveryString() throws {
+        for (name, catalog) in try StringCatalog.both() {
+            for (key, entry) in catalog.translated {
+                let english = try XCTUnwrap(entry.texts["en"], key)
+                for language in Self.locales {
+                    guard let texts = entry.texts[language] else {
+                        XCTFail("\(name), \(language): \(key) is not translated")
+                        continue
+                    }
+                    let forms = language == "en" ? ["one", "other"] : try XCTUnwrap(Self.languages[language])
+                    XCTAssertEqual(Set(texts.keys), english.count > 1 ? forms : [""], "\(name), \(language): the plural forms of \(key)")
+                    for (form, text) in texts {
+                        let label = "\(name), \(language): \(key) \(form)"
+                        XCTAssertFalse(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(label) is empty")
+                        XCTAssertFalse(text == key && !(english[""] == key), "\(label) shows the raw key")
+                        let source = english[form] ?? english["other"] ?? english[""] ?? ""
+                        XCTAssertEqual(Self.edges(of: text), Self.edges(of: source), "\(label): the spaces at the ends of \"\(text)\"")
+                    }
+                }
             }
         }
+    }
+
+    private static func edges(of text: String) -> [Int] {
+        return [text.prefix { $0.isWhitespace }.count, text.reversed().prefix { $0.isWhitespace }.count]
+    }
+
+    /// What the catalog says is what the app shows: every translation is in the build.
+    func testEveryTranslationIsInTheApp() throws {
+        for (name, catalog) in try StringCatalog.both() {
+            for language in Self.locales where language != "en" {
+                let localized = try XCTUnwrap(bundle(for: language), "\(language).lproj")
+                for (key, entry) in catalog.translated {
+                    guard let text = entry.texts[language]?[""] else { continue }
+                    XCTAssertEqual(localized.localizedString(forKey: key, value: Self.missing, table: name), text, "\(language): \(key)")
+                }
+            }
+        }
+    }
+
+    /// In every language, a formatted string takes what its call site passes: as many
+    /// arguments, of the same types, in the same order, in each of its plural forms.
+    func testEveryFormattedStringTakesWhatItsCallSitePasses() throws {
+        let catalog = try XCTUnwrap(StringCatalog.localizable)
+        for (key, entry) in catalog.translated {
+            let english = try XCTUnwrap(entry.texts["en"]?["other"] ?? entry.texts["en"]?[""], key)
+            let passed = Self.formatArguments[key] ?? Self.arguments(ofFormat: english)
+            for language in Self.locales {
+                for (form, text) in entry.texts[language] ?? [:] {
+                    XCTAssertEqual(Self.arguments(ofFormat: text), passed, "\(language): \(key) \(form) = \"\(text)\"")
+                }
+            }
+        }
+        XCTAssertEqual(Self.formatArguments.keys.filter { catalog.strings[$0] == nil }, [])
+    }
+
+    /// The signs and names that no language changes are in the translation as often as in
+    /// English: the modifier keys, the arrow of a path, line breaks; and Scrollio's name.
+    func testEveryLanguageKeepsTheSignsAndTheName() throws {
+        for (name, catalog) in try StringCatalog.both() {
+            for (key, entry) in catalog.translated {
+                let english = entry.texts["en"]?["other"] ?? entry.texts["en"]?[""] ?? ""
+                for language in Self.locales where language != "en" {
+                    for text in (entry.texts[language] ?? [:]).values {
+                        for sign in "⌘⌥⌃⇧›\n" {
+                            XCTAssertEqual(
+                                text.filter { $0 == sign }.count, english.filter { $0 == sign }.count,
+                                "\(name), \(language): \(sign.debugDescription) in \(key) = \"\(text)\""
+                            )
+                        }
+                        for kept in ["Scrollio", "SmartShift", "Logi Options+", "HID++"] where english.contains(kept) {
+                            XCTAssertTrue(text.contains(kept), "\(name), \(language): \(kept) in \(key) = \"\(text)\"")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The names of the places in Settings.
+    private static let places = [
+        "general-tab-title", "scrolling-tab-title", "buttons-tab-title", "gestures-tab-title", "ring-tab-title",
+        "mouse-tab-title", "apps-tab-title",
+    ]
+
+    /// A sentence that sends the reader to a place of Settings calls it as the sidebar does,
+    /// in every language ("Set the directions under Gestures.", "Show in Buttons", "…
+    /// Scrolling › While you hold a key"). English is read for where a place is named:
+    /// after "under", "in", "from", "as", "to" or an arrow, or before an arrow.
+    func testSentencesCallThePlacesOfSettingsAsTheSidebarDoes() throws {
+        let catalog = try XCTUnwrap(StringCatalog.localizable)
+        var named = 0
+        for place in Self.places {
+            let english = try XCTUnwrap(catalog.strings[place]?.texts["en"]?[""])
+            let word = NSRegularExpression.escapedPattern(for: english)
+            let mention = try NSRegularExpression(
+                pattern: "(?:\\b[Uu]nder|\\b[Ii]n|\\b[Ff]rom|\\b[Aa]s|\\bto|›) (?:the )?\(word)\\b(?! in\\b)(?!-)|\\b\(word) ›"
+            )
+            for (key, entry) in catalog.translated {
+                let text = (entry.texts["en"]?["other"] ?? entry.texts["en"]?[""] ?? "")
+                    // (A path in System Settings has macOS's names.)
+                    .replacingOccurrences(of: "System Settings › \(english)", with: "")
+                guard mention.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil else { continue }
+                named += 1
+                for language in Self.locales where language != "en" {
+                    let name = try XCTUnwrap(catalog.strings[place]?.texts[language]?[""], "\(language): \(place)")
+                    for translation in (entry.texts[language] ?? [:]).values {
+                        XCTAssertTrue(
+                            translation.localizedCaseInsensitiveContains(name),
+                            "\(language): \(key) = \"\(translation)\" does not call the place \"\(name)\""
+                        )
+                    }
+                }
+            }
+        }
+        XCTAssertGreaterThan(named, 40, "the sentences were found")
+    }
+
+    /// The catalogs are written one way (AGENTS.md, "Strings"), so that a change of one text
+    /// is a change of one line, whatever wrote it.
+    func testTheCatalogsAreWrittenTheirOneWay() throws {
+        let localizable = try XCTUnwrap(StringCatalog.localizable), main = try XCTUnwrap(StringCatalog.main)
+        XCTAssertTrue(localizable.text == StringCatalog.written(localizable.text, colon: ": ") + "\n", "Localizable.xcstrings: scripts/localize.py says how")
+        XCTAssertTrue(main.text == StringCatalog.written(main.text, colon: " : "), "Main.xcstrings: Xcode's own form")
+    }
+
+    /// A string a language does not have is shown in English, a count in English too, and
+    /// never as its key.
+    func testAMissingTranslationIsShownInEnglish() throws {
+        try Self.needsEnglish()
+        let folder = TestDefaults.makeStore(for: self).fileURL.deletingLastPathComponent().appendingPathComponent("Half.bundle")
+        for (language, table) in [("en", ["a-key": "English", "b-key": "Only English"]), ("sl", ["a-key": "Slovensko"])] {
+            let lproj = folder.appendingPathComponent("\(language).lproj")
+            try FileManager.default.createDirectory(at: lproj, withIntermediateDirectories: true)
+            try PropertyListSerialization.data(fromPropertyList: table, format: .xml, options: 0)
+                .write(to: lproj.appendingPathComponent("Localizable.strings"))
+        }
+        let whole = try XCTUnwrap(Bundle(url: folder))
+        let slovenian = try XCTUnwrap(whole.path(forResource: "sl", ofType: "lproj").flatMap(Bundle.init(path:)))
+        XCTAssertEqual(LocalizedText.string(forKey: "a-key", in: slovenian, english: LocalizedText.english(of: whole)), "Slovensko")
+        XCTAssertEqual(LocalizedText.string(forKey: "b-key", in: slovenian, english: LocalizedText.english(of: whole)), "Only English")
+        XCTAssertEqual(LocalizedText.string(forKey: "c-key", in: slovenian, english: LocalizedText.english(of: whole)), "c-key")
+        XCTAssertEqual(NSLocalizedString("general-tab-title", comment: ""), "General")
+        XCTAssertEqual(NSLocalizedString("no-such-key", comment: ""), "no-such-key")
+    }
+
+    /// The English of a count: the number decides, in one call.
+    func testACountIsWrittenByItsPluralForms() throws {
+        try Self.needsEnglish()
+        func text(_ key: String, _ count: Int) -> String {
+            return String(format: NSLocalizedString(key, comment: ""), count)
+        }
+        XCTAssertEqual(text("buttons-header-count", 1), "1 button has an action")
+        XCTAssertEqual(text("buttons-header-count", 2), "2 buttons have actions")
+        XCTAssertEqual(text("general-settings-import-apps-other", 1), "1 app on the list")
+        XCTAssertEqual(text("general-settings-import-apps-other", 21), "21 apps on the list")
+        XCTAssertEqual(text("apps-different-more", 3), "3 more")
+        XCTAssertEqual(text("apps-ring-layout-empty-other", 1), "1 place stays empty: its keys can't be typed on this keyboard layout.")
+        XCTAssertEqual(text("general-settings-import-launch-other", 1), "1 action opens an app or a file, or runs a script")
+    }
+
+    /// Sentences follow one another with a space, but not after a full-width full stop.
+    func testSentencesAreJoinedAsTheLanguageWritesThem() throws {
+        try Self.needsEnglish()
+        XCTAssertEqual(LocalizedText.joined(["One.", "Two."]), "One. Two.")
+        XCTAssertEqual(LocalizedText.joined(["One.", ""]), "One.")
+        XCTAssertEqual(LocalizedText.joined(["一。", "二。"]), "一。二。")
+        XCTAssertEqual(LocalizedText.fullStop, ".")
     }
 
     /// The interface never says "pane" or "part" (AGENTS.md, "Words in the interface"): a
     /// place has its name. "The file is damaged: its part “…” cannot be read." did.
     func testNoStringSaysPaneOrPart() throws {
         let words = try NSRegularExpression(pattern: "\\b(pane|panes|part|parts)\\b", options: .caseInsensitive)
-        let english = try XCTUnwrap(bundle(for: "en"), "en.lproj")
+        let catalog = try XCTUnwrap(StringCatalog.localizable)
         for key in Self.keys {
-            let value = english.localizedString(forKey: key, value: Self.missing, table: nil)
-            XCTAssertNil(words.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)), "\(key) = \"\(value)\"")
+            for value in (catalog.strings[key]?.texts["en"] ?? [:]).values {
+                XCTAssertNil(words.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)), "\(key) = \"\(value)\"")
+            }
         }
     }
 
     /// A listed string that reads arguments is formatted somewhere: its call site is in
     /// `formatArguments`, so the check above covers it.
     func testEveryListedStringWithArgumentsIsInTheTable() throws {
-        let english = try XCTUnwrap(bundle(for: "en"), "en.lproj")
+        let catalog = try XCTUnwrap(StringCatalog.localizable)
         for key in Self.keys {
-            let value = english.localizedString(forKey: key, value: Self.missing, table: nil)
-            guard let arguments = Self.arguments(ofFormat: value), !arguments.isEmpty else { continue }
-            XCTAssertNotNil(Self.formatArguments[key], "\(key) = \"\(value)\": add its call site's arguments to formatArguments")
+            for value in (catalog.strings[key]?.texts["en"] ?? [:]).values {
+                guard let arguments = Self.arguments(ofFormat: value), !arguments.isEmpty else { continue }
+                XCTAssertNotNil(Self.formatArguments[key], "\(key) = \"\(value)\": add its call site's arguments to formatArguments")
+            }
         }
     }
 
     /// What an app has of its own reads "Own: 1 button, thumb wheel, gestures and ring"
     /// (owner, Q24): a colon after "Own", the list as ListFormatter joins it, "ring" for the
     /// Shortcut Ring; "Nothing of its own yet" while it has nothing.
-    func testAnAppsSummaryReadsOwnColonAndAList() {
-        let kinds = ["apps-summary-buttons-one", "apps-summary-thumb-wheel", "apps-summary-gestures", "apps-summary-ring"]
-            .map { NSLocalizedString($0, comment: "") }
+    func testAnAppsSummaryReadsOwnColonAndAList() throws {
+        try Self.needsEnglish()
+        let kinds = [String(format: NSLocalizedString("apps-summary-buttons-other", comment: ""), 1)]
+            + ["apps-summary-thumb-wheel", "apps-summary-gestures", "apps-summary-ring"].map { NSLocalizedString($0, comment: "") }
         XCTAssertEqual(kinds, ["1 button", "thumb wheel", "gestures", "ring"])
         let list = ListFormatter.localizedString(byJoining: kinds)
         XCTAssertEqual(String(format: NSLocalizedString("apps-summary-own", comment: ""), list), "Own: " + list)
@@ -799,5 +1013,91 @@ final class PreferencesLocalizationTests: XCTestCase {
         XCTAssertNil(Self.arguments(ofFormat: "%1$@ or %1$d"), "one argument read as two types")
         // A value that took one argument less than its call site passes fails the table check.
         XCTAssertNotEqual(Self.arguments(ofFormat: "Version %@"), Self.formatArguments["about-version"])
+    }
+}
+
+/// A string catalog as it is in the sources, for the tests.
+struct StringCatalog {
+
+    struct Entry {
+        /// It is for every language (what only the debug build shows is not).
+        let isTranslated: Bool
+        /// language → plural form ("" for a string without a count) → text
+        let texts: [String: [String: String]]
+    }
+
+    let text: String
+    let strings: [String: Entry]
+
+    var translated: [(key: String, value: Entry)] {
+        return strings.filter(\.value.isTranslated).sorted { $0.key < $1.key }
+    }
+
+    static let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+    static let localizable = try? StringCatalog(path: "Scrollio/Localizable.xcstrings")
+    static let main = try? StringCatalog(path: "Scrollio/mul.lproj/Main.xcstrings")
+
+    static func both() throws -> [(name: String, catalog: StringCatalog)] {
+        return [("Localizable", try XCTUnwrap(localizable)), ("Main", try XCTUnwrap(main))]
+    }
+
+    init(path: String) throws {
+        text = try String(contentsOf: Self.root.appendingPathComponent(path), encoding: .utf8)
+        let object = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any]
+        let entries = try XCTUnwrap(object?["strings"] as? [String: [String: Any]])
+        strings = Dictionary(uniqueKeysWithValues: entries.map { key, entry in
+            var texts: [String: [String: String]] = [:]
+            for (language, value) in entry["localizations"] as? [String: [String: Any]] ?? [:] {
+                func text(_ unit: Any?) -> String? {
+                    return ((unit as? [String: Any])?["stringUnit"] as? [String: Any])?["value"] as? String
+                }
+                if let plain = text(value) {
+                    texts[language] = ["": plain]
+                } else if let plural = (value["variations"] as? [String: Any])?["plural"] as? [String: Any] {
+                    texts[language] = plural.compactMapValues(text)
+                }
+            }
+            if texts["en"] == nil { texts["en"] = ["": key] }
+            return (key, Entry(isTranslated: entry["shouldTranslate"] as? Bool ?? true, texts: texts))
+        })
+    }
+
+    /// JSON `text` with two spaces for each level and `colon` after a name; what is inside
+    /// the quotation marks and the order stay.
+    static func written(_ text: String, colon: String) -> String {
+        var out = "", depth = 0, isInString = false, isEscaped = false
+        func newLine() { out += "\n" + String(repeating: "  ", count: depth) }
+        var isEmpty = false
+        for character in text.unicodeScalars {
+            if isInString {
+                out.unicodeScalars.append(character)
+                if isEscaped { isEscaped = false } else if character == "\\" { isEscaped = true } else if character == "\"" { isInString = false }
+                continue
+            }
+            switch character {
+            case " ", "\n", "\t", "\r": continue
+            case "{", "[":
+                if isEmpty { newLine() }
+                out.unicodeScalars.append(character)
+                depth += 1
+                isEmpty = true
+                continue
+            case "}", "]":
+                depth -= 1
+                if !isEmpty { newLine() }
+                out.unicodeScalars.append(character)
+            case ",":
+                out += ","
+                newLine()
+            case ":":
+                out += colon
+            default:
+                if isEmpty { newLine() }
+                out.unicodeScalars.append(character)
+                isInString = character == "\""
+            }
+            isEmpty = false
+        }
+        return out
     }
 }

@@ -325,6 +325,7 @@ class PreferencesGeneralViewController: NSViewController {
             explanation: runStatus.explanationKey.map(text),
             accessory: button
         )
+        row.wrapsTitle = true
         statusRow = row
         return row
     }

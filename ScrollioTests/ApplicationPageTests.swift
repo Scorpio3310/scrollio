@@ -988,6 +988,11 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertFalse(page.view.hasAmbiguousLayout)
         // A name that fits is said whole.
         XCTAssertEqual(ApplicationPagePart.name("Calculator", fittingTwoLinesOf: 200) { [$0] }, "Calculator")
+        // Where the words around it fill the two lines by themselves (a long language), the
+        // name still can be told: "Safari" was "Sa…".
+        let words = String(repeating: "Einstellungen ", count: 12)
+        XCTAssertEqual(ApplicationPagePart.name("Safari", fittingTwoLinesOf: 200) { [words + $0] }, "Safari")
+        XCTAssertEqual(ApplicationPagePart.name("Microsoft Word for Mac", fittingTwoLinesOf: 200) { [words + $0] }, "Microsoft…")
 
         // The line under the app's box (the limit on, the app smoothed: the picks above
         // left its own values not smoothed and not reversed) and the thumb wheel's.

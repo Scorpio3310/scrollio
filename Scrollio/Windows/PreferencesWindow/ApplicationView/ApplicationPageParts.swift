@@ -131,9 +131,7 @@ struct ApplicationPagePart: Equatable {
             items.append(NSLocalizedString("apps-summary-scrolling", comment: ""))
         }
         let buttons = application.ownButtonBindings.count
-        if buttons == 1 {
-            items.append(NSLocalizedString("apps-summary-buttons-one", comment: ""))
-        } else if buttons > 1 {
+        if buttons > 0 {
             items.append(String(format: NSLocalizedString("apps-summary-buttons-other", comment: ""), buttons))
         }
         if application.ownThumbWheelFunction != nil {
@@ -155,6 +153,9 @@ struct ApplicationPagePart: Equatable {
     /// the app's box above it, and in a title's tooltip. Lines are counted, not measured
     /// against the height of two Latin lines: a name in Chinese, Thai or with an emoji is
     /// set in a fallback font whose lines are taller, and fits all the same.
+    ///
+    /// The beginning of a name keeps `shortestCut` characters at least, so that it can still
+    /// be told: in a language whose own words fill the two lines the text takes a third.
     static func name(_ name: String, fittingTwoLinesOf width: CGFloat, in texts: (String) -> [String]) -> String {
         guard width > 0 else { return name }
         let lines = LineCount(width: width, font: PreferencesGroupedForm.explanationFont)
@@ -176,8 +177,11 @@ struct ApplicationPagePart: Equatable {
                 longest = length - 1
             }
         }
-        return fitting
+        guard fitting.count <= shortestCut else { return fitting }
+        return name.count <= shortestCut + 1 ? name : String(characters.prefix(shortestCut)).trimmingCharacters(in: .whitespaces) + "…"
     }
+
+    private static let shortestCut = 10
 
     /// The lines a text takes `width` wide in `font`, as a wrapping label lays it out (a
     /// label keeps 2 pt free at each side of its lines), whatever font each character
@@ -851,14 +855,11 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// that the places showing "No Action" add up. Nil: nothing new to say.
     static func suggestionNote(emptyPlaces: Int, startedFromIt: Bool, emptyOnPurpose: Int = 0) -> String? {
         guard emptyPlaces > 0 else { return nil }
-        let base = startedFromIt ? "apps-ring-layout-empty" : "apps-ring-layout-would-empty"
-        let key = base + (emptyPlaces == 1 ? "-one" : "-other")
+        let key = startedFromIt ? "apps-ring-layout-empty-other" : "apps-ring-layout-would-empty-other"
         let line = String(format: NSLocalizedString(key, comment: ""), emptyPlaces)
         guard emptyOnPurpose > 0 else { return line }
-        let more = emptyOnPurpose == 1
-            ? NSLocalizedString("apps-detail-ring-suggested-empty-on-purpose-one", comment: "")
-            : String(format: NSLocalizedString("apps-detail-ring-suggested-empty-on-purpose-other", comment: ""), emptyOnPurpose)
-        return line + " " + more
+        let more = String(format: NSLocalizedString("apps-detail-ring-suggested-empty-on-purpose-other", comment: ""), emptyOnPurpose)
+        return LocalizedText.joined([line, more])
     }
 
     /// Whether the app's own ring started from its suggested shortcuts: it was filled from

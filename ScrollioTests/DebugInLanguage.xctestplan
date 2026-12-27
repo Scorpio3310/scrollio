@@ -1,0 +1,33 @@
+{
+  "configurations" : [
+    {
+      "id" : "6B0C9F52-7D1E-4E0B-9C36-2F6A51D0B1E4",
+      "name" : "DebugInLanguage",
+      "options" : {
+
+      }
+    }
+  ],
+  "defaultOptions" : {
+    "codeCoverage" : false,
+    "defaultTestExecutionTimeAllowance" : 60,
+    "performanceAntipatternCheckerEnabled" : true,
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:Scrollio.xcodeproj",
+      "identifier" : "22142D9F1E25344E00E4BFBF",
+      "name" : "Scrollio"
+    },
+    "testExecutionOrdering" : "random",
+    "testTimeoutsEnabled" : true
+  },
+  "testTargets" : [
+    {
+      "target" : {
+        "containerPath" : "container:Scrollio.xcodeproj",
+        "identifier" : "62CD1674CBD9855CE2042C81",
+        "name" : "ScrollioTests"
+      }
+    }
+  ],
+  "version" : 1
+}

@@ -3412,6 +3412,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
     /// Draws `view` at 2x over the window colour (the materials draw nothing off screen).
     private func write(_ view: NSView, rect: NSRect? = nil, appearance: NSAppearance, to url: URL) throws {
         view.display()
+        try TextFit.write(view, picture: url)
         let area = rect ?? view.bounds
         let bounds = NSRect(origin: .zero, size: area.size)
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: area))
@@ -3812,8 +3813,11 @@ extension PreferencesWindowRenderTests {
         Options.shared.buttons.binding = []
         try renderButtons(name: "round2-b2-buttons-mx4", source: round2Source("MX Master 4")) { buttons in
             let modeShift = buttons.row(for: ButtonsMousePart.modeShift)?.pullDown
-            XCTAssertEqual(modeShift?.menu?.items.first?.title, "Default (Switch Wheel Mode)")
-            if let modeShift, let title = modeShift.menu?.items.first?.attributedTitle {
+            // (These tests draw the interface in every language: they read its texts from the
+            // catalog.)
+            let effect = String(format: NSLocalizedString("buttons-default-with", comment: ""), NSLocalizedString("logiSmartShiftToggle", comment: ""))
+            XCTAssertEqual(modeShift?.menu?.items.first?.title, effect)
+            if Bundle.main.preferredLocalizations.first == "en", let modeShift, let title = modeShift.menu?.items.first?.attributedTitle {
                 let room = (modeShift.cell as? NSPopUpButtonCell)?.titleRect(forBounds: modeShift.bounds).width ?? 0
                 XCTAssertGreaterThanOrEqual(room, ceil(title.size().width), "Default (Switch Wheel Mode) fits")
             }
@@ -4203,7 +4207,11 @@ extension PreferencesWindowRenderTests {
             controller.viewWillAppear()
         })
         let pullDown = try XCTUnwrap(shown?.restoreSettingsPullDown)
-        XCTAssertEqual(pullDown.title, "Restore…")
+        // (A pop-up button's title has an ordinary space for a no-break one.)
+        XCTAssertEqual(
+            pullDown.title.replacingOccurrences(of: "\u{A0}", with: " "),
+            NSLocalizedString("general-settings-file-restore", comment: "").replacingOccurrences(of: "\u{A0}", with: " ")
+        )
         try round2Menu(try round2Shown(pullDown), name: "round3-c3-restore-menu")
     }
 }
@@ -4784,7 +4792,7 @@ extension PreferencesWindowRenderTests {
         let on = items()
         try renderMenuStandIn(on, name: "ux4-d5-menu-on")
         let pauseFor = try XCTUnwrap(on.first { $0.hasSubmenu })
-        XCTAssertEqual(pauseFor.title, "Pause For")
+        XCTAssertEqual(pauseFor.title, NSLocalizedString("status-menu-pause-for", comment: ""))
         try round3C1Sheet(on, opened: pauseFor, name: "ux4-d5-menu-pause-open")
         try renderMenuStandIn(items(problem: .retrying), name: "ux4-d5-menu-could-not-start")
         let paused = items(paused: true, pauseEnd: end)
@@ -4919,7 +4927,7 @@ extension PreferencesWindowRenderTests {
     /// nothing set up (its Gesture button's row).
     func testRenderRound4D2Buttons() throws {
         let gesture = LogiCenter.shared.scrollioCode(for: .gesture)
-        let both = "Good for Gestures or the Shortcut Ring."
+        let both = NSLocalizedString("buttons-default-good-for-both", comment: "")
         Options.shared.buttons.binding = []
         for selected in [false, true] {
             try renderButtons(name: "round4-d2-buttons-mx4-free" + (selected ? "-selected" : ""), source: round2Source("MX Master 4")) { buttons in
@@ -4941,7 +4949,7 @@ extension PreferencesWindowRenderTests {
         try renderButtons(name: "round4-d2-buttons-mx4-gestures-taken", source: round2Source("MX Master 4")) { buttons in
             buttons.holdKeysThatCatch = { [] }
             buttons.reload()
-            XCTAssertEqual(buttons.row(for: ButtonsMousePart.thumbPanel)?.explanation, "Good for the Shortcut Ring.")
+            XCTAssertEqual(buttons.row(for: ButtonsMousePart.thumbPanel)?.explanation, NSLocalizedString("buttons-default-good-for-ring", comment: ""))
         }
     }
 }
@@ -5353,7 +5361,7 @@ extension PreferencesWindowRenderTests {
             round2Binding(41, gestures, modifiers: .maskCommand, type: .keyboard),
         ]
         try renderButtons(name: "qafix-f2-buttons-notes", source: round2Source("MX Master 4")) { buttons in
-            XCTAssertEqual(buttons.row(for: ButtonsMousePart.gesture)?.explanation, "Opens the ring. Set its shortcuts under Shortcut Ring.")
+            XCTAssertEqual(buttons.row(for: ButtonsMousePart.gesture)?.explanation, NSLocalizedString("buttons-note-shortcut-ring", comment: ""))
         }
     }
 }

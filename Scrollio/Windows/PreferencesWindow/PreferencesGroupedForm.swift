@@ -454,6 +454,19 @@ class PreferencesGroupRow: NSView {
         }
     }
 
+    /// For a title that is a sentence ("Scrollio needs Accessibility access"): in a language
+    /// that needs more than the line beside the control, it takes a second one instead of
+    /// being cut. Every other title is one line.
+    var wrapsTitle = false {
+        didSet {
+            titleLabel.cell?.wraps = wrapsTitle
+            titleLabel.cell?.truncatesLastVisibleLine = wrapsTitle
+            titleLabel.lineBreakMode = wrapsTitle ? .byWordWrapping : .byTruncatingTail
+            titleLabel.maximumNumberOfLines = wrapsTitle ? 2 : 1
+            updateExplanationWidth()
+        }
+    }
+
     private var reservedHeightConstraint: NSLayoutConstraint?
     /// Active while the explanation shows, and while it does not.
     private var explanationShownConstraints: [NSLayoutConstraint] = []
@@ -622,6 +635,10 @@ class PreferencesGroupRow: NSView {
         let width = titleColumnWidth
         explanationLabel.preferredMaxLayoutWidth = width
         explanationLabel.invalidateIntrinsicContentSize()
+        if wrapsTitle {
+            titleLabel.preferredMaxLayoutWidth = width
+            titleLabel.invalidateIntrinsicContentSize()
+        }
 
         reservedHeightConstraint?.isActive = false
         reservedHeightConstraint = nil

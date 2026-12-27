@@ -36,13 +36,22 @@ enum ShortcutIconSet {
         }
 
         /// Whether every word of `query` begins a word of the symbol's name, of its readable
-        /// name or of its extra words. An empty query matches everything.
+        /// name or of its extra words. An empty query matches everything. Accents do not
+        /// count ("fleche" finds "Flèche"), and a word in Japanese or Chinese, which has no
+        /// spaces, is found inside another ("矢印" in "右矢印").
         func matches(_ query: String) -> Bool {
-            let wanted = query.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+            let wanted = Self.words(of: query)
             guard !wanted.isEmpty else { return true }
-            let own = (spokenName + " " + readableName + " " + words).lowercased()
+            let own = Self.words(of: spokenName + " " + readableName + " " + words)
+            return wanted.allSatisfy { word in
+                let isInside = word.unicodeScalars.contains(where: \.isIdeographOrKana)
+                return own.contains { isInside ? $0.contains(word) : $0.hasPrefix(word) }
+            }
+        }
+
+        private static func words(of text: String) -> [Substring] {
+            return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
                 .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
-            return wanted.allSatisfy { word in own.contains { $0.hasPrefix(word) } }
         }
     }
 

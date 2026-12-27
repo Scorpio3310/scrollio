@@ -1741,6 +1741,30 @@ final class IntroductionWindowTests: XCTestCase {
         try assertTheStepsShareOneGrid()
     }
 
+    /// The longest texts of the guide are on the Accessibility step. In the window for a short
+    /// screen, a language that needs more room for them than there is gets the width of the
+    /// picture for them; the status line was cut in the middle of a sentence. English keeps
+    /// its narrower column.
+    func testTheAccessTextsTakeMoreWidthWhenTheyNeedIt() {
+        WelcomeGuideLayout.metrics = .tight
+        addTeardownBlock { WelcomeGuideLayout.metrics = .roomy }
+        AccessText.overrideList = true
+        addTeardownBlock { AccessText.overrideList = false }
+        let selector = #selector(NSObject.description)
+        let step = WelcomeGuideAccessStep(target: self, helpAction: selector, inputMonitoringAction: selector)
+        var context = WelcomeGuideAccessStep.Context()
+        context.settingsOpened = true
+        step.show(.missing, context: context)
+        XCTAssertEqual(step.textLabel.preferredMaxLayoutWidth, WelcomeGuideLayout.textWidth)
+
+        step.textLabel.stringValue += String(repeating: " Und noch ein Satz, den Englisch nicht braucht.", count: 3)
+        step.show(.missing, context: context)
+        XCTAssertEqual(step.textLabel.preferredMaxLayoutWidth, WelcomeGuideLayout.pictureSize.width)
+        step.content.layoutSubtreeIfNeeded()
+        XCTAssertEqual(step.statusBox.frame.width, WelcomeGuideLayout.pictureSize.width, accuracy: 0.5)
+        XCTAssertEqual(TextFit.finds(in: step.content), [], "nothing is cut")
+    }
+
     /// The same rules in the 620 pt window of a screen too short for the roomy one.
     func testTheTightGridOfAShortScreenKeepsTheRules() throws {
         WelcomeGuideLayout.metrics = .tight
@@ -3484,6 +3508,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
         _ view: NSView, rect: NSRect? = nil, appearance: NSAppearance, focused: NSView? = nil, to url: URL
     ) throws {
         view.display()
+        try TextFit.write(view, picture: url)
         let area = rect ?? view.bounds
         let bounds = NSRect(origin: .zero, size: area.size)
         let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: area))

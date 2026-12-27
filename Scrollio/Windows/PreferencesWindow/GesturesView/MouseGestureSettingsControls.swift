@@ -952,7 +952,7 @@ enum MouseGestureRows {
             label.setAccessibilityHelp("")
         }
         if let note {
-            toggle.setAccessibilityHelp(follow.hint + " " + note)
+            toggle.setAccessibilityHelp(LocalizedText.joined([follow.hint, note]))
         }
     }
 

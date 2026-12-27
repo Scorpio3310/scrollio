@@ -85,6 +85,26 @@ real Logitech mouse run only when asked for:
 xcodebuild -scheme Debug -testPlan DebugWithDevice -destination 'platform=macOS' test
 ```
 
+### Other languages
+
+Scrollio has 14 languages besides English; [Translating](translating.md) says how the texts
+are made. To see one, let the render tests draw the Settings window, its sheets and
+popovers and the Welcome Guide in it (the test plan `DebugInLanguage` takes the language
+from the command; the usual one is always in English):
+
+```bash
+TEST_RUNNER_SCROLLIO_SHOTS_DIR=<folder> xcodebuild -scheme Debug -testPlan DebugInLanguage \
+  -testLanguage de -testRegion DE -destination 'platform=macOS' test \
+  -only-testing:ScrollioTests/PreferencesWindowRenderTests -only-testing:ScrollioTests/WelcomeGuideRenderTests
+scripts/localize.py fit <folder>     # the texts that are cut, too tall or over one another
+```
+
+`fit` reads `text-fit.tsv`, which the tests write beside the pictures (`TextFit`); given the
+folder of an English run as well, it leaves out what is cut there too (long names of apps).
+What a view draws by itself (key caps, the ring, the previews) it does not see: look at the
+pictures. To try a layout before there is a translation, `scripts/localize.py pseudo de
+<file>` makes a German that is English, 40 % longer, for `merge`; it is never committed.
+
 ### Making a release
 
 A build for other people's Macs is made with `scripts/release.sh`, from a tagged commit:

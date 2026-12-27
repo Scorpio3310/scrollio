@@ -36,6 +36,9 @@
          <TestPlanReference
             reference = "container:ScrollioTests/DebugWithDevice.xctestplan">
          </TestPlanReference>
+         <TestPlanReference
+            reference = "container:ScrollioTests/DebugInLanguage.xctestplan">
+         </TestPlanReference>
       </TestPlans>
       <Testables>
          <TestableReference

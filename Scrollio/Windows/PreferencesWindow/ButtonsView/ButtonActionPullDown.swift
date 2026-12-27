@@ -85,7 +85,21 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         }
     }
 
-    static let width: CGFloat = 240
+    /// 240 pt in English. In a language whose "Default (Scroll Sideways)" needs more room it
+    /// is as wide as that, up to 272: every button and the thumb wheel say it before they
+    /// have an action, and the name beside it can spare the difference.
+    static let width = width(
+        forTitles: [ButtonsMousePart.back, .forward, .middle, .modeShift].map { ButtonsMousePart.defaultTitle(effect: $0) }
+            + [ThumbWheelPresentation.buttonsTitle(for: .scroll)]
+    )
+
+    static func width(forTitles titles: [String]) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let widest = titles.map { NSAttributedString(string: $0, attributes: [.font: font]).size().width }.max() ?? 0
+        // (Of 240 pt a title has 199.5.)
+        return min(272, max(240, ceil(widest + 40.5)))
+    }
+
     /// A direction of the Gestures pane (and of an app's Gestures part): room for the
     /// longest sentence its title can be, "Mission Control follows the hand" (197 pt at
     /// 13 pt; a 240 pt pull-down has 199.5 pt for a title and AppKit asks for 245).

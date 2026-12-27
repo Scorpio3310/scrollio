@@ -112,12 +112,9 @@ struct ButtonsHeaderContent: Equatable {
                 number: focus.picture.number
             )
         }
-        let subtitle: String
-        switch boundCount {
-        case 0: subtitle = text("buttons-header-none")
-        case 1: subtitle = text("buttons-header-one")
-        default: subtitle = String(format: text("buttons-header-count"), boundCount)
-        }
+        let subtitle = boundCount == 0
+            ? text("buttons-header-none")
+            : String(format: text("buttons-header-count"), boundCount)
         let name = deviceName.flatMap { $0.isEmpty ? nil : $0 } ?? text("buttons-header-your-mouse")
         return ButtonsHeaderContent(
             title: name, subtitle: subtitle, part: nil,
@@ -190,7 +187,7 @@ final class ButtonsHeaderView: NSView {
         hintLabel.font = Self.hintFont
         hintLabel.textColor = .secondaryLabelColor
         hintLabel.isSelectable = false
-        hintLabel.maximumNumberOfLines = 2
+        hintLabel.maximumNumberOfLines = 4
         // The column right of the mouse in the pane's box width; `layout` follows the card.
         let textWidth = PreferencesGroupedForm.boxWidth(paneWidth: PreferencesWindowLayout.contentWidth)
             - Self.artworkColumnWidth - Self.textTrailingInset

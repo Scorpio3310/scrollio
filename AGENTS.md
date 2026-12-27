@@ -167,7 +167,7 @@ scripts/update-key.sh          # shows whether the update key in the keychain is
 - After adding, moving or deleting Swift files, build or run the related tests.
 - Outside the targets: `scripts/` (`install.sh`, `release.sh` with `release-lib.sh`,
   `update-key.sh`, `dmg/` with the disk image's picture and window layout, and the
-  boundary lint), `CHANGELOG.md`,
+  boundary lint, `localize.py`), `CHANGELOG.md`,
   `tools/` (hand-run HID++ probes and a toast harness; read `tools/README.md` before
   running a probe), `assets/readme/` (the README's pictures: the render tests photograph
   the windows, `make.sh` there frames and cuts them),
@@ -283,17 +283,37 @@ See `.agents/docs/code-map.md` for the map. The rules:
 
 ## Strings
 
-English is the only language. The localization mechanism stays, with two string catalogs
-that must stay separate:
+The app is written in English and translated into 14 languages (`knownRegions`, the table in
+`scripts/localize.py` and `PreferencesLocalizationTests.languages` are the same list). There
+are two string catalogs that must stay separate:
 
 | File | Strings | Keys |
 | --- | --- | --- |
-| `Scrollio/Localizable.xcstrings` | Used from Swift with `NSLocalizedString` | Readable phrases (older keys) or identifiers: those of `SystemShortcut.Shortcut`, and by area `general-*`, `scrolling-*`, `buttons-*`, `mouse-*`, `gesture-*` / `gestures-*`, `ring-*`, `apps-*`, `about-*`, `preferences-*`, `main-menu-*`, `status-menu-*` / `status-item-*`, `intro-*`, `toast-*`, `key-recorder-*`, `open-target-*`, `thumb-wheel-*`, `logi-*`, `launch-location-*` |
+| `Scrollio/Localizable.xcstrings` | Used from Swift with `NSLocalizedString` | Readable phrases (older keys) or identifiers: those of `SystemShortcut.Shortcut`, and by area `general-*`, `scrolling-*`, `buttons-*`, `mouse-*`, `gesture-*` / `gestures-*`, `ring-*`, `apps-*`, `about-*`, `preferences-*`, `main-menu-*`, `status-menu-*` / `status-item-*`, `intro-*`, `toast-*`, `key-recorder-*`, `key-name-*`, `open-target-*`, `thumb-wheel-*`, `logi-*`, `launch-location-*` |
 | `Scrollio/mul.lproj/Main.xcstrings` | The storyboard (`Scrollio/Base.lproj/Main.storyboard`) | Interface Builder object ids (`AYu-sK-qS6.title`) |
 
 - Every user-visible string is localized. In Swift use `NSLocalizedString(_:comment:)`,
-  not `String(localized:)`. A new key goes into `Localizable.xcstrings` with its English
-  value (a build in Xcode extracts new keys).
+  not `String(localized:)`: it is the app's own function (`LocalizedText`), which shows a
+  string that a language does not have in English, where Foundation would show the key. A
+  new key goes into `Localizable.xcstrings` with its English value (a build in Xcode
+  extracts new keys) and a comment that says where it is seen and what each argument is:
+  translators have nothing else.
+- A new or changed English string is translated into every language in the same change
+  (`scripts/localize.py export`, `fill`, `check`, `merge`; `docs/translating.md` has the
+  rules): `PreferencesLocalizationTests` fails for a string that one of them lacks. English
+  comes first: change it only for a reason, 14 translations hang on it.
+- Never put a sentence together from pieces, compare a text with English, or change the case
+  of a text in code: the order, the endings and the capitals are the language's. A list is
+  joined by `InterfaceList`, sentences that follow one another by `LocalizedText.joined`.
+  A count has its plural forms in the catalog (`variations` › `plural`) and one call,
+  `String(format: NSLocalizedString(key, comment: ""), count)`; never `count == 1 ? … : …`.
+- What only the debug build shows has `"shouldTranslate": false`. Not in the catalogs, and
+  English in every language: the names of the suggested rings' shortcuts
+  (`ShortcutRingSuggestions.json`; they are stored with the ring as names the user can
+  change), Logitech's own names of controls, the diagnostics, logs, `Acknowledgements.txt`
+  and the release notes.
+- A layout has room for a text 40 % longer than the English, or the text has its limit in
+  `scripts/localize.py` (`ROOM`). How to see it: `docs/development.md`, "Other languages".
 - Never rename a key that code, saved settings or Interface Builder uses, and never edit
   an object id by hand. A `SystemShortcut.Shortcut`'s `identifier` is its key: menus and
   the Buttons pane show `NSLocalizedString(identifier, …)`.
@@ -305,14 +325,18 @@ that must stay separate:
   `Main.xcstrings` is in Xcode's own format (`"key" : value`): edit it in Xcode, or keep
   that format.
 - Keep the modifier symbols ("⌘ Command", "⌥ Option", "⌃ Control", "⇧ Shift") and the
-  product names (Scrollio, SmartShift, Logi Options+, MX Master, HID++, Mission Control)
-  as they are.
-- `PreferencesLocalizationTests` checks, for each locale in `locales` (`["en"]`), that
-  the keys of the preference panes, the sidebar, the menus and the Welcome Guide exist,
-  are not empty and are not shown as raw keys (one array per area: `generalKeys`,
+  product names (Scrollio, SmartShift, Logi Options+, MX Master, HID++) as they are.
+  Mission Control, Accessibility and everything else of macOS has macOS's name in each
+  language.
+- `PreferencesLocalizationTests` checks, for English and each language that has a
+  translation (`locales`), that every string of both catalogs is there with its plural
+  forms, takes the arguments of its call site, keeps the signs that stay, calls the places
+  of Settings as the sidebar does, and is in the build; and that both catalogs are written
+  their one way. The keys of the preference panes, the sidebar, the menus and the Welcome
+  Guide are listed there too (one array per area: `generalKeys`,
   `scrollingKeys`, `buttonsKeys`, `gesturesKeys`, `ringKeys`, `mouseKeys`, `appsKeys`, `windowKeys`,
-  `menuKeys`, `introKeys`), and that each string formatted with `String(format:)` takes
-  the arguments its call site passes (`formatArguments`). Add a new key to the array of
+  `menuKeys`, `introKeys`), and the arguments that each call of `String(format:)` passes
+  (`formatArguments`). Add a new key to the array of
   its area, and a formatted one to `formatArguments` too: several keys are built from
   variables, and a missing one would only show up as the raw key in the UI. The test
   reads the rule from the catalog: a key written as an identifier (`ring-freeze-pointer`)
@@ -341,10 +365,15 @@ that must stay separate:
     (`ReleaseReadinessTests`). It promises only what a new installation does.
   - The exact runtime rule is written only in `docs/features.md`: scrolling follows the
     app under the pointer, while buttons, gestures and the ring follow the app in front.
-- Adding a language: add it to `knownRegions` in the project for both catalogs, translate
-  both catalogs (the terms of System Settings for system features), add the locale to
-  `PreferencesLocalizationTests.locales`, and look for clipped text in the Welcome Guide,
-  every pane, the button recorder and the action menus.
+- The tests run in English, whatever language the Mac has (`"language"` in the test plan
+  `Debug`, which wins over `-testLanguage`). The plan `DebugInLanguage` runs them in the
+  language of `-testLanguage`: for the render tests and `PreferencesLocalizationTests`, most
+  others read English.
+- Adding a language: `knownRegions` in the project, the table `LANGUAGES` in
+  `scripts/localize.py` (its plural forms, quotation marks and ellipsis as macOS has them),
+  `PreferencesLocalizationTests.languages`; then translate both catalogs as
+  `docs/translating.md` says, and look at every pane, sheet, menu and step of the Welcome
+  Guide in it (`docs/development.md`, "Other languages").
 
 ## Verification
 
@@ -361,7 +390,7 @@ Choose by risk, and run it: reading the code is not verification.
 | Logi, HID | the `ScrollioTests/Logi*` tests and the boundary lint | real-device tests and the `logi` log, by hand |
 | Preferences panes | the pane's `Preferences*Tests` (for Mouse the classes of `MousePreferencesTests.swift`), the classes of `PreferencesWindowTests.swift` | by hand: look at the pane (its render test can draw it); previews stop when it is hidden |
 | The Shortcut Ring (`Scrollio/Ring/`, its hooks in `InputProcessor`) | the classes of `ShortcutRingTests.swift`, `ShortcutRingControllerTests.swift` and `ShortcutRingDropsTests.swift`, `InputProcessorTests`, `PreferencesRingTests` | by hand, on a screen: open it with a button and with a key, both ways of choosing, at a screen edge, over a full-screen app; that the app in front keeps the keyboard (`ShortcutRingRenderTests` only draws it) |
-| UI text | catalogs in sync, `PreferencesLocalizationTests` | long text, dark mode |
+| UI text, translations | `scripts/localize.py check`, `PreferencesLocalizationTests` | the render tests in the longest languages (German, Russian) and `text-fit.tsv`; dark mode |
 | `scripts/`, licence and notices, `Acknowledgements.txt`, the DGCharts exclusion | `ReleaseReadinessTests`, `bash -n` on the script, `scripts/install.sh --check` | a Release build; `scripts/release.sh --check` when the owner asked (it signs with the Developer ID) |
 | The updater (`Scrollio/Update/`, the Sparkle keys of `Info.plist`, `scripts/release-lib.sh`) | `UpdateCenterTests`, `PreferencesGeneralTests`, `StatusMenuTests`, `MainMenuTests`, `ReleaseReadinessTests` | the library's functions on a copy of a Release build with the "Apple Development" certificate; a real update can only be seen with a released copy and a newer release |
 | The settings file (`SettingsFile`, `SettingsFileCenter`, `SettingsImportSheet`), a new or changed stored setting | the classes of `SettingsFileTests.swift`, `PreferencesGeneralTests` | by hand: Export…, Import… of that file and of one whose button runs a script, Restore…; the render test draws the sheet |

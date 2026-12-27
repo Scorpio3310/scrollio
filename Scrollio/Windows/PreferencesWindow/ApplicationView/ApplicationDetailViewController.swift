@@ -666,10 +666,9 @@ final class ApplicationDetailHeaderRow: PreferencesGroupRow {
             leadingInset: inset + Self.iconSize + Self.iconSpacing
         )
         titleLabel.font = NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
-        explanationLabel.usesSingleLineMode = true
-        explanationLabel.cell?.wraps = false
-        explanationLabel.lineBreakMode = .byTruncatingTail
-        explanationLabel.maximumNumberOfLines = 1
+        // One line in English; a language that needs more gets a second one.
+        explanationLabel.maximumNumberOfLines = 2
+        explanationLabel.cell?.truncatesLastVisibleLine = true
         toolTip = ApplicationDetailViewController.toolTip(name: name, summary: summary, path: path)
         explanationLabel.toolTip = toolTip
 

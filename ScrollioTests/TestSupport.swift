@@ -8,6 +8,12 @@
 import XCTest
 @testable import Scrollio_Debug
 
+/// The app's own look-up of a text (`LocalizedText`), for the tests: Foundation's function of
+/// the same name is in sight here too, and the compiler would not choose between them.
+func NSLocalizedString(_ key: String, comment: String) -> String {
+    return LocalizedText.string(forKey: key)
+}
+
 /// A `UserDefaults` store of a test's own, kept in a folder of the temporary directory that
 /// is removed when the test ends.
 ///
@@ -205,6 +211,181 @@ enum RenderShots {
         let image = try XCTUnwrap(capture(.null, includingWindow, UInt32(window.windowNumber), bestResolution)).takeRetainedValue()
         let png = try XCTUnwrap(NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]))
         try png.write(to: url)
+    }
+}
+
+/// Finds text that does not fit where it stands, in the views a render test draws: a label or
+/// a button narrower than its words, a wrapped text with a line too many for its height, and
+/// text that lies over other text or past the edge of what holds it. A look at the pictures
+/// is still needed for what a view draws by itself (key caps, the ring, the previews).
+///
+/// Each find is a line of `text-fit.tsv` beside the pictures: the picture, what is wrong, the
+/// view's place in the tree, the points it needs and has, the text. Long names of the
+/// fixtures are cut on purpose, in English too: `scripts/localize.py fit <folder> <folder of
+/// the English run>` leaves those out.
+enum TextFit {
+
+    /// What is wrong with a text, and by how much.
+    struct Find: Equatable {
+        enum Kind: String { case cut, lines, over, outside }
+        let kind: Kind
+        let path: String
+        let needs: CGFloat
+        let has: CGFloat
+        let text: String
+    }
+
+    private static let slack: CGFloat = 1.01
+    private static let unnamed = NSButton(frame: .zero).title
+
+    static func finds(in root: NSView) -> [Find] {
+        var finds: [Find] = []
+        var texts: [(path: String, rect: NSRect, text: String, view: NSView)] = []
+        // `clip`: the width there is; `visible`: what can be seen of it, for what lies over what.
+        func walk(_ view: NSView, _ path: String, clip: NSRect, visible: NSRect) {
+            guard !view.isHidden, view.alphaValue > 0, view.bounds.width > 0, view.bounds.height > 0 else { return }
+            let frame = root.convert(view.bounds, from: view)
+            var clip = clip, visible = visible
+            if view is NSClipView {
+                visible = visible.intersection(frame)
+                // What a scroll view hides can be scrolled to: only its width holds.
+                clip = NSRect(x: frame.minX, y: -100_000, width: frame.width, height: 200_000)
+            }
+            if let (text, needed) = need(of: view), !text.isEmpty {
+                let has = view.alignmentRect(forFrame: view.bounds)
+                if needed.width > max(has.width, view.bounds.width) + slack {
+                    finds.append(Find(kind: .cut, path: path, needs: needed.width, has: view.bounds.width, text: text))
+                } else if needed.height > view.bounds.height + slack {
+                    finds.append(Find(kind: .lines, path: path, needs: needed.height, has: view.bounds.height, text: text))
+                }
+                let drawn = root.convert(textRect(of: view, needed: needed), from: view)
+                if drawn.minX < clip.minX - 2 || drawn.maxX > clip.maxX + 2 {
+                    finds.append(Find(kind: .outside, path: path, needs: drawn.maxX, has: clip.maxX, text: text))
+                }
+                texts.append((path, drawn.intersection(visible), text, view))
+            }
+            guard !(view is NSTextField), !(view is NSButton), !(view is NSSegmentedControl) else { return }
+            for (index, child) in view.subviews.enumerated() {
+                walk(child, "\(path).\(index)", clip: clip, visible: visible)
+            }
+        }
+        walk(root, "0", clip: root.bounds, visible: root.bounds)
+        for (index, one) in texts.enumerated() {
+            for other in texts[(index + 1)...] where !one.view.isDescendant(of: other.view) && !other.view.isDescendant(of: one.view) {
+                let shared = one.rect.intersection(other.rect)
+                if !shared.isNull, shared.width > 3, shared.height > 4 {
+                    finds.append(Find(kind: .over, path: one.path + "/" + other.path, needs: shared.width, has: 0, text: one.text + " | " + other.text))
+                }
+            }
+        }
+        return finds
+    }
+
+    /// The text of a view and the size it needs: the width of one line for a label that does
+    /// not wrap, the height at the view's width for one that does.
+    private static func need(of view: NSView) -> (String, NSSize)? {
+        if let label = view as? NSTextField, let cell = label.cell {
+            let text = label.stringValue
+            guard !text.isEmpty else { return nil }
+            let huge = CGFloat(100_000)
+            if cell.wraps, !label.usesSingleLineMode, label.maximumNumberOfLines != 1 {
+                let whole = cell.copy() as? NSTextFieldCell
+                let height = whole?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.bounds.width, height: huge)).height ?? 0
+                // As many lines as it may have, and as many as it would take.
+                let words = label.attributedStringValue.boundingRect(
+                    with: NSSize(width: label.bounds.width - 4, height: huge), options: [.usesLineFragmentOrigin, .usesFontLeading]
+                )
+                return (text, NSSize(width: 0, height: max(height, label.maximumNumberOfLines > 0 ? floor(words.height) : 0)))
+            }
+            return (text, NSSize(width: ceil(cell.cellSize(forBounds: NSRect(x: 0, y: 0, width: huge, height: huge)).width), height: 0))
+        }
+        if let segments = view as? NSSegmentedControl {
+            let titles = (0..<segments.segmentCount).compactMap { segments.label(forSegment: $0) }
+            guard !titles.isEmpty else { return nil }
+            return (titles.joined(separator: " / "), NSSize(width: segments.intrinsicContentSize.width, height: 0))
+        }
+        if let button = view as? NSButton {
+            let title = (button as? NSPopUpButton)?.titleOfSelectedItem ?? button.title
+            // (AppKit gives a button nobody named the title "Button", in its own language.)
+            guard !title.isEmpty, title != unnamed, button.imagePosition != .imageOnly else { return nil }
+            guard let cell = button.cell as? NSButtonCell else { return nil }
+            let words = NSAttributedString(string: title, attributes: [.font: button.font ?? .systemFont(ofSize: 13)]).size().width
+            let room = cell.titleRect(forBounds: button.bounds).width
+            return (title, NSSize(width: words > room + slack ? button.bounds.width + words - room : 0, height: 0))
+        }
+        return nil
+    }
+
+    /// Where the words of a view are, inside it.
+    private static func textRect(of view: NSView, needed: NSSize) -> NSRect {
+        var rect = view.bounds
+        guard let label = view as? NSTextField else { return rect.insetBy(dx: 2, dy: 2) }
+        let words = label.attributedStringValue.boundingRect(
+            with: NSSize(width: needed.width == 0 ? rect.width - 4 : CGFloat(100_000), height: 100_000), options: [.usesLineFragmentOrigin, .usesFontLeading]
+        ).size
+        let width = min(ceil(words.width) + 4, max(rect.width, needed.width))
+        switch label.alignment {
+        case .right: rect.origin.x = rect.maxX - width
+        case .center: rect.origin.x = rect.midX - width / 2
+        default: break
+        }
+        rect.size.width = width
+        return rect.insetBy(dx: 2, dy: 1)
+    }
+
+    private static var written = Set<String>()
+
+    /// Writes what does not fit in `view`, drawn as `picture`, into the folder of the pictures.
+    static func write(_ view: NSView, picture url: URL) throws {
+        let folder = url.deletingLastPathComponent()
+        let picture = url.deletingPathExtension().lastPathComponent
+        guard !picture.hasSuffix("-dark") else { return }
+        let lines = finds(in: view).map { find in
+            [picture, find.kind.rawValue, find.path, String(format: "%.0f", find.needs), String(format: "%.0f", find.has),
+             find.text.replacingOccurrences(of: "\n", with: "\\n").replacingOccurrences(of: "\t", with: " ")].joined(separator: "\t")
+        }.filter { written.insert($0).inserted }
+        let file = folder.appendingPathComponent("text-fit.tsv")
+        let before = try? String(contentsOf: file, encoding: .utf8)
+        guard before == nil || !lines.isEmpty else { return }
+        // The first line says which language was drawn.
+        let start = before ?? "language\t\(Bundle.main.preferredLocalizations.first ?? "?")\n"
+        try (start + lines.map { $0 + "\n" }.joined()).write(to: file, atomically: true, encoding: .utf8)
+    }
+}
+
+/// The check itself: what it calls cut is cut, and what fits is left alone.
+final class TextFitTests: XCTestCase {
+
+    private func label(_ text: String, x: CGFloat, y: CGFloat = 0, width: CGFloat, wraps: Bool = false, height: CGFloat = 16) -> NSTextField {
+        let label = wraps ? NSTextField(wrappingLabelWithString: text) : NSTextField(labelWithString: text)
+        label.frame = NSRect(x: x, y: y, width: width, height: height)
+        return label
+    }
+
+    private func kinds(_ views: [NSView]) -> [TextFit.Find.Kind] {
+        let root = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 200))
+        views.forEach(root.addSubview)
+        return TextFit.finds(in: root).map(\.kind)
+    }
+
+    func testItFindsWhatDoesNotFitAndNothingElse() {
+        let text = "A label with some words"
+        XCTAssertEqual(kinds([label(text, x: 0, width: 200)]), [])
+        XCTAssertEqual(kinds([label(text, x: 0, width: 60)]), [.cut])
+        XCTAssertEqual(kinds([label(text, x: 0, width: 60, wraps: true, height: 80)]), [])
+        XCTAssertEqual(kinds([label(text, x: 0, width: 60, wraps: true, height: 16)]), [.lines])
+        XCTAssertEqual(kinds([label(text, x: 0, width: 200), label(text, x: 100, width: 200)]), [.over])
+        XCTAssertEqual(kinds([label(text, x: 0, width: 200), label(text, x: 0, y: 40, width: 200)]), [])
+        XCTAssertEqual(kinds([label(text, x: 350, width: 200)]), [.outside])
+        let hidden = label(text, x: 0, width: 60)
+        hidden.isHidden = true
+        XCTAssertEqual(kinds([hidden]), [])
+
+        let button = NSButton(title: "A button with a long title", target: nil, action: nil)
+        button.frame = NSRect(x: 0, y: 0, width: 300, height: 24)
+        XCTAssertEqual(kinds([button]), [])
+        button.frame.size.width = 80
+        XCTAssertEqual(kinds([button]), [.cut])
     }
 }
 

@@ -7,6 +7,8 @@ what you can expect.
   it is connected (Bluetooth, a Logitech receiver, a cable), what you did, what you
   expected, and what the log says around that moment (`docs/troubleshooting.md`, "Diagnostics"). Read a log
   before you paste it, the one exported from Logitech Diagnostics above all.
+- **A word that reads wrong in your language is a bug.** Say which one, where, and what it
+  should be ([docs/translating.md](docs/translating.md)).
 - **Pull requests are read, but may wait.** There is no promise when, and not every one
   will be merged. Before a larger change, open an issue and ask whether it fits.
 - **A security problem does not go into an issue.** See [SECURITY.md](SECURITY.md).

@@ -488,6 +488,11 @@ final class ButtonBindingTests: XCTestCase {
         let pullDown = makePullDown(binding: makeBinding(SystemShortcut.scrollDash))
         XCTAssertTrue(pullDown.pullsDown)
         XCTAssertEqual(ButtonActionPullDown.width, 240)
+        // A language with longer words gets more, within limits: "Default (Scroll Sideways)" in
+        // Spanish, and one that is too long for any row.
+        XCTAssertEqual(ButtonActionPullDown.width(forTitles: ["Default"]), 240)
+        XCTAssertEqual(ButtonActionPullDown.width(forTitles: ["Por omisión (Desplazar en horizontal)"]), 268, accuracy: 3)
+        XCTAssertEqual(ButtonActionPullDown.width(forTitles: [String(repeating: "Wort ", count: 20)]), 272)
         XCTAssertEqual(ButtonActionPullDown.width, RingPreferencesViewController.popUpWidth)
         XCTAssertEqual(GesturesPreferencesViewController.popUpWidth, ButtonActionPullDown.gestureWidth)
         XCTAssertGreaterThan(ButtonActionPullDown.gestureWidth, ButtonActionPullDown.width)

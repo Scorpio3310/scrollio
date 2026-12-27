@@ -111,7 +111,7 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         for (index, sentence) in sentences.enumerated() {
             text += sentence
             if index < sentences.count - 1 {
-                text += ".!?…".contains(sentence.last!) ? " " : ". "
+                text += ".!?…。！？".contains(sentence.last!) ? " " : ". "
             }
         }
         return text

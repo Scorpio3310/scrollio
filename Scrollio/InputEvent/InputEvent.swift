@@ -160,7 +160,7 @@ struct InputEvent {
                 components.append((LogiCenter.shared.name(forScrollioCode: code) ?? ""))
                 components.append("[Logi]")  // 特殊标记, KeyPreview 渲染为 tag
             } else {
-                components.append(KeyCode.mouseMap[code] ?? "Mouse(\(code))")
+                components.append(KeyCode.mouseName(of: code) ?? "Mouse(\(code))")
             }
         }
         return components

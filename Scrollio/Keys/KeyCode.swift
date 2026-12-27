@@ -198,7 +198,31 @@ struct KeyCode {
            ) {
             return typed
         }
-        return keyMap[code]
+        return localizedName(of: code) ?? keyMap[code]
+    }
+
+    /// The keys whose legend is a word: called as the Mac calls them in the app's language.
+    private static let wordKeys: [UInt16: String] = [
+        57: "key-name-caps-lock", 116: "key-name-page-up", 121: "key-name-page-down",
+        115: "key-name-home", 119: "key-name-end", 71: "key-name-keypad-clear",
+    ]
+
+    private static func localizedName(of code: UInt16) -> String? {
+        if let key = wordKeys[code] {
+            return NSLocalizedString(key, comment: "")
+        }
+        let keypad = "Keypad "
+        guard let name = keyMap[code], name.hasPrefix(keypad) else { return nil }
+        return String(format: NSLocalizedString("key-name-keypad", comment: ""), String(name.dropFirst(keypad.count)))
+    }
+
+    /// What a mouse button is called on a key cap: its number, or a word for Back and Forward.
+    static func mouseName(of code: UInt16) -> String? {
+        switch code {
+        case 3: return "🖱️ " + NSLocalizedString("buttons-default-effect-back", comment: "")
+        case 4: return "🖱️ " + NSLocalizedString("buttons-default-effect-forward", comment: "")
+        default: return mouseMap[code]
+        }
     }
 
     /// 鼠标字符映射

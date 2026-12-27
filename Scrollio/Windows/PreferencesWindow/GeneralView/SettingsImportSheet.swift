@@ -178,14 +178,10 @@ enum SettingsFileText {
         ].compactMap { $0 }
     }
 
-    /// "No …", "1 …" or "%d …": the catalog has one string for each (`key` + "-none",
-    /// "-one", "-other").
+    /// "No …", or "1 …" and "%d …" (`key` + "-none", `key` + "-other"; the catalog has the
+    /// plural forms of the second).
     static func counted(_ count: Int, _ key: String) -> String {
-        switch count {
-        case 0: return text(key + "-none")
-        case 1: return text(key + "-one")
-        default: return String(format: text(key + "-other"), count)
-        }
+        return count == 0 ? text(key + "-none") : String(format: text(key + "-other"), count)
     }
 
     /// The line under the title: the file's name, and who saved it when, if the file says.
@@ -214,9 +210,7 @@ enum SettingsFileText {
 
     /// "2 actions open an app or a file, or run a script".
     static func launchTitle(count: Int) -> String {
-        return count == 1
-            ? text("general-settings-import-launch-one")
-            : String(format: text("general-settings-import-launch-other"), count)
+        return String(format: text("general-settings-import-launch-other"), count)
     }
 
     /// The box's title for `actions`: `launchTitle(count:)` while they only open apps and
@@ -226,9 +220,7 @@ enum SettingsFileText {
         guard actions.contains(where: { !$0.target.kind.isFile }) else {
             return launchTitle(count: actions.count)
         }
-        return actions.count == 1
-            ? text("general-settings-import-launch-any-one")
-            : String(format: text("general-settings-import-launch-any-other"), actions.count)
+        return String(format: text("general-settings-import-launch-any-other"), actions.count)
     }
 
     /// "⌥ Button 5: runs the script /Users/…/sync.sh (arguments: --all)": the button or
@@ -449,25 +441,19 @@ enum SettingsFileText {
 
     /// "3 values were out of range and were corrected."
     static func corrected(count: Int) -> String {
-        return count == 1
-            ? text("general-settings-import-corrected-one")
-            : String(format: text("general-settings-import-corrected-other"), count)
+        return String(format: text("general-settings-import-corrected-other"), count)
     }
 
     /// "2 entries this version of Scrollio does not know are left out.": entries it
     /// cannot read, and buttons, keys and gesture directions with an action it does not run.
     static func unreadable(count: Int) -> String {
-        return count == 1
-            ? text("general-settings-import-unreadable-one")
-            : String(format: text("general-settings-import-unreadable-other"), count)
+        return String(format: text("general-settings-import-unreadable-other"), count)
     }
 
     /// "2 entries this version of Scrollio does not know are kept as they are.": of this Mac's
     /// own settings, which "Restore…" brings back whole.
     static func kept(count: Int) -> String {
-        return count == 1
-            ? text("general-settings-import-kept-one")
-            : String(format: text("general-settings-import-kept-other"), count)
+        return String(format: text("general-settings-import-kept-other"), count)
     }
 
     /// Why a file cannot be used, or an export or import was not done: plain sentences.
@@ -510,7 +496,7 @@ enum SettingsFileText {
 
     private static func joined(_ sentence: String, _ reason: String) -> String {
         let reason = reason.trimmingCharacters(in: .whitespacesAndNewlines)
-        return reason.isEmpty ? sentence : sentence + " " + reason
+        return LocalizedText.joined([sentence, reason])
     }
 
     /// `text` with every character that draws nothing, draws only space, breaks the line

@@ -244,6 +244,26 @@ final class PreferencesGroupedFormTests: XCTestCase {
         )
     }
 
+    /// A title that is a sentence takes a second line in a language that needs it ("Scrollio
+    /// needs Accessibility access" was cut, 40 % longer, beside its button); one that fits
+    /// makes the row no taller than it is without `wrapsTitle`.
+    func testATitleThatIsASentenceTakesASecondLineWhenItNeedsOne() {
+        func row(_ title: String, wraps: Bool) -> PreferencesGroupRow {
+            let row = PreferencesGroupRow(title: title, accessory: NSButton(title: "Systemeinstellungen öffnen", target: nil, action: nil))
+            row.wrapsTitle = wraps
+            return row
+        }
+        let long = row("Scrollio benötigt Zugriff auf die „Bedienungshilfen“", wraps: true)
+        let short = row("Scrollio is on", wraps: true), plain = row("Scrollio is on", wraps: false)
+        let root = makePane([PreferencesGroupBox(width: boxWidth, rows: [long, short, plain])])
+        root.layoutSubtreeIfNeeded()
+
+        XCTAssertEqual(short.frame.height, plain.frame.height)
+        XCTAssertGreaterThan(long.frame.height, plain.frame.height)
+        XCTAssertEqual(TextFit.finds(in: root), [], "nothing is cut")
+        XCTAssertNil(long.titleLabel.toolTip)
+    }
+
     /// A title that is cut with "…" says itself whole in its tooltip (QA B7: "⌥⌘ Gesture
     /// button (button 6)" beside a 240 pt pull-down was cut with nothing to read it by); a
     /// title that fits has none, and neither has one a row or its owner gave a tooltip.

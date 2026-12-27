@@ -82,6 +82,9 @@ final class ToastTests: XCTestCase {
         XCTAssertEqual(ToastTiming.readingDuration(for: String(repeating: "x", count: 51)), 4.5, accuracy: 1e-9)
         XCTAssertEqual(ToastTiming.readingDuration(for: String(repeating: "x", count: 92)), 1.5 + 92.0 / 17, accuracy: 1e-9)
         XCTAssertEqual(ToastTiming.readingDuration(for: String(repeating: "x", count: 400)), 10)
+        for character in ["漢", "か", "한"] {
+            XCTAssertEqual(ToastTiming.readingDuration(for: String(repeating: character, count: 51)), 7.5, accuracy: 1e-9, "says as much as two letters")
+        }
         var last: TimeInterval = 0
         for length in stride(from: 0, through: 300, by: 7) {
             let duration = ToastTiming.readingDuration(for: String(repeating: "x", count: length))

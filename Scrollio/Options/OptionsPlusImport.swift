@@ -220,12 +220,12 @@ enum OptionsPlusCard {
         case "APP_EXPOSE":
             return .action(
                 ButtonBinding.normalizedCustomBindingName(code: KeyCode.arrowDown, modifiers: flags([.maskControl, .maskSecondaryFn])),
-                ShortcutLabel(name: "App Exposé", icon: .symbol("macwindow.on.rectangle"))
+                ShortcutLabel(name: NSLocalizedString("general-options-plus-name-app-expose", comment: ""), icon: .symbol("macwindow.on.rectangle"))
             )
         case "LOOK_UP":
             return .action(
                 ButtonBinding.normalizedCustomBindingName(code: 2, modifiers: flags([.maskControl, .maskCommand])),
-                ShortcutLabel(name: "Look Up", icon: .symbol("text.magnifyingglass"))
+                ShortcutLabel(name: NSLocalizedString("general-options-plus-name-look-up", comment: ""), icon: .symbol("text.magnifyingglass"))
             )
         case "CALCULATOR":
             return .open(OpenTargetPayload(

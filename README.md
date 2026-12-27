@@ -80,6 +80,7 @@ It needs:
 
 - A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.
 - Any mouse. Battery, pointer speed, wheel mode and haptics are for Logitech MX mice.
+- Scrollio speaks the language of your Mac: English, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese.
 
 ### First launch
 
@@ -183,6 +184,7 @@ The whole of it: [Permissions and privacy](docs/privacy.md).
 | [Permissions and privacy](docs/privacy.md) | What Scrollio asks macOS for, and what it reads, keeps and sends |
 | [Uninstalling and diagnostics](docs/troubleshooting.md) | Removing Scrollio completely, keys that do nothing on macOS 27, and reading its log |
 | [Building and releasing](docs/development.md) | Building from source, and how a release is made |
+| [Translating](docs/translating.md) | How Scrollio is translated, and how to put a word right |
 | [Changelog](CHANGELOG.md) | What changed in each version |
 
 ## Contributing and security
@@ -210,7 +212,7 @@ scroll settings; the "Follow the hand" gesture mode; the Shortcut Ring; settings
 app (buttons, gestures and a ring, with suggested rings for 100 apps); the thumb wheel's
 actions; settings for Logitech MX mice (pointer speed, wheel, haptics, press force) and
 gestures tracked by the mouse; the Mouse and Gestures panes, a battery in the menu bar, a main menu and a new
-Welcome Guide; English as the only language; the original website and release tooling
+Welcome Guide; the texts written anew in English and translated from there; the original website and release tooling
 removed, and updates set up anew (Sparkle 2, fed from this repository's GitHub
 releases); macOS 14 as the minimum. The history of Mos up to
 the fork is in its own repository, in its

@@ -234,6 +234,18 @@ final class ShortcutIconChooserTests: XCTestCase {
         XCTAssertEqual(String(format: NSLocalizedString("key-recorder-icon-use-character", comment: ""), "🔄"), "Use “🔄”")
     }
 
+    /// The search in other languages than English: accents do not count, and a word of a
+    /// language without spaces is found inside another.
+    func testTheSearchFindsWordsOfEveryLanguage() {
+        let symbol = ShortcutIconSet.Symbol(name: "arrow.right", words: "右矢印 Flèche Puščica")
+        for query in ["矢印", "右", "fleche", "FLÈ", "puscica", "arrow r"] {
+            XCTAssertTrue(symbol.matches(query), query)
+        }
+        for query in ["左", "leche", "row"] {
+            XCTAssertFalse(symbol.matches(query), "\(query): only the beginning of a word counts")
+        }
+    }
+
     /// Return in the search field, Return in the grid or a click (the grid's choice of a
     /// place) choose: the editor has the icon, the well shows it, the chooser is closed.
     /// Every symbol of the set has a readable name of its own in the catalog, which

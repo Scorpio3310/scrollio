@@ -47,7 +47,7 @@ struct OptionsPlusChanges {
     static func text(_ new: String, insteadOf old: [String]) -> String {
         guard !old.isEmpty else { return new }
         return String(
-            format: NSLocalizedString("general-options-plus-instead", comment: ""), new, ListFormatter.localizedString(byJoining: old)
+            format: NSLocalizedString("general-options-plus-instead", comment: ""), new, InterfaceList.joined(old)
         )
     }
 
