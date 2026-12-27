@@ -60,7 +60,7 @@ A mouse wheel moves a page in steps. Scrollio makes it glide, and puts your shor
 </tr>
 </table>
 
-Signed and notarized by Apple, and it updates itself. No account, no analytics. Scrollio is based on [Mos](https://github.com/Caldis/Mos) by Caldis and is for non-commercial use ([Licence and credits](#licence-and-credits)).
+In 15 languages, signed and notarized by Apple, and it updates itself. No account, no analytics. Scrollio is based on [Mos](https://github.com/Caldis/Mos) by Caldis and is for non-commercial use ([Licence and credits](#licence-and-credits)).
 
 <a name="-download-and-first-launch"></a>
 
@@ -81,7 +81,7 @@ It needs:
 - A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.
 - Any mouse. Battery, pointer speed, wheel mode and haptics are for Logitech MX mice.
 
-Scrollio is in English, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese (Simplified and Traditional). It follows the language of your Mac.
+Scrollio is in English, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese (Simplified and Traditional). It follows the language of your Mac. If a word reads wrong, [here is how to put it right](docs/translating.md).
 
 ### First launch
 
@@ -145,7 +145,7 @@ Give a mouse button, or a key with modifiers, a shortcut, a system action, an ap
 
 ### Gestures and the Shortcut Ring
 
-[A gesture](docs/features.md#mouse-gestures) is a button you hold while you move the mouse: each direction has an action, and the desktops can follow your hand. [The ring](docs/features.md#shortcut-ring) opens around the pointer with a button or a key, and you choose its eight shortcuts.
+[A gesture](docs/features.md#mouse-gestures) is a button you hold while you move the mouse: each direction has an action, and the desktops can follow your hand or switch faster than macOS does it. [The ring](docs/features.md#shortcut-ring) opens around the pointer with a button or a key, and you choose its eight shortcuts.
 
 ### Settings for each app
 

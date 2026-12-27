@@ -2927,6 +2927,29 @@ final class PreferencesWindowRenderTests: XCTestCase {
         try renderMouse([MouseDeviceFixtures.mxMaster4(managed: true, highResolution: true)], name: "release-mouse", lit: .wheel)
     }
 
+    /// The capture for version 1.3.0's release notes (`release-gestures-light.png`;
+    /// `assets/releases/1.3.0/make.sh` cuts it): Gestures with "Switching speed" on Faster.
+    func testRenderReleasePictureOfTheSwitchingSpeed() throws {
+        Options.shared.gesture = .default
+        Options.shared.desktopSwitchSpeed = .faster
+        defer { Options.shared.desktopSwitchSpeed = .defaultValue }
+        try renderPane(GesturesPreferencesViewController.tabIdentifier, name: "release-gestures", replacement: {
+            let gestures = GesturesPreferencesViewController(isInteractiveAvailable: { true })
+            gestures.deviceSource = MouseGestureDeviceSource(support: { .none }, refresh: {})
+            gestures.bindingSummary = {
+                MouseGestureBindingSummary(
+                    hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: [FixtureName.back],
+                    picture: self.gesturePicture(logitech: false)
+                )
+            }
+            return gestures
+        }, afterLoad: { controller in
+            guard let gestures = controller as? GesturesPreferencesViewController else { return }
+            gestures.previewView.prefersReducedMotion = { true }
+            gestures.previewView.reduceMotionDidChange()
+        })
+    }
+
     /// The mice drawn without having them, the MX Anywhere 3, the MX Vertical and the MX
     /// Master 2S, for looking at (`<mouse>-sheet.png`, three times the cards' size, light
     /// above dark): both views plain, then each part lit in

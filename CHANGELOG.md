@@ -20,10 +20,15 @@ keyboard, and desktops can switch faster.
   Traditional). Scrollio uses the language of your Mac. To choose another one, open System
   Settings › General › Language & Region › Applications. If a word reads wrong, tell us on
   GitHub.
+
+  ![Scrollio's greeting in its fourteen new languages](assets/releases/1.3.0/languages.png)
+
 - **Desktops can switch faster.** Choose Fast, Faster or Instant in Gestures › Desktops ›
   Switching speed, and you can click on the new desktop right away. It is for the actions
   Desktop on the Left and Desktop on the Right and for the thumb wheel. The shortcuts and
   swipes of macOS stay as they are.
+
+  ![Gestures, "Desktops": Switching speed is on Faster](assets/releases/1.3.0/switching-speed.png)
 
 ### Fixed
 
@@ -45,6 +50,11 @@ keyboard, and desktops can switch faster.
   Thai and your other keyboard is not a US one.
 - **Keys brought over from Logi Options+** are the ones it pressed on your keyboard. If one
   came over wrong, import again.
+- **The place you point at in the Shortcut Ring** now stands out in color. On macOS 26 and
+  later it was a pale gray.
+
+  ![The open Shortcut Ring, pointing at Copy](assets/releases/1.3.0/shortcut-ring.png)
+
 - **Less memory after you close Settings.** Scrollio kept much of what the window had shown.
 - Forward Delete, Help and the extra keys of Japanese keyboards show what is printed on them,
   not a number.
