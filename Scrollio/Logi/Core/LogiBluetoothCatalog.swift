@@ -22,4 +22,9 @@ enum LogiBluetoothCatalog {
     static func isKeyboard(pid: UInt16) -> Bool {
         return pid >> 8 == 0xB3
     }
+
+    /// The K600 TV: a keyboard with a touchpad, which moves the pointer and scrolls.
+    static func hasTouchpad(pid: UInt16) -> Bool {
+        return pid == 0xB353
+    }
 }

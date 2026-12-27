@@ -128,6 +128,12 @@ struct LogiDivertLedger: Equatable {
         }
     }
 
+    /// A write never reached the mouse. A button that was to be given back is still diverted,
+    /// so it stays among those to give back (`toGiveBack`).
+    mutating func noteRefusedWrite(cid: UInt16, flags: UInt8) {
+        if Self.divert(statedBy: flags) == false { diverted.insert(cid) }
+    }
+
     /// A GetControlReporting for `cid` was queued: its answer will tell the state after
     /// every write so far. A control whose divert the mouse has not echoed yet is held back
     /// from `lastApplied` until the echo comes.

@@ -34,11 +34,17 @@ internal class LogiSessionManager {
     /// one is about to close).
     private var retiring: [IOHIDDevice: LogiDeviceSession] = [:]
     /// Mice that connected while macOS withheld devices that type (`LogiKeyboardAccess`): no
-    /// session until the manager opened them anew.
+    /// session before that is over.
     private var withheld: Set<IOHIDDevice> = []
+    /// Mice that refused a request meanwhile: a new session afterwards.
+    private var refusing: Set<IOHIDDevice> = []
+    private var postponements = 0
+    /// What was done for a mouse since it connected, by its registry entry id.
+    private var renewed: Set<UInt64> = []
+    private var startedAnew: Set<UInt64> = []
     private(set) lazy var keyboardAccess: LogiKeyboardAccess = {
         let access = LogiKeyboardAccess()
-        access.isBack = { [weak self] in self?.keyboardAccessIsBack($0) }
+        access.isBack = { [weak self] in self?.keyboardAccessIsBack() }
         return access
     }()
     private(set) var isActive = false
@@ -148,6 +154,8 @@ internal class LogiSessionManager {
         }
         sessions.removeAll()
         withheld.removeAll()
+        refusing.removeAll()
+        postponements = 0
         keyboardAccess.cancel()
         // A device left to macOS a moment ago: its buttons go back before the manager closes
         // it. (Its session stays in `retiring` until the device was closed.)
@@ -236,7 +244,7 @@ internal class LogiSessionManager {
             withheld.insert(device)
             LogiSystemLog.note(String(format: "%04X:%04X connected while the screen is locked or a password is typed: opened when that is over",
                                       vendorId & 0xFFFF, productId & 0xFFFF))
-            keyboardAccess.wait(.openAnew)
+            keyboardAccess.wait()
             return
         }
 
@@ -272,6 +280,11 @@ internal class LogiSessionManager {
 
     private func deviceDisconnected(_ device: IOHIDDevice) {
         withheld.remove(device)
+        refusing.remove(device)
+        if let id = Self.registryID(of: device) {
+            renewed.remove(id)
+            startedAnew.remove(id)
+        }
         // One that was being let go: nothing more to give back (its writer closes it).
         retiring.removeValue(forKey: device)
         guard let session = sessions.removeValue(forKey: device) else { return }
@@ -289,30 +302,89 @@ internal class LogiSessionManager {
 
     // MARK: - Mice that macOS withholds while the screen is locked
 
-    /// The HID manager has to open its devices anew: the app stops and starts the event taps
-    /// and the sessions (`AppRunController`, the only one that does). Main thread.
+    /// The HID manager has to be made anew: the app stops and starts the event taps and the
+    /// sessions (`AppRunController`, the only one that does). Main thread.
     static let needsStartingAnewNotification = NSNotification.Name("LogiNeedsStartingAnew")
+    /// How often a renewal is put off while a button is down or being recorded. Not for good:
+    /// macOS also swallows the release of a button that was down when the screen was locked.
+    private static let postponementLimit = 5
 
-    /// A session's request was refused. Anything but macOS withholding a mouse that types too
-    /// (Input Monitoring switched off, a device that is gone) is none of this.
+    /// A session's request was refused. Anything but "not permitted" to a mouse that types too
+    /// (a device that is gone, a mouse that is only a mouse) is none of this.
     func requestWasRefused(by session: LogiDeviceSession, result: IOReturn) {
         guard result == kIOReturnNotPermitted,
-              LogiKeyboardAccess.isNeeded(usagePage: session.usagePage, usage: session.usage),
-              keyboardAccess.isWithheld() else { return }
-        keyboardAccess.wait(session.debugReprogInitComplete ? .readAgain : .openAnew)
-    }
-
-    private func keyboardAccessIsBack(_ wait: LogiKeyboardAccess.Wait) {
-        guard isActive else { return }
-        let mice = sessions.values.filter { LogiKeyboardAccess.isNeeded(usagePage: $0.usagePage, usage: $0.usage) }
-        // (The mouse may be gone again meanwhile.)
-        if wait == .openAnew, !withheld.isEmpty || mice.contains(where: { !$0.debugReprogInitComplete }) {
-            LogiSystemLog.note("The screen is unlocked and no password is typed: the Logitech mice are opened anew")
-            NotificationCenter.default.post(name: Self.needsStartingAnewNotification, object: nil)
+              LogiKeyboardAccess.isNeeded(usagePage: session.usagePage, usage: session.usage) else { return }
+        guard !keyboardAccess.isWithheld() else {
+            if let device = session.hidDevice { refusing.insert(device) }
+            keyboardAccess.wait()
             return
         }
-        guard Self.reportingRefreshMayStart(recording: isRecording) else { return }
-        mice.forEach { $0.refreshReportingState() }
+        // Withheld no more, and it refuses all the same: it was opened a moment too early, or
+        // Input Monitoring is off. The next larger step, each once for a connection.
+        guard let device = session.hidDevice, sessions[device] === session, let id = Self.registryID(of: device) else { return }
+        if renewed.insert(id).inserted {
+            renew(device)
+        } else if startedAnew.insert(id).inserted {
+            LogiSystemLog.note(String(format: "046D:%04X goes on refusing: every Logitech mouse is opened anew", Int(session.deviceInfo.productId)))
+            NotificationCenter.default.post(name: Self.needsStartingAnewNotification, object: nil)
+        }
+    }
+
+    private func keyboardAccessIsBack() {
+        guard isActive else { return }
+        let isBusy = isRecording || refusing.contains { sessions[$0]?.hasButtonDown == true }
+        if isBusy, postponements < Self.postponementLimit {
+            postponements += 1
+            keyboardAccess.wait()
+            return
+        }
+        postponements = 0
+        let connected = connectedDevices, waited = withheld, refused = refusing
+        withheld.removeAll()
+        refusing.removeAll()
+        for device in waited where connected.contains(device) {
+            // The manager opened it when it came, too early.
+            IOHIDDeviceClose(device, IOOptionBits(kIOHIDOptionsTypeNone))
+            Self.registryID(of: device).map { _ = renewed.insert($0) }
+            deviceConnected(device)
+        }
+        refused.forEach(renew)
+    }
+
+    /// Gives a mouse a new session on a device opened anew; the other mice and the event taps
+    /// go on. The buttons it had are given back first.
+    private func renew(_ device: IOHIDDevice) {
+        guard let session = sessions[device] else { return }
+        Self.registryID(of: device).map { _ = renewed.insert($0) }
+        LogiSystemLog.note(String(format: "046D:%04X: requests were refused (the screen was locked, or a password was typed); opened anew",
+                                  Int(session.deviceInfo.productId)))
+        letGo(device, session)
+        sessionsWereLetGo()
+    }
+
+    /// Stays the same while the device is connected, also when the manager is made anew.
+    private static func registryID(of device: IOHIDDevice) -> UInt64? {
+        var id: UInt64 = 0
+        return IORegistryEntryGetRegistryEntryID(IOHIDDeviceGetService(device), &id) == KERN_SUCCESS ? id : nil
+    }
+
+    /// Ends a session of a device that stays connected. `retired` gives the device a new one.
+    private func letGo(_ device: IOHIDDevice, _ session: LogiDeviceSession) {
+        sessions.removeValue(forKey: device)
+        deliveryModes.removeModes(ofSession: ObjectIdentifier(session))
+        retiring[device] = session
+        // No cue of a gesture may go to it any more.
+        gestureHoldOwners = gestureHoldOwners.filter { $0.value.session !== session }
+        session.retire { [weak self] in
+            self?.retired(device)
+        }
+    }
+
+    private func sessionsWereLetGo() {
+        NotificationCenter.default.post(name: Self.sessionChangedNotification, object: nil)
+        notifyWheelStateChanged()
+        notifyGestureStateChanged()
+        recomputeAndNotifyActivityState()
     }
 
     // MARK: - Mice left to macOS
@@ -324,16 +396,9 @@ internal class LogiSessionManager {
         guard isActive else { return }
         var letGo = false
         for (device, session) in sessions where leavesToMacOS(device) {
-            sessions.removeValue(forKey: device)
-            deliveryModes.removeModes(ofSession: ObjectIdentifier(session))
-            retiring[device] = session
-            // No cue of a gesture may go to it any more.
-            gestureHoldOwners = gestureHoldOwners.filter { $0.value.session !== session }
             LogiSystemLog.note(String(format: "046D:%04X is left to macOS: its buttons are given back and its session ends",
                                       Int(session.deviceInfo.productId)))
-            session.retire { [weak self] in
-                self?.retired(device)
-            }
+            self.letGo(device, session)
             letGo = true
         }
         for device in connectedDevices where sessions[device] == nil && retiring[device] == nil && !leavesToMacOS(device) {
@@ -341,14 +406,11 @@ internal class LogiSessionManager {
             deviceConnected(device)
         }
         guard letGo else { return }
-        NotificationCenter.default.post(name: Self.sessionChangedNotification, object: nil)
-        notifyWheelStateChanged()
-        notifyGestureStateChanged()
-        recomputeAndNotifyActivityState()
+        sessionsWereLetGo()
     }
 
-    /// A device left to macOS was let go: closed, its last requests sent. Taken back
-    /// meanwhile, and still there, it gets its session now.
+    /// A device was let go: closed, its last requests sent. Not left to macOS (or taken back
+    /// meanwhile), and still there, it gets its session now.
     private func retired(_ device: IOHIDDevice) {
         guard retiring.removeValue(forKey: device) != nil else { return }
         guard isActive, sessions[device] == nil, !leavesToMacOS(device), connectedDevices.contains(device) else { return }

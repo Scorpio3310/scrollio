@@ -139,48 +139,63 @@ final class LogiMasterTwoSTests: XCTestCase {
         session.teardown()
     }
 
-    /// macOS refuses every request to a mouse that types too while the screen is locked. One
-    /// refused before it is known is opened anew afterwards; one that was known only has its
-    /// buttons read again. A mouse that is only a mouse, and any other refusal, wait for nothing.
+    /// macOS refuses every request to a mouse that types too while the screen is locked. That
+    /// is waited for, and a button that was to be given back meanwhile is given back when the
+    /// session ends. A mouse that is only a mouse, and any other refusal, wait for nothing.
     func testWhatIsRefusedOnTheLockScreenIsMadeUpForAfterwards() {
         let access = manager.keyboardAccess
         let live = access.isWithheld
         defer { access.isWithheld = live; access.cancel() }
         let mouse = FakeLogiMouse.mxMaster3OverBluetooth()
         let session = connect(mouse)
+        record(session)
+        XCTAssertTrue(mouse.diverted.contains(0xC3))
         mouse.isWithheld = true
         access.isWithheld = { false }
         session.refreshReportingState()
         settle(session)
-        XCTAssertNil(access.waiting, "refused for another reason, such as Input Monitoring")
+        XCTAssertFalse(access.isWaiting, "refused for another reason, such as Input Monitoring")
         access.isWithheld = { true }
+        manager.restoreDivertToBindings()
+        session.restoreDivertToBindings()
+        settle(session)
+        XCTAssertTrue(access.isWaiting)
+        XCTAssertTrue(mouse.diverted.contains(0xC3), "the mouse never heard of it")
+        mouse.isWithheld = false
         session.teardown()
-
-        let known = connectedThenLocked(.mxMaster3OverBluetooth())
-        XCTAssertEqual(access.waiting, .readAgain)
-        known.teardown()
+        settle(session)
+        XCTAssertEqual(mouse.diverted, [], "given back at the end")
         access.cancel()
 
         let locked = FakeLogiMouse.mxMaster3OverBluetooth()
         locked.isWithheld = true
         let early = locked.connect(featureCache: TestDefaults.make(for: self))
         settle(early)
-        XCTAssertEqual(access.waiting, .openAnew)
+        XCTAssertTrue(access.isWaiting, "from the first look-up on")
         early.teardown()
         access.cancel()
 
-        connectedThenLocked(.mxMaster2S(.bluetooth)).teardown()
-        XCTAssertNil(access.waiting, "a mouse that declares a mouse first")
+        let plain = FakeLogiMouse.mxMaster2S(.bluetooth)
+        let plainSession = connect(plain)
+        plain.isWithheld = true
+        plainSession.refreshReportingState()
+        settle(plainSession)
+        XCTAssertFalse(access.isWaiting, "a mouse that declares a mouse first")
+        plainSession.teardown()
     }
 
-    private func connectedThenLocked(_ mouse: FakeLogiMouse) -> LogiDeviceSession {
+    /// A renewal waits for a button that is down.
+    func testAHeldButtonIsKnown() {
+        let mouse = FakeLogiMouse.mxMaster3OverBluetooth()
         let session = connect(mouse)
-        wait("the first questions are over", seconds: 15) { !session.isActivityInProgress }
-        settle(session)
-        mouse.isWithheld = true
-        session.refreshReportingState()
-        settle(session)
-        return session
+        record(session)
+        XCTAssertFalse(session.hasButtonDown)
+        mouse.press(0xC3)
+        XCTAssertTrue(session.hasButtonDown)
+        mouse.release()
+        XCTAssertFalse(session.hasButtonDown)
+        manager.restoreDivertToBindings()
+        session.teardown()
     }
 
     /// Only a keyboard is on the receiver: "Switch to Computer 2" from a key or the Shortcut

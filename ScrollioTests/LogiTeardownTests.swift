@@ -50,30 +50,32 @@ final class LogiSessionAttachTests: XCTestCase {
         XCTAssertFalse(LogiSessionManager.shouldAttachSession(usagePage: 0x0001, usage: 0x0006, isBluetooth: false, productId: 0xB023))
     }
 
-    /// The wait ends once macOS withholds the device no more, says so once, and opening anew
-    /// is not made less by a later wish to read again.
-    func testTheWaitForTheLockScreenEndsOnceAndKeepsTheLargerWish() {
+    /// The wait ends once macOS withholds the devices no more, and says so once.
+    func testTheWaitForTheLockScreenEndsOnce() {
         let access = LogiKeyboardAccess()
         XCTAssertFalse(access.isWithheld(), "nothing is asked of the Mac under tests")
         var withheld = true
-        var told: [LogiKeyboardAccess.Wait] = []
+        var told = 0
         access.isWithheld = { withheld }
-        access.isBack = { told.append($0) }
+        access.isBack = { told += 1 }
+        withheld = false
         access.look()
-        access.wait(.readAgain)
-        access.wait(.openAnew)
-        access.wait(.readAgain)
+        XCTAssertEqual(told, 0, "nothing waits")
+        withheld = true
+        access.wait()
+        access.wait()
         access.look()
-        XCTAssertEqual(told, [])
+        XCTAssertEqual(told, 0)
+        XCTAssertTrue(access.isWaiting)
         withheld = false
         access.look()
         access.look()
-        XCTAssertEqual(told, [.openAnew])
-        XCTAssertNil(access.waiting)
-        access.wait(.readAgain)
+        XCTAssertEqual(told, 1)
+        XCTAssertFalse(access.isWaiting)
+        access.wait()
         access.cancel()
         access.look()
-        XCTAssertEqual(told, [.openAnew], "stopped: nothing waits")
+        XCTAssertEqual(told, 1, "stopped: nothing waits")
         XCTAssertTrue(LogiKeyboardAccess.isNeeded(usagePage: 0x0001, usage: 0x0006))
         XCTAssertFalse(LogiKeyboardAccess.isNeeded(usagePage: 0x0001, usage: 0x0002))
     }

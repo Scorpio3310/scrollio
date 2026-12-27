@@ -959,7 +959,8 @@ can have it. The other mice work as before.
 
 - Trackpads, the Magic Mouse and drawing tablets are not listed. The scrolling of a
   trackpad and of the Magic Mouse Scrollio leaves to macOS anyway. A Logitech keyboard over
-  Bluetooth is not listed either, though some tell macOS that they are a mouse too.
+  Bluetooth is not listed either, though some tell macOS that they are a mouse too; one you
+  left to macOS in an earlier version stays listed.
 - A mouse is told apart by its maker's and its model's number, and its serial number;
   without one, by its name. The same mouse over a Logitech receiver and over Bluetooth is
   two mice. Every mouse paired with one Logitech receiver is one: macOS cannot tell their

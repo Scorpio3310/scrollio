@@ -283,7 +283,8 @@ final class MiceCenter {
     /// Main thread.
     var hasLogitechMouse: Bool {
         return connected.contains {
-            $0.identity.isFromLogitech && !isLeftToMacOS($0.identity) && !receiverHasNoMouse($0.identity.productID)
+            $0.identity.isFromLogitech && !$0.identity.isKeyboard
+                && !isLeftToMacOS($0.identity) && !receiverHasNoMouse($0.identity.productID)
         }
     }
 
@@ -416,13 +417,14 @@ struct MiceRow: Equatable {
     static func rows(connected: [ConnectedMouse], leftToMacOS: [MouseIdentity]) -> [MiceRow] {
         let leftKeys = Set(leftToMacOS.map(\.key))
         let connectedKeys = Set(connected.map(\.identity.key))
-        let present = connected.map {
+        // A keyboard is no mouse. (One was listed until 1.3.0, and its owner may have left it to
+        // macOS: that stays, with the way to change it.)
+        let present = connected.filter { !$0.identity.isKeyboard || leftKeys.contains($0.identity.key) }.map {
             MiceRow(identity: $0.identity, isConnected: true, connection: $0.connection,
                     isLeftToMacOS: leftKeys.contains($0.identity.key))
         }
-        // (A keyboard was listed until 1.3.0 and may have been left to macOS.)
         let away = leftToMacOS
-            .filter { !connectedKeys.contains($0.key) && !$0.isKeyboard }
+            .filter { !connectedKeys.contains($0.key) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             .map { MiceRow(identity: $0, isConnected: false, connection: nil, isLeftToMacOS: true) }
         return present + away

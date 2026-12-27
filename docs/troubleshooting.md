@@ -80,6 +80,12 @@ The same goes for Logitech Options and Logitech G HUB. Without that line another
 can be the reason: see "Another mouse app can take a button" under
 [Buttons and keys](features.md#buttons-and-keys).
 
+Some mice, such as the MX Master 3 and the M720 over Bluetooth, tell the Mac that they are a
+keyboard too. While the screen is locked or you type a password, macOS lets no app talk to
+them. If such a mouse connects then, it works as a plain mouse until that is over, and a few
+seconds longer. If you quit or pause Scrollio at such a moment, a button it had can stay dead:
+start Scrollio again, or switch the mouse off and on.
+
 ## The wheel scrolls much too far while Scrollio is paused or not running
 
 This can happen with "High-resolution wheel (Beta)" on (Mouse › Scroll wheel). The mouse

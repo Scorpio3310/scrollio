@@ -18,8 +18,9 @@
 //  What is listed: a device whose services declare a mouse or a pointer (Generic Desktop
 //  0x02 or 0x01), unless one of them is a touch surface: a trackpad, the Magic Mouse, a
 //  drawing tablet, anything built into the Mac. Scrollio leaves those alone anyway (a
-//  trackpad's events are let through by the scroll engine, `ScrollEvent.isTrackpad`). Nor is
-//  a Logitech keyboard that declares a mouse beside its keys (MX Keys over Bluetooth).
+//  trackpad's events are let through by the scroll engine, `ScrollEvent.isTrackpad`). A
+//  Logitech keyboard that declares a mouse beside its keys (MX Keys over Bluetooth) is in the
+//  list here, and Mouse › Mice shows it only when it was left to macOS (`MiceRow.rows`).
 //
 
 import Foundation
@@ -58,8 +59,7 @@ struct HIDEventServiceRecord: Equatable {
 
     /// A mouse's or a pointer's service: it can send wheel and button events.
     var isPointing: Bool {
-        guard usages.contains(HIDUsage.mouse) || usages.contains(HIDUsage.pointer) else { return false }
-        return !identity.isKeyboard
+        return usages.contains(HIDUsage.mouse) || usages.contains(HIDUsage.pointer)
     }
 
     /// A trackpad, a Magic Mouse, a drawing tablet or something built into the Mac.
@@ -78,7 +78,7 @@ struct HIDEventServiceRecord: Equatable {
 }
 
 extension MouseIdentity {
-    /// A keyboard, whatever else it declares.
+    /// A keyboard that says it is a mouse too.
     var isKeyboard: Bool {
         return LogiCenter.isBluetoothKeyboard(vendorID: vendorID, productID: productID)
     }

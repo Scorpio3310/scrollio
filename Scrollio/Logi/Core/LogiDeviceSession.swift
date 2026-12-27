@@ -1741,6 +1741,7 @@ class LogiDeviceSession {
                 if let line = self.writeTiming.recordFailure(result: outcome.result, now: now, request: request, link: link) {
                     LogiSystemLog.note("\(self.sessionLogTag) \(line)")
                 }
+                self.noteRefusedGiveBack(report, result: outcome.result)
                 LogiSessionManager.shared.requestWasRefused(by: self, result: outcome.result)
             }
             if let line = self.writeTiming.record(duration: outcome.duration, now: now, request: request, link: link) {
@@ -1748,6 +1749,19 @@ class LogiDeviceSession {
             }
         }
         writeTiming.noteQueued(mainThreadHeld: DispatchTime.now().uptimeNanoseconds &- queueStarted)
+    }
+
+    /// macOS did not let "divert off" out (`LogiKeyboardAccess`): the button is still
+    /// Scrollio's, and is given back when the session ends.
+    private func noteRefusedGiveBack(_ report: [UInt8], result: IOReturn) {
+        guard result == kIOReturnNotPermitted, connectionMode == .bleDirect, report.count > 6,
+              report[2] == featureIndex[Self.featureReprogV4], report[3] >> 4 == 3 else { return }
+        divertLedger.noteRefusedWrite(cid: UInt16(report[4]) << 8 | UInt16(report[5]), flags: report[6])
+    }
+
+    /// A button of this mouse is down, as far as it said.
+    var hasButtonDown: Bool {
+        return slotStates.values.contains { !$0.buttonStateTracker.activeCIDs.isEmpty }
     }
 
     /// Waits for the writes still queued, and says so when that held the main thread.
@@ -3209,7 +3223,9 @@ class LogiDeviceSession {
         deviceNameReads[slot] = nil
         if let index = receiverPairedDevices.firstIndex(where: { $0.slot == slot }) {
             receiverPairedDevices[index].deviceType = 0
+            receiverPairedDevices[index].hidppDeviceType = nil
             receiverPairedDevices[index].name = ""
+            receiverPairedDevices[index].lastError = "UnknownDevice"  // as an empty slot answers
         }
         applyReceiverSlotLink(slot: slot, connected: false, source: "taken off the receiver")
     }
@@ -3219,6 +3235,7 @@ class LogiDeviceSession {
         let wasConnected = receiverPairedDevices.first(where: { $0.slot == devIdx })?.isConnected
         if let idx = receiverPairedDevices.firstIndex(where: { $0.slot == devIdx }) {
             receiverPairedDevices[idx].isConnected = connected
+            if connected { receiverPairedDevices[idx].lastError = nil }
         } else {
             // 自动追加 (如果枚举尚未运行)
             var dev = ReceiverPairedDevice(slot: devIdx)
@@ -6578,7 +6595,7 @@ class LogiDeviceSession {
         }
         // They are a mouse's actions. With no mouse on a receiver the cursor rests on its
         // keyboard, and "Switch to Computer 2" would have sent that one away.
-        guard slotIsMouse(deviceIndex) || discoveredControls.isEmpty else {
+        guard !receiverNonMouseSlots.contains(deviceIndex) else {
             LogiSystemLog.note("\(logTag(slot: deviceIndex)) Button action \(name): not a mouse, nothing is done")
             return
         }

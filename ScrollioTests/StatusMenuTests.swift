@@ -1115,7 +1115,10 @@ final class AppRunControllerTests: XCTestCase {
         controller.startAnew()
         XCTAssertEqual(world.log, [], "not started yet")
         controller.start()
-        XCTAssertEqual(changes(of: controller) { controller.startAnew() }, 1)
+        controller.followLogitechMice()
+        XCTAssertEqual(changes(of: controller) {
+            NotificationCenter.default.post(name: LogiCenter.needsStartingAnew, object: nil)
+        }, 1)
         XCTAssertEqual(world.log, ["start", "stop", "start"])
         XCTAssertTrue(controller.coresActive)
         controller.setPaused(true)

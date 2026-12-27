@@ -5,12 +5,11 @@
 //  macOS refuses every request to a device whose first usage is a keyboard
 //  (kIOReturnNotPermitted, 0xe00002e2). An MX Master 3 over Bluetooth is such a device
 //  (`LogiBluetoothCatalog`), and Scrollio starts its sessions at every wake, on the lock
-//  screen. Two cases, measured on an M720 (Caldis/Mos pull request 1064):
-//
-//  - Opened while macOS withholds it: it goes on refusing after the screen is unlocked, until
-//    the HID manager opens it anew.
-//  - Opened before: macOS lets it answer again by itself. What was to be written meanwhile is
-//    lost, so the buttons are read again.
+//  screen. What was asked or written meanwhile is lost: a look-up, a button given back.
+//  Afterwards that mouse, and only that one, gets a new session on a device opened anew
+//  (`LogiSessionManager.renew`). One that goes on refusing even so, as an M720 opened on the
+//  lock screen did until the HID manager was made anew (Caldis/Mos pull request 1064), has the
+//  cores stopped and started, once for each time it connects.
 //
 //  A mouse that declares a mouse first (MX Master 4) is never refused. Nothing is asked of a
 //  mouse while this waits: only the state of the screen and of the keyboard entry is looked
@@ -22,11 +21,6 @@ import CoreGraphics
 import Foundation
 
 final class LogiKeyboardAccess {
-
-    enum Wait: Equatable {
-        case readAgain
-        case openAnew
-    }
 
     static let interval: TimeInterval = 2
 
@@ -43,28 +37,28 @@ final class LogiKeyboardAccess {
         return session?["CGSSessionScreenIsLocked"] as? Bool ?? false
     }
     /// What waited may go on.
-    var isBack: (Wait) -> Void = { _ in }
+    var isBack: () -> Void = {}
 
-    private(set) var waiting: Wait?
+    private(set) var isWaiting = false
     private var timer: Timer?
 
     /// Looks every two seconds until macOS withholds the devices no more, then says so once.
-    func wait(_ wait: Wait) {
-        if waiting != .openAnew { waiting = wait }
-        guard timer == nil else { return }
+    func wait() {
+        guard !isWaiting else { return }
+        isWaiting = true
         timer = CommonModesTimer.scheduled(withTimeInterval: Self.interval, repeats: true, tolerance: Self.interval / 2) { [weak self] _ in
             self?.look()
         }
     }
 
     func look() {
-        guard let wait = waiting, !isWithheld() else { return }
+        guard isWaiting, !isWithheld() else { return }
         cancel()
-        isBack(wait)
+        isBack()
     }
 
     func cancel() {
-        waiting = nil
+        isWaiting = false
         timer?.invalidate()
         timer = nil
     }

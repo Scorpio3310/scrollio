@@ -276,7 +276,8 @@ See `.agents/docs/code-map.md` for the map. The rules:
   and button event taps and the Logitech sessions): launch, sleep and wake, fast user
   switching, lost Accessibility access, "Pause Scrollio", the end of a "Pause For" (its
   end is a moment, `pauseEnd`, looked at by `endPauseIfDue()`: it starts the cores as
-  Resume does), quit. An active event tap that
+  Resume does), a Logitech mouse that goes on refusing after the lock screen
+  (`startAnew()`), quit. An active event tap that
   is not serviced freezes input system-wide: never leave one installed while the cores
   count as stopped, and never block the main thread while one runs. The pointer-movement
   tap of gesture holds (and of a Shortcut Ring that is held open, a held Precise Pointer,

@@ -17,9 +17,13 @@ keyboard.
 
 - **MX Master 3 over Bluetooth:** Scrollio shows its battery and its settings, and the button
   behind the wheel and the thumb button can have an action. It looked like a plain mouse
-  before, and the thumb button was recorded as ⌘Tab. The same goes for other Logitech mice
-  that tell your Mac they are a keyboard too.
+  before, and the thumb button was recorded as ⌘Tab. (If you have that ⌘Tab in Buttons, remove
+  it.) The same goes for other Logitech mice that tell your Mac they are a keyboard too, such
+  as the M720.
 - **A Logitech keyboard over Bluetooth,** such as MX Keys, is no longer listed as a mouse.
+- **"Switch to Computer 2"** and the other Logitech actions no longer reach a keyboard when no
+  mouse is there.
+- **A mouse that takes the place of a keyboard** on a Logitech receiver works right away.
 
 ## 1.3.0
 

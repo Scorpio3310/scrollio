@@ -28,8 +28,8 @@
 //    quietly: no window opens. Between going to sleep and waking it ends nothing (timers
 //    also run in a dark wake): the wake looks. The end, like the pause, is only in memory.
 //  - tryAgainNow(): "Try Again Now" in the status-bar menu: a failed start's next try, now.
-//  - startAnew(): a Logitech mouse connected while macOS withheld it (the lock screen after a
-//    wake, a password field; `LogiCenter.needsStartingAnew`) and has to be opened anew.
+//  - startAnew(): a Logitech mouse that macOS withheld (the lock screen, a password field)
+//    goes on refusing after it (`LogiCenter.needsStartingAnew`): the HID manager is made anew.
 //
 //  Starting: the event taps first, then the Logitech sessions, and only when every tap runs.
 //  A start that fails half-way (a tap could not be created) stops everything again, so no tap
@@ -201,6 +201,7 @@ final class AppRunController {
     deinit {
         recoveryTimer?.invalidate()
         pauseTimer?.invalidate()
+        logitechObserver.map(NotificationCenter.default.removeObserver)
     }
 
     /// The cores do not run because the access is missing (not paused, not merely asleep,
@@ -219,7 +220,7 @@ final class AppRunController {
         case accessBack = "Accessibility access is back"
         case retry = "retry"
         case pauseEnded = "the pause ended"
-        case mouseIsBack = "macOS withholds a Logitech mouse no more"
+        case mouseRefuses = "a Logitech mouse went on refusing after the screen was locked"
     }
 
     /// How long a pause lasts.
@@ -417,13 +418,23 @@ final class AppRunController {
         }
     }
 
+    private var logitechObserver: NSObjectProtocol?
+
+    /// From launch on (AppDelegate). Once.
+    func followLogitechMice() {
+        guard logitechObserver == nil else { return }
+        logitechObserver = NotificationCenter.default.addObserver(
+            forName: LogiCenter.needsStartingAnew, object: nil, queue: nil
+        ) { [weak self] _ in self?.startAnew() }
+    }
+
     /// Stops the cores and starts them again, when they run. The whole of them: the Logitech
     /// sessions wait at their end until the mice have their buttons back, and no event tap may
     /// run meanwhile.
     func startAnew() {
         guard coresActive else { return }
         stopCores()
-        startCoresOrRetry(.mouseIsBack)
+        startCoresOrRetry(.mouseRefuses)
         postChange()
     }
 
