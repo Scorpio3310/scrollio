@@ -36,6 +36,12 @@
 //  that layout it is stored empty, met there later it sends nothing and shows as an empty
 //  place until a layout that types it is in use again.
 //
+//  An app with a menu of macOS is another case: macOS moves the keys of its shortcuts to
+//  ones the layout has (Finder's ⌘[ is ⌘Ö on German). Where the app's menu was looked at, the
+//  suggestion says so with an alternative that is the shortcut as the menu has it, and the
+//  key is the one macOS gives it (`Alternative.keys`). A version from before that reads it
+//  as other keys and finds them as it finds the shortcut's own.
+//
 //  Resource format (`scrollio-ring-suggestions`, version 1):
 //
 //      {"format": "scrollio-ring-suggestions", "version": 1, "apps": [
@@ -44,7 +50,8 @@
 //         "places": [                                        (eight, clockwise from the top)
 //           {"name": "Zoom In", "symbol": "plus.magnifyingglass", "character": "=",
 //            "modifiers": ["command"], "modifierless": false,
-//            "alternative": {"action": "navigateBack"} | {"character": "left", "modifiers": [...]}},
+//            "alternative": {"action": "navigateBack"} | {"character": "left", "modifiers": [...]}
+//                         | {"character": "+", "modifiers": ["command"]}},   (as the app's menu has it)
 //           {"empty": "why the place is left empty"}, …]}]}
 //
 
@@ -96,7 +103,13 @@ struct ShortcutRingSuggestion: Equatable {
     enum Alternative: Equatable {
         /// One of Scrollio's listed actions (Back, Forward).
         case listed(SystemShortcut.Shortcut)
-        /// Other keys, under the place's name and symbol.
+        /// Other keys, under the place's name and symbol. A named key (Spotify's ⌥⌘←) is
+        /// pressed where the shortcut's own cannot be. A character with ⌘ or ⇧⌘ says that
+        /// the app's menu, a menu of macOS, has the shortcut, and how it is written there
+        /// (Finder's ⌘[, ⌘+ in Preview): macOS chooses the key for it on every layout, so
+        /// that key comes first (`KeyboardLayoutLayers.menuKey`). Only for apps whose menu
+        /// was looked at: apps that draw their own do not follow macOS, and there the key
+        /// could be another shortcut.
         case keys(Keys)
     }
 
@@ -229,11 +242,16 @@ extension ShortcutRingSuggestion {
             self.alternative = alternative
         }
 
-        /// The place this shortcut is on `layout`, under `label`: the key combination that
-        /// sends it there; else its alternative (a listed action, which has its own name,
-        /// or other keys under `label`); else an empty place. Never holds the layout-free
-        /// form itself.
+        /// The place this shortcut is on `layout`, under `label`: the key macOS gives it in
+        /// the app's menu, where the suggestion says it is there (`Alternative.keys`); the key
+        /// combination that sends it there; else its alternative (a listed action, which has
+        /// its own name, or other keys under `label`); else an empty place. Never holds the
+        /// layout-free form itself.
         func place(labelled label: ShortcutLabel?, on layout: KeyboardLayoutLayers) -> ShortcutRingPlace {
+            if case .keys(let inMenu)? = alternative,
+               let keys = layout.menuKey(for: inMenu.character, modifiers: inMenu.modifiers) {
+                return Self.recorded(keys, labelled: label)
+            }
             if let keys = keys.combination(on: layout) {
                 return Self.recorded(keys, labelled: label)
             }

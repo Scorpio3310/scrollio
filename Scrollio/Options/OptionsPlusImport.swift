@@ -276,12 +276,44 @@ enum OptionsPlusCard {
         104: 105, 105: 107, 106: 113, 107: 106, 108: 64, 109: 79, 110: 80, 111: 90,
         // Help, Home, Page Up, Forward Delete, End, Page Down, → ← ↓ ↑
         73: 114, 74: 115, 75: 116, 76: 117, 77: 119, 78: 121, 79: 124, 80: 123, 81: 125, 82: 126,
-        // The keypad: / * - + Enter, 1 to 9, 0, .
-        84: 75, 85: 67, 86: 78, 87: 69, 88: 76, 89: 83, 90: 84, 91: 85, 92: 86, 93: 87, 94: 88, 95: 89, 96: 91, 97: 92,
-        98: 82, 99: 65,
+        // The keypad: Clear, / * - + Enter, 1 to 9, 0, . and =
+        83: 71, 84: 75, 85: 67, 86: 78, 87: 69, 88: 76, 89: 83, 90: 84, 91: 85, 92: 86, 93: 87, 94: 88, 95: 89, 96: 91, 97: 92,
+        98: 82, 99: 65, 103: 81,
         // The extra key of ISO keyboards
         100: 10,
     ]
+
+    /// Options+'s names for the keys that type a character ("virtualKeyId") → the character
+    /// on a US keyboard. (Every other key is the same key on every layout.)
+    private static let virtualKeys: [String: String] = {
+        var characters: [String: String] = [
+            "VK_MINUS": "-", "VK_EQUAL": "=", "VK_LEFT_BRACKET": "[", "VK_RIGHT_BRACKET": "]", "VK_BACKSLASH": "\\",
+            "VK_SEMICOLON": ";", "VK_QUOTE": "'", "VK_GRAVE": "`", "VK_COMMA": ",", "VK_PERIOD": ".", "VK_SLASH": "/",
+        ]
+        for character in "abcdefghijklmnopqrstuvwxyz0123456789" { characters["VK_\(character.uppercased())"] = String(character) }
+        return characters
+    }()
+
+    /// The key a card presses on `layout`. A card names its key twice: `code` is the place of
+    /// the key (for a recorded card of the one that was pressed, for a preset of its US key),
+    /// `virtualKey` what it types, by its US name: a Z recorded on a German keyboard is the
+    /// place of the US Y and "VK_Z". Options+ goes by the second and presses the key that
+    /// types it on the layout in use; a card without it (older ones) is pressed by its place.
+    /// Going by the place alone, the preset ⌘R was ⌘P on Dvorak, and "Z" a Y on German.
+    ///
+    /// Where the place gives this name on the layout in use, the card was recorded on it, and
+    /// the place is the key that was pressed. (The name is wrong for some of these: Options+
+    /// calls the M of a French keyboard "VK_COMMA".)
+    static func key(_ code: UInt16, virtualKey: String?, modifiers: UInt64, on layout: KeyboardLayoutLayers) -> UInt16 {
+        let us = KeyboardLayoutLayers.us.plain
+        guard let character = virtualKey.flatMap({ virtualKeys[$0] }),
+              let named = KeyboardLayoutLayers.key(typing: character, in: us) else { return code }
+        let place = us[code].flatMap { KeyboardLayoutLayers.key(typing: $0, in: layout.plain) } ?? code
+        if place == named { return code }
+        let withCommand = modifiers & CGEventFlags.maskCommand.rawValue != 0
+        return (withCommand ? KeyboardLayoutLayers.key(typing: character, in: layout.command) : nil)
+            ?? KeyboardLayoutLayers.key(typing: character, in: layout.plain) ?? named
+    }
 
     /// Keys macOS reports with Fn held; a recorded shortcut stores it for them.
     private static let keysWithFn: Set<UInt16> = KeyCode.functionKeys.union(KeyCode.arrowKeys).union([115, 116, 117, 119, 121])
@@ -301,9 +333,12 @@ enum OptionsPlusCard {
             guard held.count == 1, let one = held.first else { return nil }
             return .action(modifiers[one].identifier, nil)
         }
-        guard let code = keyCodes[key] else { return nil }
+        guard let place = keyCodes[key] else { return nil }
         let masks: [CGEventFlags] = [.maskControl, .maskShift, .maskAlternate, .maskCommand]
         var modifiers = held.reduce(UInt64(0)) { $0 | masks[$1].rawValue }
+        let code = self.key(
+            place, virtualKey: keystroke["virtualKeyId"] as? String, modifiers: modifiers, on: ShortcutRingSuggestions.layout()
+        )
         if keysWithFn.contains(code) { modifiers |= CGEventFlags.maskSecondaryFn.rawValue }
         return .action(ButtonBinding.normalizedCustomBindingName(code: code, modifiers: modifiers), nil)
     }

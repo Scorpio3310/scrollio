@@ -815,17 +815,33 @@ struct SystemShortcut {
 extension SystemShortcut {
 
     /// 系统快捷键ID映射表 (symbolichotkeys -> 快捷键名称)
+    /// The shortcuts of macOS itself among the listed actions, which the user can change in
+    /// System Settings › Keyboard › Keyboard Shortcuts: with other keys there, the standard
+    /// ones open nothing, or something else.
     private static let symbolicHotkeyMapping: [Int: String] = [
         79: "moveSpaceLeft",   // Move left a space (default: Control-Left)
-        80: "moveSpaceLeft",   // Move left a space with shift modifier
         81: "moveSpaceRight",  // Move right a space (default: Control-Right)
-        82: "moveSpaceRight",  // Move right a space with shift modifier
+        27: "nextWindow",      // Move focus to next window
+        64: "spotlight",       // Show Spotlight search
+        28: "screenshot",      // Save picture of screen as a file
+        30: "screenshotSelection",     // Save picture of selected area as a file
+        184: "screenshotAndRecording", // Screenshot and recording options
+        237: "windowFill",             // Window > Fill (macOS 15 and later, as the next two)
+        238: "windowCenter",           // Window > Center
+        239: "windowPreviousSize",     // Window > Return to Previous Size
+        21: "invertColors",    // Invert colors (off until the user turns it on, as the zoom)
+        17: "zoomIn",          // Zoom in
+        19: "zoomOut",         // Zoom out
     ]
 
     /// What System Settings says about the shortcuts of interest.
     struct SystemShortcutState {
         /// The user's keys of the shortcuts that are switched on.
         var resolved: [String: (code: CGKeyCode, modifiers: UInt64)] = [:]
+        /// What the keys of `resolved` type without Shift ("s", "4"), where it is a
+        /// character. macOS finds the shortcut by it: on another layout it is on the key that
+        /// types this there (`KeyboardLayoutKeys.key(typing:withCommand:usual:)`).
+        var characters: [String: String] = [:]
         /// The actions whose shortcut the user switched off.
         var switchedOff: Set<String> = []
     }
@@ -842,9 +858,17 @@ extension SystemShortcut {
         return systemState.resolved[name]
     }
 
+    /// The character the user's shortcut for the action is found by; nil when its key types
+    /// none (arrows, Space, F-keys: found by the key) and when the user has no own shortcut.
+    static func characterOfSystemShortcut(_ name: String) -> String? {
+        return systemState.characters[name]
+    }
+
     /// Whether the user switched the shortcut of this action off in System Settings ›
-    /// Keyboard › Keyboard Shortcuts (only the Spaces actions can be). The action cannot
-    /// work then: it is the shortcut that moves the Space.
+    /// Keyboard › Keyboard Shortcuts (asked of the Spaces actions only). The action cannot
+    /// work then: it is the shortcut that moves the Space. The other shortcuts of macOS are
+    /// sent with their standard keys while they are off: another app may have taken them
+    /// over (a launcher ⌘Space, a screenshot app ⇧⌘4).
     static func isSwitchedOffInSystemSettings(_ name: String) -> Bool {
         return systemState.switchedOff.contains(name)
     }
@@ -893,14 +917,22 @@ extension SystemShortcut {
             if !didLogUnreadableSymbolicHotKeys {
                 didLogUnreadableSymbolicHotKeys = true
                 AppSystemLog.problem("Could not read the keyboard shortcuts of System Settings: "
-                    + "the Spaces actions use the standard keys (Control-Left, Control-Right)")
+                    + "the actions that use them send the standard keys (Control-Left for the Space on the left)")
             }
             return SystemShortcutState()
         }
-        return SystemShortcutState(
+        var state = SystemShortcutState(
             resolved: resolvedShortcuts(fromSymbolicHotKeys: hotkeys),
+            characters: shortcutCharacters(fromSymbolicHotKeys: hotkeys),
             switchedOff: switchedOffShortcuts(fromSymbolicHotKeys: hotkeys)
         )
+        if hotkeys["27"] == nil, let standard = SystemHotKeyValue.system?.read(27) {
+            // Where no key types its character, the menus of the apps have it on the key of
+            // "`" (`KeyboardLayoutKeys.key(typing:withCommand:usual:)`).
+            state.resolved[nextWindow.identifier] = (standard.character == nil ? standard.code : nextWindow.code, standard.modifiers)
+            state.characters[nextWindow.identifier] = standard.character
+        }
+        return state
     }
 
     /// The actions whose main shortcut (79: move left a space, 81: move right a space) is
@@ -940,20 +972,62 @@ extension SystemShortcut {
             // parameters[2]: Modifier flags
             // These come from System Settings' preferences: a value that is no key code or
             // no flag set (negative, too large) is skipped, not trapped on.
-            guard let keyCode = (parameters[1] as? Int).flatMap({ CGKeyCode(exactly: $0) }),
+            // 65535 stands for "no key".
+            guard let keyCode = (parameters[1] as? Int).flatMap({ CGKeyCode(exactly: $0) }), keyCode != .max,
                   let modifiers = (parameters[2] as? Int).flatMap({ UInt64(exactly: $0) }) else {
                 continue
             }
 
-            // 只保存主快捷键(ID较小的),避免重复
-            // Hotkey 79/81 是主快捷键, 80/82 是带额外修饰键的变体
-            if hotkeyID == 79 || hotkeyID == 81 {
-                if resolved[shortcutName] == nil {
-                    resolved[shortcutName] = (keyCode, modifiers)
-                }
-            }
+            resolved[shortcutName] = (keyCode, modifiers)
         }
 
         return resolved
+    }
+    /// The characters of the shortcuts in `resolvedShortcuts` (the first parameter), without
+    /// those that are keys rather than characters: Space, what is below it, and the private
+    /// codes of the function keys (65535 stands for "none"). Pure.
+    static func shortcutCharacters(fromSymbolicHotKeys hotkeys: [String: Any]) -> [String: String] {
+        var characters: [String: String] = [:]
+        for (hotkeyID, shortcutName) in symbolicHotkeyMapping {
+            guard let value = (hotkeys[String(hotkeyID)] as? [String: Any])?["value"] as? [String: Any],
+                  let first = (value["parameters"] as? [Any])?.first as? Int else { continue }
+            characters[shortcutName] = shortcutCharacter(first)
+        }
+        return characters
+    }
+
+    fileprivate static func shortcutCharacter(_ value: Int) -> String? {
+        guard value > 32, value != 127, !(0xE000...0xFFFF).contains(value) else { return nil }
+        return UInt32(exactly: value).flatMap(UnicodeScalar.init).map { String($0) }
+    }
+}
+
+/// The keys a shortcut of macOS has now, asked of the window server. For "Move focus to next
+/// window": while the user has not changed it, System Settings stores nothing, and its keys
+/// depend on the language of macOS (⌘` in English and French, ⌘´ in German, ⌘< in Italian,
+/// Slovenian and the Nordic languages, ⌘@ in Japanese: the tables of System Settings, macOS
+/// 27.3). The call is in no public header, so it is looked up by name; without it the action
+/// keeps ⌘`.
+struct SystemHotKeyValue {
+
+    /// `CGError CGSGetSymbolicHotKeyValue(int, unichar *, CGKeyCode *, CGSModifierFlags *)`
+    private typealias Function = @convention(c) (
+        Int32, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt32>
+    ) -> Int32
+    private let function: Function
+
+    static let symbol = "CGSGetSymbolicHotKeyValue"
+    static let system: SystemHotKeyValue? = load(resolver: DockModeSender.systemResolver)
+
+    static func load(resolver: DockModeSender.Resolver) -> SystemHotKeyValue? {
+        guard let address = resolver(symbol) else { return nil }
+        return SystemHotKeyValue(function: unsafeBitCast(address, to: Function.self))
+    }
+
+    /// Nil when macOS does not say, or the shortcut has no key.
+    func read(_ hotKey: Int32) -> (code: CGKeyCode, modifiers: UInt64, character: String?)? {
+        var character: UInt16 = 0, code: UInt16 = 0, modifiers: UInt32 = 0
+        guard function(hotKey, &character, &code, &modifiers) == 0, code != .max, modifiers != 0 else { return nil }
+        return (code, UInt64(modifiers), SystemShortcut.shortcutCharacter(Int(character)))
     }
 }

@@ -2653,6 +2653,55 @@ final class AppZoomKeysTests: XCTestCase {
         XCTAssertEqual(none.translations, 0)
     }
 
+    /// Where macOS has the menu's ⌘+ and ⌘− (each layout's keys as macOS 26 answers for it),
+    /// that is what is pressed. What the keys type alone chose ⌘1 for zoom in on a Czech
+    /// keyboard, ⌘X (Cut) for zoom out on Turkish F, ⌘− for both on Turkish Q, and a key
+    /// that zooms nothing on a Swiss and a Hungarian one.
+    func testTheKeysOfTheMenuCount() {
+        func pressed(_ characters: [CGKeyCode: String], _ plus: MenuKey, _ minus: CGKeyCode) -> AppZoomKeys.Codes {
+            let layout = FakeKeyboardLayout(id: "layout", characters: characters)
+            return AppZoomKeys(layout: layout, menuKeys: { ["+": plus, "-": MenuKey(code: minus)] }).codes()
+        }
+        let czech: [CGKeyCode: String] = [18: "+", 27: "=", 44: "-", 24: "'"]
+        XCTAssertEqual(pressed(czech, MenuKey(code: 27, withShift: true), 44), AppZoomKeys.Codes(zoomIn: 27, zoomOut: 44))
+        let turkishF: [CGKeyCode: String] = [27: "x", 24: "q", 42: "=", 39: "ş", 44: ","]
+        XCTAssertEqual(pressed(turkishF, MenuKey(code: 42, withShift: true), 39), AppZoomKeys.Codes(zoomIn: 42, zoomOut: 39))
+        let turkishQ: [CGKeyCode: String] = [24: "-", 27: "*", 44: "."]
+        XCTAssertEqual(pressed(turkishQ, MenuKey(code: 44, withShift: true), 24),
+                       AppZoomKeys.Codes(zoomIn: 44, zoomOut: 24, zoomInWithShift: true))
+        let swiss: [CGKeyCode: String] = [24: "^", 27: "'", 30: "¨", 44: "-"]
+        XCTAssertEqual(pressed(swiss, MenuKey(code: 30, withShift: true), 44),
+                       AppZoomKeys.Codes(zoomIn: 30, zoomOut: 44, zoomInWithShift: true))
+        let hungarian: [CGKeyCode: String] = [24: "ó", 27: "ü", 44: "-"]
+        XCTAssertEqual(pressed(hungarian, MenuKey(code: 24, withShift: true), 44),
+                       AppZoomKeys.Codes(zoomIn: 24, zoomOut: 44, zoomInWithShift: true))
+        // ⌘= on US and French, ⌘+ on German, as before.
+        XCTAssertEqual(pressed(FakeKeyboardLayout.us.characters, MenuKey(code: 24, withShift: true), 27), codes(.us))
+        XCTAssertEqual(pressed(FakeKeyboardLayout.french.characters, MenuKey(code: 44, withShift: true), 24), codes(.french))
+        XCTAssertEqual(pressed(FakeKeyboardLayout.german.characters, MenuKey(code: 30), 44), codes(.german))
+    }
+
+    /// ⇧⌘ is posted where the layout needs it, and nothing is added elsewhere.
+    func testZoomInGoesWithShiftWhereTheMenuHasIt() {
+        var keys: [[UInt64]] = []
+        ShortcutExecutor.shared.setTestingKeyboardShortcutObserver { code, flags, _ in keys.append([UInt64(code), flags]) }
+        defer { ShortcutExecutor.shared.clearTestingKeyboardShortcutObserver() }
+        let swiss = AppZoomKeys(layout: FakeKeyboardLayout(id: "swiss", characters: [30: "¨", 44: "-"]),
+                                menuKeys: { ["+": MenuKey(code: 30, withShift: true), "-": MenuKey(code: 44)] })
+        let performer = ThumbWheelActionPerformer(zoomKeys: swiss)
+        performer.perform(.zoomIn, times: 1)
+        performer.perform(.zoomOut, times: 1)
+        let command = CGEventFlags.maskCommand.rawValue
+        XCTAssertEqual(keys, [[30, command | CGEventFlags.maskShift.rawValue], [44, command]])
+    }
+
+    /// The same layout has its signs on other keys of a Japanese keyboard: the type of the
+    /// keyboard is part of the id the answers are kept by.
+    func testTheTypeOfTheKeyboardIsPartOfTheLayoutsID() throws {
+        guard let id = SystemKeyboardLayoutSource().currentLayoutID() else { throw XCTSkip("no layout in use") }
+        XCTAssertTrue(id.hasSuffix(" \(LMGetKbdType())"), id)
+    }
+
     /// The 128 keys are translated once per layout, not at every step; a change of layout is
     /// noticed by its id.
     func testTheAnswerIsKeptPerLayout_andALayoutChangeIsNoticed() {

@@ -14,14 +14,17 @@
 //
 //  Which keys these are depends on the layout. macOS moves a menu's ⌘[ and ⌘] to keys every
 //  layout can type with ⌘ alone (`allowsAutomaticKeyEquivalentLocalization`): ⌘Ö and ⌘Ä on a
-//  German keyboard, ⌘Š and ⌘Đ on a Slovenian one. There is no call that says which, so a
-//  menu of Scrollio's own, shown nowhere, is asked key by key (`MenuKeyProbe`).
+//  German keyboard, ⌘Š and ⌘Đ on a Slovenian one. `MenuKeyProbe` (MenuKeys.swift) asks which.
 //
 
 import Cocoa
 
 /// The apps whose menu goes back and forward with ⌘[ and ⌘], and that ⌘← and ⌘→ do not move.
-/// Each was looked at on macOS 27.3. The browsers are not among them: they know both.
+/// Each was looked at on macOS 27.3. The browsers are not among them: they know both. Music,
+/// TV, Books and Font Book have a Back and no Forward, and nothing else on ⌘]; ⌘← and ⌘→ are
+/// the previous and the next song, chapter or typeface there. Never an app that edits with
+/// these keys (Notes, Mail, Reminders, Freeform, Xcode), or has another command on them
+/// (Calendar, Contacts).
 enum BackForwardApps {
 
     static let withMenuKeys: Set<String> = [
@@ -30,6 +33,8 @@ enum BackForwardApps {
         "com.apple.Preview",
         "com.apple.Dictionary",
         "com.apple.Music",
+        "com.apple.TV",
+        "com.apple.FontBook",
         "com.apple.iBooksX",
     ]
 }
@@ -58,7 +63,7 @@ final class BackForwardKeys {
     /// - Parameters:
     ///   - layoutID: identifies the layout in use; nil when there is none.
     ///   - read: the keys on the layout in use; nil when macOS did not say.
-    init(layoutID: @escaping () -> String?, read: @escaping () -> Codes? = { MenuKeyProbe().codes() }) {
+    init(layoutID: @escaping () -> String?, read: @escaping () -> Codes? = { BackForwardKeys.menuCodes() }) {
         self.layoutID = layoutID
         self.read = read
     }
@@ -71,6 +76,13 @@ final class BackForwardKeys {
         guard let codes = read() else { return Self.usCodes }
         cached = (id, codes)
         return codes
+    }
+
+    /// What macOS says; nil when a key is missing or needs Shift.
+    private static func menuCodes() -> Codes? {
+        let keys = MenuKeyProbe.keys(for: ["[", "]"])
+        guard let back = keys["["], let forward = keys["]"], !back.withShift, !forward.withShift else { return nil }
+        return Codes(back: back.code, forward: forward.code)
     }
 
     /// Reads the layout in use now, so the first Back does not do it inside the button tap's
@@ -87,47 +99,5 @@ final class BackForwardKeys {
         guard isBack || shortcutName == SystemShortcut.navigateForward.identifier,
               let app = bundleIdentifier(), BackForwardApps.withMenuKeys.contains(app) else { return nil }
         return isBack ? codes().back : codes().forward
-    }
-}
-
-/// Asks macOS which keys choose a menu's ⌘[ and ⌘]: a menu that is shown nowhere gets every
-/// key of the main block with ⌘, and notes which of its two items each one chooses. The key
-/// events go to that menu only; none is posted.
-private final class MenuKeyProbe: NSObject {
-
-    /// The keys that type characters. Return, Tab and Space (36, 48, 49) are none.
-    private static let keyCodes = (CGKeyCode(0)...50).filter { ![36, 48, 49].contains($0) }
-
-    private var chosen: String?
-
-    func codes() -> BackForwardKeys.Codes? {
-        let items = NSMenu()
-        for character in ["[", "]"] {
-            let item = NSMenuItem(title: character, action: #selector(choose(_:)), keyEquivalent: character)
-            item.target = self
-            items.addItem(item)
-        }
-        let top = NSMenuItem()
-        top.submenu = items
-        let menu = NSMenu()
-        menu.addItem(top)
-
-        var back: CGKeyCode?
-        var forward: CGKeyCode?
-        for code in Self.keyCodes where back == nil || forward == nil {
-            guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { continue }
-            key.flags = .maskCommand
-            guard let event = NSEvent(cgEvent: key) else { continue }
-            chosen = nil
-            guard menu.performKeyEquivalent(with: event) else { continue }
-            if chosen == "[", back == nil { back = code }
-            if chosen == "]", forward == nil { forward = code }
-        }
-        guard let back, let forward else { return nil }
-        return BackForwardKeys.Codes(back: back, forward: forward)
-    }
-
-    @objc private func choose(_ sender: NSMenuItem) {
-        chosen = sender.title
     }
 }

@@ -10,7 +10,20 @@ it for the people who use the app, and give the version its part before you tag 
 
 ## Unreleased
 
-**Back and Forward work in Finder too,** on every keyboard layout.
+**Scrollio speaks your language:** it now comes in 15 languages, its shortcuts fit your
+keyboard, and desktops switch faster if you like.
+
+### New
+
+- **Fourteen more languages:** German, French, Spanish, Italian, Portuguese (Brazil), Dutch,
+  Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese (Simplified and
+  Traditional). Scrollio follows the language of your Mac; for another one, open System
+  Settings › General › Language & Region › Applications. Does a word read wrong? Tell us on
+  GitHub.
+- **Desktops can switch faster.** Gestures › Desktops › Switching speed has Fast, Faster and
+  Instant, and the new desktop takes your clicks right away. It counts for Desktop on the
+  Left and Desktop on the Right from a button, a key, a gesture, the Shortcut Ring or the
+  thumb wheel. The shortcuts and swipes of macOS stay as they are.
 
 ### Fixed
 
@@ -18,6 +31,16 @@ it for the people who use the app, and give the version its part before you tag 
   pressed ⌘← and ⌘→, which these apps do not go back and forward with. Now they press the
   keys of the app's own menu, also on keyboards that have others, such as ⌘Ö and ⌘Ä on a
   German one. Browsers work as before.
+- **Suggested shortcuts of the ring on keyboards other than US:** Back and Forward in Finder,
+  Music and Slack, and zoom in Notes, TextEdit, Pages, Numbers and Keynote, are no longer
+  empty, and zoom in Preview, Photos, Freeform, Terminal and Messages works on Swiss and some
+  other keyboards. For a ring you already have, click "Use Suggested Shortcuts" again.
+- Suggested shortcuts press the right keys when you type Hebrew or Thai beside a keyboard that
+  is not a US one.
+- Keys brought over from Logi Options+ are the ones it pressed on your keyboard.
+- Forward Delete, Help and the extra keys of Japanese keyboards are shown by name.
+- Clearer words in a few places, such as "The keys you set do nothing" where it sounded as if
+  the whole keyboard were dead.
 
 ## 1.2.3
 

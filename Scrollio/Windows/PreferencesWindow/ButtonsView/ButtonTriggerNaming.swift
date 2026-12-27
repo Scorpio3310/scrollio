@@ -187,9 +187,9 @@ enum ButtonTriggerNaming {
     }
 
     /// Keys the Mac reports with Fn held whether or not it is: function keys, arrows, Home,
-    /// End, Page Up and Down. Fn is not written for them.
+    /// End, Page Up and Down, Help and Forward Delete. Fn is not written for them.
     private static func impliesFn(_ code: UInt16) -> Bool {
-        let navigation: Set<UInt16> = [115, 116, 119, 121, 131, 160, 176, 177, 178]
+        let navigation: Set<UInt16> = [114, 115, 116, 117, 119, 121, 131, 160, 176, 177, 178]
         return KeyCode.functionKeys.contains(code) || KeyCode.arrowKeys.contains(code) || navigation.contains(code)
     }
 

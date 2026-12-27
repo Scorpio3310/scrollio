@@ -58,8 +58,8 @@ enum ThumbWheelAction: Equatable {
     case named(String)
     /// A key combination that is not in the action menu (`ShortcutExecutor.execute(_:)`).
     case keys(SystemShortcut.Shortcut)
-    /// Zoom in or out in an app: ⌘ with the key that types "+" (else "=") or "-" on the
-    /// keyboard layout in use (`AppZoomKeys`), looked up when the step runs. Not
+    /// Zoom in or out in an app: the keys of a menu's ⌘+ and ⌘− on the keyboard layout in
+    /// use (`AppZoomKeys`), looked up when the step runs. Not
     /// `SystemShortcut.zoomIn` / `zoomOut` (⌘⌥= / ⌘⌥−): that is the screen zoom of the
     /// Accessibility settings, off unless the user turned its keyboard shortcuts on.
     case zoomIn
@@ -109,11 +109,13 @@ struct ThumbWheelActionPerformer {
     func perform(_ action: ThumbWheelAction, times: Int) -> Int {
         guard times > 0 else { return 0 }
         // Zoom: the layout is asked once per step's action, not per key press.
-        let zoomCode: CGKeyCode?
+        let zoomKey: MenuKey?
         switch action {
-        case .zoomIn: zoomCode = zoomKeys.codes().zoomIn
-        case .zoomOut: zoomCode = zoomKeys.codes().zoomOut
-        default: zoomCode = nil
+        case .zoomIn:
+            let codes = zoomKeys.codes()
+            zoomKey = MenuKey(code: codes.zoomIn, withShift: codes.zoomInWithShift)
+        case .zoomOut: zoomKey = MenuKey(code: zoomKeys.codes().zoomOut)
+        default: zoomKey = nil
         }
         var sentNothing = 0
         for _ in 0..<times {
@@ -128,8 +130,9 @@ struct ThumbWheelActionPerformer {
             case .keys(let shortcut):
                 executor.execute(shortcut)
             case .zoomIn, .zoomOut:
-                if let code = zoomCode {
-                    executor.execute(code: code, flags: UInt64(NSEvent.ModifierFlags.command.rawValue))
+                if let key = zoomKey {
+                    let modifiers: CGEventFlags = key.withShift ? [.maskCommand, .maskShift] : .maskCommand
+                    executor.execute(code: key.code, flags: modifiers.rawValue)
                 }
             case .volume(let key):
                 volumeKeys.press(key)

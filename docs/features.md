@@ -100,12 +100,16 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   gives that button gestures of its own (see [Mouse gestures](#mouse-gestures)); it is
   ticked while the button has them.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
-  keyboard layout, and keys are named as your keyboard names them.
+  keyboard layout, and keys are named as your keyboard names them. Spotlight, the
+  screenshots, Next Window, Fill, Center, Return to Previous Size and the two Spaces actions
+  use the keys you gave them in System Settings › Keyboard › Keyboard Shortcuts. With such a
+  shortcut switched off there, the standard keys are pressed, for an app that has taken them
+  over (the Spaces actions then send nothing and say so).
 - Back and Forward (under Navigation) press ⌘← and ⌘→. Browsers go back and forward with these
   keys (while you type in a text field they move the cursor there instead). Finder, System
-  Settings, Preview, Dictionary, Music and Books have other keys in their menu, which depend
-  on your keyboard layout: ⌘[ and ⌘] on a US keyboard, ⌘Ö and ⌘Ä on a German one. There
-  Scrollio presses those. Other apps can use the same keys for something else, so they always
+  Settings, Preview, Dictionary, Music, TV, Books and Font Book have other keys in their menu,
+  which depend on your keyboard layout: ⌘[ and ⌘] on a US keyboard, ⌘Ö and ⌘Ä on a German one.
+  There Scrollio presses those (Music, TV, Books and Font Book can only go back). Other apps can use the same keys for something else, so they always
   get ⌘← and ⌘→: for one that goes back with another key, add it under Apps and record that
   key for the button there.
 - Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
@@ -652,13 +656,16 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   − keys), and they follow it: after a switch to another layout a suggested place sends
   the same shortcut with that layout's keys, and the ring and its rows show those (a
   key combination you recorded yourself keeps its keys; a suggested place you only gave
-  another name still follows). A shortcut whose key your layout types only with Option
-  ("[" on those layouts) takes Scrollio's own Back or Forward in a browser, or other keys
-  the app has for it, and else its place is empty (the page says how many): filled on
-  such a layout it stays empty, filled on another one it is empty, and sends nothing,
-  only while such a layout is in use. So is a shortcut
-  that would be ⌘ or ⇧⌘ with the key beside the left Shift, which switches windows
-  there (⌘<): zoom in Notes, Pages, Keynote, Numbers and TextEdit, and Excel's font
+  another name still follows). macOS moves the shortcuts of an app's menu to keys your
+  layout has (Finder's Back is ⌘Ö on a German keyboard, zooming in ⇧⌘ and the key right of Ü
+  on a Swiss one). For Finder, Music and Slack (Back and Forward), Notes, Pages, Keynote, Numbers
+  and TextEdit (zoom), and Preview, Photos, Freeform, Terminal and Messages (zoom, text size)
+  the place takes the key macOS shows in the app's menu. In other apps a shortcut whose key your
+  layout types only with Option ("[" on those layouts) takes Scrollio's own Back or Forward
+  in a browser, or other keys the app has for it, and else its place is empty (the page says
+  how many): filled on such a layout it stays empty, filled on another one it is empty, and
+  sends nothing, only while such a layout is in use. So is a shortcut that would be ⌘ or ⇧⌘
+  with the key beside the left Shift, which switches windows there (⌘<), as Excel's font
   size. Mail's arrow and
   Delete keys are not suggested (they would type into a text field); where other apps
   zoom out, Outlook's place stays empty rather than Delete, and Excel gets its font
@@ -723,8 +730,8 @@ the Buttons pane. They apply to every app, unless an app has settings of its own
 wheel.
 
 - Action: Scroll Sideways (the default), Zoom, Switch Tabs, Switch Desktops, Back and
-  Forward, or Volume. What a step sends: Zoom ⌘+ and ⌘− (the keys that type "+" and "−"
-  on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→ (in Finder
+  Forward, or Volume. What a step sends: Zoom ⌘+ and ⌘− (the keys that apps' menus have for
+  them on your keyboard layout), Switch Tabs ⌃⇥ and ⌃⇧⇥, Back and Forward ⌘← and ⌘→ (in Finder
   and a few more apps the keys of their menu, see [Buttons and keys](#buttons-and-keys)), Volume
   the volume keys of an Apple keyboard. Switch Desktops in steps sends the keys that
   "Move left a space" and "Move right a space" have in System Settings › Keyboard ›

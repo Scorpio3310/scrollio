@@ -38,14 +38,17 @@ final class KeyboardLayoutKeys {
         var plain: [CGKeyCode: String] = [:]
         /// Key code → what it types with Command held.
         var command: [CGKeyCode: String] = [:]
+        /// Key code → what it types with Shift and no longer with Shift and Command.
+        var shiftOnly: [CGKeyCode: String] = [:]
         /// Letter ("a"…"z") → the key that types it with no modifier.
         var plainKeyByLetter: [String: CGKeyCode] = [:]
         /// Letter → the key that types it with Command held.
         var commandKeyByLetter: [String: CGKeyCode] = [:]
 
-        init(plain: [CGKeyCode: String] = [:], command: [CGKeyCode: String] = [:]) {
+        init(plain: [CGKeyCode: String] = [:], command: [CGKeyCode: String] = [:], shiftOnly: [CGKeyCode: String] = [:]) {
             self.plain = plain
             self.command = command
+            self.shiftOnly = shiftOnly
             self.plainKeyByLetter = KeyboardLayoutKeys.letterKeys(typing: plain)
             self.commandKeyByLetter = KeyboardLayoutKeys.letterKeys(typing: command)
         }
@@ -71,11 +74,46 @@ final class KeyboardLayoutKeys {
     }
 
     /// The key a listed shortcut is sent with on the layout in use: for a letter shortcut
-    /// (⌘A, ⇧⌘Z) the key that types its letter, for every other its own key. Arrows, Tab,
-    /// Space, Esc, Delete, the F-keys and the digit keys are the same keys on every layout.
+    /// (⌘A, ⇧⌘Z) the key that types its letter, for one with a digit or a sign (⌘1, ⌘`) the
+    /// key that types that with ⌘, for every other its own key. Arrows, Tab, Space, Esc,
+    /// Delete and the F-keys are the same keys on every layout.
     func keyCode(for shortcut: SystemShortcut.Shortcut) -> CGKeyCode {
-        guard let letter = shortcut.letter else { return shortcut.code }
+        guard let letter = shortcut.letter else { return signKeyCode(for: shortcut) ?? shortcut.code }
         return keyCode(typing: letter, withCommand: shortcut.modifiers.contains(.command), usKeyCode: shortcut.code)
+    }
+
+    /// The key of a shortcut of macOS itself, which macOS finds by the character it is stored
+    /// with (`SystemShortcut.characterOfSystemShortcut`), not by the key: the one that types
+    /// it with Command, else the one that types it with Shift alone, together with Shift
+    /// (⌘` is ⇧⌘ and the key right of "+" on a Swedish keyboard). `usual` when that types it,
+    /// or no key does, or there is no layout. Pressed one key after the other on sixteen
+    /// layouts of macOS 27: German, Italian, Slovenian, Hungarian and Turkish ones have no key
+    /// for ⌘`, and ⌘ with `usual` chooses the "Cycle Through Windows" of the apps that have it.
+    func key(typing character: String, withCommand: Bool, usual: CGKeyCode) -> MenuKey {
+        guard let keys = currentKeys() else { return MenuKey(code: usual) }
+        if let code = Self.key(typing: character, in: withCommand ? keys.command : keys.plain, usual: usual) {
+            return MenuKey(code: code)
+        }
+        if withCommand, let code = Self.key(typing: character, in: keys.shiftOnly, usual: usual) {
+            return MenuKey(code: code, withShift: true)
+        }
+        return MenuKey(code: usual)
+    }
+
+    /// A ⌘ shortcut with a digit or a sign (Finder's views, the screenshots) where another key
+    /// types it: "Dvorak - Left-Handed" has "[" on the US 1, and "as Icons" went back. Nil where
+    /// no key types it with ⌘ alone (the digits of AZERTY and Czech): the US key is it there too.
+    private func signKeyCode(for shortcut: SystemShortcut.Shortcut) -> CGKeyCode? {
+        guard shortcut.modifiers.contains(.command),
+              let character = KeyboardLayoutLayers.us.plain[shortcut.code],
+              let keys = currentKeys() else { return nil }
+        return Self.key(typing: character, in: keys.command, usual: shortcut.code)
+    }
+
+    /// The key that types `character`: `usual` when it does, else the lowest.
+    private static func key(typing character: String, in layer: [CGKeyCode: String], usual: CGKeyCode) -> CGKeyCode? {
+        if layer[usual]?.lowercased() == character.lowercased() { return usual }
+        return KeyboardLayoutLayers.key(typing: character, in: layer)
     }
 
     /// What the key `code` is called on the layout in use: what it types (with Command held
@@ -99,7 +137,11 @@ final class KeyboardLayoutKeys {
     private func currentKeys() -> Keys? {
         guard let layout, let id = layout.currentLayoutID() else { return nil }
         if let cached, cached.layoutID == id { return cached.keys }
-        let keys = Keys(plain: layout.currentCharacters(), command: layout.currentCommandCharacters())
+        let keys = Keys(
+            plain: layout.currentCharacters(),
+            command: layout.currentCommandCharacters(),
+            shiftOnly: layout.currentShiftOnlyCharacters()
+        )
         cached = (id, keys)
         return keys
     }
@@ -128,8 +170,9 @@ final class KeyboardLayoutKeys {
     }
 
     /// What a key types as its name: trimmed, a letter in upper case ("ß" stays: its upper
-    /// case is two letters). nil for nothing, white space, control characters and the
-    /// private codes of function keys.
+    /// case is two letters). nil for nothing, white space, control characters, the private
+    /// codes of function keys, and for a mark alone, which needs a letter to sit on (Hebrew
+    /// types one with the "\\" key).
     static func label(from typed: String) -> String? {
         let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
@@ -137,6 +180,7 @@ final class KeyboardLayoutKeys {
             if CharacterSet.controlCharacters.contains(scalar) { return nil }
             if (0xF700...0xF8FF).contains(scalar.value) { return nil }
         }
+        if trimmed.unicodeScalars.allSatisfy({ $0.properties.generalCategory == .nonspacingMark }) { return nil }
         let upper = trimmed.uppercased()
         return upper.count == trimmed.count ? upper : trimmed
     }

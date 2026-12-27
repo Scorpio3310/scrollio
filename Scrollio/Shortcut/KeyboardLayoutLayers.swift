@@ -32,6 +32,13 @@ struct KeyboardLayoutLayers: Equatable {
     var command: [CGKeyCode: String]
     /// … with Shift and Command held.
     var commandShift: [CGKeyCode: String]
+    /// The character of a menu's ⌘ shortcut → the key macOS gives it on this layout
+    /// (`MenuKeyProbe`), for `menuCharacters`. Only the layout in use can be asked: empty for
+    /// every other, and where macOS did not say.
+    var menu: [String: MenuKey] = [:]
+
+    /// The characters of the suggested shortcuts that are in their app's menu.
+    static let menuCharacters = ["[", "]", "<", ">", "+", "-"]
 
     // MARK: - Layouts
 
@@ -75,8 +82,30 @@ struct KeyboardLayoutLayers: Equatable {
 
     /// The layout macOS types with now. Main thread (the input source functions want it).
     static func current() -> KeyboardLayoutLayers? {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return nil }
-        return of(source)
+        return read()?.layers
+    }
+
+    /// `current()`, and whether ⌘ types with another layout there: with Hebrew, Thai and some
+    /// layouts of Indian scripts macOS types a ⌘ shortcut with the Latin layout beside them,
+    /// whatever their own table says (`SystemKeyboardLayoutSource.currentCommandCharacters`).
+    private static func read() -> (layers: KeyboardLayoutLayers, latinUnderCommand: Bool)? {
+        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(), let layers = of(source) else { return nil }
+        guard SystemKeyboardLayoutSource().currentCommandCharacters() != layers.command,
+              let latin = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
+              let beside = of(latin) else { return (layers, false) }
+        return (layers.withCommand(typing: beside), true)
+    }
+
+    /// These keys while no ⌘ is held, those of `latin` while it is. (Where `latin` drops Shift
+    /// under Command, the key gets what it types with Shift alone, so that no sign is looked
+    /// for in the other layout.)
+    func withCommand(typing latin: KeyboardLayoutLayers) -> KeyboardLayoutLayers {
+        var layers = self
+        layers.command = latin.command
+        layers.commandShift = latin.commandShift.merging(
+            latin.shift.filter { latin.commandShift[$0.key] == latin.command[$0.key] }
+        ) { $1 }
+        return layers
     }
 
     /// The layout that was read last, with its id (under `lastReadLock`: it is written on
@@ -93,23 +122,24 @@ struct KeyboardLayoutLayers: Equatable {
         let last = lastRead
         lastReadLock.unlock()
         guard Thread.isMainThread else { return last?.layers }
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let id = SystemKeyboardLayoutSource.id(of: source) else { return nil }
+        guard let id = idInUse() else { return nil }
         if let last, last.id == id { return last.layers }
-        guard let layers = of(source) else { return nil }
+        guard let read = read() else { return nil }
+        var layers = read.layers
+        // (A menu is written by the layout's own table, and pressed with the Latin one.)
+        if !read.latinUnderCommand { layers.menu = MenuKeyProbe.keys(for: menuCharacters) }
         lastReadLock.lock()
         lastRead = (id, layers)
         lastReadLock.unlock()
         return layers
     }
 
-    /// The id of the layout macOS types with now (its input source id): what tells one
-    /// layout from another without translating a key. Nil when there is none, and off the
-    /// main thread.
+    /// The id of the layout macOS types with now (`SystemKeyboardLayoutSource`, as for every
+    /// other lookup): what tells one layout from another without translating a key. Nil when
+    /// there is none, and off the main thread.
     static func idInUse() -> String? {
-        guard Thread.isMainThread,
-              let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return nil }
-        return SystemKeyboardLayoutSource.id(of: source)
+        guard Thread.isMainThread else { return nil }
+        return SystemKeyboardLayoutSource().currentLayoutID()
     }
 
     // MARK: - Lookups
@@ -145,13 +175,34 @@ struct KeyboardLayoutLayers: Equatable {
     ///   and back, and a sent shortcut goes through them. On ISO German or Slovenian that
     ///   key types "<" and ">", so ⇧⌘, and ⇧⌘. (zoom in Notes) would switch windows.
     func key(for character: String, modifiers: CGEventFlags) -> (code: CGKeyCode, modifiers: CGEventFlags)? {
-        guard let key = resolvedKey(for: character, modifiers: modifiers) else { return nil }
-        let switchesWindows: [CGEventFlags] = [.maskCommand, [.maskShift, .maskCommand]]
-        if key.code == Self.windowSwitchingKeyCode, switchesWindows.contains(key.modifiers),
-           Self.us.plain[Self.windowSwitchingKeyCode] != character {
-            return nil
-        }
+        guard let key = resolvedKey(for: character, modifiers: modifiers),
+              !Self.switchesWindows(key, insteadOf: character) else { return nil }
         return key
+    }
+
+    /// The key macOS gives a shortcut in an app's menu on this layout: `character` as the
+    /// menu has it ("[", "+", or a US key's unshifted character with ⇧ in `modifiers`), with
+    /// ⌘ or ⇧⌘. macOS moves many of them (⌘[ is ⌘Ö on German, ⇧⌘. stays the "." key although
+    /// ">" is another there), and what a key types does not say where to. Nil for every
+    /// other shortcut and when macOS did not say.
+    func menuKey(for character: String, modifiers: CGEventFlags) -> (code: CGKeyCode, modifiers: CGEventFlags)? {
+        let withShift = modifiers == [.maskShift, .maskCommand]
+        guard withShift || modifiers == .maskCommand,
+              let key = menu[withShift ? Self.usShifted[character] ?? character : character] else { return nil }
+        // (⌘+ is chosen with ⌘= as well where that is the same key, as on US: Shift stays away.)
+        let needsShift = key.withShift && !(character == "+" && command[key.code] == "=")
+        let sent: (code: CGKeyCode, modifiers: CGEventFlags) = (
+            key.code, needsShift ? [.maskShift, .maskCommand] : .maskCommand
+        )
+        return Self.switchesWindows(sent, insteadOf: character) ? nil : sent
+    }
+
+    private static func switchesWindows(
+        _ key: (code: CGKeyCode, modifiers: CGEventFlags), insteadOf character: String
+    ) -> Bool {
+        let switchesWindows: [CGEventFlags] = [.maskCommand, [.maskShift, .maskCommand]]
+        return key.code == windowSwitchingKeyCode && switchesWindows.contains(key.modifiers)
+            && us.plain[windowSwitchingKeyCode] != character
     }
 
     /// The key macOS's "Move focus to next window" is on (⌘ with it; ⇧⌘ goes back): "`"

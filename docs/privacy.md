@@ -100,7 +100,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     Shortcut" opens (from the Shortcuts app's tool, `shortcuts list`): to list them.
     They are kept only while Scrollio runs, and only the shortcut you choose is stored,
     by its name;
-  - the macOS keyboard shortcuts for Spaces (to run them), the keyboard layout in use
+  - the macOS keyboard shortcuts for Spaces, Spotlight, screenshots, windows, and of the
+    Accessibility zoom and Invert Colors (to press the keys you set), the keyboard layout in use
     (to press the right key for shortcuts such as ⌘A, and to name keys) and the macOS
     setting for natural scrolling: for "Follow the hand"; for the wheel's first
     direction, on a new installation and when an app under Apps gets scrolling settings

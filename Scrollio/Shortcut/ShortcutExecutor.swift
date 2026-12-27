@@ -921,7 +921,13 @@ class ShortcutExecutor {
         }
         // 优先使用系统实际配置 (对于Mission Control相关快捷键)
         if let resolved = SystemShortcut.resolveSystemShortcut(shortcutName) {
-            execute(code: resolved.code, flags: resolved.modifiers)
+            guard let character = SystemShortcut.characterOfSystemShortcut(shortcutName) else {
+                execute(code: resolved.code, flags: resolved.modifiers)
+                return nil
+            }
+            let withCommand = resolved.modifiers & CGEventFlags.maskCommand.rawValue != 0
+            let key = KeyboardLayoutKeys.shared.key(typing: character, withCommand: withCommand, usual: resolved.code)
+            execute(code: key.code, flags: resolved.modifiers | (key.withShift ? CGEventFlags.maskShift.rawValue : 0))
             return nil
         }
 
