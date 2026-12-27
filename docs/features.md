@@ -24,7 +24,7 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   - Move & Resize (Fill Screen, Center Window, Left Half, Right Half, Top Half, Bottom
     Half, Return to Previous Size) runs the items of Window › Move & Resize in the app in
     front. Fill Screen, Center Window and Return to Previous Size send the items' own keys
-    (🌐⌃F, 🌐⌃C, 🌐⌃R): an app without the menu (some that draw their own) does nothing
+    (🌐⌃F, 🌐⌃C, 🌐⌃R, or yours from Keyboard Shortcuts › Windows): an app without the menu (some that draw their own) does nothing
     with them, and keys you gave those items in System Settings › Keyboard › Keyboard
     Shortcuts › App Shortcuts take their place. macOS takes no sent 🌐⌃ arrow for the
     halves, so a half presses its menu item itself, through Accessibility: the item is
@@ -101,21 +101,24 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   ticked while the button has them.
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
   keyboard layout, and keys are named as your keyboard names them. Spotlight, the
-  screenshots, Next Window, Fill, Center, Return to Previous Size and the two Spaces actions
-  use the keys you gave them in System Settings › Keyboard › Keyboard Shortcuts. A keyboard
-  layout can lack the key for a sign. Next Window (⌘` in macOS) then presses the key of "Cycle
-  Through Windows", which Finder, Terminal and some other apps have in their Window menu, and
-  where there is none either nothing is pressed: Scrollio never presses the shortcut of
-  another letter or digit instead. With such a
-  shortcut switched off there, the standard keys are pressed, for an app that has taken them
-  over (the Spaces actions then send nothing and say so).
+  screenshots, Next Window, Fill Screen, Center Window, Return to Previous Size, Desktop on
+  the Left and Desktop on the Right use the keys you gave them in System Settings › Keyboard ›
+  Keyboard Shortcuts. If one is switched off there, its standard keys are pressed, for an app
+  that has taken them over (the two desktop actions then send nothing and say so). macOS's own
+  key for Next Window depends on its language: ⌘` in English, ⌘´ in German, ⌘< in Italian and
+  Slovenian. Where your keyboard has no such key, Next Window presses the key of "Cycle Through
+  Windows", which Finder, Terminal and some other apps have in their Window menu, and where
+  there is none either, nothing: Scrollio never presses the shortcut of another letter or digit
+  instead.
 - Back and Forward (under Navigation) press ⌘← and ⌘→. Browsers go back and forward with these
   keys (while you type in a text field they move the cursor there instead). Finder, System
   Settings, Preview, Dictionary, Music, TV, Books and Font Book have other keys in their menu,
   which depend on your keyboard layout: ⌘[ and ⌘] on a US keyboard, ⌘Ö and ⌘Ä on a German one.
-  There Scrollio presses those (Music, TV, Books and Font Book can only go back). Other apps can use the same keys for something else, so they always
-  get ⌘← and ⌘→: for one that goes back with another key, add it under Apps and record that
-  key for the button there.
+  There Scrollio presses those (Music, TV, Books and Font Book can only go back). macOS 14 does
+  not say which keys they are on another layout: there Back and Forward stay ⌘← and ⌘→ but with
+  a US keyboard. Other apps can use the same keys for something else, so they always get ⌘← and
+  ⌘→: for one that goes back with another key, add it under Apps and record that key for the
+  button there.
 - Drag to Scroll and Auto Scroll (under Scrolling in a row's menu, for a button or a key)
   make the mouse itself scroll the view under the pointer, up and down and sideways:
   - Drag to Scroll: while the button is held the pointer stays where it is and the page
@@ -668,7 +671,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   key combination you recorded yourself keeps its keys; a suggested place you only gave
   another name still follows). macOS moves the shortcuts of an app's menu to keys your
   layout has (Finder's Back is ⌘Ö on a German keyboard, zooming in ⇧⌘ and the key right of Ü
-  on a Swiss one). For Finder, Music and Slack (Back and Forward), Notes, Pages, Keynote, Numbers
+  on a Swiss one). For Finder and Slack (Back and Forward), Music (Back), Notes, Pages, Keynote, Numbers
   and TextEdit (zoom), and Preview, Photos, Freeform, Terminal and Messages (zoom, text size)
   the place takes the key macOS shows in the app's menu. In other apps a shortcut whose key your
   layout types only with Option ("[" on those layouts) takes Scrollio's own Back or Forward
@@ -992,8 +995,8 @@ them, while it runs, and again when a mouse comes or goes.
   the local time) with "Resume Scrollio"; "Scrollio needs
   Accessibility access" with "Allow Accessibility Access…"; "Scrollio couldn't start and
   is trying again" with "Try Again Now" (or, while an event tap is kept off for up to a
-  minute and comes back by itself, with the pause items alone); "Scrollio can't send
-  events to apps" with "Open Accessibility Settings…" and the pause items (macOS does
+  minute and comes back by itself, with the pause items alone); "Scrollio can't
+  control apps" with "Open Accessibility Settings…" and the pause items (macOS does
   not let Scrollio post events, while the access may still show as allowed: scrolling
   goes through unsmoothed, and shortcuts from buttons, gestures and the Shortcut Ring
   may not reach apps. Read when Scrollio starts and after a wake, every few seconds
@@ -1001,7 +1004,7 @@ them, while it runs, and again when a mouse comes or goes.
   General say what to do: pause Scrollio first, as removing it from Privacy & Security ›
   Accessibility while it runs can stop the mouse and keyboard, then remove it with −
   and add it again. This usually brings the right back; if the title stays, quit
-  Scrollio and open it again); "Smooth scrolling has stopped: no display updates" with the
+  Scrollio and open it again); "Smooth scrolling has stopped: reopen Scrollio" with the
   pause items (three display links in a row sent no frame; the wheel goes through
   unsmoothed; quit and reopen Scrollio. The first frame ends it).
 - On macOS 27.3 and later the menu, General and the Welcome Guide name the permission as
@@ -1020,12 +1023,12 @@ them, while it runs, and again when a mouse comes or goes.
   menu's title with "Resume", "Try Again Now" (with "Pause" while an event tap is kept
   off and comes back by itself, as in the menu, and for "can't control apps",
   with a line that says what to do; Permissions then shows its own "Open System
-  Settings"; and for "no display updates", with a line that says to quit and reopen
+  Settings"; and for "Smooth scrolling has stopped", with a line that says to quit and reopen
   Scrollio) or, for the access, "Open System Settings". The Welcome Guide does not
   say "Allowed" alone then either: its Accessibility step says the same with an orange
-  sign, and its sample page "Not smoothed: Scrollio can't control apps" (for "no display
-  updates": "Allowed, but smooth scrolling has stopped: no display updates" and "Not smoothed:
-  no display updates").
+  sign, and its sample page "Not smoothed: Scrollio can't control apps" (while
+  smooth scrolling has stopped: "Allowed, but smooth scrolling has stopped" and "Not
+  smoothed: reopen Scrollio").
 - The icon can be hidden (General › Show in menu bar). Opening Scrollio again then shows
   its settings, or the Welcome Guide while Accessibility access is missing.
 - General also has "Open at login", the state of the Accessibility access (without it
@@ -1212,8 +1215,8 @@ get the next version by hand, once.
   (its Dock icon, ⌘Tab, its settings) or choose that menu item, which opens it where
   you are.
 - With "Install updates automatically" on, a downloaded version waits until Scrollio
-  quits, and says so meanwhile: the menu bar menu starts with "Restart to Update to
-  Scrollio …" and General says that it is ready to install, with "Restart…". Both open a
+  quits, and says so meanwhile: the menu bar menu starts with "Restart Scrollio to
+  Update to …" and General says that it is ready to install, with "Restart…". Both open a
   window with what is new, "Install and Relaunch" and "Install on Quit"; Scrollio never
   restarts by itself. After a week it is offered again like a version the daily check
   found.

@@ -2660,7 +2660,9 @@ final class AppZoomKeysTests: XCTestCase {
     /// Swiss and a Hungarian one. Without an answer a letter's or a digit's key is still none.
     func testTheKeysOfTheMenuCount() {
         func layout(_ characters: [CGKeyCode: String], shift: [CGKeyCode: String] = [:], plus: MenuKey, minus: CGKeyCode) -> FakeKeyboardLayout {
-            return FakeKeyboardLayout(id: "layout", characters: characters, shift: shift, menu: ["+": plus, "-": MenuKey(code: minus)])
+            // (With a Latin letter, as each of these layouts has them.)
+            return FakeKeyboardLayout(id: "layout", characters: characters.merging([0: "a"]) { own, _ in own }, shift: shift,
+                                      menu: ["+": plus, "-": MenuKey(code: minus)])
         }
         func silent(_ layout: FakeKeyboardLayout) -> FakeKeyboardLayout {
             var layout = layout
@@ -2670,6 +2672,10 @@ final class AppZoomKeysTests: XCTestCase {
         let czech = layout([18: "+", 27: "=", 44: "-", 24: "'"], shift: [18: "1", 27: "%"], plus: MenuKey(code: 27, withShift: true), minus: 44)
         XCTAssertEqual(zoom(czech), keys(27, 44))
         XCTAssertEqual(zoom(silent(czech)), keys(27, 44), "not ⌘1")
+        // Nor where macOS names the "+" on the 1 itself, as macOS 14 does.
+        XCTAssertFalse(MenuKeyProbe.isTrusted(MenuKey(code: 18), on: czech.layers, tellsMovedKeys: false))
+        XCTAssertTrue(MenuKeyProbe.isTrusted(MenuKey(code: 18), on: czech.layers, tellsMovedKeys: true))
+        XCTAssertTrue(MenuKeyProbe.isTrusted(MenuKey(code: 44), on: czech.layers, tellsMovedKeys: false))
         let turkishF = layout([27: "x", 24: "q", 42: "=", 39: "ş", 44: ","], shift: [44: "-"], plus: MenuKey(code: 42, withShift: true), minus: 39)
         XCTAssertEqual(zoom(turkishF), keys(42, 39))
         XCTAssertEqual(zoom(silent(turkishF)), [MenuKey(code: 42), nil], "not ⌘X")
@@ -2680,13 +2686,18 @@ final class AppZoomKeysTests: XCTestCase {
         XCTAssertEqual(zoom(swiss), [MenuKey(code: 30, withShift: true), MenuKey(code: 44)])
         let hungarian = layout([24: "ó", 27: "ü", 44: "-"], plus: MenuKey(code: 24, withShift: true), minus: 44)
         XCTAssertEqual(zoom(hungarian), [MenuKey(code: 24, withShift: true), MenuKey(code: 44)])
+        // Without Latin letters (Russian, Hebrew) ⌘= is no ⌘+: there it takes the Shift.
+        let russian = FakeKeyboardLayout(id: "russian", characters: [0: "ф", 24: "=", 27: "-"],
+                                         menu: ["+": MenuKey(code: 24, withShift: true), "-": MenuKey(code: 27)])
+        XCTAssertEqual(zoom(russian), [MenuKey(code: 24, withShift: true), MenuKey(code: 27)])
         // A letter's key is none, even where macOS names it.
         let odd = layout([17: "t", 24: "=", 27: "-"], plus: MenuKey(code: 17, withShift: true), minus: 27)
         XCTAssertEqual(zoom(odd), keys(24, 27))
         // ⌘= on US and French, ⌘+ on German, as before.
         for (known, plus, minus) in [(FakeKeyboardLayout.us, MenuKey(code: 24, withShift: true), 27), (.french, MenuKey(code: 44, withShift: true), 24),
                                      (.german, MenuKey(code: 30), 44)] as [(FakeKeyboardLayout, MenuKey, CGKeyCode)] {
-            XCTAssertEqual(zoom(layout(known.characters, plus: plus, minus: minus)), zoom(known), known.id)
+            let asked = layout(known.characters.merging([0: "a"]) { _, latin in latin }, plus: plus, minus: minus)
+            XCTAssertEqual(zoom(asked), zoom(known), known.id)
         }
     }
 

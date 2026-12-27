@@ -3826,19 +3826,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alternar alta resolución"
+            "value": "Rueda de alta resolución"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Défilement haute résolution"
+            "value": "Molette haute résolution"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alta risoluzione sì/no"
+            "value": "Rotellina alta risoluzione"
           }
         },
         "ja": {
@@ -3856,7 +3856,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hi-res scrollen aan/uit"
+            "value": "Wiel met hoge resolutie"
           }
         },
         "pl": {
@@ -3868,7 +3868,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Alternar Alta Resolução"
+            "value": "Roda de Alta Resolução"
           }
         },
         "ru": {
@@ -3886,7 +3886,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İnce Kaydırma Aç/Kapa"
+            "value": "Yüksek Çözünürlük Aç/Kapa"
           }
         },
         "zh-Hans": {
@@ -8243,7 +8243,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Houd de knop ingedrukt en beweeg de muis. Laat los zonder te bewegen om ‘Klik’ uit te voeren."
+            "value": "Houd de knop ingedrukt en beweeg de muis. Laat los zonder te bewegen voor ‘Klik’."
           }
         },
         "pl": {
@@ -10335,7 +10335,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "このマウスのセンサーの解像度（DPI）です。macOSの“軌跡の速さ”と組み合わせて使われます。"
+            "value": "このマウスのセンサーの解像度（DPI）です。macOSの“軌跡の速さ”と併せて働きます。"
           }
         },
         "ko": {
@@ -10843,13 +10843,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Насколько сильно нужно нажимать на тактильную панель."
+            "value": "Насколько сильно нужно нажать на тактильную панель, чтобы она сработала."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kako močno morate pritisniti ploščo za palec za klik."
+            "value": "Kako močno morate za klik pritisniti ploščo za palec."
           }
         },
         "tr": {
@@ -13275,7 +13275,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Counts whole clicks while Smooth scrolling is off or Trackpad-style scrolling is on, so scrolling stays as it is."
+            "value": "Changes nothing while Smooth scrolling is off or Trackpad-style scrolling is on."
           }
         },
         "es": {
@@ -16582,7 +16582,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已授予无障碍权限"
+            "value": "已授予辅助功能权限"
           }
         },
         "zh-Hant": {
@@ -16927,7 +16927,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open instellingen voor Toegankelijkheid"
+            "value": "Open Toegankelijkheid"
           }
         },
         "pl": {
@@ -16963,7 +16963,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开无障碍设置"
+            "value": "打开辅助功能设置"
           }
         },
         "zh-Hant": {
@@ -17439,7 +17439,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "更新后可能会出现这种情况。请在“无障碍”列表中选择Scrollio，点按减号（−）按钮将其移除。然后重新添加：将Scrollio从访达拖移到列表中，并打开其开关。"
+            "value": "更新后可能会出现这种情况。请在“辅助功能”列表中选择Scrollio，点按减号（−）按钮将其移除。然后重新添加：将Scrollio从访达拖移到列表中，并打开其开关。"
           }
         },
         "zh-Hant": {
@@ -26915,97 +26915,97 @@
       }
     },
     "logi_hidpp_contention_toast": {
-      "comment": "Toast: %@ is a button (\"Gesture button\") inside the sentence, or \"a button\"; a translation that begins with %@ gets \"A button\" instead",
+      "comment": "Toast: %@ is a button (\"Gesture button\") inside the sentence, or \"a button\"; a translation that begins with %@ gets \"A button\" instead. The second sentence says the way out",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ wird immer wieder von Logi Options+ übernommen."
+            "value": "%@ wird immer wieder von Logi Options+ übernommen. Deaktiviere Logi Options+, um sie mit Scrollio zu verwenden."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ keeps taking over %@."
+            "value": "Logi Options+ keeps taking over %@. Turn off Logi Options+ to use it in Scrollio."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ se queda una y otra vez con “%@”."
+            "value": "Logi Options+ se queda una y otra vez con “%@”. Desactiva Logi Options+ para usarlo con Scrollio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ reprend sans cesse un bouton : %@."
+            "value": "Logi Options+ reprend sans cesse un bouton : %@. Désactivez Logi Options+ pour l’utiliser avec Scrollio."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ continua a prendere il controllo di un pulsante (%@)."
+            "value": "Logi Options+ continua a prendere il controllo di un pulsante (%@). Disattiva Logi Options+ per usarlo con Scrollio."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+が%@を繰り返し占有しています。"
+            "value": "Logi Options+が%@を繰り返し占有しています。Scrollioで使うには、Logi Options+をオフにしてください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+가 %@의 입력을 계속 가로챕니다."
+            "value": "Logi Options+가 %@의 입력을 계속 가로챕니다. Scrollio에서 사용하려면 Logi Options+를 끄십시오."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ wordt steeds overgenomen door Logi Options+."
+            "value": "%@ wordt steeds overgenomen door Logi Options+. Schakel Logi Options+ uit om de knop met Scrollio te gebruiken."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ stale przejmuje %@."
+            "value": "Logi Options+ stale przejmuje %@. Wyłącz Logi Options+, aby używać tego przycisku w Scrollio."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Logi Options+ sempre retoma o controle de “%@”."
+            "value": "O Logi Options+ sempre retoma o controle de “%@”. Desative o Logi Options+ para usá-lo com o Scrollio."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ постоянно перехватывается приложением Logi Options+."
+            "value": "%@ постоянно перехватывается приложением Logi Options+. Выключите Logi Options+, чтобы использовать эту кнопку в Scrollio."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+ vedno znova prevzema: %@."
+            "value": "Logi Options+ vedno znova prevzema: %@. Za uporabo v aplikaciji Scrollio izklopite Logi Options+."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ sürekli Logi Options+ tarafından ele geçiriliyor."
+            "value": "%@ sürekli Logi Options+ tarafından ele geçiriliyor. Scrollio ile kullanmak için Logi Options+ uygulamasını kapatın."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+不断占用%@。"
+            "value": "Logi Options+不断占用%@。要在Scrollio中使用，请关闭Logi Options+。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Logi Options+持續佔用%@。"
+            "value": "Logi Options+持續佔用%@。若要在Scrollio中使用，請關閉Logi Options+。"
           }
         }
       }
@@ -29543,7 +29543,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "これは%@です"
+            "value": "%@です"
           }
         },
         "ko": {
@@ -30713,7 +30713,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "To także klawisz w sekcji Przewijanie"
+            "value": "Ustawiony też w sekcji Przewijanie"
           }
         },
         "pt-BR": {
@@ -33693,7 +33693,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velja tudi za kolesce, ki se nagiba, za kolesce za palec, ko pomika vodoravno, in za kolesce, medtem ko držite tipko za »Vodoravno pomikanje«."
+            "value": "Velja tudi za nagibno kolesce, za kolesce za palec, ko pomika vodoravno, in za kolesce ob pridržani tipki za »Vodoravno pomikanje«."
           }
         },
         "tr": {
@@ -34600,7 +34600,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pour le zoom de macOS, quand vous tournez la molette en maintenant une touche (Réglages Système › Accessibilité › Zoom). Le défilement ne change pas."
+            "value": "Pour le zoom de macOS, quand vous tournez la molette en maintenant une touche (Réglages Système › Accessibilité › Réduire/agrandir). Le défilement ne change pas."
           }
         },
         "it": {
@@ -34654,13 +34654,13 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bir tuşu basılı tutup tekerleği çevirdiğinizde macOS’in yaptığı büyütme için (Sistem Ayarları › Erişilebilirlik › Büyüt/Küçült). Kaydırma olduğu gibi kalır."
+            "value": "Bir tuşu basılı tutup tekerleği çevirdiğinizde macOS’in yaptığı büyütme için (Sistem Ayarları › Erişilebilirlik › Büyütme). Kaydırma olduğu gibi kalır."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "适用于按住按键并转动滚轮时由macOS进行的缩放（系统设置 › 无障碍 › 缩放）。滚动方向不变。"
+            "value": "适用于按住按键并转动滚轮时由macOS进行的缩放（系统设置 › 无障碍或辅助功能 › 缩放）。滚动方向不变。"
           }
         },
         "zh-Hant": {
@@ -35317,7 +35317,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Natančni koraki brez glajenja, npr. za povečavo s ⌘."
+            "value": "Natančni koraki, npr. za povečavo s ⌘."
           }
         },
         "tr": {
@@ -36717,7 +36717,7 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "이 옵션을 끄면 Scrollio를 다시 열어 설정을 볼 수 있습니다. 일시 정지는 ‘일반’ 상단에도 있습니다."
+            "value": "이 옵션이 꺼져 있을 때 설정을 보려면 Scrollio를 다시 여십시오. 일시 정지는 ‘일반’ 상단에도 있습니다."
           }
         },
         "nl": {
@@ -36849,7 +36849,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Siz sürdürene kadar Scrollio kaydırmayı değiştirmez; düğmeler, hareketler ve Kestirme Halkası kapalıdır."
+            "value": "Akıcı kaydırma, düğmeler, hareketler ve Kestirme Halkası siz sürdürene kadar kapalıdır."
           }
         },
         "zh-Hans": {
@@ -36861,7 +36861,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio的捲動、按鈕、手勢和快速鍵圓環功能目前都已關閉，按一下「繼續」即可恢復。"
+            "value": "Scrollio的捲動、按鈕、手勢和快速鍵圓環功能都已關閉，按「繼續」即可恢復。"
           }
         }
       }
@@ -37427,7 +37427,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "无障碍"
+            "value": "辅助功能"
           }
         },
         "zh-Hant": {
@@ -37798,7 +37798,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dovoljeno samo za nekatere aplikacije. Scrollio potrebuje poln dostop: odstranite ga z − in ga znova dodajte s +, pri tem pa kliknite »Preglasi sistemske zaščite« in ne »Izbira aplikacij«."
+            "value": "Dovoljeno samo za nekatere aplikacije. Scrollio potrebuje poln dostop: aplikacijo odstranite z gumbom −, jo znova dodajte z gumbom +, nato pa kliknite »Preglasi sistemske zaščite« in ne »Izbira aplikacij«."
           }
         },
         "tr": {
@@ -38209,7 +38209,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Für Scrollio deaktiviert. Aktionen über die Tastatur funktionieren nicht, und eine Logitech-Maus wird nicht erkannt. Aktiviere Scrollio in den Systemeinstellungen, beende es dann und öffne es erneut."
+            "value": "Für Scrollio deaktiviert. Deine Aktionen für die Tastatur funktionieren nicht, und eine Logitech-Maus wird nicht erkannt. Aktiviere Scrollio in den Systemeinstellungen, beende es dann und öffne es erneut."
           }
         },
         "en": {
@@ -38227,7 +38227,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Désactivée pour Scrollio. Les touches définies ne font rien et les souris Logitech ne sont pas reconnues. Activez Scrollio dans Réglages Système, puis quittez-le et rouvrez-le."
+            "value": "Désactivée pour Scrollio. Les touches définies ne font rien et les souris Logitech ne sont pas reconnues. Activez Scrollio dans Réglages Système, puis relancez-le."
           }
         },
         "it": {
@@ -38263,7 +38263,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Desativada para o Scrollio. As teclas definidas não funcionam e mouses Logitech não são reconhecidos. Ative-a nos Ajustes do Sistema, encerre o Scrollio e abra-o novamente."
+            "value": "Desativada para o Scrollio. As teclas definidas não funcionam e mouses Logitech não são reconhecidos. Ative-a nos Ajustes do Sistema, encerre e reabra o Scrollio."
           }
         },
         "ru": {
@@ -38305,7 +38305,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "„Eingabeüberwachung“ ist für Scrollio deaktiviert. Aktionen über die Tastatur funktionieren nicht, und eine Logitech-Maus wird nicht erkannt. Unter „Allgemein“ siehst du, wie du sie aktivierst."
+            "value": "„Eingabeüberwachung“ ist für Scrollio deaktiviert. Deine Aktionen für die Tastatur funktionieren nicht, und eine Logitech-Maus wird nicht erkannt. Unter „Allgemein“ siehst du, wie du sie aktivierst."
           }
         },
         "en": {
@@ -38668,7 +38668,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授予无障碍权限…"
+            "value": "授予辅助功能权限…"
           }
         },
         "zh-Hant": {
@@ -39158,7 +39158,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio需要无障碍权限。"
+            "value": "Scrollio需要辅助功能权限。"
           }
         },
         "zh-Hant": {
@@ -39456,7 +39456,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio已停止：无障碍权限已关闭。重新允许后，它会立即启动。"
+            "value": "Scrollio已停止：辅助功能权限已关闭。重新允许后，它会立即启动。"
           }
         },
         "zh-Hant": {
@@ -39732,7 +39732,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dejanje »%@« potrebuje svojo bližnjico na tipkovnici, ki je izklopljena. Vklopite »Premakni se za eno namizje Spaces v levo« in »Premakni se za eno namizje Spaces v desno« v razdelku Nastavitve sistema › Tipkovnica › Bližnjice na tipkovnici › Mission Control."
+            "value": "Dejanje »%@« ne deluje, ker je njegova bližnjica na tipkovnici izklopljena. Vklopite »Premakni se za eno namizje Spaces v levo« in »Premakni se za eno namizje Spaces v desno« v razdelku Nastavitve sistema › Tipkovnica › Bližnjice na tipkovnici › Mission Control."
           }
         },
         "tr": {
@@ -39864,7 +39864,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This copy runs from its disk image, or from a temporary place macOS uses for an app that was not moved after the download. Quit, drag Scrollio to the Applications folder and open it from there. Otherwise “Open at login” points at a copy that will be gone, and the disk image cannot be ejected."
+            "value": "This copy runs from its disk image, or from a temporary place macOS uses for a downloaded app. Quit, drag Scrollio to the Applications folder and open it from there. Otherwise “Open at login” will not find it later, and the disk image cannot be ejected."
           }
         },
         "es": {
@@ -39924,7 +39924,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ta kopija je odprta s slike diska ali iz začasne mape, ki jo macOS uporabi za aplikacijo, ki po prenosu ni bila premaknjena. Zaprite jo, povlecite Scrollio v mapo Aplikacije in ga odprite od tam. Sicer »Odpri ob prijavi« kaže na kopijo, ki je kmalu ne bo več, slike diska pa ni mogoče izvreči."
+            "value": "Ta kopija je odprta s slike diska ali iz začasne mape, ki jo macOS uporabi, če aplikacije po prenosu ne premaknete. Zaprite jo, povlecite Scrollio v mapo Aplikacije in ga odprite od tam. Sicer bo »Odpri ob prijavi« kazalo na kopijo, ki je kmalu ne bo več, slike diska pa ne bo mogoče izvreči."
           }
         },
         "tr": {
@@ -43032,7 +43032,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Off moves the pointer exactly as far as the mouse, at any speed."
+            "value": "When off, only how far you move the mouse counts, not how fast."
           }
         },
         "es": {
@@ -43320,7 +43320,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gestures don't work with a key of the keyboard."
+            "value": "Gestures don't work with a keyboard key."
           }
         },
         "es": {
@@ -47337,7 +47337,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wechsle bei gedrückter Taste mit der Maus den Schreibtisch."
+            "value": "Halte eine Taste gedrückt und bewege die Maus, um den Schreibtisch zu wechseln."
           }
         },
         "en": {
@@ -47367,13 +47367,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボタンを押したまま動かして、デスクトップを切り替えます。"
+            "value": "ボタンを押したままマウスを動かして、デスクトップを切り替えます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "버튼을 누른 상태에서 움직여 데스크탑을 전환합니다."
+            "value": "버튼을 누른 상태에서 마우스를 움직여 데스크탑을 전환합니다."
           }
         },
         "nl": {
@@ -47403,7 +47403,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pridržite gumb in premaknite miško, da zamenjate namizje."
+            "value": "Pridržite gumb in premaknite miško, da preklopite na drugo namizje."
           }
         },
         "tr": {
@@ -47510,7 +47510,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "授予无障碍权限"
+            "value": "授予辅助功能权限"
           }
         },
         "zh-Hant": {
@@ -47647,13 +47647,13 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio ha bisogno di questo permesso per rendere fluido lo scorrimento ed eseguire le azioni di pulsanti e gesti. Ciò che digiti e i tuoi clic non lasciano mai il Mac."
+            "value": "Scrollio ha bisogno di questo permesso per rendere fluido lo scorrimento ed eseguire le azioni di pulsanti e gesti. Ciò che digiti e i tuoi clic restano sul Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スクロールをなめらかにし、ボタンやジェスチャのアクションを実行するには、Scrollioにこの許可が必要です。入力やクリックの内容がMacの外に送信されることはありません。"
+            "value": "スクロールをなめらかにし、ボタンやジェスチャのアクションを実行するには、Scrollioにこの許可が必要です。入力やクリックの内容はMacから出ません。"
           }
         },
         "ko": {
@@ -47689,7 +47689,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio potrebuje to dovoljenje, da gladi pomikanje in izvaja dejanja gumbov in kretenj. Nič, kar vnesete ali kliknete, ne zapusti vašega Maca."
+            "value": "Scrollio potrebuje to dovoljenje, da lahko gladi pomikanje in izvaja dejanja gumbov in kretenj. Nič, kar vnesete ali kliknete, ne zapusti vašega Maca."
           }
         },
         "tr": {
@@ -47743,13 +47743,13 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio ha bisogno di questo permesso per rendere fluido lo scorrimento ed eseguire le azioni di pulsanti e gesti in tutte le app. macOS avvisa che non può proteggere i tuoi dati da un’app autorizzata in questo modo: è così che descrive il permesso. Ciò che digiti e i tuoi clic non lasciano mai il Mac."
+            "value": "Scrollio ha bisogno di questo permesso per rendere fluido lo scorrimento ed eseguire le azioni di pulsanti e gesti in tutte le app. macOS avvisa che non può proteggere i tuoi dati da un’app autorizzata in questo modo: è così che descrive il permesso. Ciò che digiti e i tuoi clic restano sul Mac."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "すべてのアプリでスクロールをなめらかにし、ボタンやジェスチャのアクションを実行するには、Scrollioにこの許可が必要です。このように許可したアプリからはデータを保護できないとmacOSが警告しますが、これはこの許可についてのmacOSの説明です。入力やクリックの内容がMacの外に送信されることはありません。"
+            "value": "すべてのアプリでスクロールをなめらかにし、ボタンやジェスチャのアクションを実行するには、Scrollioにこの許可が必要です。このように許可したアプリからはデータを保護できないとmacOSが警告しますが、これはこの許可についてのmacOSの説明です。入力やクリックの内容はMacから出ません。"
           }
         },
         "ko": {
@@ -47761,7 +47761,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio heeft deze toestemming nodig voor vloeiend scrollen en de acties van je knoppen en gebaren in alle apps. macOS waarschuwt dat het je gegevens niet kan beschermen tegen een app met deze toestemming. Zo omschrijft macOS de toestemming. Wat je typt en waar je klikt, blijft op je Mac."
+            "value": "Scrollio heeft deze toestemming nodig voor vloeiend scrollen en de acties van je knoppen en gebaren in alle apps. macOS waarschuwt dat het je gegevens niet kan beschermen tegen een app met deze toestemming. Zo omschrijft macOS de toestemming. Wat je typt en klikt, blijft op je Mac."
           }
         },
         "pl": {
@@ -48464,7 +48464,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "系统设置，“无障碍”：Scrollio旁边的开关已打开。"
+            "value": "系统设置，“辅助功能”：Scrollio旁边的开关已打开。"
           }
         },
         "zh-Hant": {
@@ -49023,7 +49023,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sledilna ploščica in Magic Mouse brez sprememb"
+            "value": "Sledilna ploščica in Magic Mouse delujeta kot prej"
           }
         },
         "tr": {
@@ -50762,7 +50762,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點按中鍵。"
+            "value": "按一下中間按鈕。"
           }
         }
       }
@@ -53974,7 +53974,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klik op ‘Open instellingen voor Toegankelijkheid’ en schakel Scrollio in de lijst in."
+            "value": "Klik op ‘Open Toegankelijkheid’ en schakel Scrollio in de lijst in."
           }
         },
         "pl": {
@@ -54010,7 +54010,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "点按“打开无障碍设置”，然后在列表中打开Scrollio的开关。"
+            "value": "点按“打开辅助功能设置”，然后在列表中打开Scrollio的开关。"
           }
         },
         "zh-Hant": {
@@ -54280,7 +54280,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio нужен полный доступ, ко всем приложениям. Выберите Scrollio в списке и удалите кнопкой −. Затем снова добавьте кнопкой + и нажмите «Обойти защиту системы», а не «Выбор приложений»."
+            "value": "Scrollio нужен полный доступ ко всем приложениям. Выберите Scrollio в списке и удалите кнопкой −. Затем снова добавьте кнопкой + и нажмите «Обойти защиту системы», а не «Выбор приложений»."
           }
         },
         "sl": {
@@ -56948,7 +56948,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Сохраните все настройки в файл или загрузите их из файла."
+            "value": "Сохраните настройки в файл или загрузите из него."
           }
         },
         "sl": {
@@ -57269,7 +57269,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio behält deine Einstellungen von vor den letzten %1$d Importen. Die neuesten sind vom %2$@."
+            "value": "Scrollio behält die Einstellungen vor den letzten %1$d Importen. Die neuesten sind vom %2$@."
           }
         },
         "en": {
@@ -57281,7 +57281,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio conserva los de las últimas %1$d importaciones. Los más recientes son del %2$@."
+            "value": "Scrollio conserva tus ajustes anteriores a las últimas %1$d importaciones. Los más recientes son del %2$@."
           }
         },
         "fr": {
@@ -57293,19 +57293,19 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio conserva gli ultimi %1$d salvataggi. Il più recente: %2$@."
+            "value": "Scrollio conserva le impostazioni precedenti alle ultime %1$d importazioni. Le più recenti: %2$@."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollioは直近の%1$d件を保管します。最新は%2$@のものです。"
+            "value": "Scrollioは、直近%1$d回の読み込み前の設定を保管します。最新は%2$@のものです。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio는 최근 %1$d개를 보관합니다. 가장 최근 설정은 %2$@에 저장되었습니다."
+            "value": "Scrollio는 최근 %1$d번의 가져오기 전 설정을 보관합니다. 가장 최근 설정은 %2$@에 저장되었습니다."
           }
         },
         "nl": {
@@ -57317,19 +57317,19 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio przechowuje %1$d ostatnich zestawów. Najnowszy: %2$@."
+            "value": "Scrollio przechowuje ustawienia sprzed ostatnich %1$d importów. Najnowsze: %2$@."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Scrollio guarda as últimas %1$d cópias. A mais recente é de %2$@."
+            "value": "O Scrollio guarda os ajustes anteriores às últimas %1$d importações. Os mais recentes são de %2$@."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio хранит %1$d последних копий. Самая новая: %2$@."
+            "value": "Scrollio хранит настройки, которые были до последних %1$d импортов. Самые новые: %2$@."
           }
         },
         "sl": {
@@ -57347,13 +57347,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio会保留最近%1$d份，最新一份来自%2$@。"
+            "value": "Scrollio会保留最近%1$d次导入前的设置，最新一份来自%2$@。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio會保留最近%1$d份。最新一份的時間為%2$@。"
+            "value": "Scrollio會保留最近%1$d次輸入前的設定。最新一份的時間為%2$@。"
           }
         }
       }
@@ -60060,25 +60060,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanja odprejo aplikacijo ali datoteko ali zaženejo skript"
+                  "value": "%d dejanja odprejo aplikacijo ali datoteko oziroma zaženejo skript"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanje odpre aplikacijo ali datoteko ali zažene skript"
+                  "value": "%d dejanje odpre aplikacijo ali datoteko oziroma zažene skript"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanj odpre aplikacijo ali datoteko ali zažene skript"
+                  "value": "%d dejanj odpre aplikacijo ali datoteko oziroma zažene skript"
                 }
               },
               "two": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanji odpreta aplikacijo ali datoteko ali zaženeta skript"
+                  "value": "%d dejanji odpreta aplikacijo ali datoteko oziroma zaženeta skript"
                 }
               }
             }
@@ -63020,25 +63020,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d vrednosti so bile zunaj obsega in so popravljene."
+                  "value": "%d vrednosti so bile zunaj obsega, zato jih je Scrollio popravil."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d vrednost je bila zunaj obsega in je popravljena."
+                  "value": "%d vrednost je bila zunaj obsega, zato jo je Scrollio popravil."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d vrednosti je bilo zunaj obsega in je popravljenih."
+                  "value": "%d vrednosti je bilo zunaj obsega, zato jih je Scrollio popravil."
                 }
               },
               "two": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d vrednosti sta bili zunaj obsega in sta popravljeni."
+                  "value": "%d vrednosti sta bili zunaj obsega, zato ju je Scrollio popravil."
                 }
               }
             }
@@ -64195,7 +64195,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kółko działa jak rozsuwanie palców na gładziku."
+            "value": "Kółko zmienia skalę, jak dwa palce na gładziku."
           }
         },
         "pt-BR": {
@@ -66893,7 +66893,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Na to mesto gre samo bližnjica ali tipka"
+            "value": "Mesto sprejme samo bližnjico ali tipko"
           }
         },
         "tr": {
@@ -66971,7 +66971,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zatrzymuj wskaźnik podczas trzymania przycisku"
+            "value": "Zatrzymuj wskaźnik, gdy trzymasz otwarty pierścień"
           }
         },
         "pt-BR": {
@@ -66983,7 +66983,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Фиксировать указатель при удержании кнопки"
+            "value": "Фиксировать указатель при удержании"
           }
         },
         "sl": {
@@ -68477,7 +68477,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Recherchez un symbole ou tapez un caractère"
+            "value": "Cherchez un symbole ou un caractère"
           }
         },
         "it": {
@@ -73133,7 +73133,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Za prikaz v nastavitvah."
+            "value": "Prikazano v nastavitvah."
           }
         },
         "tr": {
@@ -74033,7 +74033,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The action is also set in %@ › Buttons. With Same as Scrolling, speed, direction and Follow the wheel follow Scrolling."
+            "value": "You can also set the action in %@ › Buttons. With Same as Scrolling, everything but the action follows Scrolling."
           }
         },
         "es": {
@@ -74546,13 +74546,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d más se deja vacía a propósito."
+                  "value": "%d más queda vacía a propósito."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d más se dejan vacías a propósito."
+                  "value": "%d más quedan vacías a propósito."
                 }
               }
             }
@@ -74720,25 +74720,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Še %d so namenoma prazna."
+                  "value": "Še %d mesta so namenoma prazna."
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Še %d je namenoma prazno."
+                  "value": "Še %d mesto je namenoma prazno."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Še %d je namenoma praznih."
+                  "value": "Še %d mest je namenoma praznih."
                 }
               },
               "two": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "Še %d sta namenoma prazni."
+                  "value": "Še %d mesti sta namenoma prazni."
                 }
               }
             }
@@ -86199,7 +86199,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio需要无障碍权限"
+            "value": "Scrollio需要辅助功能权限"
           }
         },
         "zh-Hant": {
@@ -90538,13 +90538,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d Platz bleibt leer: Seine Tasten lassen sich mit diesem Tastaturlayout nicht eingeben."
+                  "value": "%d Platz bleibt leer: Die Tasten dafür lassen sich mit diesem Tastaturlayout nicht eingeben."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d Plätze bleiben leer: Ihre Tasten lassen sich mit diesem Tastaturlayout nicht eingeben."
+                  "value": "%d Plätze bleiben leer: Die Tasten dafür lassen sich mit diesem Tastaturlayout nicht eingeben."
                 }
               }
             }
@@ -90826,13 +90826,13 @@
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "„Vorschläge verwenden“ lässt %d Platz leer: Seine Tasten lassen sich mit diesem Tastaturlayout nicht eingeben."
+                  "value": "„Vorschläge verwenden“ lässt %d Platz leer: Die Tasten dafür lassen sich mit diesem Tastaturlayout nicht eingeben."
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "„Vorschläge verwenden“ lässt %d Plätze leer: Ihre Tasten lassen sich mit diesem Tastaturlayout nicht eingeben."
+                  "value": "„Vorschläge verwenden“ lässt %d Plätze leer: Die Tasten dafür lassen sich mit diesem Tastaturlayout nicht eingeben."
                 }
               }
             }
@@ -92827,7 +92827,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "點按中鍵"
+            "value": "按一下中間按鈕"
           }
         }
       }
@@ -93229,7 +93229,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio keeps it for another row, so a press does nothing."
+            "value": "Does nothing: Scrollio uses this button for another row."
           }
         },
         "es": {
@@ -95431,7 +95431,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Die vorhandenen Einstellungen dieser App kennt diese Version von Scrollio nicht"
+            "value": "%@: Die Einstellungen auf diesem Mac stammen von einer neueren Version von Scrollio"
           }
         },
         "en": {
@@ -95443,79 +95443,79 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: esta versión de Scrollio no conoce los ajustes que tiene aquí"
+            "value": "%@: sus ajustes en este Mac son de una versión más reciente de Scrollio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ : cette version de Scrollio ne reconnaît pas les réglages existants de cette app"
+            "value": "%@ : ses réglages sur ce Mac viennent d’une version plus récente de Scrollio"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: questa versione di Scrollio non conosce le impostazioni già presenti per questa app"
+            "value": "%@: le impostazioni su questo Mac sono di una versione più recente di Scrollio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 保存されている設定に、このバージョンのScrollioは対応していません"
+            "value": "%@: このMacにある設定は、新しいバージョンのScrollioで保存されたものです"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 이 버전의 Scrollio가 저장된 앱 설정을 인식하지 못함"
+            "value": "%@: 이 Mac의 설정이 더 새로운 버전의 Scrollio에서 저장됨"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: deze versie van Scrollio kent de instellingen van deze app op deze Mac niet"
+            "value": "%@: de instellingen op deze Mac zijn van een nieuwere versie van Scrollio"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: ta wersja Scrollio nie zna zapisanych tutaj ustawień tej aplikacji"
+            "value": "%@: ustawienia tej aplikacji na tym Macu pochodzą z nowszej wersji Scrollio"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: esta versão do Scrollio não conhece os ajustes que ele tem aqui"
+            "value": "%@: os ajustes dele neste Mac são de uma versão mais recente do Scrollio"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: здесь уже есть настройки, неизвестные этой версии Scrollio"
+            "value": "%@: настройки на этом Mac сохранены в более новой версии Scrollio"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: ta različica aplikacije Scrollio ne pozna njenih nastavitev v tem Macu"
+            "value": "%@: nastavitve v tem Macu so iz novejše različice aplikacije Scrollio"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: bu Scrollio sürümü, uygulamanın buradaki ayarlarını tanımıyor"
+            "value": "%@: bu Mac’teki ayarları Scrollio’nun daha yeni bir sürümüne ait"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：此版本的Scrollio无法识别它在此处的设置"
+            "value": "%@：它在此Mac上的设置来自较新版本的Scrollio"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：此版本的Scrollio無法辨識它在這裡的設定"
+            "value": "%@：它在此Mac上的設定來自較新版本的Scrollio"
           }
         }
       }
@@ -96979,7 +96979,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio está en pausa hasta las %@"
+            "value": "Scrollio está en pausa. Hora de reanudación: %@"
           }
         },
         "fr": {
@@ -97045,13 +97045,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio已暂停，直到%@"
+            "value": "Scrollio已暂停至%@"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio已暫停，直到%@為止"
+            "value": "Scrollio已暫停至%@"
           }
         }
       }
@@ -97075,7 +97075,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio está en pausa hasta las %@."
+            "value": "Scrollio está en pausa. Hora de reanudación: %@."
           }
         },
         "fr": {
@@ -97141,13 +97141,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio已暂停，直到%@。"
+            "value": "Scrollio已暂停至%@。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio已暫停，直到%@為止。"
+            "value": "Scrollio已暫停至%@。"
           }
         }
       }
@@ -97231,7 +97231,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "O saate kadar Scrollio kaydırmayı değiştirmez; düğmeler, hareketler ve Kestirme Halkası kapalıdır."
+            "value": "Akıcı kaydırma, düğmeler, hareketler ve Kestirme Halkası o saate kadar kapalıdır."
           }
         },
         "zh-Hans": {
@@ -97357,7 +97357,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "For buttons the mouse does not track. It holds the pointer still for the ones it tracks."
+            "value": "Only for buttons the mouse doesn't track. For the others, the mouse holds the pointer still."
           }
         },
         "es": {
@@ -101191,7 +101191,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio kann keine Eingaben an Apps senden"
+            "value": "Scrollio kann Apps nicht steuern"
           }
         },
         "en": {
@@ -101203,19 +101203,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio no puede enviar comandos a las apps"
+            "value": "Scrollio no puede controlar las apps"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio ne peut rien envoyer aux apps"
+            "value": "Scrollio ne peut pas contrôler les apps"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio non può inviare comandi alle app"
+            "value": "Scrollio non può controllare le app"
           }
         },
         "ja": {
@@ -101233,7 +101233,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio kan geen invoer naar apps sturen"
+            "value": "Scrollio kan apps niet bedienen"
           }
         },
         "pl": {
@@ -101245,7 +101245,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Scrollio não consegue enviar comandos aos apps"
+            "value": "O Scrollio não consegue controlar os apps"
           }
         },
         "ru": {
@@ -101263,7 +101263,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio uygulamalara komut gönderemiyor"
+            "value": "Scrollio uygulamaları denetleyemiyor"
           }
         },
         "zh-Hans": {
@@ -101287,7 +101287,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio kann keine Eingaben an Apps senden."
+            "value": "Scrollio kann Apps nicht steuern."
           }
         },
         "en": {
@@ -101299,19 +101299,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio no puede enviar comandos a las apps."
+            "value": "Scrollio no puede controlar las apps."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio ne peut rien envoyer aux apps."
+            "value": "Scrollio ne peut pas contrôler les apps."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio non può inviare comandi alle app."
+            "value": "Scrollio non può controllare le app."
           }
         },
         "ja": {
@@ -101329,7 +101329,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio kan geen invoer naar apps sturen."
+            "value": "Scrollio kan apps niet bedienen."
           }
         },
         "pl": {
@@ -101341,7 +101341,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O Scrollio não consegue enviar comandos aos apps."
+            "value": "O Scrollio não consegue controlar os apps."
           }
         },
         "ru": {
@@ -101359,7 +101359,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollio uygulamalara komut gönderemiyor."
+            "value": "Scrollio uygulamaları denetleyemiyor."
           }
         },
         "zh-Hans": {
@@ -101461,7 +101461,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "打开无障碍设置…"
+            "value": "打开辅助功能设置…"
           }
         },
         "zh-Hant": {
@@ -101641,7 +101641,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pomikanje ni zglajeno, gumbi, kretnje in obroč bližnjic pa morda ne delujejo. Začasno ustavite Scrollio, nato ga v razdelku Zasebnost in varnost › Dostopnost odstranite z − in znova dodajte. To običajno pomaga."
+            "value": "Pomikanje ni zglajeno, gumbi, kretnje in obroč bližnjic pa morda ne delujejo. Začasno ustavite Scrollio, nato ga v razdelku Zasebnost in varnost › Dostopnost odstranite z − in znova dodajte. Navadno pomaga."
           }
         },
         "tr": {
@@ -101653,7 +101653,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "滚动不再平滑，按钮、手势和快捷圆环也可能不起作用。请先暂停Scrollio，然后在“隐私与安全 › 无障碍”中点按“−”将其移除，再重新添加。这样通常即可恢复正常。"
+            "value": "滚动不再平滑，按钮、手势和快捷圆环也可能不起作用。请先暂停Scrollio，然后在“隐私与安全性 › 辅助功能”中点按“−”将其移除，再重新添加。这样通常即可恢复正常。"
           }
         },
         "zh-Hant": {
@@ -101767,7 +101767,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erlaubt, aber Scrollio kann keine Eingaben an Apps senden"
+            "value": "Erlaubt, aber Scrollio kann Apps nicht steuern"
           }
         },
         "en": {
@@ -101779,19 +101779,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitido, pero Scrollio no puede enviar comandos a las apps"
+            "value": "Permitido, pero Scrollio no puede controlar las apps"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorisé, mais Scrollio ne peut rien envoyer aux apps"
+            "value": "Autorisé, mais Scrollio ne peut pas contrôler les apps"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permesso concesso, ma Scrollio non può inviare comandi alle app"
+            "value": "Permesso concesso, ma Scrollio non può controllare le app"
           }
         },
         "ja": {
@@ -101809,7 +101809,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toegestaan, maar Scrollio kan geen invoer naar apps sturen"
+            "value": "Toegestaan, maar Scrollio kan apps niet bedienen"
           }
         },
         "pl": {
@@ -101821,7 +101821,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitido, mas o Scrollio não consegue enviar comandos aos apps"
+            "value": "Permitido, mas o Scrollio não consegue controlar os apps"
           }
         },
         "ru": {
@@ -101839,7 +101839,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İzin verildi ama Scrollio uygulamalara komut gönderemiyor"
+            "value": "İzin verildi ama Scrollio uygulamaları denetleyemiyor"
           }
         },
         "zh-Hans": {
@@ -101863,7 +101863,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht geglättet: Scrollio kann keine Eingaben senden"
+            "value": "Nicht geglättet: Scrollio kann Apps nicht steuern"
           }
         },
         "en": {
@@ -101875,19 +101875,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin suavizar: Scrollio no puede enviar comandos"
+            "value": "Sin suavizar: Scrollio no puede controlar las apps"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Défilement non fluide : Scrollio ne peut rien envoyer aux apps"
+            "value": "Défilement non fluide : Scrollio ne peut pas contrôler les apps"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non fluido: Scrollio non può inviare comandi"
+            "value": "Non fluido: Scrollio non può controllare le app"
           }
         },
         "ja": {
@@ -101905,7 +101905,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niet vloeiend: Scrollio kan geen invoer sturen"
+            "value": "Niet vloeiend: Scrollio kan apps niet bedienen"
           }
         },
         "pl": {
@@ -101917,7 +101917,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem suavização: o Scrollio não consegue enviar comandos"
+            "value": "Sem suavização: o Scrollio não consegue controlar os apps"
           }
         },
         "ru": {
@@ -101935,7 +101935,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akıcı değil: Scrollio komut gönderemiyor"
+            "value": "Akıcı değil: Scrollio uygulamaları denetleyemiyor"
           }
         },
         "zh-Hans": {
@@ -101959,91 +101959,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flüssiges Scrollen funktioniert nicht: kein Bildtakt vom Display"
+            "value": "Flüssiges Scrollen unterbrochen: Scrollio erneut öffnen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Smooth scrolling has stopped: no display updates"
+            "value": "Smooth scrolling has stopped: reopen Scrollio"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin desplazamiento suave: la pantalla no envía fotogramas"
+            "value": "Desplazamiento suave interrumpido: vuelve a abrir Scrollio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Défilement fluide interrompu : aucun signal de l’écran"
+            "value": "Défilement fluide interrompu : rouvrez Scrollio"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorrimento fluido interrotto: nessun segnale dallo schermo"
+            "value": "Scorrimento fluido interrotto: riapri Scrollio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スムーズスクロールが機能していません: 画面の更新信号を受け取れません"
+            "value": "スムーズスクロールが停止しました: Scrollioを開き直してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "부드러운 스크롤이 작동하지 않음: 화면 갱신 신호를 받지 못함"
+            "value": "부드러운 스크롤이 중단됨: Scrollio를 다시 여십시오"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vloeiend scrollen werkt niet: geen beeldverversing"
+            "value": "Vloeiend scrollen is gestopt: open Scrollio opnieuw"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Płynne przewijanie nie działa: brak klatek z wyświetlacza"
+            "value": "Płynne przewijanie nie działa: otwórz Scrollio ponownie"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rolagem suave interrompida: a tela não envia quadros"
+            "value": "Rolagem suave interrompida: abra o Scrollio novamente"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Плавная прокрутка не работает: нет кадров от дисплея"
+            "value": "Плавная прокрутка не работает: откройте Scrollio заново"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gladko pomikanje ne deluje: zaslon ne sporoča osveževanja"
+            "value": "Gladko pomikanje ne deluje: znova odprite Scrollio"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akıcı kaydırma çalışmıyor: ekrandan kare bilgisi gelmiyor"
+            "value": "Akıcı kaydırma durdu: Scrollio’yu yeniden açın"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "平滑滚动已停止：收不到显示器刷新信号"
+            "value": "平滑滚动已停止：请重新打开Scrollio"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "平滑捲動已停止：收不到顯示器更新訊號"
+            "value": "平滑捲動已停止：請重新打開Scrollio"
           }
         }
       }
@@ -102055,97 +102055,97 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Flüssiges Scrollen funktioniert nicht: kein Bildtakt vom Display."
+            "value": "Flüssiges Scrollen unterbrochen: Scrollio erneut öffnen."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Smooth scrolling has stopped: no display updates."
+            "value": "Smooth scrolling has stopped: reopen Scrollio."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin desplazamiento suave: la pantalla no envía fotogramas."
+            "value": "Desplazamiento suave interrumpido: vuelve a abrir Scrollio."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Défilement fluide interrompu : aucun signal de l’écran."
+            "value": "Défilement fluide interrompu : rouvrez Scrollio."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scorrimento fluido interrotto: nessun segnale dallo schermo."
+            "value": "Scorrimento fluido interrotto: riapri Scrollio."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "スムーズスクロールが機能していません: 画面の更新信号を受け取れません。"
+            "value": "スムーズスクロールが停止しました: Scrollioを開き直してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "부드러운 스크롤이 작동하지 않습니다. 화면 갱신 신호를 받지 못했습니다."
+            "value": "부드러운 스크롤이 중단되었습니다. Scrollio를 다시 여십시오."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vloeiend scrollen werkt niet: geen beeldverversing."
+            "value": "Vloeiend scrollen is gestopt: open Scrollio opnieuw."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Płynne przewijanie nie działa: brak klatek z wyświetlacza."
+            "value": "Płynne przewijanie nie działa: otwórz Scrollio ponownie."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rolagem suave interrompida: a tela não envia quadros."
+            "value": "Rolagem suave interrompida: abra o Scrollio novamente."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Плавная прокрутка не работает: нет кадров от дисплея."
+            "value": "Плавная прокрутка не работает: откройте Scrollio заново."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gladko pomikanje ne deluje: zaslon ne sporoča osveževanja."
+            "value": "Gladko pomikanje ne deluje: znova odprite Scrollio."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akıcı kaydırma çalışmıyor: ekrandan kare bilgisi gelmiyor."
+            "value": "Akıcı kaydırma durdu: Scrollio’yu yeniden açın."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "平滑滚动已停止：收不到显示器刷新信号。"
+            "value": "平滑滚动已停止：请重新打开Scrollio。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "平滑捲動已停止：收不到顯示器更新訊號。"
+            "value": "平滑捲動已停止：請重新打開Scrollio。"
           }
         }
       }
     },
     "general-no-display-frames-hint": {
-      "comment": "General pane: under \"Smooth scrolling has stopped: no display updates\" in the row under the card; what happens and the way out",
+      "comment": "General pane: under \"Smooth scrolling has stopped: reopen Scrollio\" in the row under the card; what happens and the way out",
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -102247,91 +102247,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Erlaubt, aber flüssiges Scrollen funktioniert nicht: kein Bildtakt vom Display"
+            "value": "Erlaubt, aber flüssiges Scrollen ist unterbrochen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Allowed, but smooth scrolling has stopped: no display updates"
+            "value": "Allowed, but smooth scrolling has stopped"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitido, pero sin desplazamiento suave: la pantalla no envía fotogramas"
+            "value": "Permitido, pero el desplazamiento suave se ha interrumpido"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Autorisé, mais défilement fluide interrompu : aucun signal de l’écran"
+            "value": "Autorisé, mais défilement fluide interrompu"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permesso concesso, ma lo scorrimento fluido si è interrotto: nessun segnale dallo schermo"
+            "value": "Permesso concesso, ma lo scorrimento fluido si è interrotto"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "許可済みですが、スムーズスクロールが機能していません: 画面の更新信号を受け取れません"
+            "value": "許可済みですが、スムーズスクロールが停止しています"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "허용되었지만 부드러운 스크롤이 작동하지 않음: 화면 갱신 신호를 받지 못함"
+            "value": "허용되었지만 부드러운 스크롤이 중단됨"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toegestaan, maar vloeiend scrollen werkt niet: geen beeldverversing"
+            "value": "Toegestaan, maar vloeiend scrollen is gestopt"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Uprawnienie nadane, ale płynne przewijanie nie działa: brak klatek z wyświetlacza"
+            "value": "Uprawnienie nadane, ale płynne przewijanie nie działa"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Permitido, mas a rolagem suave foi interrompida: a tela não envia quadros"
+            "value": "Permitido, mas a rolagem suave foi interrompida"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Разрешено, но плавная прокрутка не работает: нет кадров от дисплея"
+            "value": "Разрешено, но плавная прокрутка не работает"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Dovoljeno, a gladko pomikanje ne deluje: zaslon ne sporoča osveževanja"
+            "value": "Dovoljeno, a gladko pomikanje ne deluje"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İzin verildi ama akıcı kaydırma çalışmıyor: ekrandan kare bilgisi gelmiyor"
+            "value": "İzin verildi ama akıcı kaydırma durdu"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已允许，但平滑滚动已停止：收不到显示器刷新信号"
+            "value": "已允许，但平滑滚动已停止"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已允許，但平滑捲動已停止：收不到顯示器更新訊號"
+            "value": "已允許，但平滑捲動已停止"
           }
         }
       }
@@ -102439,7 +102439,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aktiviere Scrollio auch dort, beende es dann und öffne es erneut. Bis dahin funktionieren Aktionen über die Tastatur nicht, und eine Logitech-Maus wird nicht erkannt."
+            "value": "Aktiviere Scrollio auch dort, beende es dann und öffne es erneut. Bis dahin funktionieren deine Aktionen für die Tastatur nicht, und eine Logitech-Maus wird nicht erkannt."
           }
         },
         "en": {
@@ -102487,7 +102487,7 @@
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Włącz Scrollio także tam, a potem zakończ je i otwórz ponownie. Do tego czasu ustawione klawisze nie działają, a mysz Logitech nie jest rozpoznawana."
+            "value": "Włącz Scrollio także w sekcji Monitorowanie wprowadzania, a potem zakończ je i otwórz ponownie. Do tego czasu ustawione klawisze nie działają, a mysz Logitech nie jest rozpoznawana."
           }
         },
         "pt-BR": {
@@ -102499,13 +102499,13 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Включите Scrollio и там, затем завершите приложение и откройте его снова. До этого назначенные клавиши не действуют, а мышь Logitech не распознается."
+            "value": "Включите Scrollio и в разделе «Мониторинг ввода», затем завершите приложение и откройте его снова. До этого назначенные клавиши не действуют, а мышь Logitech не распознается."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "V Nastavitvah sistema vklopite Scrollio tudi na tem seznamu, nato ga zaprite in znova odprite. Do takrat nastavljene tipke ne delujejo, miška Logitech pa ni prepoznana."
+            "value": "V Nastavitvah sistema vklopite Scrollio tudi na seznamu »Spremljanje vnosov«, nato aplikacijo zaprite in znova odprite. Do takrat nastavljene tipke ne delujejo, miška Logitech pa ni prepoznana."
           }
         },
         "tr": {
@@ -103207,91 +103207,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Nicht geglättet: kein Bildtakt vom Display"
+            "value": "Nicht geglättet: Scrollio erneut öffnen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Not smoothed: no display updates"
+            "value": "Not smoothed: reopen Scrollio"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sin suavizar: la pantalla no envía fotogramas"
+            "value": "Sin suavizar: vuelve a abrir Scrollio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Défilement non fluide : aucun signal de l’écran"
+            "value": "Défilement non fluide : rouvrez Scrollio"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Non fluido: nessun segnale dallo schermo"
+            "value": "Non fluido: riapri Scrollio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "なめらかになりません: 画面の更新信号を受け取れません"
+            "value": "なめらかになりません: Scrollioを開き直してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "부드러운 효과 없음: 화면 갱신 신호를 받지 못함"
+            "value": "부드러운 효과 없음: Scrollio를 다시 여십시오"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Niet vloeiend: geen beeldverversing"
+            "value": "Niet vloeiend: open Scrollio opnieuw"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bez wygładzania: brak klatek z wyświetlacza"
+            "value": "Bez wygładzania: otwórz Scrollio ponownie"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sem suavização: a tela não envia quadros"
+            "value": "Sem suavização: abra o Scrollio novamente"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Без сглаживания: нет кадров от дисплея"
+            "value": "Без сглаживания: откройте Scrollio заново"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Brez glajenja: zaslon ne sporoča osveževanja"
+            "value": "Brez glajenja: znova odprite Scrollio"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Akıcı değil: ekrandan kare bilgisi gelmiyor"
+            "value": "Akıcı değil: Scrollio’yu yeniden açın"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "没有平滑效果：收不到显示器刷新信号"
+            "value": "没有平滑效果：请重新打开Scrollio"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未平滑處理：收不到顯示器更新訊號"
+            "value": "未平滑處理：請重新打開Scrollio"
           }
         }
       }
@@ -103405,7 +103405,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With a view open, the same move closes it at once, and the opposite move puts it away with your hand instead of opening its own view on top. A view you close with Esc may still count as open: the next opposite move then does nothing, or shows the desktop, once."
+            "value": "While a view is open, the same move closes it at once, and the opposite move closes it with your hand. If you close a view with Esc, the next opposite move may do nothing, or show the desktop."
           }
         },
         "es": {
@@ -108315,7 +108315,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Quanto è veloce il puntatore mentre tieni premuto un pulsante o un tasto a cui hai assegnato “Puntatore preciso” in Pulsanti. Anche il trascinamento prosegue alla stessa velocità."
+            "value": "Quanto è veloce il puntatore mentre tieni premuto un pulsante o un tasto a cui hai assegnato “Puntatore preciso” in Pulsanti. Vale anche mentre trascini."
           }
         },
         "ja": {
@@ -108333,7 +108333,7 @@
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hoe snel de aanwijzer beweegt zolang je een knop of toets ingedrukt houdt die bij ‘Knoppen’ op ‘Precieze aanwijzer’ is ingesteld. Slepen gaat met dezelfde snelheid door."
+            "value": "Hoe snel de aanwijzer beweegt zolang je een knop of toets ingedrukt houdt die bij ‘Knoppen’ op ‘Precieze aanwijzer’ is ingesteld. Slepen gaat even snel."
           }
         },
         "pl": {
@@ -108357,7 +108357,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Kako hitro se premika kazalnik, medtem ko držite gumb ali tipko, ki ima v razdelku Gumbi dejanje »Natančni kazalnik«. Vlečenje se nadaljuje z isto hitrostjo."
+            "value": "Kako hitro se premika kazalnik, medtem ko držite gumb ali tipko, ki ima v razdelku Gumbi dejanje »Natančni kazalnik«. Vlečenje je enako počasno."
           }
         },
         "tr": {
@@ -108375,7 +108375,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按住在「按鈕」中設為「精確指標」的按鈕或按鍵時，指標移動的速度。拖移時也會維持相同的速度。"
+            "value": "按住在「按鈕」中設為「精確指標」的按鈕或按鍵時，指標移動的速度。拖移時速度相同。"
           }
         }
       }
@@ -110125,25 +110125,25 @@
               "few": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanja odprejo aplikacijo, datoteko ali naslov ali zaženejo skript ali bližnjico"
+                  "value": "%d dejanja odprejo aplikacijo, datoteko ali naslov oziroma zaženejo skript ali bližnjico"
                 }
               },
               "one": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanje odpre aplikacijo, datoteko ali naslov ali zažene skript ali bližnjico"
+                  "value": "%d dejanje odpre aplikacijo, datoteko ali naslov oziroma zažene skript ali bližnjico"
                 }
               },
               "other": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanj odpre aplikacijo, datoteko ali naslov ali zažene skript ali bližnjico"
+                  "value": "%d dejanj odpre aplikacijo, datoteko ali naslov oziroma zažene skript ali bližnjico"
                 }
               },
               "two": {
                 "stringUnit": {
                   "state": "translated",
-                  "value": "%d dejanji odpreta aplikacijo, datoteko ali naslov ali zaženeta skript ali bližnjico"
+                  "value": "%d dejanji odpreta aplikacijo, datoteko ali naslov oziroma zaženeta skript ali bližnjico"
                 }
               }
             }
@@ -113968,13 +113968,13 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocità con cui le azioni di Scrollio cambiano scrivania. Le scorciatoie e i gesti di scorrimento di macOS restano invariati."
+            "value": "Velocità con cui le azioni di Scrollio cambiano scrivania. Le scorciatoie e i gesti di macOS restano invariati."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Scrollioのアクションでデスクトップを切り替えるときの速さです。macOSのショートカットやスワイプでの切り替えは変わりません。"
+            "value": "Scrollioのアクションでデスクトップを切り替えるときの速さです。macOSのショートカットやスワイプは変わりません。"
           }
         },
         "ko": {
@@ -114064,7 +114064,7 @@
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lascia a macOS"
+            "value": "Come in macOS"
           }
         },
         "ja": {
@@ -114490,7 +114490,7 @@
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hitrost preklapljanja namizij: %@"
+            "value": "Hitrost preklapljanja med namizji: %@"
           }
         },
         "tr": {

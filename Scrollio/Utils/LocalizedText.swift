@@ -33,7 +33,12 @@ enum LocalizedText {
     private static let english = english(of: .main)
 
     static func english(of bundle: Bundle) -> Bundle? {
-        return bundle.path(forResource: sourceLanguage, ofType: "lproj").flatMap(Bundle.init(path:))
+        return self.bundle(of: sourceLanguage, in: bundle)
+    }
+
+    /// The texts of one language, whatever the app speaks.
+    static func bundle(of language: String, in bundle: Bundle) -> Bundle? {
+        return bundle.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:))
     }
 
     static func string(forKey key: String, table: String? = nil, in bundle: Bundle = .main, value: String = "") -> String {
@@ -45,6 +50,12 @@ enum LocalizedText {
         let text = bundle.localizedString(forKey: key, value: missing, table: table)
         guard text == missing else { return text }
         return english?.localizedString(forKey: key, value: value, table: table) ?? (value.isEmpty ? key : value)
+    }
+
+    /// The English text of `key`, whatever language the app speaks: for comparing with a name
+    /// that is written in English (the suggested rings' file).
+    static func englishString(forKey key: String) -> String {
+        return english?.localizedString(forKey: key, value: key, table: nil) ?? key
     }
 
     /// The app speaks English. (For a layout that has to give other languages more room than

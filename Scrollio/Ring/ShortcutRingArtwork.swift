@@ -756,6 +756,8 @@ enum ShortcutRingArtwork {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
+        // (As labels break their lines: Korean between words, not between any two syllables.)
+        paragraph.lineBreakStrategy = .standard
         func name(at size: CGFloat) -> NSAttributedString {
             return NSAttributedString(string: title, attributes: [
                 .font: NSFont.systemFont(ofSize: size, weight: .semibold),
@@ -842,15 +844,38 @@ enum ShortcutRingArtwork {
 
     /// `pointSize`, or as much smaller as the longest word of `title` needs to stand on one
     /// line ("Скопировать"): the text system breaks a word that is wider than its room
-    /// anywhere. Down to two thirds. (Chinese and Japanese break between any two characters.)
+    /// anywhere. Down to `smallestTitleShrink`. (Chinese and Japanese break between any two
+    /// characters.) Measured step by step: the system font is spaced wider the smaller it is,
+    /// so a size in proportion to the width still broke words by one letter.
     static func sizeForTheLongestWord(of title: String, width: CGFloat, pointSize: CGFloat) -> CGFloat {
-        let font = NSFont.systemFont(ofSize: pointSize, weight: .semibold)
-        let widest = title.split(whereSeparator: \.isWhitespace)
-            .filter { !$0.unicodeScalars.contains(where: \.isIdeographOrKana) }
-            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
-        guard widest > width, widest > 0 else { return pointSize }
-        return max(pointSize * 2 / 3, pointSize * (width - 0.5) / widest)
+        let words = unbrokenPieces(of: title)
+        func fits(_ size: CGFloat) -> Bool {
+            let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+            return words.allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+        }
+        let smallest = pointSize * smallestTitleShrink
+        var size = pointSize
+        while size > smallest, !fits(size) { size = max(smallest, size - pointSize * 0.02) }
+        return size
     }
+
+    /// What of a name has to stand on one line: its words, and of a compound the pieces up to
+    /// each hyphen or slash, after which a line may end ("Смарт-масштабирование").
+    static func unbrokenPieces(of title: String) -> [String] {
+        var pieces: [String] = []
+        for word in title.split(whereSeparator: \.isWhitespace) where !word.unicodeScalars.contains(where: \.isIdeographOrKana) {
+            var piece = ""
+            for character in word {
+                piece.append(character)
+                if "-/".contains(character) { pieces.append(piece); piece = "" }
+            }
+            if !piece.isEmpty { pieces.append(piece) }
+        }
+        return pieces
+    }
+
+    /// "Mitteilungszentrale" needs it.
+    static let smallestTitleShrink: CGFloat = 0.6
 
     /// How many lines a name takes in `width` at `pointSize`, and how high one line is, as
     /// the text system lays them out. (The font's ascender and descender added up and
@@ -860,6 +885,8 @@ enum ShortcutRingArtwork {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
+        // (As labels break their lines: Korean between words, not between any two syllables.)
+        paragraph.lineBreakStrategy = .standard
         let attributes: [NSAttributedString.Key: Any] = [
             .font: NSFont.systemFont(ofSize: pointSize, weight: .semibold), .paragraphStyle: paragraph,
         ]

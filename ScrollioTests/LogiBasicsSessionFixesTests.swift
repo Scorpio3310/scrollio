@@ -279,7 +279,7 @@ final class LogiBasicsSessionFixesTests: XCTestCase {
     func testAToastAboutAButtonWithoutANameSaysAButton() {
         let english: [String: String] = [
             "logi_ble_hidpp_unstable_toast": "%@ may stop working while Logi Options+ runs.",
-            "logi_hidpp_contention_toast": "Logi Options+ keeps taking over %@.",
+            "logi_hidpp_contention_toast": "Logi Options+ keeps taking over %@. Turn off Logi Options+ to use it in Scrollio.",
             "logi-toast-a-button": "a button",
             "logi-toast-a-button-start": "A button",
         ]
@@ -290,11 +290,11 @@ final class LogiBasicsSessionFixesTests: XCTestCase {
         )
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_hidpp_contention_toast", buttonName: nil, localized: localized),
-            "Logi Options+ keeps taking over a button."
+            "Logi Options+ keeps taking over a button. Turn off Logi Options+ to use it in Scrollio."
         )
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_hidpp_contention_toast", buttonName: "Back button", localized: localized),
-            "Logi Options+ keeps taking over Back button."
+            "Logi Options+ keeps taking over Back button. Turn off Logi Options+ to use it in Scrollio."
         )
     }
 
@@ -323,7 +323,7 @@ final class LogiBasicsSessionFixesTests: XCTestCase {
         )
         XCTAssertEqual(
             LogiToastText.buttonToast(formatKey: "logi_hidpp_contention_toast", buttonName: nil),
-            "Logi Options+ keeps taking over a button."
+            "Logi Options+ keeps taking over a button. Turn off Logi Options+ to use it in Scrollio."
         )
     }
 

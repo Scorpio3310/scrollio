@@ -195,7 +195,30 @@ struct ShortcutRingSuggestion: Equatable {
         return ShortcutRingPlace(action: filled.action, label: filled.label, suggested: keys)
     }
 
-    /// The listed actions a suggested place can be: those apps share under one name.
+    /// The names of suggested shortcuts the app has in every language, because an action of its
+    /// own is called the same: the suggestion's name → the catalog's key. The other names stay
+    /// English (they are the apps' own commands).
+    static let translatedNames: [String: String] = [
+        "Back": "navigateBack", "Forward": "navigateForward", "Zoom In": "zoomIn", "Zoom Out": "zoomOut",
+        "Undo": "undo", "Redo": "redo", "Copy": "copy", "Paste": "paste", "Bold": "bold",
+        "Next Tab": "nextTab", "Previous Tab": "previousTab", "Duplicate": "duplicateFile",
+        "New Folder": "newFolder", "Move to Trash": "moveToTrash",
+        "Play/Pause": "mediaPlayPause", "Next Track": "mediaNextTrack", "Previous Track": "mediaPreviousTrack",
+        "Volume Up": "volumeUp", "Volume Down": "volumeDown",
+    ]
+
+    /// The label of a suggested place as it is shown: its name in the app's language where
+    /// there is one. Stored it stays English, so a ring is the same in every language and
+    /// follows when the language changes. A name the user gave is no such name, or means it.
+    static func shown(_ label: ShortcutLabel) -> ShortcutLabel {
+        guard let name = label.name, let key = translatedNames[name] else { return label }
+        return ShortcutLabel(name: NSLocalizedString(key, comment: ""), icon: label.icon) ?? label
+    }
+
+    /// The listed actions a suggested place can be: those apps share under one name. (The
+    /// suggestions' names are English in every language, so it is the English name of an
+    /// action that is compared: with the shown one no place was a listed action in any other
+    /// language.)
     static let listedCandidates: [SystemShortcut.Shortcut] = [
         SystemShortcut.undo, SystemShortcut.redo, SystemShortcut.copy, SystemShortcut.paste, SystemShortcut.cut,
         SystemShortcut.bold, SystemShortcut.italic, SystemShortcut.underline, SystemShortcut.selectAll,
@@ -207,7 +230,7 @@ struct ShortcutRingSuggestion: Equatable {
         let modifiers = UInt64(place.keys.modifiers.rawValue)
         return listedCandidates.first { shortcut in
             shortcut.code == code && UInt64(shortcut.modifiers.rawValue) == modifiers
-                && shortcut.localizedName == place.name && shortcut.symbolName == place.symbol
+                && shortcut.englishName == place.name && shortcut.symbolName == place.symbol
         }
     }
 

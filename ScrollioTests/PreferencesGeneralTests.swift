@@ -669,7 +669,7 @@ final class PreferencesGeneralTests: XCTestCase {
 
         world.startProblem = .noDisplayFrames
         NotificationCenter.default.post(name: ScrollPoster.displayFramesDidChangeNotification, object: nil)
-        XCTAssertEqual(pane.statusRow.title, "Smooth scrolling has stopped: no display updates")
+        XCTAssertEqual(pane.statusRow.title, "Smooth scrolling has stopped: reopen Scrollio")
         XCTAssertEqual(pane.statusRow.explanation, "The wheel scrolls without smoothing. Quit and reopen Scrollio.")
         XCTAssertEqual(pane.statusButton.title, "Pause")
         XCTAssertEqual(shownButtons(titled: "Open System Settings", in: pane), [], "nothing to do in System Settings")

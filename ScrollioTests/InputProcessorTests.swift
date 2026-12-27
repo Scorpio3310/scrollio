@@ -2317,7 +2317,7 @@ final class InputProcessorTests: XCTestCase {
         }
         let ids = ["27": "nextWindow", "64": "spotlight", "28": "screenshot", "30": "screenshotSelection",
                    "184": "screenshotAndRecording", "237": "windowFill", "238": "windowCenter",
-                   "239": "windowPreviousSize", "21": "invertColors", "17": "zoomIn", "19": "zoomOut"]
+                   "239": "windowPreviousSize", "21": "invertColors"]
         for (id, name) in ids {
             XCTAssertNotNil(SystemShortcut.getShortcut(named: name), name)
             let resolved = SystemShortcut.resolvedShortcuts(fromSymbolicHotKeys: [id: entry([32, 49, 524288])])

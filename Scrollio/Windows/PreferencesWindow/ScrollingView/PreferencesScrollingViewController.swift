@@ -665,7 +665,7 @@ class PreferencesScrollingViewController: NSViewController, ScrollOptionsContext
         }
     }
 
-    /// "The action is also set in Safari › Buttons. …", a long name cut short where the line
+    /// "You can also set the action in Safari › Buttons. …", a long name cut short where the line
     /// would take more than two lines (the whole name is in the app's box).
     static func applicationThumbWheelNote(name: String) -> String {
         let format = NSLocalizedString("apps-detail-thumb-wheel-shared", comment: "")

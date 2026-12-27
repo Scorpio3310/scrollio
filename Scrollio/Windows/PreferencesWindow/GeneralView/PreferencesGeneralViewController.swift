@@ -15,8 +15,8 @@
 //  start and is trying again" with "Try Again" (or "Pause" while an event tap is kept off
 //  and comes back by itself); "Scrollio needs Accessibility access" with "Open System
 //  Settings"; "Scrollio can't control apps" with a line that says what to do and
-//  "Pause" (Permissions then has its own "Open System Settings"); "Smooth scrolling is off:
-//  no display updates" with a line that says to quit and reopen Scrollio, and "Pause". With
+//  "Pause" (Permissions then has its own "Open System Settings"); "Smooth scrolling has
+//  stopped: reopen Scrollio" with a line that says the same, and "Pause". With
 //  the menu bar icon hidden this is the way to pause and back. Then
 //  two boxes:
 //  - "Open at login" (with a row to approve it in System Settings while macOS waits for
@@ -721,7 +721,7 @@ class PreferencesGeneralViewController: NSViewController {
             center.addObserver(forName: ScrollPoster.postEventAccessDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
             },
-            // Display links sent no frame, or one did again: "no display updates".
+            // Display links sent no frame, or one did again: "smooth scrolling has stopped".
             center.addObserver(forName: ScrollPoster.displayFramesDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
                 self?.refreshRunStatus()
             },

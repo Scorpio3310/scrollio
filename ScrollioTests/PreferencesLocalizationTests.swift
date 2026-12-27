@@ -29,6 +29,12 @@ final class PreferencesLocalizationTests: XCTestCase {
         }
     }()
 
+    /// Every language of the list is in the app: `locales` is what the catalogs hold, so a
+    /// language that vanished from both of them would be missed by every other test here.
+    func testEveryLanguageOfTheListIsTranslated() {
+        XCTAssertEqual(Set(Self.locales), Set(Self.languages.keys).union(["en"]))
+    }
+
     // MARK: - Keys, per area
     // Each task edits only the arrays of its own area; `keys` is their union.
 
@@ -273,7 +279,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-paused-until-hint",
         // Under "Scrollio can't control apps"
         "general-cannot-post-events-hint",
-        // Under "Smooth scrolling has stopped: no display updates"
+        // Under "Smooth scrolling has stopped: reopen Scrollio"
         "general-no-display-frames-hint",
         "general-permissions-header", "general-accessibility", "general-accessibility-hint",
         "general-accessibility-hint-not-allowed",
@@ -959,6 +965,31 @@ final class PreferencesLocalizationTests: XCTestCase {
         XCTAssertEqual(text("apps-different-more", 3), "3 more")
         XCTAssertEqual(text("apps-ring-layout-empty-other", 1), "1 place stays empty: its keys can't be typed on this keyboard layout.")
         XCTAssertEqual(text("general-settings-import-launch-other", 1), "1 action opens an app or a file, or runs a script")
+    }
+
+    /// The form Foundation takes for a count, in the language the tests run in: the one the
+    /// language's rules name (Slovenian has a form for two, Polish and Russian one for 2 to 4).
+    func testACountTakesTheFormOfTheLanguage() throws {
+        let language = Bundle.main.preferredLocalizations.first ?? "en"
+        let counts = [0, 1, 2, 3, 5, 21, 22, 101, 102]
+        let forms: [String: [String]] = [
+            "en": ["other", "one", "other", "other", "other", "other", "other", "other", "other"],
+            "de": ["other", "one", "other", "other", "other", "other", "other", "other", "other"],
+            "sl": ["other", "one", "two", "few", "other", "other", "other", "one", "two"],
+            "pl": ["many", "one", "few", "few", "many", "many", "few", "many", "few"],
+            "ru": ["many", "one", "few", "few", "many", "one", "few", "one", "few"],
+            "ja": Array(repeating: "other", count: 9),
+        ]
+        guard let expected = forms[language] else { throw XCTSkip("no table for \(language)") }
+        let texts = try XCTUnwrap(StringCatalog.localizable?.strings["buttons-header-count"]?.texts[language])
+        for (count, form) in zip(counts, expected) {
+            let text = try XCTUnwrap(texts[form], "\(language) has no form \(form)")
+            XCTAssertEqual(
+                String(format: NSLocalizedString("buttons-header-count", comment: ""), count),
+                text.replacingOccurrences(of: "%d", with: "\(count)"),
+                "\(language), \(count)"
+            )
+        }
     }
 
     /// Sentences follow one another with a space, but not after a full-width full stop.

@@ -26,7 +26,9 @@
 //    closer than its `spacing`: as they leave the middle. Each drop's content stands in its
 //    glass view's `contentView`, the only place the system promises to keep inside the
 //    glass, in the label colour, so it is as legible as the system's own glass buttons
-//    over a light or a dark desktop. The lit drop is glass tinted with the accent colour.
+//    over a light or a dark desktop. The lit drop has the accent colour painted on its glass
+//    (`ShortcutRingLitFillView`): the glass's own tint is grey in a window that is not the
+//    active app's, and the ring's never is.
 //    A glass drop is never faded (only moved and resized, by its frame and corner radius).
 //
 //  Nobody saw real glass or a real blur when this was written (no screen may be captured
@@ -35,6 +37,45 @@
 //
 
 import Cocoa
+
+// MARK: - The colour of the lit drop on glass
+
+/// A disc in the accent colour, `amount` (0 to 1) of it: a layer that is only given another
+/// colour, so that a frame of the ring's movement draws nothing.
+final class ShortcutRingLitFillView: NSView {
+
+    var amount: CGFloat = 0 {
+        didSet {
+            guard amount != oldValue else { return }
+            needsDisplay = true
+        }
+    }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        wantsLayer = true
+        layerContentsRedrawPolicy = .onSetNeedsDisplay
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("ShortcutRingLitFillView is built in code")
+    }
+
+    override var wantsUpdateLayer: Bool { return true }
+
+    /// (AppKit calls it with the view's appearance set, which the accent colour follows.)
+    override func updateLayer() {
+        layer?.cornerRadius = bounds.width / 2
+        layer?.backgroundColor = amount > 0 ? ShortcutRingArtwork.litFill.withAlphaComponent(amount).cgColor : nil
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        layer?.cornerRadius = bounds.width / 2
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? { return nil }
+}
 
 // MARK: - What stands in a drop
 
@@ -224,23 +265,29 @@ final class ShortcutRingGlassBodies {
     let drops: [NSGlassEffectView]
     /// Each drop's `contentView`: what stands in the drop goes in here.
     let holders: [NSView]
-    private var tints: [CGFloat]
+    /// The lit drop's colour, under what stands in it.
+    let fills: [ShortcutRingLitFillView]
 
     init(count: Int) {
         var drops: [NSGlassEffectView] = []
         var holders: [NSView] = []
+        var fills: [ShortcutRingLitFillView] = []
         for _ in 0..<count {
             let glass = NSGlassEffectView()
             glass.style = .regular
             let holder = NSView()
             holder.autoresizingMask = [.width, .height]
+            let fill = ShortcutRingLitFillView(frame: holder.bounds)
+            fill.autoresizingMask = [.width, .height]
+            holder.addSubview(fill)
             glass.contentView = holder
             drops.append(glass)
             holders.append(holder)
+            fills.append(fill)
         }
         self.drops = drops
         self.holders = holders
-        tints = [CGFloat](repeating: 0, count: count)
+        self.fills = fills
         // The hub (the last) lies under the places' drops.
         for glass in drops.suffix(1) + drops.dropLast() {
             field.addSubview(glass)
@@ -250,7 +297,7 @@ final class ShortcutRingGlassBodies {
         container.contentView = field
     }
 
-    /// Puts each drop in its circle (the container's coordinates) and tints the lit one.
+    /// Puts each drop in its circle (the container's coordinates) and colours the lit one.
     func show(circles: [CGRect], lit: [CGFloat]) {
         for (index, glass) in drops.enumerated() where circles.indices.contains(index) {
             let circle = circles[index]
@@ -259,11 +306,7 @@ final class ShortcutRingGlassBodies {
                 glass.cornerRadius = circle.width / 2
                 holders[index].frame = NSRect(origin: .zero, size: circle.size)
             }
-            let amount = lit.indices.contains(index) ? lit[index] : 0
-            if tints[index] != amount {
-                tints[index] = amount
-                glass.tintColor = amount > 0 ? ShortcutRingArtwork.litFill.withAlphaComponent(amount) : nil
-            }
+            fills[index].amount = lit.indices.contains(index) ? lit[index] : 0
         }
     }
 }

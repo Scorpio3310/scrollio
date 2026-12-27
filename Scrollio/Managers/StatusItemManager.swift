@@ -26,7 +26,7 @@
 //  `ScrollPoster.canPostEvents`: nothing is smoothed, and shortcuts may not reach apps; the
 //  item's tooltip is General's line with the way out, which starts with Pause: removing
 //  Scrollio from that list while its event taps run can stop the mouse and keyboard);
-//  "Smooth scrolling has stopped: no display updates" with the pause items (three display links in
+//  "Smooth scrolling has stopped: reopen Scrollio" with the pause items (three display links in
 //  a row sent no frame, `ScrollPoster.displaySendsFrames`; quitting and reopening is the way
 //  out). The menu is built when it opens. Each
 //  item says what it does: Pause pauses and Resume resumes, so "Resume Scrollio" in a menu
@@ -42,7 +42,7 @@
 //  The icon is dimmed while the event handling does not run: paused, the access is missing,
 //  or the access is there but an event tap could not be created or stays off because its
 //  restarts are throttled (AppRunController, Interceptor), or macOS does not let Scrollio
-//  post events or sends it no display updates (ScrollPoster). Its tooltip says which, in the
+//  post events or sends it no display frames (ScrollPoster). Its tooltip says which, in the
 //  words and the order of the menu's title (the missing access first, also while paused).
 //
 //  While a Logitech mouse's battery is low and not charging, its percentage stands next to the
@@ -115,7 +115,7 @@ class StatusItemManager: NSMenu, NSMenuDelegate {
             ) { [weak self] _ in
                 self?.updateIcon()
             },
-            // Display links sent no frame, or one did again: "no display updates".
+            // Display links sent no frame, or one did again: "smooth scrolling has stopped".
             NotificationCenter.default.addObserver(
                 forName: ScrollPoster.displayFramesDidChangeNotification,
                 object: nil,

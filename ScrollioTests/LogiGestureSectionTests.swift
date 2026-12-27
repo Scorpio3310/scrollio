@@ -477,7 +477,7 @@ final class LogiGestureSectionTests: XCTestCase {
         XCTAssertEqual(text("gesture-freeze-pointer-mouse-holds"),
                        "The mouse holds the pointer still while “Let the mouse track the gesture” is on.")
         XCTAssertEqual(text("gesture-freeze-pointer-mouse-holds-some"),
-                       "For buttons the mouse does not track. It holds the pointer still for the ones it tracks.")
+                       "Only for buttons the mouse doesn't track. For the others, the mouse holds the pointer still.")
         XCTAssertTrue(text("mouse-gesture-device-tracking").hasPrefix("Let the mouse track the gesture"), "the line names the switch")
     }
 

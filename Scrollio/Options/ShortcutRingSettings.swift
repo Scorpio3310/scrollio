@@ -131,7 +131,7 @@ struct ShortcutRingPlace: Codable, Equatable {
     /// or not at all). Every other place is itself. Never holds a layout-free form.
     var inUse: ShortcutRingPlace {
         guard let suggested else { return self }
-        return suggested.place(labelled: label, on: ShortcutRingSuggestions.layout())
+        return suggested.place(labelled: label.map(ShortcutRingSuggestion.shown), on: ShortcutRingSuggestions.layout())
     }
 
     /// What a row's recorder or name editor gives for this place: `action` under `label`,

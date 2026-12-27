@@ -80,7 +80,8 @@ It needs:
 
 - A Mac with macOS 14 or later, Apple silicon or Intel. [Trackpad-style scrolling](docs/scrolling.md#trackpad-style-scrolling-beta) needs macOS 27.
 - Any mouse. Battery, pointer speed, wheel mode and haptics are for Logitech MX mice.
-- Scrollio speaks the language of your Mac: English, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese.
+
+Scrollio is in English, German, French, Spanish, Italian, Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Slovenian, Japanese, Korean and Chinese (Simplified and Traditional). It follows the language of your Mac.
 
 ### First launch
 

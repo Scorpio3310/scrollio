@@ -27,8 +27,10 @@ private struct RecordedLayout {
     init(_ name: String, plain: String, shift: String, command: String? = nil, commandShift: String? = nil,
          commandTypesWith latin: String? = nil, written: String, chosen: String, letters: String) {
         func layer(_ text: String) -> [CGKeyCode: String] {
-            let typed = text.components(separatedBy: " ")
-            precondition(typed.count == Self.codes.count, name)
+            // (By scalars: the Hebrew layout has a key that types a mark alone, which makes one
+            // character with the space in front of it.)
+            let typed = text.unicodeScalars.split(separator: " ").map(String.init)
+            precondition(typed.count == Self.codes.count, "\(name): \(typed.count) keys")
             return Dictionary(uniqueKeysWithValues: zip(Self.codes, typed)).filter { $0.value != "∅" }
         }
         func pairs(_ text: String) -> [(String, String)] {
@@ -278,7 +280,8 @@ final class KeyboardLayoutTableTests: XCTestCase {
         let keys = KeyboardLayoutKeys(layout: FixedLayers(layers: layers))
         var sent: [Sent] = []
         for (name, shortcut) in SystemShortcut.allShortcuts
-        where shortcut.modifiers.contains(.command) && shortcut.code < SystemShortcut.gestureEventCode {
+        where shortcut.modifiers.contains(.command) && shortcut.code < SystemShortcut.gestureEventCode
+            && !KeyboardLayoutKeys.recordedOnly.contains(name) {
             guard let character = KeyboardLayoutLayers.us.plain[shortcut.code], let combination = keys.combination(for: shortcut) else { continue }
             let addsShift = combination.modifiers.contains(.maskShift) && !shortcut.modifiers.contains(.shift)
             sent.append((name, character, MenuKey(code: combination.code, withShift: addsShift)))
@@ -312,6 +315,38 @@ final class KeyboardLayoutTableTests: XCTestCase {
         }
     }
 
+    /// What was recorded is what is sent, on every layout: ⌥⌘ with the US "=" or "-" key is
+    /// stored as an action no menu offers and keeps that key, and a recorded key is told as a
+    /// listed shortcut only when that one sends the same.
+    func testARecordedShortcutKeepsItsKey() throws {
+        let zoom = try ["zoomIn", "zoomOut"].map { try XCTUnwrap(SystemShortcut.getShortcut(named: $0)) }
+        for layout in RecordedLayout.all {
+            for layers in [layout.layers, layout.silent] {
+                let keys = KeyboardLayoutKeys(layout: FixedLayers(layers: layers))
+                for shortcut in zoom {
+                    let sent = try XCTUnwrap(keys.combination(for: shortcut), "\(layout.name): \(shortcut.identifier)")
+                    XCTAssertEqual(sent.code, shortcut.code, "\(layout.name): \(shortcut.identifier)")
+                    XCTAssertEqual(sent.modifiers.rawValue, UInt64(shortcut.modifiers.rawValue), layout.name)
+                }
+                for shortcut in SystemShortcut.allShortcuts.values where shortcut.code < SystemShortcut.gestureEventCode {
+                    guard let told = keys.keyCode(for: shortcut) else { continue }
+                    let sent = keys.combination(for: shortcut)
+                    XCTAssertEqual(sent?.code, told, "\(layout.name): \(shortcut.identifier)")
+                    XCTAssertEqual(sent?.modifiers.rawValue, UInt64(shortcut.modifiers.rawValue), "\(layout.name): \(shortcut.identifier)")
+                }
+            }
+        }
+    }
+
+    /// A shortcut of the user's on the number row of a French keyboard is stored with what the
+    /// key types ("é"), which no other key does.
+    func testAShortcutSetOnTheNumberRowKeepsItsKey() {
+        let keys = KeyboardLayoutKeys(layout: FixedLayers(layers: RecordedLayout.named("French").layers))
+        let sent = keys.combination(typing: "é", modifiers: [.maskCommand, .maskAlternate], usual: 19)
+        XCTAssertEqual(sent?.code, 19)
+        XCTAssertEqual(sent?.modifiers, [.maskCommand, .maskAlternate])
+    }
+
     /// Back, Forward and the zoom press a key that chose the menu's item when it was pressed.
     func testTheKeysOfSignsAreThoseThatChoseTheMenusItem() {
         // Where a layout has no key for it, the arrows are pressed, or nothing.
@@ -330,7 +365,9 @@ final class KeyboardLayoutTableTests: XCTestCase {
                     continue
                 }
                 guard let key else { XCTFail("\(layout.name): no key for \(action)"); continue }
+                // (⌘= is taken for ⌘+ only where the layout types Latin letters itself.)
                 let isEquals = sign == "+" && !key.withShift && layout.layers.command[key.code] == "="
+                    && KeyboardLayoutLayers.key(typing: "a", in: layout.layers.plain) != nil
                 XCTAssertTrue(layout.chosen[sign]?.contains(isEquals ? "S\(key.code)" : written(key)) ?? false,
                               "\(layout.name): \(action) with \(written(key))")
             }

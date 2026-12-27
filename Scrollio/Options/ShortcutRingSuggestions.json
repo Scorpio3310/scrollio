@@ -837,7 +837,7 @@
         {"name": "Volume Up", "symbol": "speaker.wave.3", "character": "up", "modifiers": ["command"], "modifierless": false},
         {"name": "Play/Pause", "symbol": "playpause", "character": "space", "modifiers": [], "modifierless": true},
         {"name": "Next Track", "symbol": "forward.end", "character": "right", "modifiers": ["command"], "modifierless": false},
-        {"name": "Forward", "symbol": "chevron.right", "character": "]", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "]", "modifiers": ["command"]}},
+        {"empty": "Music's menus have Back and no Forward"},
         {"name": "Volume Down", "symbol": "speaker.wave.1", "character": "down", "modifiers": ["command"], "modifierless": false},
         {"name": "Back", "symbol": "chevron.left", "character": "[", "modifiers": ["command"], "modifierless": false, "alternative": {"character": "[", "modifiers": ["command"]}},
         {"name": "Previous Track", "symbol": "backward.end", "character": "left", "modifiers": ["command"], "modifierless": false},

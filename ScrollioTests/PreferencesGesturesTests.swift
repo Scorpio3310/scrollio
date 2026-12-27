@@ -555,9 +555,8 @@ final class PreferencesGesturesTests: XCTestCase {
     }
 
     /// What the row says when the pointer rests on it.
-    static let followNote = "With a view open, the same move closes it at once, and the opposite move puts it away "
-        + "with your hand instead of opening its own view on top. A view you close with Esc may still count as "
-        + "open: the next opposite move then does nothing, or shows the desktop, once."
+    static let followNote = "While a view is open, the same move closes it at once, and the opposite move closes it with "
+        + "your hand. If you close a view with Esc, the next opposite move may do nothing, or show the desktop."
 
     /// The switch is no longer marked "(Experimental)": what a person may meet is said
     /// where the pointer rests, on the title, the line, the switch and the room between

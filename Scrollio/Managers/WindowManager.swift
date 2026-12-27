@@ -57,6 +57,10 @@ extension WindowManager {
         Utils.hideDockIcon()
         // 销毁实例
         if destroy, let windowController = refs.removeValue(forKey: identifier) {
+            // A frame name belongs to one living window: while this one had it, the next
+            // window could not take it and forgot where the user put it. The closed window
+            // lives on for a moment, on macOS 26 until another one takes its place.
+            _ = windowController.window?.setFrameAutosaveName("")
             letGoOfContent(of: windowController)
         }
     }

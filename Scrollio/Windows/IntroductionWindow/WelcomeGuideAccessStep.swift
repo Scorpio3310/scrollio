@@ -300,7 +300,7 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
     func show(_ sign: Sign, texts: (title: String, detail: String), waits: Bool = false) {
         titleLabel.stringValue = texts.title
         detailLabel.stringValue = texts.detail
-        setAccessibilityLabel(texts.title + ". " + texts.detail)
+        setAccessibilityLabel(LocalizedText.joined([texts.title + LocalizedText.fullStop, texts.detail]))
 
         let reduce = prefersReducedMotion()
         spinner.isHidden = !waits || reduce

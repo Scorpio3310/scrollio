@@ -18,8 +18,9 @@
 //  every lookup goes through it: the ring, the listed actions and key names
 //  (`KeyboardLayoutKeys`), Back and Forward (`BackForwardKeys`) and the thumb wheel's zoom
 //  (`AppZoomKeys`). The keys of signs in a menu are here too (`menuKey(of:)`), with the one
-//  rule that holds for all of them: a key found for a sign is never pressed when it is the
-//  shortcut of a letter or a digit on the layout (`isLetterOrDigit`).
+//  rule of these lookups: a key found for a sign is never pressed when it is the shortcut of a
+//  letter or a digit on the layout (`isLetterOrDigit`). (A suggested ring's key for an app
+//  whose menu macOS is not asked about is the key that types the sign, as before.)
 //
 
 import Carbon.HIToolbox
@@ -142,11 +143,17 @@ struct KeyboardLayoutLayers: Equatable {
     /// macOS did not say, and for the key of a letter or a digit: ⌘] is on the I of Turkish F,
     /// where ⌘I comes first in Finder's menus. ⌘+ goes without Shift where its key types "="
     /// with ⌘, as people press it: macOS takes ⌘= for a menu's ⌘+ there, and an app that has
-    /// ⌘= gets that.
+    /// ⌘= gets that. Not on a layout without Latin letters (Russian, Hebrew): there only ⇧⌘=
+    /// is ⌘+.
     func menuKey(of character: String) -> MenuKey? {
         guard var key = menu[character] else { return nil }
-        if character == "+", command[key.code] == "=" { key.withShift = false }
+        if character == "+", command[key.code] == "=", Self.key(typing: "a", in: plain) != nil { key.withShift = false }
         return isLetterOrDigit(key) ? nil : key
+    }
+
+    /// A sign without Shift on the key of a digit ("+" on the 1 of a Czech keyboard).
+    func isSignOnADigitsKey(_ key: MenuKey) -> Bool {
+        return !key.withShift && shift[key.code].map { Self.usDigitKeyCodes[$0] != nil } ?? false
     }
 
     /// The key that types `sign` with ⌘ alone, where macOS did not say which one a menu has.

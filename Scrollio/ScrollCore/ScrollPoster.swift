@@ -368,7 +368,7 @@ class ScrollPoster {
     /// `displaySendsFrames` is false: the next frame sets it back. Guarded by stateLock.
     private var noFramesShownLocked = false
     /// false: `silentReplacementsForProblem` links in a row sent no frame. The menu bar and
-    /// General say "Smooth scrolling has stopped: no display updates" (`StatusMenu.StartProblem
+    /// General say "Smooth scrolling has stopped: reopen Scrollio" (`StatusMenu.StartProblem
     /// .noDisplayFrames`) until a frame comes. Main thread.
     private(set) var displaySendsFrames = true
     /// Posted (object: the poster) on the main thread when `displaySendsFrames` changed.

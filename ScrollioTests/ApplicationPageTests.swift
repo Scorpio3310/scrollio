@@ -1007,7 +1007,7 @@ final class ApplicationPageTests: XCTestCase {
         pick(.ownSettings, on: page)
         page.view.layoutSubtreeIfNeeded()
         let thumbWheelNote = try XCTUnwrap(page.scrollingController.thumbWheelNote)
-        XCTAssertTrue(thumbWheelNote.stringValue.hasPrefix("The action is also set in An Application With A"))
+        XCTAssertTrue(thumbWheelNote.stringValue.hasPrefix("You can also set the action in An Application With A"))
         XCTAssertLessThanOrEqual(thumbWheelNote.fittingSize.height, twoLines)
     }
 

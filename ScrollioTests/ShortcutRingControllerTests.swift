@@ -2632,7 +2632,30 @@ final class ShortcutRingPanelTests: XCTestCase {
         XCTAssertEqual(size(of: "Copy"), 10)
         XCTAssertEqual(size(of: "Desktop on the Left"), 10, "it has its spaces")
         XCTAssertEqual(size(of: "スクリーンショットを撮る"), 10, "breaks anywhere")
-        XCTAssertEqual(size(of: String(repeating: "w", count: 60), from: 9), 6, accuracy: 0.01, "never too small to read")
+        XCTAssertEqual(ShortcutRingArtwork.unbrokenPieces(of: "Smart-Zoom Play/Pause ズーム"), ["Smart-", "Zoom", "Play/", "Pause"])
+        XCTAssertEqual(size(of: String(repeating: "w", count: 60), from: 9), 5.4, accuracy: 0.01, "never too small to read")
+    }
+
+    /// No action's name is broken inside a word, in any language, on the screen or in the
+    /// smaller drawing of the Settings: German had "Bildschirmfot" / "o" in a new ring.
+    func testNoNameOfAnActionIsBrokenInTheHubInAnyLanguage() throws {
+        let keys = SystemShortcut.allShortcuts.values.map(\.identifier)
+        var broken: [String] = []
+        for language in Bundle.main.localizations where language != "Base" {
+            let bundle = try XCTUnwrap(LocalizedText.bundle(of: language, in: .main), language)
+            for key in keys {
+                let name = bundle.localizedString(forKey: key, value: nil, table: nil)
+                for scale in [1, 0.74] as [CGFloat] {
+                    let width = ShortcutRingArtwork.titleWidth * scale
+                    let size = ShortcutRingArtwork.titleLayout(name, width: width, pointSize: ShortcutRingArtwork.titleFont.pointSize * scale).pointSize
+                    let font = NSFont.systemFont(ofSize: size, weight: .semibold)
+                    let isWhole = ShortcutRingArtwork.unbrokenPieces(of: name)
+                        .allSatisfy { ($0 as NSString).size(withAttributes: [.font: font]).width <= width }
+                    if !isWhole { broken.append("\(language) \(name) at \(scale)") }
+                }
+            }
+        }
+        XCTAssertEqual(broken, [])
     }
 
     /// The name in the hub: one or two lines as it is; a name that needs a third gets it

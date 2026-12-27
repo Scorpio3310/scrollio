@@ -641,7 +641,7 @@ final class IntroductionWindowTests: XCTestCase {
         world.accessGranted = true
         controller.accessibilityPermissionsChecker(nil)
         XCTAssertEqual(controller.accessState, .noDisplayFrames)
-        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling has stopped: no display updates")
+        XCTAssertEqual(controller.accessStep.statusBox.titleLabel.stringValue, "Allowed, but smooth scrolling has stopped")
         XCTAssertEqual(controller.accessStep.statusBox.detailLabel.stringValue,
                        "The wheel scrolls without smoothing. Quit and reopen Scrollio.")
         XCTAssertEqual(controller.accessStep.statusBox.iconView.contentTintColor, .systemOrange)
@@ -955,7 +955,7 @@ final class IntroductionWindowTests: XCTestCase {
             (.notInAppList, "Not smoothed: Scrollio isn't on the app list"),
             (.smoothingOff, "Not smoothed: Smooth scrolling is off"),
             (.cannotPostEvents, "Not smoothed: Scrollio can't control apps"),
-            (.noDisplayFrames, "Not smoothed: no display updates"),
+            (.noDisplayFrames, "Not smoothed: reopen Scrollio"),
         ]
         for (state, line) in cases {
             world.tryArea = state

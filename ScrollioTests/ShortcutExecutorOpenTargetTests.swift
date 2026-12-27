@@ -266,7 +266,7 @@ final class KeyboardLayoutKeysTests: XCTestCase {
         return KeyboardLayoutKeys(layout: layout)
     }
 
-    private func code(of shortcut: SystemShortcut.Shortcut, on layout: FakeCommandLayout?) -> CGKeyCode {
+    private func code(of shortcut: SystemShortcut.Shortcut, on layout: FakeCommandLayout?) -> CGKeyCode? {
         return keys(layout).keyCode(for: shortcut)
     }
 

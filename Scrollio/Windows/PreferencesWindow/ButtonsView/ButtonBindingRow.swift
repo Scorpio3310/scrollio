@@ -213,7 +213,7 @@ struct ButtonRowNote: Equatable {
 
     /// The line of a row without an action, by what a press does (`outcome`; nil: it
     /// passes through). Another row's action runs: "A press runs Mission Control.". Nothing
-    /// happens: "Scrollio keeps it for another row, so a press does nothing.". It
+    /// happens: "Does nothing: Scrollio uses this button for another row.". It
     /// passes through ("Default"): a key does what it does by itself; a button nothing
     /// where what it then does is certain (the pull-down says it, "Default (Back)", and its
     /// tooltip has the sentence), else "Does what the mouse does on its own."; a Double

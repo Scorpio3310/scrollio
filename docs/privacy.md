@@ -100,8 +100,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     Shortcut" opens (from the Shortcuts app's tool, `shortcuts list`): to list them.
     They are kept only while Scrollio runs, and only the shortcut you choose is stored,
     by its name;
-  - the macOS keyboard shortcuts for Spaces, Spotlight, screenshots, windows, and of the
-    Accessibility zoom and Invert Colors (to press the keys you set), the keyboard layout in use
+  - the macOS keyboard shortcuts for Spaces, Spotlight, screenshots, windows
+    and Invert Colors (to press the keys you set), the keyboard layout in use
     (to press the right key for shortcuts such as ⌘A, and to name keys) and the macOS
     setting for natural scrolling: for "Follow the hand"; for the wheel's first
     direction, on a new installation and when an app under Apps gets scrolling settings
@@ -141,8 +141,8 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     it is Finder; the log counts it as "app 2", never by name), that the desktop in use
     changed, that the screens changed (it then looks at the screens' places and sizes)
     or that the displays went to sleep, to forget that view or to take a swipe back;
-  - which app is under the pointer or in front, for the per-app settings and "Smooth
-    Scrolling in …";
+  - which app is under the pointer or in front, for the per-app settings, "Smooth
+    Scrolling in …" and the keys of Back and Forward;
   - the bundle identifier in the `Info.plist` of an app whose page you open under Apps,
     wherever the app is, to find its suggested Shortcut Ring (in Settings only, never
     while you use the mouse);

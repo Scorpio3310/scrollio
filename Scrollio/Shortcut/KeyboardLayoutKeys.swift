@@ -79,16 +79,23 @@ final class KeyboardLayoutKeys {
         if let letter = shortcut.letter {
             return (keyCode(typing: letter, withCommand: withCommand, usKeyCode: shortcut.code), modifiers)
         }
-        guard withCommand, let character = KeyboardLayoutLayers.us.plain[shortcut.code] else { return (shortcut.code, modifiers) }
+        guard withCommand, !Self.recordedOnly.contains(shortcut.identifier),
+              let character = KeyboardLayoutLayers.us.plain[shortcut.code] else { return (shortcut.code, modifiers) }
         return combination(typing: character, modifiers: modifiers, usual: shortcut.code,
                            cyclesWindows: shortcut.identifier == SystemShortcut.nextWindow.identifier)
     }
 
+    /// The actions no menu offers: a stored one is ⌥⌘ and a key that was recorded, and that
+    /// key it stays. By the sign of its US key ⌥⌘+ was ⌥⌘− on a Danish keyboard and nothing on
+    /// a Slovenian one.
+    static let recordedOnly: Set<String> = ["zoomIn", "zoomOut"]
+
     /// The key of a listed shortcut with its own modifiers, to tell a recorded shortcut
-    /// (`SystemShortcut.displayShortcut`); its US key when it has none on this layout.
-    func keyCode(for shortcut: SystemShortcut.Shortcut) -> CGKeyCode {
+    /// (`SystemShortcut.displayShortcut`); nil when it is sent in another way on this layout,
+    /// or not at all: a recorded key is then no listed shortcut, and stays what it is.
+    func keyCode(for shortcut: SystemShortcut.Shortcut) -> CGKeyCode? {
         guard let sent = combination(for: shortcut), sent.modifiers.rawValue == UInt64(shortcut.modifiers.rawValue) else {
-            return shortcut.code
+            return nil
         }
         return sent.code
     }
@@ -119,6 +126,9 @@ final class KeyboardLayoutKeys {
             if layer[usual]?.lowercased() == character.lowercased() { return (usual, modifiers) }
             return (KeyboardLayoutLayers.key(typing: character, in: layer) ?? usual, modifiers)
         }
+        // The key it has where it was set types it here too. (On AZERTY and Czech keyboards what
+        // the number row types is no digit, and macOS stores that for a shortcut of the user's.)
+        if layer[usual] == character || layers.plain[usual] == character { return (usual, modifiers) }
         if withCommand {
             if let key = layers.key(typingSign: character) { return (key.code, modifiers) }
         } else if let code = KeyboardLayoutLayers.key(typing: character, in: layer) {

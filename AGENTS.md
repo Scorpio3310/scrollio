@@ -373,8 +373,9 @@ are two string catalogs that must stay separate:
     app under the pointer, while buttons, gestures and the ring follow the app in front.
 - The tests run in English, whatever language the Mac has (`"language"` in the test plan
   `Debug`, which wins over `-testLanguage`). The plan `DebugInLanguage` runs them in the
-  language of `-testLanguage`: for the render tests and `PreferencesLocalizationTests`, most
-  others read English.
+  language of `-testLanguage`: for the render tests, `PreferencesLocalizationTests` and
+  `ShortcutRingSuggestionKeysTests` (its names are English in every language); most others
+  read English.
 - Adding a language: `knownRegions` in the project, the table `LANGUAGES` in
   `scripts/localize.py` (its plural forms, quotation marks and ellipsis as macOS has them),
   `PreferencesLocalizationTests.languages`; then translate both catalogs as
@@ -397,7 +398,7 @@ Choose by risk, and run it: reading the code is not verification.
 | `WindowManager`, what a window or a pane keeps alive | `ClosedWindowTests` | the same class optimized (see Commands) |
 | Preferences panes | the pane's `Preferences*Tests` (for Mouse the classes of `MousePreferencesTests.swift`), the classes of `PreferencesWindowTests.swift` | by hand: look at the pane (its render test can draw it); previews stop when it is hidden |
 | The Shortcut Ring (`Scrollio/Ring/`, its hooks in `InputProcessor`) | the classes of `ShortcutRingTests.swift`, `ShortcutRingControllerTests.swift` and `ShortcutRingDropsTests.swift`, `InputProcessorTests`, `PreferencesRingTests` | by hand, on a screen: open it with a button and with a key, both ways of choosing, at a screen edge, over a full-screen app; that the app in front keeps the keyboard (`ShortcutRingRenderTests` only draws it) |
-| UI text, translations | `scripts/localize.py check`, `PreferencesLocalizationTests` | the render tests in the longest languages (German, Russian) and `text-fit.tsv`; dark mode |
+| UI text, translations | `PreferencesLocalizationTests`; for a translation `scripts/localize.py check` on its exported file (`docs/translating.md`) | the render tests in the longest languages (German, Russian) and `text-fit.tsv`; dark mode |
 | `scripts/`, licence and notices, `Acknowledgements.txt`, the DGCharts exclusion | `ReleaseReadinessTests`, `bash -n` on the script, `scripts/install.sh --check` | a Release build; `scripts/release.sh --check` when the owner asked (it signs with the Developer ID) |
 | The updater (`Scrollio/Update/`, the Sparkle keys of `Info.plist`, `scripts/release-lib.sh`) | `UpdateCenterTests`, `PreferencesGeneralTests`, `StatusMenuTests`, `MainMenuTests`, `ReleaseReadinessTests` | the library's functions on a copy of a Release build with the "Apple Development" certificate; a real update can only be seen with a released copy and a newer release |
 | The settings file (`SettingsFile`, `SettingsFileCenter`, `SettingsImportSheet`), a new or changed stored setting | the classes of `SettingsFileTests.swift`, `PreferencesGeneralTests` | by hand: Export…, Import… of that file and of one whose button runs a script, Restore…; the render test draws the sheet |

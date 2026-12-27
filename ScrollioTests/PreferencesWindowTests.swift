@@ -855,6 +855,48 @@ final class ClosedWindowTests: XCTestCase {
         }
     }
 
+    /// macOS 26 holds the window that had the keyboard last, for hours in a menu bar app: here
+    /// the test holds it. Its content has to go all the same.
+    func testAClosedWindowThatIsHeldGivesUpItsContent() {
+        let identifier = "ScrollioTests.heldWindow"
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        let held: [Remains] = autoreleasepool {
+            let content = NSViewController()
+            content.view = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 200))
+            window.contentViewController = content
+            WindowManager.shared.refs[identifier] = NSWindowController(window: window)
+            return [Remains(object: content, name: "the content"), Remains(object: content.view, name: "its view")]
+        }
+        XCTAssertEqual(held.filter { $0.object == nil }.count, 0)
+        WindowManager.shared.hideWindow(withIdentifier: identifier, destroy: true)
+        XCTAssertEqual(remains(held, within: WindowManager.contentDelay + 4), [])
+        XCTAssertNil(window.contentViewController)
+    }
+
+    /// AppKit gives a frame name to one living window at a time, and a closed one lives on for
+    /// a moment (on macOS 26 for hours): without its name back, every other Settings window
+    /// forgot its size and place.
+    func testAClosedWindowGivesItsFrameNameBackAtOnce() {
+        let name = "ScrollioTests.closedWindow"
+        let identifier = "ScrollioTests.closedWindow"
+        addTeardownBlock { NSWindow.removeFrame(usingName: name) }
+        func window() -> NSWindow {
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            return window
+        }
+        let closed = window()
+        let next = window()
+        XCTAssertTrue(closed.setFrameAutosaveName(name))
+        // (macOS 14 and 15 let two windows have it.)
+        if #available(macOS 26, *) { XCTAssertFalse(next.setFrameAutosaveName(name), "one window at a time") }
+        WindowManager.shared.refs[identifier] = NSWindowController(window: closed)
+        WindowManager.shared.hideWindow(withIdentifier: identifier, destroy: true)
+        XCTAssertTrue(next.setFrameAutosaveName(name))
+        _ = next.setFrameAutosaveName("")
+    }
+
     func testClosingTheWelcomeGuideLetsGoOfIt() throws {
         let held: [Remains] = try autoreleasepool {
             let controller: NSWindowController = Utils.instantiateControllerFromStoryboard(

@@ -519,7 +519,7 @@ final class StatusMenuTests: XCTestCase {
         XCTAssertEqual(StatusMenu.title(hasAccess: false, isPaused: false, startProblem: .noDisplayFrames), .needsAccess)
 
         XCTAssertEqual(rows(state(startProblem: .noDisplayFrames)), [
-            Row.title("Smooth scrolling has stopped: no display updates"),
+            Row.title("Smooth scrolling has stopped: reopen Scrollio"),
             Row(title: "Pause Scrollio"),
             Row(title: "Pause For"),
             .separator,
@@ -531,7 +531,7 @@ final class StatusMenuTests: XCTestCase {
         let look = StatusMenu.IconLook(hasAccess: true, coresActive: true, isPaused: false, canPostEvents: true,
                                        displaySendsFrames: false)
         XCTAssertTrue(look.appearsDisabled)
-        XCTAssertEqual(look.toolTip, "Smooth scrolling has stopped: no display updates.")
+        XCTAssertEqual(look.toolTip, "Smooth scrolling has stopped: reopen Scrollio.")
         // The live menu reads the shared poster: under tests its links send frames.
         XCTAssertTrue(ScrollPoster.shared.displaySendsFrames)
     }
@@ -2639,7 +2639,7 @@ final class SecondaryWindowNamingTests: XCTestCase {
             String(format: NSLocalizedString("openTargetScriptNotExecutable", comment: ""), "build.sh"),
         ]
         XCTAssertEqual(texts[0], "Back button may stop working while Logi Options+ runs. Connect the mouse with its Logitech receiver, or turn off Logi Options+.")
-        XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button.")
+        XCTAssertEqual(texts[1], "Logi Options+ keeps taking over Back button. Turn off Logi Options+ to use it in Scrollio.")
         XCTAssertEqual(texts[3], "Script “build.sh” can't run: it isn't marked as executable.")
         for text in texts {
             for jargon in ["HID++", "BLE", "Bolt", "Unifying", "chmod", "capture"] {

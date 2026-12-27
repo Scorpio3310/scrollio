@@ -65,6 +65,13 @@ struct SystemShortcut {
             return NSLocalizedString(Self.nameKey(of: identifier, onMacOS: majorVersion), comment: "")
         }
 
+        /// The name in English, for comparing with a text that is written in English. What is
+        /// shown is `localizedName`.
+        var englishName: String {
+            let majorVersion = ProcessInfo.processInfo.operatingSystemVersion.majorVersion
+            return LocalizedText.englishString(forKey: Self.nameKey(of: identifier, onMacOS: majorVersion))
+        }
+
         /// The catalog key of an action's name on macOS `majorVersion`: its identifier, except
         /// for the F4 key (`appExpose`), which opens Launchpad before macOS 26 and Apps, which
         /// replaced Launchpad, from macOS 26 on. Display only: the identifier, what the action
@@ -829,9 +836,7 @@ extension SystemShortcut {
         237: "windowFill",             // Window > Fill (macOS 15 and later, as the next two)
         238: "windowCenter",           // Window > Center
         239: "windowPreviousSize",     // Window > Return to Previous Size
-        21: "invertColors",    // Invert colors (off until the user turns it on, as the zoom)
-        17: "zoomIn",          // Zoom in
-        19: "zoomOut",         // Zoom out
+        21: "invertColors",    // Invert colors (off until the user turns it on)
     ]
 
     /// What System Settings says about the shortcuts of interest.
@@ -933,7 +938,10 @@ extension SystemShortcut {
             characters: shortcutCharacters(fromSymbolicHotKeys: hotkeys),
             switchedOff: switchedOffShortcuts(fromSymbolicHotKeys: hotkeys)
         )
-        if hotkeys["27"] == nil, let standard = standardNextWindow() {
+        // (Switched off and on again it can be stored without its keys.)
+        let stored = hotkeys["27"] as? [String: Any]
+        let hasNoKeys = hotkeys["27"] == nil || (stored?["enabled"] as? Bool == true && stored?["value"] == nil)
+        if hasNoKeys, let standard = standardNextWindow() {
             state.resolved[nextWindow.identifier] = (standard.code, standard.modifiers)
             state.characters[nextWindow.identifier] = standard.character
         }

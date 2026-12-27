@@ -2,9 +2,9 @@
 
 Scrollio is written in English and translated into German, French, Spanish, Italian,
 Portuguese (Brazil), Dutch, Polish, Russian, Turkish, Japanese, Korean, Chinese (Simplified
-and Traditional) and Slovenian. macOS picks the language; System Settings › Language &
-Region › Applications sets another one for Scrollio alone. A string a language does not
-have is shown in English.
+and Traditional) and Slovenian. macOS picks the language; System Settings › General ›
+Language & Region › Applications sets another one for Scrollio alone. A string a language
+does not have is shown in English.
 
 A word that reads wrong in your language is a bug: say which one and what it should be in an
 issue, or change it in `Scrollio/Localizable.xcstrings` (search for the wrong text).

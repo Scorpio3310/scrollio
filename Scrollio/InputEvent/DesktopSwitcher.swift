@@ -270,8 +270,11 @@ final class DesktopSwitcher {
             let place = "none further on, \(current + 1) of \(row.count)"
             // The window server may be a step behind (a slide of macOS's own): macOS counts right.
             // Where a slide of this file has just ended is known.
+            // (Not a switch that has to settle: mostly there is none, and the way back at once
+            // after one press too many has to be as quick as every other.)
             if arrived == nil, isShortcutOn(press.towardNext) {
-                leaveToMacOS(press, because: place)
+                log("Desktops: the shortcut was pressed (\(place))")
+                pressShortcut(press.towardNext)
             } else {
                 log("Desktops: nothing sent (\(place))")
             }

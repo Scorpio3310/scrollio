@@ -42,11 +42,25 @@ enum MenuKeyProbe {
         _ = menu.items.first.map { written($0) }
         var keys: [String: MenuKey] = [:]
         for item in menu.items {
-            guard let written = written(item) else { continue }
-            keys[item.title] = key(typing: written.character, withShift: written.withShift, in: layers)
+            guard let written = written(item),
+                  let key = key(typing: written.character, withShift: written.withShift, in: layers),
+                  isTrusted(key, on: layers) else { continue }
+            keys[item.title] = key
         }
         return keys
     }
+
+    /// macOS 14 moves the keys of an app's own menu and does not tell: it answers with the
+    /// character itself, on whichever key that is. With "+" that was the 1 of a Czech keyboard,
+    /// where ⌘ is ⌘1, so a sign on a digit's key is no answer there. (macOS 15 and later do
+    /// tell, and on a Lithuanian keyboard such a key is right.) Pure.
+    static func isTrusted(_ key: MenuKey, on layers: KeyboardLayoutLayers, tellsMovedKeys: Bool = tellsMovedKeys) -> Bool {
+        return tellsMovedKeys || !layers.isSignOnADigitsKey(key)
+    }
+
+    static let tellsMovedKeys = ProcessInfo.processInfo.isOperatingSystemAtLeast(
+        OperatingSystemVersion(majorVersion: 15, minorVersion: 0, patchVersion: 0)
+    )
 
     /// How macOS writes the item's key: "Ö" for "[" on a German layout. The two attributes are
     /// those VoiceOver reads of every menu item; asked by the method's name, because the

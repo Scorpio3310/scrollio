@@ -644,12 +644,16 @@ final class ShortcutRingDropsPanelTests: XCTestCase {
                 XCTAssertEqual(content.frame.midX, circle.width / 2, accuracy: 0.001)
                 XCTAssertEqual(content.frame.midY, circle.height / 2, accuracy: 0.001)
             }
-            XCTAssertNotNil(bodies.drops[1].tintColor, "the lit drop is tinted")
-            XCTAssertNil(bodies.drops[0].tintColor)
-            XCTAssertNil(bodies.drops[8].tintColor)
+            // (Painted: the glass's own tint is grey in a window of an app that is not active.)
+            XCTAssertEqual(bodies.fills[1].amount, 1, accuracy: 0.001, "the lit drop has the accent colour")
+            XCTAssertEqual(bodies.fills[0].amount, 0)
+            XCTAssertEqual(bodies.fills[8].amount, 0)
+            XCTAssertTrue(bodies.drops.allSatisfy { $0.tintColor == nil })
+            bodies.fills[1].updateLayer()
+            XCTAssertEqual(bodies.fills[1].layer?.backgroundColor?.alpha ?? 0, 1, accuracy: 0.001)
             glass.presenter.light(nil)
             glass.frame(after: 0.2)
-            XCTAssertNil(bodies.drops[1].tintColor)
+            XCTAssertEqual(bodies.fills[1].amount, 0)
             glass.presenter.hide()
 
             // The settings changed between two rings: other drops, and the old ones gone.

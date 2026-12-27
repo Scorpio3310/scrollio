@@ -357,6 +357,21 @@ final class DesktopSwitcherTests: XCTestCase {
         XCTAssertEqual(lines.last, "Desktops: 1 to 2 of 3 in 0.00 s")
     }
 
+    /// One press too many at the end of the row, and back at once: the way back is a slide of
+    /// the chosen speed. (The press at the end used to count as a switch that was still going
+    /// on, and for a second every press went out as macOS's slow shortcut.)
+    func testTheWayBackFromTheEndOfTheRowIsASlideAtOnce() {
+        speed = .instant
+        row = DesktopRow(display: "A", count: 3, current: 2)
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0)
+        XCTAssertEqual(lines.last, "Desktops: the shortcut was pressed (none further on, 3 of 3)")
+        run(for: 0.2)
+        XCTAssertTrue(switcher.takes(towardNext: false))
+        run(for: 0)
+        XCTAssertEqual(lines.last, "Desktops: 3 to 2 of 3 in 0.00 s")
+    }
+
     // MARK: Put at its end by others
 
     /// Whatever would take a swipe back (a stop, the screens, the sleep of the displays) or

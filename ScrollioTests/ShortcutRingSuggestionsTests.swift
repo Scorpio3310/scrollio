@@ -183,6 +183,7 @@ final class ShortcutRingSuggestionsFileTests: XCTestCase {
             "Microsoft Copilot ring-place-top", "Microsoft Copilot ring-place-top-right",
             "Microsoft Copilot ring-place-bottom", "Microsoft Copilot ring-place-top-left",
             "Microsoft Outlook ring-place-bottom",
+            "Music ring-place-bottom-right",
             "Perplexity ring-place-top", "Perplexity ring-place-top-right", "Perplexity ring-place-bottom",
             "Perplexity ring-place-top-left",
             "WhatsApp ring-place-top", "WhatsApp ring-place-right", "WhatsApp ring-place-bottom", "WhatsApp ring-place-left",
@@ -523,7 +524,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
                 let what = "\(app.appName): \(suggested.name)"
                 XCTAssertTrue(place.runs, what)
                 if let listed = place.shortcut {
-                    XCTAssertEqual(listed.localizedName, suggested.name, what)
+                    XCTAssertEqual(listed.englishName, suggested.name, what)
                 } else {
                     XCTAssertEqual(place.label, ShortcutLabel(name: suggested.name, icon: .symbol(suggested.symbol)), what)
                 }
@@ -555,16 +556,34 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         }
     }
 
+    /// A suggested place is shown with the app's own word for it ("Nazaj" in Slovenian) and
+    /// stored with the English one: the ring is the same in every language.
+    func testTheNamesTheAppHasAreShownInItsLanguage() throws {
+        let used = Set(catalog.apps.flatMap { $0.slots.compactMap { $0.place?.name } })
+        for (name, key) in ShortcutRingSuggestion.translatedNames {
+            XCTAssertEqual(LocalizedText.englishString(forKey: key), name, "the same word in English")
+            XCTAssertTrue(used.contains(name), "\(name): no suggestion is called so")
+            let label = try XCTUnwrap(ShortcutLabel(name: name, icon: .symbol("star")))
+            XCTAssertEqual(ShortcutRingSuggestion.shown(label), ShortcutLabel(name: NSLocalizedString(key, comment: ""), icon: .symbol("star")))
+        }
+        let own = try XCTUnwrap(ShortcutLabel(name: "My Shortcut", icon: nil))
+        XCTAssertEqual(ShortcutRingSuggestion.shown(own), own)
+        let back = try XCTUnwrap(SuggestionFixtures.app("Finder").places(on: .us).first { $0.label?.name == "Back" })
+        XCTAssertEqual(back.inUse.label?.name, ShortcutLabel(name: NSLocalizedString("navigateBack", comment: ""), icon: nil)?.name)
+    }
+
     /// Blender's three keypad places are the keypad's keys, named in the rows.
     func testBlendersKeypadPlacesAreTheKeypadsKeys() throws {
         let blender = try SuggestionFixtures.app("Blender").places(on: .us)
         XCTAssertEqual(blender[0].action, custom(65, []))
         XCTAssertEqual(blender[1].action, custom(82, []))
         XCTAssertEqual(blender[3].action, custom(75, []))
-        XCTAssertEqual(KeyCode.name(of: 65), "Keypad .")
-        XCTAssertEqual(KeyCode.name(of: 82), "Keypad 0")
-        XCTAssertEqual(KeyCode.name(of: 75), "Keypad /")
-        XCTAssertEqual(ButtonActionPullDown.keyComponents(of: blender[1].action), ["Keypad 0"])
+        // ("Keypad 0" in English)
+        func keypad(_ sign: String) -> String { return String(format: NSLocalizedString("key-name-keypad", comment: ""), sign) }
+        XCTAssertEqual(KeyCode.name(of: 65), keypad("."))
+        XCTAssertEqual(KeyCode.name(of: 82), keypad("0"))
+        XCTAssertEqual(KeyCode.name(of: 75), keypad("/"))
+        XCTAssertEqual(ButtonActionPullDown.keyComponents(of: blender[1].action), [keypad("0")])
     }
 
     /// German QWERTZ: Z and Y trade places, "+" and "-" have keys of their own, "=" is
@@ -619,7 +638,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
     }
 
     /// macOS moves the shortcuts of its menus to keys the layout has: Finder's ⌘[ is ⌘Ö on
-    /// German. Back and Forward of Finder, Music and Slack and the zoom of Notes, TextEdit, Pages,
+    /// German. Back and Forward of Finder and Slack, Back of Music and the zoom of Notes, TextEdit, Pages,
     /// Numbers and Keynote were empty places there, and on Swiss German the zoom of Preview,
     /// Photos, Freeform, Terminal and Messages was sent as ⇧⌘0, which chooses nothing: the
     /// menu's ⌘+ is ⇧⌘ and the key right of Ü. Pressed in macOS 26, in these apps.
@@ -629,7 +648,8 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
             for (layout, back, forward) in [(SuggestionFixtures.german, 41, 39), (SuggestionFixtures.swiss, 41, 39), (SuggestionFixtures.french, 33, 30)] as [(KeyboardLayoutLayers, UInt16, UInt16)] {
                 let places = try SuggestionFixtures.app(name).places(on: layout)
                 XCTAssertEqual(places.first { $0.label?.name == "Back" }?.action, custom(back, .maskCommand), name)
-                XCTAssertEqual(places.first { $0.label?.name == "Forward" }?.action, custom(forward, .maskCommand), name)
+                // (Music has no Forward in its menus: its place is empty.)
+                XCTAssertEqual(places.first { $0.label?.name == "Forward" }?.action, name == "Music" ? nil : custom(forward, .maskCommand), name)
             }
         }
         for name in ["Notes", "TextEdit", "Pages", "Numbers", "Keynote"] {
@@ -942,7 +962,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         XCTAssertTrue(redo.runs)
         let binding = redo.asBinding()
         XCTAssertEqual(binding.systemShortcutName, custom(6, .maskCommand))
-        XCTAssertEqual(binding.label?.name, "Redo")
+        XCTAssertEqual(binding.label?.name, SystemShortcut.redo.localizedName)
         guard case .customKey(let code, let modifiers)? = redo.resolvedAction else {
             return XCTFail("a key combination")
         }
@@ -953,7 +973,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         KeyboardLayoutKeys.shared.setTestingLayout(FixedLayoutSource(source: germanSource))
         addTeardownBlock { KeyboardLayoutKeys.shared.setTestingLayout(nil) }
         let shown = ShortcutRingFace.place(redo)
-        XCTAssertEqual(shown.title, "Redo")
+        XCTAssertEqual(shown.title, SystemShortcut.redo.localizedName)
         XCTAssertEqual(shown.keys, "⌘Y")
         XCTAssertFalse(shown.isEmpty)
 
@@ -990,7 +1010,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
                     for index in filled.indices where filled[index].suggested != nil {
                         kept += 1
                         let now = filled[index].inUse
-                        guard now.suggested != nil || now.action != there[index].action || now.label != there[index].label
+                        guard now.suggested != nil || now.action != there[index].action || now.label != there[index].label.map(ShortcutRingSuggestion.shown)
                                 || filled[index].content != there[index].content || filled[index].runs == there[index].isEmpty else { continue }
                         XCTFail("\(app.appName) place \(index), filled on \(filledOn.id), used on \(inUse.id): "
                             + "\(now.action) and not \(there[index].action)")
@@ -1125,7 +1145,7 @@ final class ShortcutRingSuggestionKeysTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(ShortcutRingPlace.self, from: JSONEncoder().encode(withKeys)), withKeys)
         SuggestionFixtures.use(SuggestionFixtures.withoutBrackets, id: "made up", for: self)
         XCTAssertEqual(withKeys.inUse.action, custom(123, [.maskControl, .maskCommand, .maskSecondaryFn]), "its other keys")
-        XCTAssertEqual(withKeys.inUse.label?.name, "Back")
+        XCTAssertEqual(withKeys.inUse.label?.name, SystemShortcut.navigateBack.localizedName)
         XCTAssertEqual(safariBack.inUse, ShortcutRingPlace(SystemShortcut.navigateBack), "its listed alternative")
 
         // What cannot be read is no layout-free form: the keys stay.
