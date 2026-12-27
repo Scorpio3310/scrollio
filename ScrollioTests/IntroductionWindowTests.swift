@@ -1505,10 +1505,8 @@ final class IntroductionWindowTests: XCTestCase {
             realClick(primary, at: middle(of: primary))
             XCTAssertEqual(controller.currentStep, .feel, "no press while the steps change")
 
-            let animations = reduceMotion
-                ? IntroductionViewController.crossfadeDuration
-                : IntroductionViewController.textOutDuration + IntroductionViewController.textInDuration
-            settle(animations + controller.stepArrivalGrace + 0.25)
+            // (Waited for, not timed: on a Mac whose cores are all busy it comes later.)
+            settle(until: { !controller.isChangingStep })
             XCTAssertFalse(controller.isChangingStep, "reduce motion \(reduceMotion)")
             // The step that came is all there, the one that went is gone.
             XCTAssertEqual(controller.feelStep.content.alphaValue, 1)
@@ -2094,6 +2092,15 @@ final class IntroductionWindowTests: XCTestCase {
     /// 0.48 s without.
     private func settle(_ seconds: TimeInterval = 0.3) {
         RunLoop.main.run(until: Date(timeIntervalSinceNow: seconds))
+    }
+
+    /// Runs the run loop until `condition` holds, at most `limit` seconds: the assertion after
+    /// it says whether it came.
+    private func settle(until condition: () -> Bool, limit: TimeInterval = 10) {
+        let end = Date(timeIntervalSinceNow: limit)
+        while !condition(), Date() < end {
+            RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02))
+        }
     }
 
     private func chosenFeels(_ step: WelcomeGuideFeelStep) -> [ScrollFeel] {
@@ -2887,16 +2894,26 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.welcomeStep.features.map(\.model), [.mxMaster4, .mxMaster4, .mxMaster4])
     }
 
-    /// The name of the pane in the System Settings window that is drawn stays inside it: a
-    /// long one is written smaller, every other at the window's own size.
-    func testTheDrawnWindowsTitleStaysInIt() {
-        XCTAssertEqual(WelcomeGuideAccessPicture.titleSize(for: "System & App Protection Override"), 13)
-        let long = "Umgehen von Schutzfunktionen für System und Apps"
-        let size = WelcomeGuideAccessPicture.titleSize(for: long)
-        XCTAssertLessThan(size, 13)
-        XCTAssertGreaterThan(size, 11, "still easy to read")
-        let width = (long as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
-        XCTAssertLessThanOrEqual(98 + width, WelcomeGuideAccessPicture.windowRect.width - 10)
+    /// The name of the pane in the System Settings window that is drawn stays inside it, in
+    /// every language: a long one is written smaller, every other at the window's own size.
+    func testTheDrawnWindowsTitleStaysInIt() throws {
+        let app = Bundle(for: IntroductionViewController.self)
+        let languages = app.localizations.filter { $0 != "Base" }
+        XCTAssertGreaterThanOrEqual(languages.count, 15)
+        for language in languages {
+            let strings = try XCTUnwrap(app.path(forResource: language, ofType: "lproj").flatMap(Bundle.init(path:)), language)
+            for key in ["general-accessibility", "general-accessibility" + AccessText.overrideSuffix] {
+                let name = strings.localizedString(forKey: key, value: nil, table: nil)
+                XCTAssertNotEqual(name, key, language)
+                let size = WelcomeGuideAccessPicture.titleSize(for: name)
+                XCTAssertGreaterThan(size, 11, "\(language): still easy to read")
+                let width = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+                XCTAssertLessThanOrEqual(98 + width, WelcomeGuideAccessPicture.windowRect.width - 14, "\(language): \(name)")
+                if language == "en" {
+                    XCTAssertEqual(size, 13, name)
+                }
+            }
+        }
     }
 
     func testTheSwitchLoopAndItsStills() {

@@ -10,12 +10,16 @@
 //  Option.
 //
 //  A place filled from a suggestion keeps the shortcut's US form and finds its key again on
-//  the layout in use whenever it runs or is shown (`ShortcutRingPlace.inUse`), so the
-//  layout in use is read once per layout (`inUse()`: its id is compared at each call, as
-//  `KeyboardLayoutKeys` does it), and translated again only after the layout changed. The
-//  letters and the zoom keys are found as `KeyboardLayoutKeys` and `AppZoomKeys` find them
-//  (their pure parts); the Option layer is never asked (Option changes the character on a
-//  Mac, and a shortcut with an Option it did not have is another shortcut).
+//  the layout in use whenever it runs or is shown (`ShortcutRingPlace.inUse`). The Option
+//  layer is never asked (Option changes the character on a Mac, and a shortcut with an Option
+//  it did not have is another shortcut).
+//
+//  `KeyboardLayoutInUse` is the one place that reads the layout in use, once per layout, and
+//  every lookup goes through it: the ring, the listed actions and key names
+//  (`KeyboardLayoutKeys`), Back and Forward (`BackForwardKeys`) and the thumb wheel's zoom
+//  (`AppZoomKeys`). The keys of signs in a menu are here too (`menuKey(of:)`), with the one
+//  rule that holds for all of them: a key found for a sign is never pressed when it is the
+//  shortcut of a letter or a digit on the layout (`isLetterOrDigit`).
 //
 
 import Carbon.HIToolbox
@@ -36,9 +40,13 @@ struct KeyboardLayoutLayers: Equatable {
     /// (`MenuKeyProbe`), for `menuCharacters`. Only the layout in use can be asked: empty for
     /// every other, and where macOS did not say.
     var menu: [String: MenuKey] = [:]
+    /// ⌘ types with another layout than the letters do (`withCommand(typing:)`): what the
+    /// other two layers type is not to be looked for with ⌘.
+    var latinUnderCommand = false
 
-    /// The characters of the suggested shortcuts that are in their app's menu.
-    static let menuCharacters = ["[", "]", "<", ">", "+", "-"]
+    /// The characters macOS is asked for: those of the suggested shortcuts that are in their
+    /// app's menu, Back and Forward, the zoom, and "`" ("Cycle Through Windows").
+    static let menuCharacters = ["[", "]", "<", ">", "+", "-", "`"]
 
     // MARK: - Layouts
 
@@ -80,20 +88,16 @@ struct KeyboardLayoutLayers: Equatable {
         )
     }
 
-    /// The layout macOS types with now. Main thread (the input source functions want it).
+    /// The layout macOS types with now, without the menu's keys. Main thread (the input
+    /// source functions want it). With Hebrew, Thai and some layouts of Indian scripts macOS
+    /// types a ⌘ shortcut with the Latin layout beside them, whatever their own table says
+    /// (`SystemKeyboardLayoutSource.commandCharacters`).
     static func current() -> KeyboardLayoutLayers? {
-        return read()?.layers
-    }
-
-    /// `current()`, and whether ⌘ types with another layout there: with Hebrew, Thai and some
-    /// layouts of Indian scripts macOS types a ⌘ shortcut with the Latin layout beside them,
-    /// whatever their own table says (`SystemKeyboardLayoutSource.currentCommandCharacters`).
-    private static func read() -> (layers: KeyboardLayoutLayers, latinUnderCommand: Bool)? {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(), let layers = of(source) else { return nil }
-        guard SystemKeyboardLayoutSource().currentCommandCharacters() != layers.command,
+        guard SystemKeyboardLayoutSource.commandCharacters(of: source) != layers.command,
               let latin = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let beside = of(latin) else { return (layers, false) }
-        return (layers.withCommand(typing: beside), true)
+              let beside = of(latin) else { return layers }
+        return layers.withCommand(typing: beside)
     }
 
     /// These keys while no ⌘ is held, those of `latin` while it is. (Where `latin` drops Shift
@@ -105,33 +109,13 @@ struct KeyboardLayoutLayers: Equatable {
         layers.commandShift = latin.commandShift.merging(
             latin.shift.filter { latin.commandShift[$0.key] == latin.command[$0.key] }
         ) { $1 }
+        layers.latinUnderCommand = true
         return layers
     }
 
-    /// The layout that was read last, with its id (under `lastReadLock`: it is written on
-    /// the main thread and may be asked for from another).
-    private static var lastRead: (id: String, layers: KeyboardLayoutLayers)?
-    private static let lastReadLock = NSLock()
-
-    /// The layout macOS types with now, translated once per layout: its id is compared at
-    /// each call, which is cheap enough for a press of the ring's trigger. Nil when there
-    /// is none. Off the main thread nothing is asked (the input source functions want the
-    /// main thread): the layout read last, if any.
+    /// The layout in use, with the menu's keys (`KeyboardLayoutInUse`).
     static func inUse() -> KeyboardLayoutLayers? {
-        lastReadLock.lock()
-        let last = lastRead
-        lastReadLock.unlock()
-        guard Thread.isMainThread else { return last?.layers }
-        guard let id = idInUse() else { return nil }
-        if let last, last.id == id { return last.layers }
-        guard let read = read() else { return nil }
-        var layers = read.layers
-        // (A menu is written by the layout's own table, and pressed with the Latin one.)
-        if !read.latinUnderCommand { layers.menu = MenuKeyProbe.keys(for: menuCharacters) }
-        lastReadLock.lock()
-        lastRead = (id, layers)
-        lastReadLock.unlock()
-        return layers
+        return KeyboardLayoutInUse.shared.layers()
     }
 
     /// The id of the layout macOS types with now (`SystemKeyboardLayoutSource`, as for every
@@ -139,7 +123,44 @@ struct KeyboardLayoutLayers: Equatable {
     /// there is none, and off the main thread.
     static func idInUse() -> String? {
         guard Thread.isMainThread else { return nil }
-        return SystemKeyboardLayoutSource().currentLayoutID()
+        return SystemKeyboardLayoutSource.idInUse()
+    }
+
+    // MARK: - The keys of signs
+
+    /// Whether ⌘ (⇧⌘) with this key is the shortcut of a letter or a digit on this layout: ⌘
+    /// with the US "`" key is ⌘W on Turkish F. Such a key is never pressed for a sign.
+    func isLetterOrDigit(_ key: MenuKey) -> Bool {
+        let typed = key.withShift ? commandShift[key.code] ?? shift[key.code] : underCommand[key.code]
+        guard let typed else { return false }
+        return KeyCode.usLetterKeyCodes[typed.lowercased()] != nil || Self.usDigitKeyCodes[typed] != nil
+    }
+
+    private var underCommand: [CGKeyCode: String] { return command.isEmpty ? plain : command }
+
+    /// The key that chooses a menu's ⌘ and `character` (one of `menuCharacters`); nil when
+    /// macOS did not say, and for the key of a letter or a digit: ⌘] is on the I of Turkish F,
+    /// where ⌘I comes first in Finder's menus. ⌘+ goes without Shift where its key types "="
+    /// with ⌘, as people press it: macOS takes ⌘= for a menu's ⌘+ there, and an app that has
+    /// ⌘= gets that.
+    func menuKey(of character: String) -> MenuKey? {
+        guard var key = menu[character] else { return nil }
+        if character == "+", command[key.code] == "=" { key.withShift = false }
+        return isLetterOrDigit(key) ? nil : key
+    }
+
+    /// The key that types `sign` with ⌘ alone, where macOS did not say which one a menu has.
+    /// Not one that types a digit with Shift: macOS takes the digit there ("+" is on the 1 of
+    /// a Czech keyboard, and ⌘ with it is ⌘1).
+    func key(typingSign sign: String) -> MenuKey? {
+        return underCommand
+            .filter { code, typed in
+                typed == sign && KeyCode.layoutDependentKeys.contains(code)
+                    && !(shift[code].map { Self.usDigitKeyCodes[$0] != nil } ?? false)
+            }
+            .map(\.key)
+            .min()
+            .map { MenuKey(code: $0) }
     }
 
     // MARK: - Lookups
@@ -166,9 +187,7 @@ struct KeyboardLayoutLayers: Equatable {
     ///   Hungarian's "0" is left of 1); its US key where no key does (AZERTY types the
     ///   digits with Shift, and ⌘1 is the US key there, as for the listed shortcuts).
     /// - ⌘= and ⌘- (zoom): the keys `AppZoomKeys` finds, "+" before "=" without Shift,
-    ///   where the layout has them under Command alone; else as any other sign (its
-    ///   fallback, the US key, types another character there: "^" on Swiss, "x" on
-    ///   Turkish F).
+    ///   where the layout has them under Command alone; else as any other sign.
     /// - Any other sign: the key that types it (with Shift as said).
     /// - Never ⌘ or ⇧⌘ with the key that is "`" on US (`windowSwitchingKeyCode`) unless
     ///   the shortcut is that key on US too: those are macOS's "Move focus to next window"
@@ -188,12 +207,8 @@ struct KeyboardLayoutLayers: Equatable {
     func menuKey(for character: String, modifiers: CGEventFlags) -> (code: CGKeyCode, modifiers: CGEventFlags)? {
         let withShift = modifiers == [.maskShift, .maskCommand]
         guard withShift || modifiers == .maskCommand,
-              let key = menu[withShift ? Self.usShifted[character] ?? character : character] else { return nil }
-        // (⌘+ is chosen with ⌘= as well where that is the same key, as on US: Shift stays away.)
-        let needsShift = key.withShift && !(character == "+" && command[key.code] == "=")
-        let sent: (code: CGKeyCode, modifiers: CGEventFlags) = (
-            key.code, needsShift ? [.maskShift, .maskCommand] : .maskCommand
-        )
+              let key = menuKey(of: withShift ? Self.usShifted[character] ?? character : character) else { return nil }
+        let sent = (code: key.code, modifiers: key.modifiers)
         return Self.switchesWindows(sent, insteadOf: character) ? nil : sent
     }
 
@@ -229,11 +244,8 @@ struct KeyboardLayoutLayers: Equatable {
             return (code, modifiers)
         }
         if modifiers == .maskCommand, character == "=" || character == "-" {
-            let zoom = AppZoomKeys.codes(typing: unshiftedLayer)
-            let code = character == "=" ? zoom.zoomIn : zoom.zoomOut
-            let zooms: Set<String> = character == "=" ? ["+", "="] : ["-"]
-            if let typed = unshiftedLayer[code], zooms.contains(typed) {
-                return (code, modifiers)
+            if let key = AppZoomKeys.typedKey(zoomingIn: character == "=", on: self) {
+                return (key.code, modifiers)
             }
         }
 
@@ -267,4 +279,54 @@ struct KeyboardLayoutLayers: Equatable {
     static let usDigitKeyCodes: [String: CGKeyCode] = [
         "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26, "8": 28, "9": 25, "0": 29,
     ]
+}
+
+/// The keyboard layout in use: read once per layout and kept for every lookup. A read takes
+/// about a millisecond; asking for the id, which is done at each call, is cheap enough for
+/// the callback of an event tap.
+final class KeyboardLayoutInUse {
+
+    static let shared = KeyboardLayoutInUse(
+        id: { SystemKeyboardLayoutSource.idInUse() },
+        read: { KeyboardLayoutLayers.current() },
+        menuKeys: { MenuKeyProbe.keys(for: KeyboardLayoutLayers.menuCharacters, on: $0) }
+    )
+
+    private let id: () -> String?
+    private let read: () -> KeyboardLayoutLayers?
+    private let menuKeys: (KeyboardLayoutLayers) -> [String: MenuKey]
+    /// The layout that was read last (under `lock`: it is written on the main thread and may
+    /// be asked for from another).
+    private var last: (id: String, layers: KeyboardLayoutLayers)?
+    private let lock = NSLock()
+
+    init(id: @escaping () -> String?, read: @escaping () -> KeyboardLayoutLayers?,
+         menuKeys: @escaping (KeyboardLayoutLayers) -> [String: MenuKey]) {
+        self.id = id
+        self.read = read
+        self.menuKeys = menuKeys
+    }
+
+    /// The layout macOS types with now; nil when there is none. With the keys of its menus,
+    /// unless `askingTheMenu` is false; a call without an answer is made again at the next
+    /// use. Off the main thread nothing is asked (the input source functions want the main
+    /// thread): the layout read last, if any.
+    func layers(askingTheMenu: Bool = true) -> KeyboardLayoutLayers? {
+        lock.lock()
+        var known = last
+        lock.unlock()
+        guard Thread.isMainThread else { return known?.layers }
+        guard let id = id() else { return nil }
+        if known?.id != id {
+            guard let layers = read() else { return nil }
+            known = (id, layers)
+        } else if !askingTheMenu || known?.layers.menu.isEmpty == false {
+            return known?.layers
+        }
+        if askingTheMenu, let layers = known?.layers { known?.layers.menu = menuKeys(layers) }
+        lock.lock()
+        last = known
+        lock.unlock()
+        return known?.layers
+    }
 }

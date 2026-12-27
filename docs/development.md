@@ -89,8 +89,9 @@ xcodebuild -scheme Debug -testPlan DebugWithDevice -destination 'platform=macOS'
 
 Scrollio has 14 languages besides English; [Translating](translating.md) says how the texts
 are made. To see one, let the render tests draw the Settings window, its sheets and
-popovers and the Welcome Guide in it (the test plan `DebugInLanguage` takes the language
-from the command; the usual one is always in English):
+popovers, the toasts and the Welcome Guide in it, in the light appearance (the test plan
+`DebugInLanguage` takes the language from the command; the usual one is always in English,
+light and dark):
 
 ```bash
 TEST_RUNNER_SCROLLIO_SHOTS_DIR=<folder> xcodebuild -scheme Debug -testPlan DebugInLanguage \

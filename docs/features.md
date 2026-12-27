@@ -102,7 +102,11 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
 - The listed shortcuts (Select All, Undo, Copy and the rest) press the right key on every
   keyboard layout, and keys are named as your keyboard names them. Spotlight, the
   screenshots, Next Window, Fill, Center, Return to Previous Size and the two Spaces actions
-  use the keys you gave them in System Settings › Keyboard › Keyboard Shortcuts. With such a
+  use the keys you gave them in System Settings › Keyboard › Keyboard Shortcuts. A keyboard
+  layout can lack the key for a sign. Next Window (⌘` in macOS) then presses the key of "Cycle
+  Through Windows", which Finder, Terminal and some other apps have in their Window menu, and
+  where there is none either nothing is pressed: Scrollio never presses the shortcut of
+  another letter or digit instead. With such a
   shortcut switched off there, the standard keys are pressed, for an app that has taken them
   over (the Spaces actions then send nothing and say so).
 - Back and Forward (under Navigation) press ⌘← and ⌘→. Browsers go back and forward with these
@@ -534,15 +538,21 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     System Settings. The times are the same whatever the display's refresh rate. With
     "Reduce motion" on, the desktops fade in that time instead of sliding, as macOS does it.
   - A press during a slide does not wait: the slide is put at its end and the next one
-    begins. At the first and the last desktop nothing happens, as with the shortcut.
+    begins. At the first and the last desktop nothing happens, as with the shortcut. A
+    slide that began is always finished, also when Scrollio quits or pauses or the display
+    goes to sleep in the middle of it.
   - The desktops of the display under the pointer switch. Full-screen apps count as desktops.
   - Not changed by it: the keys you press yourself, a trackpad, "Follow the hand" and the
     thumb wheel's "Follow the wheel" (there the desktop goes with your hand, and macOS
     finishes it), a key combination you recorded, and macOS switching by itself when you
     click an app in the Dock.
-  - While a swipe of "Follow the hand" or "Follow the wheel" runs, the action presses the
-    shortcut, as with "Left to macOS". It uses the same private macOS interface as those
-    two; where that is missing, "Desktops" is not in the pane.
+  - While a swipe of "Follow the hand" or "Follow the wheel" runs, and until macOS has
+    finished it (a second at most), the action presses the shortcut, as with "Left to
+    macOS": macOS then does one after the other. With the shortcut switched off, a note says
+    so while the swipe runs, and once it is let go the action slides. A hand or the wheel that begins a swipe during a slide
+    goes on from the next desktop.
+  - It uses the same private macOS interface as those two; where that is missing,
+    "Desktops" is not in the pane.
 - "Reset to Defaults" at the bottom of the Gestures pane puts every gesture setting back
   to what a new installation has: the mode, the action of each direction and of the
   click, the pane's switches and swipe speed, and the desktops' switching speed. The button to hold stays as it is. The

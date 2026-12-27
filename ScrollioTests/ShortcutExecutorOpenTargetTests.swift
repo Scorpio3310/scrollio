@@ -174,30 +174,35 @@ final class ShortcutExecutorOpenTargetTests: XCTestCase {
 
 // MARK: - The keyboard layout in use
 
-/// A layout whose keys type something else with Command held (the seam's second map).
+/// A layout whose keys type something else with Command held.
 final class FakeCommandLayout: KeyboardLayoutSource {
     var id: String?
     var plain: [CGKeyCode: String]
     var command: [CGKeyCode: String]
-    /// How often the layout's keys were translated (both maps count as one).
+    /// What the keys type with Shift beside upper case letters. (With Command, Shift changes
+    /// nothing, as on most layouts.)
+    var shift: [CGKeyCode: String]
+    /// The keys its menus have for signs; empty: macOS does not say.
+    var menu: [String: MenuKey]
+    /// How often its keys were asked for.
     private(set) var translations = 0
 
-    var shiftOnly: [CGKeyCode: String]
-
-    init(id: String?, plain: [CGKeyCode: String], command: [CGKeyCode: String]? = nil, shiftOnly: [CGKeyCode: String] = [:]) {
+    init(id: String?, plain: [CGKeyCode: String], command: [CGKeyCode: String]? = nil,
+         shift: [CGKeyCode: String] = [:], menu: [String: MenuKey] = [:]) {
         self.id = id
-        self.shiftOnly = shiftOnly
         self.plain = plain
         self.command = command ?? plain
+        self.shift = shift
+        self.menu = menu
     }
 
     func currentLayoutID() -> String? { return id }
-    func currentCharacters() -> [CGKeyCode: String] {
-        translations += 1
-        return plain
+    func currentLayers(askingTheMenu: Bool) -> KeyboardLayoutLayers? {
+        if !askingTheMenu { translations += 1 }
+        let letters = plain.filter { $0.value.uppercased() != $0.value }.mapValues { $0.uppercased() }
+        return KeyboardLayoutLayers(plain: plain, shift: letters.merging(shift) { $1 }, command: command, commandShift: command,
+                                    menu: askingTheMenu ? menu : [:])
     }
-    func currentCommandCharacters() -> [CGKeyCode: String] { return command }
-    func currentShiftOnlyCharacters() -> [CGKeyCode: String] { return shiftOnly }
 
     /// The letters and a few symbols of the US layout, by key code.
     static let usKeys: [CGKeyCode: String] = [
@@ -554,7 +559,9 @@ final class KeyboardLayoutKeysTests: XCTestCase {
             let command = SystemKeyboardLayoutSource.characters(of: source, modifierKeyState: SystemKeyboardLayoutSource.commandKeyState)
             XCTAssertEqual(plain[8], "j")
             XCTAssertEqual(command[8], "c")
-            XCTAssertEqual(AppZoomKeys.codes(typing: command), AppZoomKeys.usCodes, "zoom follows the keys under ⌘ too")
+            let layers = try XCTUnwrap(KeyboardLayoutLayers.of(source))
+            XCTAssertEqual(AppZoomKeys.typedKey(zoomingIn: true, on: layers), MenuKey(code: 24), "zoom follows the keys under ⌘ too")
+            XCTAssertEqual(AppZoomKeys.typedKey(zoomingIn: false, on: layers), MenuKey(code: 27))
         }
         try XCTSkipIf(checked == 0, "none of the layouts is installed")
     }
@@ -565,8 +572,15 @@ final class KeyboardLayoutKeysTests: XCTestCase {
 /// Back and Forward in the apps that do not know ⌘← and ⌘→.
 final class BackForwardKeysTests: XCTestCase {
 
+    private func keys(_ back: MenuKey?, _ forward: MenuKey?) -> BackForwardKeys {
+        var layers = KeyboardLayoutLayers.us
+        layers.menu["["] = back
+        layers.menu["]"] = forward
+        return BackForwardKeys(layers: { layers })
+    }
+
     /// The keys of a German keyboard: ⌘Ö and ⌘Ä.
-    private let german = BackForwardKeys.Codes(back: 41, forward: 39)
+    private var german: BackForwardKeys { return keys(MenuKey(code: 41), MenuKey(code: 39)) }
 
     private func keysPosted(_ name: String, inFront app: String?, keys: BackForwardKeys) -> [CGKeyCode] {
         let executor = ShortcutExecutor()
@@ -583,10 +597,10 @@ final class BackForwardKeysTests: XCTestCase {
     /// Finder's Go menu has ⌘[ and ⌘], on a German keyboard ⌘Ö and ⌘Ä. Back and Forward
     /// pressed ⌘← and ⌘→ there, which only choose another item.
     func testFinderGetsTheKeysOfItsMenu() {
-        let us = BackForwardKeys(layoutID: { nil })
+        let us = keys(MenuKey(code: 33), MenuKey(code: 30))
         XCTAssertEqual(keysPosted("navigateBack", inFront: "com.apple.finder", keys: us), [33])
         XCTAssertEqual(keysPosted("navigateForward", inFront: "com.apple.finder", keys: us), [30])
-        let onGerman = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        let onGerman = german
         XCTAssertEqual(keysPosted("navigateBack", inFront: "com.apple.finder", keys: onGerman), [41])
         XCTAssertEqual(keysPosted("navigateForward", inFront: "com.apple.finder", keys: onGerman), [39])
         // ⌘← is the previous typeface in Font Book and the previous track in TV.
@@ -597,7 +611,7 @@ final class BackForwardKeysTests: XCTestCase {
     /// Browsers know ⌘← and ⌘→ on every layout. In Xcode ⌘[ moves lines to the left: an app
     /// that is not on the list never gets it.
     func testEveryOtherAppKeepsTheArrows() {
-        let onGerman = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        let onGerman = german
         for app in ["com.apple.Safari", "com.google.Chrome", "com.apple.dt.Xcode", "com.apple.Notes", "com.apple.mail",
                     "com.apple.reminders", "com.apple.freeform", "com.apple.iCal", "com.apple.AddressBook", nil] {
             XCTAssertEqual(keysPosted("navigateBack", inFront: app, keys: onGerman), [123], app ?? "none")
@@ -606,31 +620,28 @@ final class BackForwardKeysTests: XCTestCase {
     }
 
     func testOnlyTheTwoActionsChangeAndNothingElseAsksForTheApp() {
-        let keys = BackForwardKeys(layoutID: { "German" }, read: { self.german })
+        let keys = german
         var asked = 0
         func app() -> String? { asked += 1; return "com.apple.finder" }
         for name in SystemShortcut.allShortcuts.keys where !["navigateBack", "navigateForward"].contains(name) {
-            XCTAssertNil(keys.keyCode(for: name, inApp: app()), name)
+            XCTAssertNil(keys.key(for: name, inApp: app()), name)
         }
         XCTAssertEqual(asked, 0)
-        XCTAssertEqual(keys.keyCode(for: "navigateBack", inApp: app()), 41)
+        XCTAssertEqual(keys.key(for: "navigateBack", inApp: app()), MenuKey(code: 41))
         XCTAssertEqual(asked, 1)
     }
 
-    func testTheKeysAreReadOncePerLayoutAndAgainWithoutAnAnswer() {
-        var layout = "US", reads = 0
-        var answer: BackForwardKeys.Codes? = BackForwardKeys.usCodes
-        let keys = BackForwardKeys(layoutID: { layout }, read: { reads += 1; return answer })
-        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes)
-        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes)
-        XCTAssertEqual(reads, 1)
-        layout = "German"
-        answer = nil
-        XCTAssertEqual(keys.codes(), BackForwardKeys.usCodes, "macOS did not say: the US keys for now")
-        answer = german
-        XCTAssertEqual(keys.codes(), german)
-        XCTAssertEqual(keys.codes(), german)
-        XCTAssertEqual(reads, 3)
+    /// Where macOS does not say, or the key is a letter's there, the arrows are pressed, as
+    /// before and as everywhere else. The US keys were: ⌘Q and ⌘W on a Turkish layout.
+    func testWithoutAKeyOfTheMenuTheArrowsStay() {
+        let silent = keys(nil, nil), turkish = keys(MenuKey(code: 41), MenuKey(code: 34)), none = BackForwardKeys(layers: { nil })
+        XCTAssertEqual(KeyboardLayoutLayers.us.command[34], "i", "⌘I is Get Info")
+        for (keys, back, forward) in [(silent, 123, 124), (none, 123, 124), (turkish, 41, 124)] as [(BackForwardKeys, CGKeyCode, CGKeyCode)] {
+            XCTAssertEqual(keysPosted("navigateBack", inFront: "com.apple.finder", keys: keys), [back])
+            XCTAssertEqual(keysPosted("navigateForward", inFront: "com.apple.finder", keys: keys), [forward])
+        }
+        // The app's own: under XCTest it knows no layout.
+        XCTAssertNil(BackForwardKeys.shared.key(for: "navigateBack", inApp: "com.apple.finder"))
     }
 
     /// macOS writes a menu's key as the layout's own character. Which key types it, and
@@ -657,27 +668,38 @@ final class BackForwardKeysTests: XCTestCase {
                        "70 is no key")
     }
 
-    /// Every item is answered on the Mac the tests run on, quickly: it runs in the button
-    /// tap's callback after a change of the layout.
-    func testMacOSAnswersForAMenuThatIsShownNowhere() throws {
-        guard let layers = KeyboardLayoutLayers.current(), layers.command[8] == "c" else {
-            throw XCTSkip("the layout in use has C elsewhere, or there is none")
-        }
-        let start = ProcessInfo.processInfo.systemUptime
-        let keys = MenuKeyProbe.keys(for: ["c", "[", "+", "-"])
-        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 0.1)
-        XCTAssertEqual(keys["c"], MenuKey(code: 8))
-        XCTAssertNotNil(keys["-"])
+    /// Where ⌘ types with another layout (Hebrew beside a Latin one), what the letters type
+    /// says nothing about it.
+    func testWithTheLatinLayoutUnderCommandOnlyItsKeysCount() {
+        var hebrew = KeyboardLayoutLayers.us
+        hebrew.plain[33] = "["
+        hebrew.shift[30] = "]"
+        let slovenian = KeyboardLayoutLayers(plain: [33: "š", 24: "+"], shift: [24: "*"], command: [33: "š", 24: "+"], commandShift: [33: "š", 24: "+"])
+        let beside = hebrew.withCommand(typing: slovenian)
+        XCTAssertNil(MenuKeyProbe.key(typing: "[", withShift: false, in: beside))
+        XCTAssertNil(MenuKeyProbe.key(typing: "]", withShift: false, in: beside))
+        XCTAssertEqual(MenuKeyProbe.key(typing: "+", withShift: false, in: beside), MenuKey(code: 24))
     }
 
-    /// What macOS itself says, on the layout of the Mac the tests run on: where a layout
-    /// types the brackets with ⌘ alone, they are the keys.
-    func testMacOSSaysWhichKeysChooseTheMenuItems() throws {
-        let typed = SystemKeyboardLayoutSource().currentCommandCharacters()
-        guard typed[33] == "[", typed[30] == "]" else { throw XCTSkip("the layout in use has the brackets elsewhere") }
+    /// What macOS itself says, on the layout of the Mac the tests run on, and quickly: it is
+    /// asked in the button tap's callback after a change of the layout. Every sign but one
+    /// that needs Option has a key.
+    func testMacOSAnswersForAMenuThatIsShownNowhere() throws {
+        guard let layers = KeyboardLayoutLayers.current() else { throw XCTSkip("no layout in use") }
         let start = ProcessInfo.processInfo.systemUptime
-        XCTAssertEqual(BackForwardKeys(layoutID: { "in use" }).codes(), BackForwardKeys.usCodes)
-        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 0.25, "it runs at launch")
+        let keys = MenuKeyProbe.keys(for: KeyboardLayoutLayers.menuCharacters, on: layers)
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 0.1)
+        XCTAssertFalse(keys.isEmpty, "macOS did not answer")
+        // Where the layout types a sign with ⌘ alone, macOS leaves the sign there.
+        for sign in ["[", "]", "-"] where layers.key(typingSign: sign) != nil {
+            XCTAssertEqual(keys[sign], layers.key(typingSign: sign), sign)
+        }
+        let plus = try XCTUnwrap(keys["+"])
+        if let typed = layers.key(typingSign: "+") {
+            XCTAssertEqual(plus, typed)
+        } else if let equals = layers.key(typingSign: "=") {
+            XCTAssertEqual(plus, MenuKey(code: equals.code, withShift: true), "⌘+ is ⇧ with the key of \"=\"")
+        }
     }
 }
 
@@ -1057,8 +1079,11 @@ final class ShortcutExecutorFixesTests: XCTestCase {
         let executor = ShortcutExecutor()
         var posted: [[UInt64]] = []
         executor.setTestingKeyboardShortcutObserver { code, flags, _ in posted.append([UInt64(code), flags]) }
-        func sent(_ name: String, on layout: [CGKeyCode: String], shiftOnly: [CGKeyCode: String] = [:]) -> [UInt64]? {
-            KeyboardLayoutKeys.shared.setTestingLayout(FakeCommandLayout(id: "layout", plain: layout, shiftOnly: shiftOnly))
+        func sent(_ name: String, on layout: [CGKeyCode: String], shift: [CGKeyCode: String] = [:],
+                  menu: MenuKey? = nil) -> [UInt64]? {
+            let menus = menu.map { ["`": $0] } ?? [:]
+            KeyboardLayoutKeys.shared.setTestingLayout(FakeCommandLayout(id: "layout", plain: layout, shift: shift, menu: menus))
+            posted = []
             executor.execute(named: name)
             return posted.last
         }
@@ -1073,8 +1098,15 @@ final class ShortcutExecutorFixesTests: XCTestCase {
         ))
         XCTAssertEqual(sent("nextWindow", on: us), [50, command])
         XCTAssertEqual(sent("nextWindow", on: french), [42, command])
-        XCTAssertEqual(sent("nextWindow", on: german, shiftOnly: [24: "`"]), [24, command | shift], "Swedish, Swiss")
-        XCTAssertEqual(sent("nextWindow", on: german), [50, command], "no key: the one of the apps' menus")
+        XCTAssertEqual(sent("nextWindow", on: german, shift: [24: "`"], menu: MenuKey(code: 50)), [24, command | shift], "Swedish, Swiss")
+        // No key types it: the one the apps' menus have for ⌘`, and nothing that is a letter's.
+        XCTAssertEqual(sent("nextWindow", on: german, menu: MenuKey(code: 50)), [50, command])
+        XCTAssertEqual(sent("nextWindow", on: german), [50, command], "macOS does not say: \"<\" is no letter")
+        let turkish = us.merging([50: "w", 13: "g", 30: ">"]) { $1 }
+        XCTAssertEqual(sent("nextWindow", on: turkish, menu: MenuKey(code: 30, withShift: true)), [30, command | shift])
+        XCTAssertNil(sent("nextWindow", on: turkish), "⌘W closes the window")
+        XCTAssertNil(sent("nextWindow", on: turkish, menu: MenuKey(code: 50)), "whoever says so")
+        XCTAssertEqual(executor.execute(action: .systemShortcut(identifier: "nextWindow"), phase: .down).refusal, .noKeyOnThisLayout)
 
         SystemShortcut.setTestingSystemShortcutState(SystemShortcut.SystemShortcutState(
             resolved: ["nextWindow": (code: 50, modifiers: command), "spotlight": (code: 1, modifiers: option | command),
@@ -1082,6 +1114,8 @@ final class ShortcutExecutorFixesTests: XCTestCase {
             characters: ["nextWindow": "<", "spotlight": "z", "screenshotSelection": "4"]
         ))
         XCTAssertEqual(sent("nextWindow", on: french), [50, command], "the user's own: ⌘<")
+        // On "Dvorak - QWERTY ⌘" only the W key types "<", with Shift.
+        XCTAssertEqual(sent("nextWindow", on: us, shift: [13: "<"], menu: MenuKey(code: 50)), [50, command])
         XCTAssertEqual(sent("spotlight", on: german), [16, option | command], "Z is on the US Y key")
         XCTAssertEqual(sent("spotlight", on: [0: "a"]), [1, option | command], "no key types it: the stored one")
         XCTAssertEqual(sent("screenshotSelection", on: french), [21, shift | command], "AZERTY types 4 with Shift")
@@ -1100,12 +1134,46 @@ final class ShortcutExecutorFixesTests: XCTestCase {
         XCTAssertEqual(SystemShortcut.shortcutCharacters(fromSymbolicHotKeys: ["64": "nonsense", "27": ["value": 3]]), [:])
     }
 
-    /// The standard keys of a shortcut the user never changed, from macOS: only read here.
+    /// The keys of "Move focus to next window" while the user has not changed them, from macOS:
+    /// only read here. They are ⌘ with a sign, which one depends on the language of macOS.
     func testMacOSSaysTheKeysOfItsOwnShortcuts() throws {
         XCTAssertNil(SystemHotKeyValue.load(resolver: { _ in nil }))
-        guard let left = try XCTUnwrap(SystemHotKeyValue.system).read(79) else { throw XCTSkip("no keys for the Space on the left") }
-        XCTAssertLessThan(left.code, 128)
-        if left.code == KeyCode.arrowLeft { XCTAssertNil(left.character) }
+        guard let next = try XCTUnwrap(SystemHotKeyValue.system).read(27) else { throw XCTSkip("Next Window has no keys here") }
+        XCTAssertLessThan(next.code, 128)
+        XCTAssertNotEqual(next.modifiers & UInt64(CGEventFlags.maskCommand.rawValue), 0)
+        XCTAssertEqual(next.character?.count, 1)
+    }
+
+    /// An account whose shortcuts were never changed has no `AppleSymbolicHotKeys` at all. Next
+    /// Window went out with the US key there.
+    func testNextWindowIsAskedOfMacOSWhileNothingIsStoredForIt() {
+        let command = CGEventFlags.maskCommand.rawValue
+        var asked = 0
+        func state(_ stored: [String: Any]?) -> SystemShortcut.SystemShortcutState {
+            return SystemShortcut.systemShortcutState(fromSymbolicHotKeys: stored, standardNextWindow: {
+                asked += 1
+                return (code: 24, modifiers: command, character: "´")
+            })
+        }
+        for stored in [nil, [:], ["64": ["enabled": false]]] as [[String: Any]?] {
+            XCTAssertEqual(state(stored).resolved["nextWindow"]?.code, 24)
+            XCTAssertEqual(state(stored).characters["nextWindow"], "´")
+        }
+        XCTAssertEqual(asked, 6)
+        let own = state(["27": ["enabled": true, "value": ["parameters": [60, 50, Int(command)]]]])
+        XCTAssertEqual(own.resolved["nextWindow"]?.code, 50)
+        XCTAssertEqual(own.characters["nextWindow"], "<")
+        XCTAssertNil(state(["27": ["enabled": false]]).resolved["nextWindow"], "off: the standard ⌘`")
+        XCTAssertEqual(asked, 6)
+        let silent = SystemShortcut.systemShortcutState(fromSymbolicHotKeys: nil, standardNextWindow: { nil })
+        XCTAssertNil(silent.resolved["nextWindow"])
+    }
+
+    /// The event says the type of keyboard its key was looked up for.
+    func testAKeyIsSentForTheKeyboardItWasLookedUpFor() throws {
+        let event = try XCTUnwrap(ShortcutExecutor.shortcutKeyEvent(
+            code: 33, flags: CGEventFlags.maskCommand.rawValue, keyDown: true, preserveFlagsOnKeyUp: false, source: nil))
+        XCTAssertEqual(event.getIntegerValueField(.keyboardEventKeyboardType), Int64(SystemKeyboardLayoutSource.keyboardType))
     }
 
     func testWhichShortcutsAreSwitchedOffIsReadFromSystemSettings() {

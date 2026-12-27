@@ -14,7 +14,10 @@
 //
 //  Which keys these are depends on the layout. macOS moves a menu's ⌘[ and ⌘] to keys every
 //  layout can type with ⌘ alone (`allowsAutomaticKeyEquivalentLocalization`): ⌘Ö and ⌘Ä on a
-//  German keyboard, ⌘Š and ⌘Đ on a Slovenian one. `MenuKeyProbe` (MenuKeys.swift) asks which.
+//  German keyboard, ⌘Š and ⌘Đ on a Slovenian one. macOS is asked which
+//  (`KeyboardLayoutLayers.menuKey(of:)`). Where it does not say, or the key is a letter's
+//  shortcut there (⌘] is ⌘I on Turkish F, and Get Info stands before Forward in Finder's
+//  menus), ⌘← and ⌘→ are pressed as everywhere else.
 //
 
 import Cocoa
@@ -39,65 +42,22 @@ enum BackForwardApps {
     ]
 }
 
-/// The key codes of a menu's ⌘[ and ⌘] on the keyboard layout in use: found once per layout,
-/// again when the layout changes (its id is compared at each use). Main thread.
-final class BackForwardKeys {
+/// The keys of a menu's ⌘[ and ⌘] on the keyboard layout in use. Main thread.
+struct BackForwardKeys {
 
-    struct Codes: Equatable {
-        var back: CGKeyCode
-        var forward: CGKeyCode
-    }
+    /// The app's. Under XCTest it has no layout, and the two actions keep their arrows.
+    static let shared = BackForwardKeys(layers: AppRuntime.isRunningXCTest ? { nil } : { .inUse() })
 
-    /// The US keys "[" and "]".
-    static let usCodes = Codes(back: 33, forward: 30)
-
-    /// The app's instance. Under XCTest it has no layout and answers with the US keys.
-    static let shared = BackForwardKeys(
-        layoutID: AppRuntime.isRunningXCTest ? { nil } : { SystemKeyboardLayoutSource().currentLayoutID() }
-    )
-
-    private let layoutID: () -> String?
-    private let read: () -> Codes?
-    private var cached: (layoutID: String, codes: Codes)?
-
-    /// - Parameters:
-    ///   - layoutID: identifies the layout in use; nil when there is none.
-    ///   - read: the keys on the layout in use; nil when macOS did not say.
-    init(layoutID: @escaping () -> String?, read: @escaping () -> Codes? = { BackForwardKeys.menuCodes() }) {
-        self.layoutID = layoutID
-        self.read = read
-    }
-
-    /// The codes for the layout in use. Without an answer the US ones, and the next use asks
-    /// again: right after a change of the layout macOS may not have moved the keys yet.
-    func codes() -> Codes {
-        guard let id = layoutID() else { return Self.usCodes }
-        if let cached, cached.layoutID == id { return cached.codes }
-        guard let codes = read() else { return Self.usCodes }
-        cached = (id, codes)
-        return codes
-    }
-
-    /// What macOS says; nil when a key is missing or needs Shift.
-    private static func menuCodes() -> Codes? {
-        let keys = MenuKeyProbe.keys(for: ["[", "]"])
-        guard let back = keys["["], let forward = keys["]"], !back.withShift, !forward.withShift else { return nil }
-        return Codes(back: back.code, forward: forward.code)
-    }
-
-    /// Reads the layout in use now, so the first Back does not do it inside the button tap's
-    /// callback. Called at launch.
-    func warmUp() {
-        _ = codes()
-    }
+    /// The layout in use (tests give one).
+    let layers: () -> KeyboardLayoutLayers?
 
     /// The key a listed action is sent with in the app `bundleIdentifier`; nil for every
-    /// other action and in every other app, where the action keeps its own. The app is asked
-    /// for only when the action is one of the two.
-    func keyCode(for shortcutName: String, inApp bundleIdentifier: @autoclosure () -> String?) -> CGKeyCode? {
+    /// other action, in every other app, and where the layout has none: the action keeps its
+    /// own. The app is asked for only when the action is one of the two.
+    func key(for shortcutName: String, inApp bundleIdentifier: @autoclosure () -> String?) -> MenuKey? {
         let isBack = shortcutName == SystemShortcut.navigateBack.identifier
         guard isBack || shortcutName == SystemShortcut.navigateForward.identifier,
               let app = bundleIdentifier(), BackForwardApps.withMenuKeys.contains(app) else { return nil }
-        return isBack ? codes().back : codes().forward
+        return layers()?.menuKey(of: isBack ? "[" : "]")
     }
 }

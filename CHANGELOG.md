@@ -27,17 +27,26 @@ keyboard, and desktops switch faster if you like.
 
 ### Fixed
 
-- **Back and Forward in Finder,** System Settings, Preview, Dictionary, Music and Books. They
-  pressed ⌘← and ⌘→, which these apps do not go back and forward with. Now they press the
-  keys of the app's own menu, also on keyboards that have others, such as ⌘Ö and ⌘Ä on a
-  German one. Browsers work as before.
+- **Back and Forward in Finder,** System Settings, Preview and Dictionary, and Back in Music,
+  TV, Books and Font Book, which have no Forward. They pressed ⌘← and ⌘→, which these apps
+  do not go back and forward with. Now they press the keys of the app's own menu, also on
+  keyboards that have others, such as ⌘Ö and ⌘Ä on a German one. Browsers work as before.
+- **Zoom with the thumb wheel** works on Czech, Slovak, Swiss, Hungarian, Turkish and Polish
+  QWERTZ keyboards. On some of them it pressed ⌘1 or even Cut.
+- **Spotlight, the screenshots, Fill, Center, Return to Previous Size and Next Window** use the
+  keys you gave them in System Settings › Keyboard › Keyboard Shortcuts.
+- **Next Window** works on French, Belgian, Spanish, Portuguese, Swiss, Czech and Nordic
+  keyboards. German, Italian, Slovenian and a few other keyboards have no key for it: there it
+  works in apps with "Cycle Through Windows" in their Window menu, such as Finder and Terminal.
 - **Suggested shortcuts of the ring on keyboards other than US:** Back and Forward in Finder,
   Music and Slack, and zoom in Notes, TextEdit, Pages, Numbers and Keynote, are no longer
   empty, and zoom in Preview, Photos, Freeform, Terminal and Messages works on Swiss and some
   other keyboards. For a ring you already have, click "Use Suggested Shortcuts" again.
-- Suggested shortcuts press the right keys when you type Hebrew or Thai beside a keyboard that
-  is not a US one.
+- **Select All, Undo and the other shortcuts,** and the suggested ones of the ring, press the
+  right keys when you type Hebrew or Thai and your other keyboard is not a US one.
 - Keys brought over from Logi Options+ are the ones it pressed on your keyboard.
+- **Less memory after Settings was open.** The rows of Buttons stayed in memory each time you
+  looked at them, and a closed window kept everything it had shown.
 - Forward Delete, Help and the extra keys of Japanese keyboards are shown by name.
 - Clearer words in a few places, such as "The keys you set do nothing" where it sounded as if
   the whole keyboard were dead.

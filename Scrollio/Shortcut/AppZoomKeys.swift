@@ -8,68 +8,58 @@
 //  codes would not zoom out there. Used by the thumb wheel's "zoom".
 //
 //  What a key types is not all: macOS moves a menu's ⌘+ where a layout has no key for it
-//  (⇧⌘ and the "]" key of a US keyboard on a Swiss one), and never leaves it on a digit
-//  key ("+" is typed by the 1 key on Czech and Slovak ones, where ⌘ and that key is ⌘1). So
-//  macOS is asked too (`MenuKeyProbe`), and its answer counts.
+//  (⇧⌘ and the "]" key of a US keyboard on a Swiss one). So the menu's keys count, and what
+//  the keys type only where macOS does not say.
 //
-//  The layout seam (`KeyboardLayoutSource`) is shared with `KeyboardLayoutKeys`, which finds
-//  the keys of the listed letter shortcuts (⌘A, ⌘Z, …) and names keys the same way.
+//  `SystemKeyboardLayoutSource` below reads a layout for every lookup.
 //
 
 import Carbon.HIToolbox
 import Cocoa
 
-/// The keyboard layout in use. The seam: tests pass a fake layout.
+/// The keyboard layout in use, for the lookups of `KeyboardLayoutKeys`. The seam: tests pass a
+/// fake layout.
 protocol KeyboardLayoutSource {
-    /// Identifies the layout in use (its input source id); nil when there is none. Asked at
-    /// every zoom step, so it must be cheap.
+    /// Identifies the layout in use; nil when there is none. Asked at every use, so it must be
+    /// cheap.
     func currentLayoutID() -> String?
-    /// What each key of the layout in use types with no modifier (key code → character).
-    /// Asked once per layout.
-    func currentCharacters() -> [CGKeyCode: String]
-    /// The same with Command held: what an app compares a ⌘ shortcut with. Some layouts
-    /// change under Command ("Dvorak - QWERTY ⌘", and the Cyrillic, Greek or Arabic ones,
-    /// which type Latin letters then). Asked once per layout.
-    func currentCommandCharacters() -> [CGKeyCode: String]
-    /// What each key types with Shift held where it types something else with Shift and
-    /// Command: the "`" of a Swiss or Swedish keyboard. Asked once per layout.
-    func currentShiftOnlyCharacters() -> [CGKeyCode: String]
-}
-
-extension KeyboardLayoutSource {
-    /// A layout that does not change under Command.
-    func currentCommandCharacters() -> [CGKeyCode: String] { return currentCharacters() }
-    func currentShiftOnlyCharacters() -> [CGKeyCode: String] { return [:] }
+    /// What its keys type, and with `askingTheMenu` which keys its menus have for signs
+    /// (`KeyboardLayoutLayers.menu`).
+    func currentLayers(askingTheMenu: Bool) -> KeyboardLayoutLayers?
 }
 
 /// The layout macOS types with now (Text Input Sources and UCKeyTranslate). Main thread: the
 /// input source functions want it.
 struct SystemKeyboardLayoutSource: KeyboardLayoutSource {
 
+    func currentLayoutID() -> String? { return Self.idInUse() }
+    func currentLayers(askingTheMenu: Bool) -> KeyboardLayoutLayers? {
+        return KeyboardLayoutInUse.shared.layers(askingTheMenu: askingTheMenu)
+    }
+
     /// The input source's id with what else changes its keys: the type of the keyboard (on a
     /// Japanese one the same layout has "[", "=" and other signs on other keys, and both can
     /// be connected), and for a layout without Latin letters the Latin one beside it
-    /// (`currentCommandCharacters`).
-    func currentLayoutID() -> String? {
+    /// (`commandCharacters`).
+    static func idInUse() -> String? {
         guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
-              let id = Self.id(of: source) else { return nil }
+              let id = id(of: source) else { return nil }
         let latin = TISCopyCurrentASCIICapableKeyboardLayoutInputSource()?.takeRetainedValue()
-        return "\(id) \(latin.flatMap(Self.id(of:)) ?? "-") \(LMGetKbdType())"
+        return "\(id) \(latin.flatMap(Self.id(of:)) ?? "-") \(keyboardType)"
     }
 
-    func currentCharacters() -> [CGKeyCode: String] {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return [:] }
-        return Self.characters(of: source)
-    }
+    /// The type of keyboard a layout is read for. The keys Scrollio sends say the same type
+    /// (`ShortcutExecutor.shortcutKeyEvent`): an app reads a key by the type its event has.
+    static var keyboardType: UInt32 { return UInt32(LMGetKbdType()) }
 
-    /// As an app gets them. The layout's own table says it except for Hebrew, Thai and some
-    /// layouts of Indian scripts: with Command held macOS types those with the Latin layout
-    /// beside them, and where that is a French one the table's key of ⌘A is ⌘Q. So an event of
-    /// each key that types characters is asked too (none is posted), and counts where it says
-    /// something: for a dead key ("`" on French) it says nothing.
-    func currentCommandCharacters() -> [CGKeyCode: String] {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return [:] }
-        var typed = Self.characters(of: source, modifierKeyState: Self.commandKeyState)
+    /// What the keys of `source`, the layout in use, type for an app with Command held. The
+    /// layout's own table says it except for Hebrew, Thai and some layouts of Indian scripts:
+    /// macOS types those with the Latin layout beside them, and where that is a French one the
+    /// table's key of ⌘A is ⌘Q. So an event of each key that types characters is asked too
+    /// (none is posted), and counts where it says something: for a dead key ("`" on French) it
+    /// says nothing.
+    static func commandCharacters(of source: TISInputSource) -> [CGKeyCode: String] {
+        var typed = characters(of: source, modifierKeyState: commandKeyState)
         // (Not the modifier keys: their events have no characters, and asking raises.)
         for code in KeyCode.layoutDependentKeys {
             guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { continue }
@@ -79,13 +69,6 @@ struct SystemKeyboardLayoutSource: KeyboardLayoutSource {
             typed[code] = characters
         }
         return typed
-    }
-
-    func currentShiftOnlyCharacters() -> [CGKeyCode: String] {
-        guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return [:] }
-        let shift = UInt32(shiftKey >> 8) & 0xFF
-        let withCommand = Self.characters(of: source, modifierKeyState: shift | Self.commandKeyState)
-        return Self.characters(of: source, modifierKeyState: shift).filter { withCommand[$0.key] != $0.value }
     }
 
     /// UCKeyTranslate's modifier state for "Command held" (the Carbon modifier bits, shifted).
@@ -104,7 +87,7 @@ struct SystemKeyboardLayoutSource: KeyboardLayoutSource {
         let data = Unmanaged<CFData>.fromOpaque(raw).takeUnretainedValue()
         guard let bytes = CFDataGetBytePtr(data) else { return [:] }
         let layout = UnsafeRawPointer(bytes).assumingMemoryBound(to: UCKeyboardLayout.self)
-        let keyboardType = UInt32(LMGetKbdType())
+        let keyboardType = Self.keyboardType
         var result: [CGKeyCode: String] = [:]
         var characters = [UniChar](repeating: 0, count: 4)
         for code in CGKeyCode(0)..<CGKeyCode(128) {
@@ -122,19 +105,8 @@ struct SystemKeyboardLayoutSource: KeyboardLayoutSource {
     }
 }
 
-/// The key codes of ⌘-zoom on the layout in use: found once per layout, looked up again when
-/// the layout changes (its id is compared at each step). Main thread.
-final class AppZoomKeys {
-
-    struct Codes: Equatable {
-        var zoomIn: CGKeyCode
-        var zoomOut: CGKeyCode
-        /// Zoom in is ⇧⌘ with its key.
-        var zoomInWithShift = false
-    }
-
-    /// The US keys "=" and "-": for a layout that types neither "+"/"=" nor "-" on a key.
-    static let usCodes = Codes(zoomIn: CGKeyCode(kVK_ANSI_Equal), zoomOut: CGKeyCode(kVK_ANSI_Minus))
+/// The keys of ⌘-zoom on the layout in use. Main thread.
+struct AppZoomKeys {
 
     /// The keypad's keys type "+", "-" and "=" on every layout; the apps' menus show the main
     /// keys, so the keypad is left out.
@@ -145,60 +117,21 @@ final class AppZoomKeys {
         kVK_ANSI_Keypad5, kVK_ANSI_Keypad6, kVK_ANSI_Keypad7, kVK_ANSI_Keypad8, kVK_ANSI_Keypad9,
     ].map { CGKeyCode($0) })
 
-    static let shared = AppZoomKeys(
-        menuKeys: AppRuntime.isRunningXCTest ? { [:] } : { MenuKeyProbe.keys(for: ["+", "-"]) }
-    )
+    /// The app's. Under XCTest there is no layout, so the tests do not depend on the Mac's.
+    static let shared = AppZoomKeys(layers: AppRuntime.isRunningXCTest ? { nil } : { .inUse() })
 
-    private let layout: KeyboardLayoutSource
-    private let menuKeys: () -> [String: MenuKey]
-    private var cached: (layoutID: String, codes: Codes)?
+    /// The layout in use (tests give one). Without any the keys are the US ones.
+    let layers: () -> KeyboardLayoutLayers?
 
-    /// `menuKeys`: the keys that choose a menu's ⌘+ and ⌘− on the layout in use; empty: not
-    /// known, what the keys type decides alone.
-    init(layout: KeyboardLayoutSource = SystemKeyboardLayoutSource(), menuKeys: @escaping () -> [String: MenuKey] = { [:] }) {
-        self.layout = layout
-        self.menuKeys = menuKeys
+    /// The key that zooms in or out; nil when the layout has none.
+    func key(zoomingIn: Bool) -> MenuKey? {
+        let layers = layers() ?? .us
+        return layers.menuKey(of: zoomingIn ? "+" : "-") ?? Self.typedKey(zoomingIn: zoomingIn, on: layers)
     }
 
-    /// The codes for the layout in use.
-    func codes() -> Codes {
-        guard let id = layout.currentLayoutID() else { return Self.usCodes }
-        if let cached = cached, cached.layoutID == id { return cached.codes }
-        // With Command held, as the apps see the keys: on nine of macOS's layouts (Estonian,
-        // Serbian, Thai, "Dvorak - QWERTY ⌘", …) "+" and "-" are on other keys then.
-        let codes = Self.codes(typing: layout.currentCommandCharacters(), menu: menuKeys())
-        cached = (id, codes)
-        return codes
-    }
-
-    /// The menu's keys, where macOS says them; else what the keys type decides. ⌘+ with the
-    /// key that types "=" goes without Shift, as people press it: macOS takes ⌘= for a
-    /// menu's ⌘+ then, and an app that has ⌘= gets that. Pure.
-    static func codes(typing characters: [CGKeyCode: String], menu: [String: MenuKey]) -> Codes {
-        var codes = codes(typing: characters)
-        if let minus = menu["-"], !minus.withShift {
-            codes.zoomOut = minus.code
-        }
-        if let plus = menu["+"] {
-            codes.zoomIn = plus.code
-            codes.zoomInWithShift = plus.withShift && characters[plus.code] != "="
-        }
-        return codes
-    }
-
-    /// Zoom in: the key that types "+" (with Command held, no Shift), else the one that types
-    /// "="; zoom out: the key that types "-". Each falls back to the US key when the layout
-    /// has none. Pure.
-    static func codes(typing characters: [CGKeyCode: String]) -> Codes {
-        func key(typing wanted: String) -> CGKeyCode? {
-            return characters
-                .filter { $0.value == wanted && !keypadKeyCodes.contains($0.key) }
-                .map(\.key)
-                .min()
-        }
-        return Codes(
-            zoomIn: key(typing: "+") ?? key(typing: "=") ?? usCodes.zoomIn,
-            zoomOut: key(typing: "-") ?? usCodes.zoomOut
-        )
+    /// By what the keys type with Command: "+" before "=", or "-". Pure.
+    static func typedKey(zoomingIn: Bool, on layers: KeyboardLayoutLayers) -> MenuKey? {
+        guard zoomingIn else { return layers.key(typingSign: "-") }
+        return layers.key(typingSign: "+") ?? layers.key(typingSign: "=")
     }
 }

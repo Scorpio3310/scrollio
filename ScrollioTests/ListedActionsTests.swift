@@ -870,6 +870,7 @@ final class SmartZoomTests: XCTestCase {
             let navigation = try XCTUnwrap(menu.items.first { $0.title == "Navigation" }?.submenu)
             XCTAssertEqual(navigation.items.last?.title, "Smart Zoom")
             XCTAssertEqual((navigation.items.last?.representedObject as? SystemShortcut.Shortcut)?.identifier, "smartZoom")
+            ShortcutManager.addSymbols(to: menu)
             XCTAssertNotNil(navigation.items.last?.image)
         }
         let gestures = MouseGestureSettingsControls.actionCategories(showLogiActions: false)

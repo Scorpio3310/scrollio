@@ -56,8 +56,27 @@ extension WindowManager {
         // 隐藏 Dock 图标
         Utils.hideDockIcon()
         // 销毁实例
-        if destroy {
-            refs.removeValue(forKey: identifier)
+        if destroy, let windowController = refs.removeValue(forKey: identifier) {
+            letGoOfContent(of: windowController)
+        }
+    }
+
+    /// How long after its closing a window gives up its content: it has gone from the
+    /// screen by then (the content is never seen to go).
+    static let contentDelay: TimeInterval = 1
+
+    /// Takes the content out of a window that closes, so that it goes even if the window
+    /// itself stays: macOS 26 keeps the window that had the keyboard last (`NSApplication`
+    /// holds it until another one takes its place), which for a menu bar app is for hours,
+    /// and with Settings every pane that was shown, its previews, menus and pictures stayed
+    /// as well. The next window is made anew in any case.
+    private func letGoOfContent(of windowController: NSWindowController) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.contentDelay) {
+            guard let window = windowController.window else { return }
+            // The toolbar follows the content's split view.
+            window.toolbar = nil
+            window.contentViewController = nil
+            window.contentView = nil
         }
     }
 }

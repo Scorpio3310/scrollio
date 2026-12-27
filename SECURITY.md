@@ -44,18 +44,23 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
 - The released app is signed with a Developer ID, notarized by Apple, runs with the
   hardened runtime without exceptions and has no entitlements. It is not sandboxed: a
   sandboxed app cannot change other apps' events, talk to the mouse or run your scripts.
-- Five things use macOS interfaces that are in no public header, each looked up by name
+- Eight things use macOS interfaces that are in no public header, each looked up by name
   while the app runs and left alone where it is missing. "Follow the hand", and the thumb
   wheel's "Follow the wheel", make the swipe between desktops with them, and "Up and
   Down follow the hand too" the motions that open Mission Control, Show Desktop and Apps
   (missing: the mode is not available, and the thumb wheel switches desktops in
-  steps). Mission Control
+  steps). A "Switching speed" of Scrollio's own (Gestures › Desktops) makes that same swipe
+  by itself, and reads from the window server which desktops the display has and which is
+  in use (missing: the setting is not shown, and the shortcut of macOS is pressed). Mission Control
   and Show Desktop ask the Dock through `CoreDockSendNotification` (missing: they are
   sent as key presses). "Trackpad-style scrolling (Beta)" takes the wheel's
   hardware record off the events it sends, on macOS 27 and later (missing: the wheel
   scrolls as with the switch off). "High-resolution wheel (Beta)" reads that record of the
   events of a wheel in its high-resolution mode, for how far it turned (missing: the mode
-  is not switched on). Starting a script (see below) uses one function more. And with "Up and
+  is not switched on). "Next Window" asks the window server through
+  `CGSGetSymbolicHotKeyValue` which keys macOS has for its own shortcut while you have not
+  changed it (missing: it presses the key of ⌘`). Starting a script (see below) uses one
+  function more. And with "Up and
   Down follow the hand too" Scrollio listens, through the public accessibility
   interface, to four notifications of the Dock and of the window manager whose names
   are in no public header (that Mission Control, an app's windows or the desktop is

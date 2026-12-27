@@ -36,6 +36,21 @@ class ShortcutManager {
         return NSImage(systemSymbolName: symbolName, accessibilityDescription: nil)
     }
 
+    /// Gives the actions inside the categories of `menu` their symbols, when the menu is
+    /// about to open. The builders below leave them out: Settings holds such a menu for
+    /// every row of Buttons, every direction of Gestures and every place of the ring, each
+    /// with some 130 actions, and hardly any of them is opened. Their pictures were most of
+    /// what a visit to the panes took, and macOS keeps each symbol it once read for as long
+    /// as Scrollio runs. An item that has its symbol keeps it.
+    static func addSymbols(to menu: NSMenu) {
+        for item in menu.items.flatMap({ $0.submenu?.items ?? [] }) where item.image == nil {
+            guard let shortcut = item.representedObject as? SystemShortcut.Shortcut else { continue }
+            item.image = createSymbolImage(shortcut.symbolName)
+            // (As `keepItemImagesVisible` for the items that have one from the start.)
+            item.keepImageVisible()
+        }
+    }
+
     // MARK: - 菜单构建
     /// 构建分级快捷键菜单 (按分类组织系统快捷键)
     ///
@@ -128,9 +143,6 @@ class ShortcutManager {
                 shortcutMenuItem.target = target
                 shortcutMenuItem.representedObject = shortcut
                 shortcutMenuItem.toolTip = shortcut.localizedName
-
-                // 为快捷键添加图标 (macOS 11.0+)
-                shortcutMenuItem.image = createSymbolImage(shortcut.symbolName)
 
                 subMenu.addItem(shortcutMenuItem)
                 totalShortcuts += 1
@@ -341,7 +353,6 @@ class ShortcutManager {
                 item.keyEquivalentModifierMask = keyEquivalent.modifierMask
                 item.target = target
                 item.representedObject = shortcut
-                item.image = createSymbolImage(shortcut.symbolName)
                 subMenu.addItem(item)
             }
             categoryMenuItem.submenu = subMenu
@@ -388,8 +399,6 @@ class ShortcutManager {
             if shortcut.identifier == SystemShortcut.mouseLeftClick.identifier {
                 shortcutMenuItem.isEnabled = false
             }
-
-            shortcutMenuItem.image = createSymbolImage(shortcut.symbolName)
 
             subMenu.addItem(shortcutMenuItem)
             totalShortcuts += 1

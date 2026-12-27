@@ -482,8 +482,10 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
     /// ("Umgehen von Schutzfunktionen für System und Apps").
     static func titleSize(for name: String) -> CGFloat {
         let room = windowRect.width - 98 - 14
-        let width = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold)]).width
-        return width > room ? 13 * room / width : 13
+        // (Measured at each size: the system font is spaced wider the smaller it is.)
+        return stride(from: 13, through: 9, by: -0.25).first { size in
+            (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width <= room
+        } ?? 9
     }
 
     func apply(_ frame: Frame) {

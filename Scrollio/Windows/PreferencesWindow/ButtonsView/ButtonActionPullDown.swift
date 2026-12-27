@@ -864,6 +864,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         if !isOpeningAway {
             awayAnchor = nil
         }
+        ShortcutManager.addSymbols(to: menu)
         tickShownAction(in: menu)
         enableKeyEquivalents(in: menu)
     }

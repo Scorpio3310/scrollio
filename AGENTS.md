@@ -99,6 +99,7 @@ xcodebuild -scheme Debug -configuration Debug -destination 'platform=macOS' buil
 xcodebuild -scheme Debug -destination 'platform=macOS' test
 xcodebuild -scheme Debug -destination 'platform=macOS' test -only-testing:ScrollioTests/<TestClassName>
 xcodebuild -scheme Debug -destination 'platform=macOS' test -only-testing:ScrollioTests/<TestClassName>/<testMethodName>
+xcodebuild -scheme Debug -destination 'platform=macOS' test -only-testing:ScrollioTests/ClosedWindowTests SWIFT_OPTIMIZATION_LEVEL=-O SWIFT_COMPILATION_MODE=wholemodule
 xcodebuild -scheme Debug -configuration Release -destination 'platform=macOS' build
 scripts/qa/lint-logi-boundary.sh
 scripts/install.sh --check     # release build + signature, entitlement and binary checks
@@ -116,6 +117,11 @@ scripts/update-key.sh          # shows whether the update key in the keychain is
   `grep -h "^final class" ScrollioTests/<file>` lists a file's classes). After a narrow
   run, see in its output that the suites you meant ran (`Test Suite '<Class>' passed`).
   A test class this file names is one: `ReleaseReadinessTests` checks it.
+- The tests run unoptimized, a release does not: the code of 1.2.3 kept every row of
+  Buttons that was ever shown, but only built as a release (`ButtonBindingRow.init`).
+  `ClosedWindowTests` (a closed window goes, with its panes and their rows) sees such a
+  leak when it is built as above, optimized like a release. Run it so before a release and
+  after a change to what a pane is made of; the other tests are not meant for it.
 - `scripts/release.sh` builds the app for other people's Macs. It passes the Developer ID
   identity to that one build and leaves the project's signing settings alone. Without
   `--check` it uploads the build to Apple's notary service: run it only when the owner
@@ -388,6 +394,7 @@ Choose by risk, and run it: reading the code is not verification.
 | ButtonCore, Shortcut, InputEvent | `ButtonBindingTests`, `InputProcessorTests`, `ShortcutExecutorFixesTests`, `ShortcutExecutorOpenTargetTests` | by hand: the Buttons pane |
 | App lifecycle (`AppRunController`, `AppDelegate`, status-bar menu) | `AppRunControllerTests`, `StatusMenuTests` | by hand: sleep and wake, another user, Pause / Resume, a "Pause For" that ends by itself (also across a sleep), Accessibility turned off and on |
 | Logi, HID | the `ScrollioTests/Logi*` tests and the boundary lint | real-device tests and the `logi` log, by hand |
+| `WindowManager`, what a window or a pane keeps alive | `ClosedWindowTests` | the same class optimized (see Commands) |
 | Preferences panes | the pane's `Preferences*Tests` (for Mouse the classes of `MousePreferencesTests.swift`), the classes of `PreferencesWindowTests.swift` | by hand: look at the pane (its render test can draw it); previews stop when it is hidden |
 | The Shortcut Ring (`Scrollio/Ring/`, its hooks in `InputProcessor`) | the classes of `ShortcutRingTests.swift`, `ShortcutRingControllerTests.swift` and `ShortcutRingDropsTests.swift`, `InputProcessorTests`, `PreferencesRingTests` | by hand, on a screen: open it with a button and with a key, both ways of choosing, at a screen edge, over a full-screen app; that the app in front keeps the keyboard (`ShortcutRingRenderTests` only draws it) |
 | UI text, translations | `scripts/localize.py check`, `PreferencesLocalizationTests` | the render tests in the longest languages (German, Russian) and `text-fit.tsv`; dark mode |

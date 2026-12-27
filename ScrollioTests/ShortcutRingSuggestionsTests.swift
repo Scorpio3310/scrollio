@@ -1188,12 +1188,8 @@ private struct FixedLayoutSource: KeyboardLayoutSource {
         return SystemKeyboardLayoutSource.id(of: source)
     }
 
-    func currentCharacters() -> [CGKeyCode: String] {
-        return SystemKeyboardLayoutSource.characters(of: source)
-    }
-
-    func currentCommandCharacters() -> [CGKeyCode: String] {
-        return SystemKeyboardLayoutSource.characters(of: source, modifierKeyState: SystemKeyboardLayoutSource.commandKeyState)
+    func currentLayers(askingTheMenu: Bool) -> KeyboardLayoutLayers? {
+        return .of(source)
     }
 }
 

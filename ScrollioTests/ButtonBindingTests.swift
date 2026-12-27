@@ -1784,6 +1784,33 @@ private extension ButtonBinding {
 
 extension ButtonBindingTests {
 
+    /// The actions inside the categories get their symbols when the menu opens, not when a row
+    /// is made: Settings holds some twenty such menus, and few are ever opened. The menu's own
+    /// level has its symbols from the start, and an open menu every action's.
+    func testTheActionsOfTheCategoriesGetTheirSymbolsWhenTheMenuOpens() throws {
+        for use in [ButtonActionPullDown.Use.binding, .ringPlace, .gesture(showsLogiActions: true)] {
+            let pullDown = ButtonActionPullDown(binding: makeBinding(SystemShortcut.missionControl), use: use)
+            let menu = try XCTUnwrap(pullDown.menu)
+            func actions() -> [NSMenuItem] {
+                return menu.items.flatMap { $0.submenu?.items ?? [] }.filter { $0.representedObject is SystemShortcut.Shortcut }
+            }
+            XCTAssertGreaterThan(actions().count, 40)
+            XCTAssertEqual(actions().filter { $0.image != nil }.map(\.title), [])
+            XCTAssertTrue(menu.items.filter { $0.submenu != nil }.allSatisfy { $0.image != nil })
+            XCTAssertNotNil(menu.items.first?.image, "the row's own action has its symbol")
+
+            pullDown.menuWillOpen(menu)
+            for item in actions() {
+                let shortcut = try XCTUnwrap(item.representedObject as? SystemShortcut.Shortcut)
+                let exists = NSImage(systemSymbolName: shortcut.symbolName, accessibilityDescription: nil) != nil
+                XCTAssertEqual(item.image != nil, exists, item.title)
+                if #available(macOS 27.0, *), exists {
+                    XCTAssertEqual(item.preferredImageVisibility, .visible, item.title)
+                }
+            }
+        }
+    }
+
     /// "Show in Shortcut Ring" stands right under the Shortcut Ring while the ring is the
     /// action, as "Show in Gestures" under Gesture Navigation; it asks for the pane and
     /// changes nothing, and is never ticked.

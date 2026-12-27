@@ -210,7 +210,11 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   the movement that came after it, `… after 12 of 14 warp(s)`; never where the pointer
   was; "the pointer movement event tap does not run" when the pointer kept its speed
   because of it), each switch of the desktop with a "Switching speed" of Scrollio's own
-  (`Desktops: 2 to 3 of 5 in 0.15 s`, or `Desktops: none further on, nothing sent (5 of 5)`;
+  (`Desktops: 2 to 3 of 5 in 0.15 s`; `Desktops: the shortcut was pressed (another swipe
+  runs)` when it was left to macOS all the same, or "another switch is still going on",
+  "none further on, 5 of 5", "macOS does not say which desktops there are"; `Desktops:
+  nothing sent (none further on, 5 of 5)`; `Desktops: the slide was put at its end (the
+  displays went to sleep)`, or "the screens changed";
   no line while it is left to macOS), each action a gesture runs (`Gestures: up ran
   missionControl`; "asked for" a Logitech action; "sent nothing" and why for an action
   that sent nothing, such as a Spaces action whose shortcut is off in System Settings;
@@ -237,7 +241,8 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   before the line of its action (`Gestures: up did not follow the hand: missionControl,
   the Dock's gesture is off`; the other reasons: "not on this macOS", which is Show
   Desktop or Apps before macOS 27; "the swipe cannot be made on this Mac"; "cannot post
-  events"; "the wheel's swipe was running"; and "Mission Control was taken to show", or
+  events"; "the wheel's swipe was running"; "the desktop was being switched", by an action
+  with a "Switching speed" of Scrollio's own; and "Mission Control was taken to show", or
   "Show Desktop", or "Apps": the view was showing as far as Scrollio knew, and the same
   move closes it. Such a line names Apps by its action, `appExpose`),
   with "Up and Down follow the hand too" in use, what macOS says about the Dock's views

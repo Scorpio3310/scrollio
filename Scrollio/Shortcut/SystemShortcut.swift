@@ -840,7 +840,7 @@ extension SystemShortcut {
         var resolved: [String: (code: CGKeyCode, modifiers: UInt64)] = [:]
         /// What the keys of `resolved` type without Shift ("s", "4"), where it is a
         /// character. macOS finds the shortcut by it: on another layout it is on the key that
-        /// types this there (`KeyboardLayoutKeys.key(typing:withCommand:usual:)`).
+        /// types this there (`KeyboardLayoutKeys.combination(typing:)`).
         var characters: [String: String] = [:]
         /// The actions whose shortcut the user switched off.
         var switchedOff: Set<String> = []
@@ -912,24 +912,29 @@ extension SystemShortcut {
         // on the shortcuts of whoever runs them.
         guard !AppRuntime.isRunningXCTest else { return SystemShortcutState() }
         // 读取系统快捷键配置
-        guard let symbolicHotkeys = UserDefaults.standard.persistentDomain(forName: "com.apple.symbolichotkeys"),
-              let hotkeys = symbolicHotkeys["AppleSymbolicHotKeys"] as? [String: Any] else {
-            if !didLogUnreadableSymbolicHotKeys {
-                didLogUnreadableSymbolicHotKeys = true
-                AppSystemLog.problem("Could not read the keyboard shortcuts of System Settings: "
-                    + "the actions that use them send the standard keys (Control-Left for the Space on the left)")
-            }
-            return SystemShortcutState()
+        let hotkeys = UserDefaults.standard.persistentDomain(forName: "com.apple.symbolichotkeys")?["AppleSymbolicHotKeys"] as? [String: Any]
+        if hotkeys == nil, !didLogUnreadableSymbolicHotKeys {
+            didLogUnreadableSymbolicHotKeys = true
+            AppSystemLog.note("System Settings has no keyboard shortcuts of the user's own: "
+                + "the actions that use them send the standard keys (Control-Left for the Space on the left)")
         }
+        return systemShortcutState(fromSymbolicHotKeys: hotkeys, standardNextWindow: { SystemHotKeyValue.system?.read(27) })
+    }
+
+    /// What the stored shortcuts say (nil: none is stored, as in a new account), and for "Move
+    /// focus to next window", while nothing is stored for it, what macOS says. A seam for tests.
+    static func systemShortcutState(
+        fromSymbolicHotKeys hotkeys: [String: Any]?,
+        standardNextWindow: () -> (code: CGKeyCode, modifiers: UInt64, character: String?)?
+    ) -> SystemShortcutState {
+        let hotkeys = hotkeys ?? [:]
         var state = SystemShortcutState(
             resolved: resolvedShortcuts(fromSymbolicHotKeys: hotkeys),
             characters: shortcutCharacters(fromSymbolicHotKeys: hotkeys),
             switchedOff: switchedOffShortcuts(fromSymbolicHotKeys: hotkeys)
         )
-        if hotkeys["27"] == nil, let standard = SystemHotKeyValue.system?.read(27) {
-            // Where no key types its character, the menus of the apps have it on the key of
-            // "`" (`KeyboardLayoutKeys.key(typing:withCommand:usual:)`).
-            state.resolved[nextWindow.identifier] = (standard.character == nil ? standard.code : nextWindow.code, standard.modifiers)
+        if hotkeys["27"] == nil, let standard = standardNextWindow() {
+            state.resolved[nextWindow.identifier] = (standard.code, standard.modifiers)
             state.characters[nextWindow.identifier] = standard.character
         }
         return state
@@ -983,6 +988,7 @@ extension SystemShortcut {
 
         return resolved
     }
+
     /// The characters of the shortcuts in `resolvedShortcuts` (the first parameter), without
     /// those that are keys rather than characters: Space, what is below it, and the private
     /// codes of the function keys (65535 stands for "none"). Pure.

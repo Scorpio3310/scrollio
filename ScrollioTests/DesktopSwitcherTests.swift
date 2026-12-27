@@ -26,6 +26,10 @@ final class DesktopSwitcherTests: XCTestCase {
     private var speed = DesktopSwitchSpeed.faster
     private var isAvailable = true
     private var lines: [String] = []
+    /// The shortcuts pressed (true: to the right), and whether they are switched on.
+    private var shortcuts: [Bool] = []
+    private var isShortcutOn = true
+    private var refresh = 1.0 / 60
     private var synthesizer: DockSwipeSynthesizer!
     private var switcher: DesktopSwitcher!
 
@@ -39,11 +43,14 @@ final class DesktopSwitcherTests: XCTestCase {
             end: { [unowned self] in sent.append(.end($0)) },
             cancel: { [unowned self] in sent.append(.cancel) }
         ))
+        synthesizer.clock = { [unowned self] in now }
         switcher = DesktopSwitcher()
         switcher.synthesizer = synthesizer
         switcher.speed = { [unowned self] in speed }
         switcher.row = { [unowned self] in row }
-        switcher.frameDuration = { 1.0 / 60 }
+        switcher.frameDuration = { [unowned self] in refresh }
+        switcher.isShortcutOn = { [unowned self] _ in isShortcutOn }
+        switcher.pressShortcut = { [unowned self] in shortcuts.append($0) }
         switcher.clock = { [unowned self] in now }
         switcher.schedule = { [unowned self] delay, work in waiting.append((now + delay, work)) }
         switcher.log = { [unowned self] in lines.append($0) }
@@ -128,39 +135,167 @@ final class DesktopSwitcherTests: XCTestCase {
         XCTAssertEqual(sent.last, .end(0))
     }
 
+    /// 120 Hz: the same time, twice the frames.
+    func testAFasterDisplayGetsMoreFramesInTheSameTime() {
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.2)
+        let frames = updates.count
+        XCTAssertEqual(sent.last, .end(0))
+        sent = []
+        refresh = 1.0 / 120
+        row = DesktopRow(display: "A", count: 3, current: 1)
+        now += 10
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.15 - 1.0 / 120 - 0.002)
+        XCTAssertFalse(sent.contains(.end(0)), "not before its time")
+        run(for: 0.02)
+        XCTAssertEqual(sent.last, .end(0))
+        XCTAssertEqual(updates.last, 1.5)
+        XCTAssertEqual(updates.count, 2 * frames, accuracy: 2)
+        // (A display that says something odd does not make a loop of it.)
+        sent = []
+        refresh = 0
+        now += 10
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.2)
+        XCTAssertEqual(sent.last, .end(0))
+        XCTAssertLessThan(updates.count, 40)
+    }
+
     // MARK: Whose it is
 
-    /// Left to macOS, no swipe here, no row, or a swipe of someone else's: not taken, the
-    /// shortcut is pressed as ever.
+    /// Left to macOS, or no swipe can be sent here: not taken, the shortcut is pressed as ever.
     func testWhatIsNotTaken() {
         speed = .macOS
         XCTAssertFalse(switcher.takes(towardNext: true))
         speed = .fast
         isAvailable = false
         XCTAssertFalse(switcher.takes(towardNext: true))
-        isAvailable = true
-        row = nil
-        XCTAssertFalse(switcher.takes(towardNext: true))
-        row = DesktopRow(display: "A", count: 3, current: 1)
-        synthesizer.begin(axis: .horizontal)
-        XCTAssertFalse(switcher.takes(towardNext: true), "the hand's or the thumb wheel's")
-        run(for: 1)
-        XCTAssertEqual(sent, [.begin(.horizontal)])
-    }
-
-    /// At the first and the last desktop the Dock would let the swipe spring back and take
-    /// no click for most of a second; macOS's own shortcut does nothing there.
-    func testNothingIsSentWhereThereIsNoDesktopThatWay() {
-        for (current, towardNext) in [(2, true), (0, false)] {
-            row = DesktopRow(display: "A", count: 3, current: current)
-            XCTAssertTrue(switcher.takes(towardNext: towardNext), "no shortcut either")
-            run(for: 1)
-        }
-        row = DesktopRow(display: "A", count: 1, current: 0)
-        XCTAssertTrue(switcher.takes(towardNext: true))
         run(for: 1)
         XCTAssertEqual(sent, [])
-        XCTAssertEqual(lines.first, "Desktops: none further on, nothing sent (3 of 3)")
+        XCTAssertEqual(shortcuts, [], "whoever asked presses it")
+    }
+
+    /// The window server is not asked inside the caller, which is the event tap's callback.
+    func testTheRowIsReadOnTheNextTurn() {
+        var reads = 0
+        switcher.row = { reads += 1; return DesktopRow(display: "A", count: 3, current: 1) }
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        XCTAssertEqual(reads, 0)
+        run(for: 0)
+        XCTAssertEqual(reads, 1)
+    }
+
+    /// Taken, and then no slide can be made: no press is lost, the shortcut goes out. A swipe
+    /// of the hand's or the wheel's runs (it began before the press or after it), or macOS
+    /// does not say which desktops there are.
+    func testAPressThatCannotSlideGoesOutAsTheShortcut() {
+        row = nil
+        XCTAssertTrue(switcher.takes(towardNext: false))
+        run(for: 1)
+        XCTAssertEqual(shortcuts, [false])
+        row = DesktopRow(display: "A", count: 3, current: 1)
+        now += 10
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        synthesizer.begin(axis: .horizontal)
+        run(for: 1)
+        XCTAssertEqual(shortcuts, [false, true])
+        XCTAssertEqual(sent, [.begin(.horizontal)], "the hand's swipe is left alone")
+        XCTAssertEqual(lines, [
+            "Desktops: the shortcut was pressed (macOS does not say which desktops there are)",
+            "Desktops: the shortcut was pressed (another swipe runs)",
+        ])
+    }
+
+    /// At the first and the last desktop the Dock would let the swipe spring back and take no
+    /// click for most of a second. The shortcut goes out: macOS does nothing with it there,
+    /// and counts right when the window server is still a step behind. Switched off, nothing.
+    func testAtTheEndOfTheRowTheShortcutGoesOutAndNoSwipe() {
+        for (current, count, towardNext) in [(2, 3, true), (0, 3, false), (0, 1, true)] {
+            row = DesktopRow(display: "A", count: count, current: current)
+            shortcuts = []
+            isShortcutOn = true
+            now += 10
+            XCTAssertTrue(switcher.takes(towardNext: towardNext))
+            run(for: 1)
+            XCTAssertEqual(shortcuts, [towardNext])
+            isShortcutOn = false
+            now += 10
+            XCTAssertTrue(switcher.takes(towardNext: towardNext))
+            run(for: 1)
+            XCTAssertEqual(shortcuts, [towardNext], "switched off: nothing is sent")
+        }
+        XCTAssertEqual(sent, [])
+        XCTAssertEqual(lines.prefix(2), [
+            "Desktops: the shortcut was pressed (none further on, 3 of 3)", "Desktops: nothing sent (none further on, 3 of 3)",
+        ])
+    }
+
+    // MARK: While another switch is still drawn
+
+    /// A hand (or the wheel) let its swipe go: the Dock draws the rest for half a second and the
+    /// window server names the old desktop. Regression: the press counted from there, at the
+    /// end of the row it was lost. The shortcut goes out until macOS tells the change.
+    func testAPressRightAfterAHandLetGoGoesOutAsTheShortcut() {
+        for wait in [0.0, 0.1, 0.3] {
+            for current in 0..<3 {
+                sent = []
+                shortcuts = []
+                now += 10
+                row = DesktopRow(display: "A", count: 3, current: current)
+                synthesizer.begin(axis: .horizontal)
+                synthesizer.end(velocity: 0)
+                sent = []
+                run(for: wait)
+                XCTAssertTrue(switcher.takes(towardNext: true))
+                run(for: 0.2)
+                XCTAssertEqual(shortcuts, [true], "\(wait) s, from \(current)")
+                XCTAssertEqual(sent, [])
+                // The change is told: slides again.
+                switcher.desktopDidChange()
+                row = DesktopRow(display: "A", count: 3, current: 1)
+                XCTAssertTrue(switcher.takes(towardNext: false))
+                run(for: 0.2)
+                XCTAssertEqual(shortcuts, [true])
+                XCTAssertEqual(sent.last, .end(0))
+            }
+        }
+        XCTAssertEqual(lines.first, "Desktops: the shortcut was pressed (another switch is still going on)")
+    }
+
+    /// A swipe that went back brings no change: after a second it is over. A shortcut that was
+    /// pressed here counts as such a switch too, so quick presses stay in one line behind it.
+    func testASwitchThatTellsNoChangeIsOverAfterASecond() {
+        synthesizer.begin(axis: .horizontal)
+        synthesizer.cancel()
+        sent = []
+        run(for: 0.5)
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.7)
+        XCTAssertEqual(shortcuts, [true])
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0)
+        XCTAssertEqual(shortcuts, [true, true], "a second after the shortcut, not after the swipe")
+        run(for: DesktopSwitcher.settlingWindow)
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.2)
+        XCTAssertEqual(shortcuts.count, 2)
+        XCTAssertEqual(sent.last, .end(0))
+    }
+
+    /// With the shortcut switched off the press slides on top of what is still drawn: one
+    /// desktop more, as the Dock counts it.
+    func testWithTheShortcutOffAPressSlidesOnTop() {
+        isShortcutOn = false
+        synthesizer.begin(axis: .horizontal)
+        synthesizer.end(velocity: 0)
+        sent = []
+        run(for: 0.1)
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0.2)
+        XCTAssertEqual(shortcuts, [])
+        XCTAssertEqual(sent.last, .end(0))
+        XCTAssertEqual(updates.last, 1.5)
     }
 
     // MARK: Pressed again
@@ -192,6 +327,7 @@ final class DesktopSwitcherTests: XCTestCase {
         for _ in 0..<3 { XCTAssertTrue(switcher.takes(towardNext: true)) }
         run(for: 0)
         XCTAssertEqual(sent.filter { $0 == .end(0) }.count, 2, "the third has nowhere to go")
+        XCTAssertEqual(shortcuts, [], "where the slide ended is known: no shortcut either")
         XCTAssertTrue(switcher.takes(towardNext: false))
         run(for: 0)
         XCTAssertEqual(lines.last, "Desktops: 3 to 2 of 3 in 0.00 s")
@@ -212,7 +348,8 @@ final class DesktopSwitcherTests: XCTestCase {
         row = DesktopRow(display: "B", count: 3, current: 0)
         XCTAssertTrue(switcher.takes(towardNext: false))
         run(for: 0)
-        XCTAssertEqual(lines.last, "Desktops: none further on, nothing sent (1 of 3)")
+        XCTAssertEqual(lines.last, "Desktops: the shortcut was pressed (none further on, 1 of 3)")
+        switcher.desktopDidChange()
         row = DesktopRow(display: "A", count: 3, current: 0)
         run(for: DesktopSwitcher.arrivalWindow)
         XCTAssertTrue(switcher.takes(towardNext: true))
@@ -220,31 +357,47 @@ final class DesktopSwitcherTests: XCTestCase {
         XCTAssertEqual(lines.last, "Desktops: 1 to 2 of 3 in 0.00 s")
     }
 
-    // MARK: Taken back, taken over
+    // MARK: Put at its end by others
 
-    /// Scrollio stops, or a gesture begins its swipe: the slide sends nothing more.
-    func testASlideThatWasTakenSendsNothingMore() {
+    /// Whatever would take a swipe back (a stop, the screens, the sleep of the displays) or
+    /// over (a hand or the wheel that begins its own) puts a slide at its end, at once, with
+    /// no speed: the Dock has nothing to draw back, also when nothing runs after it (quit).
+    func testASlideIsNeverTakenBackHalfWay() {
         XCTAssertTrue(switcher.takes(towardNext: true))
         run(for: 0.05)
+        XCTAssertFalse(synthesizer.isHeld)
         synthesizer.cancel()
+        XCTAssertEqual(sent.suffix(2), [.update(1.5), .end(0)])
+        XCTAssertFalse(sent.contains(.cancel))
         let count = sent.count
         run(for: 1)
-        XCTAssertEqual(sent.count, count)
+        XCTAssertEqual(sent.count, count, "and nothing more")
 
-        XCTAssertTrue(switcher.takes(towardNext: true))
+        sent = []
+        row = DesktopRow(display: "A", count: 3, current: 1)
+        XCTAssertTrue(switcher.takes(towardNext: false))
         run(for: 0.05)
-        synthesizer.begin(axis: .vertical)
+        synthesizer.begin(axis: .horizontal)
+        XCTAssertEqual(sent.suffix(3), [.update(-1.5), .end(0), .begin(.horizontal)], "the hand goes on from the next desktop")
+        XCTAssertTrue(synthesizer.isHeld)
         let taken = sent.count
         run(for: 1)
         XCTAssertEqual(sent.count, taken)
-        XCTAssertEqual(synthesizer.runningAxis, .vertical)
-        // (And a swipe that begins between the press and its turn keeps the Dock.)
-        synthesizer.end(velocity: 0)
+        // A hand's swipe still goes back.
+        synthesizer.cancel()
+        XCTAssertEqual(sent.last, .cancel)
+    }
+
+    /// A slide that was put at its end so has arrived: the next press counts from there.
+    func testAPressAfterAStopCountsFromTheEndOfTheSlide() {
+        row = DesktopRow(display: "A", count: 4, current: 0)
         XCTAssertTrue(switcher.takes(towardNext: true))
-        synthesizer.begin(axis: .horizontal)
-        let kept = sent.count
-        run(for: 1)
-        XCTAssertEqual(sent.count, kept)
+        run(for: 0.05)
+        synthesizer.cancel()
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        run(for: 0)
+        XCTAssertEqual(lines.last, "Desktops: 2 to 3 of 4 in 0.15 s")
+        XCTAssertEqual(shortcuts, [])
     }
 
     /// The end of a slide is a swipe of Scrollio's own to whoever hears of the desktop's change.
@@ -316,6 +469,153 @@ final class DesktopSwitcherTests: XCTestCase {
     }
 }
 
+// MARK: - Beside the gestures, the wheel and a stop
+
+/// The slide and the others that use the one swipe the Dock follows, through the app's own
+/// `InputProcessor` and synthesizer (its driver is a fake).
+final class DesktopSlideAmongOthersTests: XCTestCase {
+
+    private enum Sent: Equatable {
+        case begin(DockSwipeAxis), update(Double), end(Double), cancel
+    }
+
+    private var sent: [Sent] = []
+    private var now: TimeInterval = 500
+    private var waiting: [() -> Void] = []
+    private var switcher: DesktopSwitcher!
+    private var savedClock: () -> TimeInterval = { 0 }
+    private var synthesizer: DockSwipeSynthesizer { return .shared }
+
+    override func setUp() {
+        super.setUp()
+        synthesizer.setTestingDriver(DockSwipeDriver(
+            isAvailable: { true },
+            begin: { [weak self] in self?.sent.append(.begin($0)) },
+            update: { [weak self] in self?.sent.append(.update($0)) },
+            end: { [weak self] in self?.sent.append(.end($0)) },
+            cancel: { [weak self] in self?.sent.append(.cancel) }
+        ))
+        savedClock = synthesizer.clock
+        synthesizer.clock = { [weak self] in self?.now ?? 0 }
+        switcher = DesktopSwitcher()
+        switcher.speed = { .fast }
+        switcher.row = { DesktopRow(display: "A", count: 3, current: 0) }
+        switcher.frameDuration = { 1.0 / 60 }
+        switcher.isShortcutOn = { _ in true }
+        switcher.pressShortcut = { _ in XCTFail("no shortcut here") }
+        switcher.clock = { [weak self] in self?.now ?? 0 }
+        switcher.schedule = { [weak self] _, work in self?.waiting.append(work) }
+        switcher.log = { _ in }
+        sent = []
+    }
+
+    override func tearDown() {
+        waiting = []
+        switcher = nil
+        InputProcessor.shared.clearActiveBindings()
+        synthesizer.clearTestingDriver()
+        synthesizer.clock = savedClock
+        super.tearDown()
+    }
+
+    private func turn() {
+        let due = waiting
+        waiting = []
+        due.forEach { $0() }
+    }
+
+    /// A slide a few frames on.
+    private func slideHalfWay() {
+        sent = []
+        XCTAssertTrue(switcher.takes(towardNext: true))
+        for _ in 0..<4 {
+            turn()
+            now += 1.0 / 60
+        }
+        XCTAssertTrue(synthesizer.isActive)
+        XCTAssertFalse(sent.contains(.end(0)))
+    }
+
+    /// Quit, Pause, sleep, another user and an event tap that starts over all come through
+    /// `clearActiveBindings`; the displays' sleep and the screens through
+    /// `surroundingsChanged`. All of it synchronously: the main queue may never run again.
+    func testAStopPutsTheSlideAtItsEndAtOnce() {
+        let stops: [(String, () -> Void)] = [
+            ("Scrollio stops", { InputProcessor.shared.clearActiveBindings() }),
+            ("the displays sleep", { InputProcessor.shared.surroundingsChanged(.displaysWentToSleep) }),
+        ]
+        for (name, stop) in stops {
+            slideHalfWay()
+            stop()
+            XCTAssertEqual(sent.suffix(2), [.update(1.5), .end(0)], name)
+            XCTAssertFalse(sent.contains(.cancel), name)
+            XCTAssertFalse(synthesizer.isActive, name)
+            let count = sent.count
+            turn()
+            turn()
+            XCTAssertEqual(sent.count, count, name)
+            now += 10
+        }
+        // A slide is no motion towards a view: a change of the desktop leaves it alone.
+        slideHalfWay()
+        InputProcessor.shared.surroundingsChanged(.activeSpaceChanged)
+        XCTAssertTrue(synthesizer.isActive)
+    }
+
+    /// The wheel that follows takes no notice of a slide but to put it at its end: its roll is
+    /// not swallowed. A hand's swipe it still waits for.
+    func testTheWheelGoesOnFromTheEndOfTheSlide() {
+        let follower = ThumbWheelFollower(spaceChanges: nil)
+        var work: [() -> Void] = []
+        follower.schedule = { delay, block in if delay <= 0 { work.append(block) } }
+        follower.clock = { [weak self] in self?.now ?? 0 }
+        follower.screen = { InteractiveGestureScreen(width: 1440, spaceCount: 3, frameDuration: 1.0 / 60) }
+        slideHalfWay()
+        XCTAssertEqual(follower.add(1, at: now, seenAt: now), .yes(newStroke: true))
+        XCTAssertEqual(follower.state, .following)
+        XCTAssertFalse(sent.contains(.end(0)), "nothing is sent inside the wheel's callback")
+        let due = work
+        work = []
+        due.forEach { $0() }
+        let end = sent.firstIndex(of: .end(0))
+        XCTAssertEqual(end.map { sent[$0 - 1] }, .update(1.5))
+        XCTAssertEqual(end.map { sent[$0 + 1] }, .begin(.horizontal))
+        XCTAssertTrue(synthesizer.isHeld)
+        follower.cancel()
+
+        synthesizer.begin(axis: .horizontal)
+        XCTAssertEqual(follower.add(1, at: now + 5, seenAt: now + 5), .yes(newStroke: true))
+        XCTAssertEqual(follower.state, .waiting, "a hand's")
+        follower.cancel()
+    }
+
+    /// What the log says of them.
+    func testTheLogNamesTheSlide() {
+        XCTAssertEqual(DockFollowHold.Reason.desktopSwitching.logText, "the desktop was being switched")
+        XCTAssertEqual(DockFollowedMotion.desktopsSlideFinishedLine(.displaysSlept),
+                       "Desktops: the slide was put at its end (the displays went to sleep)")
+    }
+
+    /// The shortcut a press is left to is the user's own, or the note when it is switched off.
+    func testTheShortcutIsTheUsersOwn() {
+        defer { SystemShortcut.setTestingSystemShortcutState(nil) }
+        let executor = ShortcutExecutor()
+        var keys: [CGKeyCode] = [], notices: [String] = []
+        executor.setTestingKeyboardShortcutObserver { code, _, _ in keys.append(code) }
+        executor.switchedOffNotice = { notices.append($0) }
+        SystemShortcut.setTestingSystemShortcutState(SystemShortcut.SystemShortcutState(resolved: ["moveSpaceLeft": (code: 0, modifiers: 0x40000)]))
+        executor.pressDesktopShortcut(DesktopSwitcher.action(towardNext: false))
+        XCTAssertEqual(Set(keys), [0])
+        executor.pressDesktopShortcut(DesktopSwitcher.action(towardNext: true))
+        XCTAssertEqual(Set(keys), [0, 124])
+        keys = []
+        SystemShortcut.setTestingSystemShortcutState(SystemShortcut.SystemShortcutState(switchedOff: ["moveSpaceRight"]))
+        executor.pressDesktopShortcut(DesktopSwitcher.action(towardNext: true))
+        XCTAssertEqual(keys, [])
+        XCTAssertEqual(notices, ["Desktop on the Right"])
+    }
+}
+
 // MARK: - The setting
 
 final class DesktopSwitchSpeedTests: XCTestCase {
@@ -342,7 +642,7 @@ final class DesktopSwitchSpeedTests: XCTestCase {
         XCTAssertEqual(DesktopSwitchSpeed.allCases.map(\.duration), [nil, 0.3, 0.15, 0])
         XCTAssertEqual(DesktopSwitchSpeed.range, 0...3)
         let read: [(Double?, DesktopSwitchSpeed)] = [
-            (nil, .macOS), (.nan, .macOS), (.infinity, .macOS), (-4, .macOS), (0, .macOS), (1.4, .fast), (2, .faster), (3, .instant), (99, .instant),
+            (nil, .macOS), (.nan, .macOS), (.infinity, .macOS), (-4, .macOS), (0, .macOS), (1.4, .macOS), (1, .fast), (2, .faster), (3, .instant), (4, .macOS), (99, .macOS), (1e300, .macOS),
         ]
         for (number, speed) in read { XCTAssertEqual(DesktopSwitchSpeed(stored: number), speed, "\(number as Any)") }
     }
@@ -378,9 +678,13 @@ final class DesktopSwitchSpeedTests: XCTestCase {
         XCTAssertEqual(contents.groups, [.desktops])
         XCTAssertEqual(contents.correctedValues, 0)
         XCTAssertEqual(SettingsFileText.items(of: contents).map(\.text), ["Switching speed of desktops: Faster"])
-        let odd = try read(#""desktopSwitchSpeed":7.2"#)
-        XCTAssertEqual(odd.scrollNumbers["desktopSwitchSpeed"], 3)
-        XCTAssertEqual(odd.correctedValues, 1)
+        // A number that is none of them (a later version's, a typo): the default, not Instant.
+        for odd in ["4", "7.2", "1.5", "-1"] {
+            let contents = try read(#""desktopSwitchSpeed":"# + odd)
+            XCTAssertEqual(contents.scrollNumbers["desktopSwitchSpeed"], 0, odd)
+            XCTAssertEqual(contents.correctedValues, 1, odd)
+            XCTAssertEqual(SettingsFileText.items(of: contents).map(\.text), ["Switching speed of desktops: Left to macOS"])
+        }
         XCTAssertThrowsError(try read(#""desktopSwitchSpeed":"fast""#), "no number: the file is damaged, as for every number")
 
         let store = TestDefaults.makeStore(for: self)

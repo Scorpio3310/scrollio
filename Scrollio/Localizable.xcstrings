@@ -96367,7 +96367,7 @@
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ › %2$@ Bölümünde Göster"
+            "value": "Göster: %1$@ › %2$@"
           }
         },
         "zh-Hans": {

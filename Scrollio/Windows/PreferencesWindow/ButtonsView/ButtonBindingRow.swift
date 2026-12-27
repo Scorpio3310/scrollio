@@ -362,8 +362,13 @@ final class ButtonBindingRow: PreferencesListRow {
         info.translatesAutoresizingMaskIntoConstraints = false
         infoButton = info
 
+        // Worked out before the call, not in it: with `??` among the arguments of
+        // `super.init` the optimized build (Swift 6.4.4) retained the row once more than it
+        // released it, so every row that was ever shown stayed in memory with its menu.
+        // The debug build did not; `ClosedWindowTests` sees it in an optimized one.
+        let rowID = part.map { AnyHashable($0) } ?? AnyHashable(binding.id)
         super.init(
-            id: part.map { AnyHashable($0) } ?? AnyHashable(binding.id),
+            id: rowID,
             title: title,
             explanation: note?.text,
             icon: .image(ButtonsMouseMiniature.image(for: picture, mouse: mouse, highlighted: false)),

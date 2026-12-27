@@ -286,7 +286,6 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         // Control and Show Desktop can follow the hand ("Up and Down follow the hand too").
         DockGestureSwitches.reload()
         KeyboardLayoutKeys.shared.warmUp()
-        BackForwardKeys.shared.warmUp()
         // 上次运行若在手势冻结指针时退出, 先恢复指针与鼠标的关联
         MouseGesturePointerLock.shared.forceRelease()
         LogiCenter.shared.installBridge(LogiIntegrationBridge.shared)
@@ -308,6 +307,9 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         ShortcutRingController.prepareFacesAfterChanges()
         BatteryWatcher.shared.start()
         AppRunController.shared.start()
+        // Which keys the menus have for "[", "+" and other signs is asked of a menu item once
+        // the start is over: nothing of the start waits for it.
+        DispatchQueue.main.async { _ = KeyboardLayoutLayers.inUse() }
         // New versions: only a released copy has an update feed and starts the updater.
         UpdateCenter.shared.start()
         // A new user meets the Welcome Guide (without the access AppRunController opened it).

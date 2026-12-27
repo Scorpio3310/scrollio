@@ -31,7 +31,7 @@
 //    in its own time (macOS 26). So "Instant" begins a little way in and moves on to the
 //    whole before it ends.
 //  - At the first and the last desktop the Dock lets such a swipe spring back, and takes no
-//    click for 0.65 to 0.8 s. macOS's own shortcut does nothing there. So nothing is sent
+//    click for 0.65 to 0.8 s. macOS's own shortcut does nothing there. So no swipe is sent
 //    where there is no desktop that way.
 //  - A swipe that ends like this can be followed at once by the next one: a press during a
 //    slide puts the slide at its end and begins the next.
@@ -39,13 +39,33 @@
 //  The window server names the new desktop some 20 to 40 ms after the end, so the row as it
 //  will be is remembered for that long (`arrival`): a quick second press counts from there.
 //
-//  One swipe at a time: while someone else's runs (a gesture that follows the hand, the
-//  thumb wheel's), the action presses the shortcut, as ever. What takes every swipe back
-//  (Scrollio stops, the screens change, the displays sleep) takes this one back too, and a
-//  gesture that begins one takes the Dock over: the slide then sends nothing more.
+//  Another switch may still be drawn when a press comes, and the window server names the old
+//  desktop until it is over. Of its own swipes Scrollio knows (a hand or the wheel let go, or
+//  the shortcut was pressed here): until macOS tells the change, or for `settlingWindow`
+//  where none comes, the press goes out as the shortcut, which macOS puts behind the switch
+//  that runs. Of macOS's own slides (a shortcut pressed by hand, a trackpad, a click in the
+//  Dock) nothing tells: `SLSManagedDisplayIsAnimating` was never true during one (asked every
+//  0.5 ms, 27.3). The slide then begins on top of it, and that is counted right by the Dock:
+//  one desktop more each time (27.3: 36 of 36 slides begun 100 and 300 ms after ⌃→ or after a
+//  hand let go at 60 %). Only on the way to the first or the last desktop it costs a short swing
+//  (0.1 to 0.3 s).
 //
-//  Main thread. Nothing is sent from inside the caller: a button's action runs in the event
-//  tap's callback (`InputProcessor` posts after its callback for the same reason).
+//  The shortcut is also the way while a hand or the wheel drives a swipe, where the row
+//  cannot be read, and at the end of the row as the window server names it: it may be a step
+//  behind, and at the real end macOS does nothing with the shortcut. (Nothing is sent there
+//  right after a slide, whose end is known, and with the shortcut switched off in System
+//  Settings.)
+//
+//  A slide is never taken back half-way (`DockSwipeSynthesizer.begin(axis:completion:)`):
+//  what would cancel a swipe (Scrollio stops, quits or pauses, an event tap starts over, the
+//  screens change, the displays sleep) and a hand or the wheel that begins its own put it at
+//  its end, at once and with no speed. A swipe that is never ended (Scrollio was killed in
+//  the middle) leaves the display between two desktops, and no window gets a click, until
+//  the next switch, however it is made; that one goes on from there.
+//
+//  Main thread. Nothing is sent, and the window server is not asked, inside the caller: a
+//  button's action runs in the event tap's callback (`InputProcessor` posts after its
+//  callback for the same reason).
 //
 
 import Cocoa
@@ -77,15 +97,11 @@ enum DesktopSwitchSpeed: Int, CaseIterable, Equatable {
     /// The numbers a store or a settings file may hold.
     static let range: ClosedRange<Double> = 0...3
 
-    /// A stored or imported number as the speed it means: the nearest one; something that is
-    /// no number is the default.
+    /// A stored or imported number as the speed it means. Any other number (a speed of a
+    /// later version, perhaps) and what is no number is the default: a speed nobody chose
+    /// must not come of it.
     init(stored value: Double?) {
-        guard let value, value.isFinite else {
-            self = Self.defaultValue
-            return
-        }
-        let number = min(max(value.rounded(), Self.range.lowerBound), Self.range.upperBound)
-        self = DesktopSwitchSpeed(rawValue: Int(number)) ?? Self.defaultValue
+        self = value.flatMap(Int.init(exactly:)).flatMap(DesktopSwitchSpeed.init(rawValue:)) ?? Self.defaultValue
     }
 
     var titleKey: String {
@@ -126,7 +142,14 @@ final class DesktopSwitcher {
     /// macOS does not say.
     var row: () -> DesktopRow? = { DockSwipeGeometry.desktopRowUnderPointer() }
     /// One refresh of that display (s).
-    var frameDuration: () -> TimeInterval = { InteractiveGestureEnvironment.system.screen().frameDuration }
+    var frameDuration: () -> TimeInterval = { DockSwipeGeometry.frameDurationUnderPointer() }
+    var isShortcutOn: (_ towardNext: Bool) -> Bool = {
+        !SystemShortcut.isSwitchedOffInSystemSettings(DesktopSwitcher.action(towardNext: $0).identifier)
+    }
+    /// Presses the user's shortcut for the action, as with "Left to macOS".
+    var pressShortcut: (_ towardNext: Bool) -> Void = {
+        ShortcutExecutor.shared.pressDesktopShortcut(DesktopSwitcher.action(towardNext: $0))
+    }
     var clock: () -> TimeInterval = { InteractiveGestureEnvironment.system.now() }
     /// Runs work on the main queue after a delay, never inside the caller.
     var schedule: (TimeInterval, @escaping () -> Void) -> Void = { InteractiveGestureEnvironment.system.schedule($0, $1) }
@@ -138,6 +161,15 @@ final class DesktopSwitcher {
     /// server still names one that was left (it names the new one some 20 to 40 ms after
     /// the end; after this long, whatever it says is so).
     static let arrivalWindow: TimeInterval = 0.4
+    /// How long a switch that Scrollio began in another way counts as still being drawn when
+    /// macOS tells of no change (a swipe that went back).
+    static let settlingWindow: TimeInterval = 1
+
+    /// An action that was run and not carried out yet.
+    private struct Press {
+        let towardNext: Bool
+        let duration: TimeInterval
+    }
 
     private struct Slide {
         /// The synthesizer's number of the swipe.
@@ -149,18 +181,41 @@ final class DesktopSwitcher {
         let whole: Double
         let row: DesktopRow
         let target: Int
+        /// The desktops it leaves: its own start, and where a slide right before it came from.
+        let left: Set<Int>
     }
     private var slide: Slide?
+    /// The number of the last swipe that was a slide.
+    private var lastSlide: Int?
 
     /// Where the last slide ended, while the window server may still name a desktop it left.
     private struct Arrival {
-        let display: String
-        let count: Int
-        let target: Int
-        var left: Set<Int>
+        let slide: Slide
         let at: TimeInterval
     }
     private var arrival: Arrival?
+    /// When the shortcut was last pressed for an action here, and when macOS last said that
+    /// the desktop in use changed.
+    private var shortcutAt = -TimeInterval.infinity
+    private var desktopChangedAt = -TimeInterval.infinity
+
+    private let desktopChanges: NotificationCenter?
+    private var changeObserver: NSObjectProtocol?
+
+    /// - desktopChanges: where macOS tells a change of the desktop in use; none under XCTest
+    ///   (tests call `desktopDidChange` themselves).
+    init(desktopChanges: NotificationCenter? = ThumbWheelFollower.systemSpaceChanges) {
+        self.desktopChanges = desktopChanges
+        changeObserver = desktopChanges?.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification, object: nil, queue: .main
+        ) { [weak self] _ in
+            self?.desktopDidChange()
+        }
+    }
+
+    deinit {
+        if let changeObserver { desktopChanges?.removeObserver(changeObserver) }
+    }
 
     /// True for "Desktop on the Right", false for "Desktop on the Left", by the action's
     /// stored name; nil for every other action.
@@ -172,16 +227,80 @@ final class DesktopSwitcher {
         }
     }
 
-    /// The action was run. True: the switch is Scrollio's (it begins on the next turn of the
-    /// main queue, or there is no desktop that way). False: press the shortcut, as ever.
+    static func action(towardNext: Bool) -> SystemShortcut.Shortcut {
+        return towardNext ? SystemShortcut.moveSpaceRight : SystemShortcut.moveSpaceLeft
+    }
+
+    /// The action was run. True: it is carried out here, from the next turn of the main queue
+    /// on. False: press the shortcut, as ever.
     func takes(towardNext: Bool) -> Bool {
         guard let duration = speed().duration, synthesizer.isAvailable else { return false }
-        guard !synthesizer.isActive || isSliding, let row = row() else { return false }
-        schedule(0) { [weak self] in
-            self?.move(towardNext: towardNext, in: row, duration: duration)
-        }
+        let press = Press(towardNext: towardNext, duration: duration)
+        schedule(0) { [weak self] in self?.carryOut(press) }
         return true
     }
+
+    /// macOS changed the desktop in use: a switch that was being drawn is over.
+    func desktopDidChange() {
+        desktopChangedAt = clock()
+    }
+
+    // MARK: - A press
+
+    private func carryOut(_ press: Press) {
+        if isSliding { finish() }
+        noteSlideEndedBySomeoneElse()
+        guard !synthesizer.isActive else {
+            leaveToMacOS(press, because: "another swipe runs")
+            return
+        }
+        guard let row = row() else {
+            leaveToMacOS(press, because: "macOS does not say which desktops there are")
+            return
+        }
+        // (Between the end of a slide and the window server's word nothing else runs.)
+        let arrived = lastArrival(in: row)
+        if arrived == nil, isSettling, isShortcutOn(press.towardNext) {
+            leaveToMacOS(press, because: "another switch is still going on")
+            return
+        }
+        let current = arrived?.target ?? row.current
+        let target = current + (press.towardNext ? 1 : -1)
+        guard (0..<row.count).contains(target) else {
+            let place = "none further on, \(current + 1) of \(row.count)"
+            // The window server may be a step behind (a slide of macOS's own): macOS counts right.
+            // Where a slide of this file has just ended is known.
+            if arrived == nil, isShortcutOn(press.towardNext) {
+                leaveToMacOS(press, because: place)
+            } else {
+                log("Desktops: nothing sent (\(place))")
+            }
+            return
+        }
+        begin(
+            press, from: DesktopRow(display: row.display, count: row.count, current: current), to: target,
+            leaving: (arrived?.left ?? []).union([current]).subtracting([target])
+        )
+    }
+
+    /// A switch that Scrollio began, but not as a slide, is still being drawn: a hand or the
+    /// wheel let a swipe go (or it was taken back), or the shortcut was pressed here, and
+    /// macOS has not told a change since.
+    private var isSettling: Bool {
+        var began = shortcutAt
+        if let last = synthesizer.lastDesktopsSwipe, last.number != lastSlide { began = max(began, last.at) }
+        return clock() - began < Self.settlingWindow && desktopChangedAt < began
+    }
+
+    /// The press goes out as the shortcut (or, where that is switched off, as the note that
+    /// says so).
+    private func leaveToMacOS(_ press: Press, because reason: String) {
+        log("Desktops: the shortcut was pressed (\(reason))")
+        shortcutAt = clock()
+        pressShortcut(press.towardNext)
+    }
+
+    // MARK: - The slide
 
     /// The swipe that runs is a slide of this file.
     private var isSliding: Bool {
@@ -189,28 +308,17 @@ final class DesktopSwitcher {
         return synthesizer.isRunning(slide.swipe)
     }
 
-    private func move(towardNext: Bool, in row: DesktopRow, duration: TimeInterval) {
-        if isSliding { finish() }
-        slide = nil
-        // (Someone else's swipe began since the press: it has the Dock.)
-        guard !synthesizer.isActive else { return }
-
-        let current = current(in: row)
-        let target = current + (towardNext ? 1 : -1)
-        guard (0..<row.count).contains(target) else {
-            log("Desktops: none further on, nothing sent (\(current + 1) of \(row.count))")
-            return
-        }
-        synthesizer.begin(axis: .horizontal)
-        let direction: Double = towardNext ? 1 : -1
-        let slide = Slide(
-            swipe: synthesizer.swipeNumber, startedAt: clock(), duration: duration, frame: max(frameDuration(), 1.0 / 240),
-            whole: direction * DockSwipeGeometry.progressPerSpace(spaceCount: row.count),
-            row: DesktopRow(display: row.display, count: row.count, current: current), target: target
+    private func begin(_ press: Press, from row: DesktopRow, to target: Int, leaving left: Set<Int>) {
+        let direction: Double = press.towardNext ? 1 : -1
+        let whole = direction * DockSwipeGeometry.progressPerSpace(spaceCount: row.count)
+        synthesizer.begin(axis: .horizontal, completion: whole)
+        lastSlide = synthesizer.swipeNumber
+        slide = Slide(
+            swipe: synthesizer.swipeNumber, startedAt: clock(), duration: press.duration,
+            frame: max(frameDuration(), 1.0 / 240), whole: whole, row: row, target: target, left: left
         )
-        self.slide = slide
-        log("Desktops: \(current + 1) to \(target + 1) of \(row.count) in \(String(format: "%.2f", duration)) s")
-        guard duration > 0 else {
+        log("Desktops: \(row.current + 1) to \(target + 1) of \(row.count) in \(String(format: "%.2f", press.duration)) s")
+        guard press.duration > 0 else {
             synthesizer.update(progress: direction * Self.firstMovement)
             finish()
             return
@@ -222,8 +330,7 @@ final class DesktopSwitcher {
     /// when that is the whole way.
     private func draw() {
         guard let slide, isSliding else {
-            // Taken over, or taken back.
-            slide = nil
+            noteSlideEndedBySomeoneElse()
             return
         }
         let share = min(1, (clock() - slide.startedAt + slide.frame) / slide.duration)
@@ -247,27 +354,28 @@ final class DesktopSwitcher {
     /// Puts the slide at the whole desktop and lets go there.
     private func finish() {
         guard let slide else { return }
-        self.slide = nil
         synthesizer.update(progress: slide.whole)
         synthesizer.end(velocity: 0)
-        var left: Set<Int> = [slide.row.current]
-        if let arrival = currentArrival(in: slide.row) { left.formUnion(arrival.left) }
-        left.remove(slide.target)
-        arrival = Arrival(
-            display: slide.row.display, count: slide.row.count, target: slide.target, left: left, at: clock()
-        )
+        self.slide = nil
+        arrival = Arrival(slide: slide, at: clock())
     }
 
-    /// The current desktop of `row`: the one the last slide ended at while the window server
-    /// still names one it left.
-    private func current(in row: DesktopRow) -> Int {
-        guard let arrival = currentArrival(in: row), arrival.left.contains(row.current) else { return row.current }
-        return arrival.target
+    /// Someone else put the slide at its end (a stop, or a swipe of a hand or the wheel that
+    /// began): it arrived all the same.
+    private func noteSlideEndedBySomeoneElse() {
+        guard let slide, !isSliding else { return }
+        self.slide = nil
+        guard let last = synthesizer.lastDesktopsSwipe, last.number == slide.swipe else { return }
+        arrival = Arrival(slide: slide, at: last.at)
     }
 
-    private func currentArrival(in row: DesktopRow) -> Arrival? {
-        guard let arrival, arrival.display == row.display, arrival.count == row.count else { return nil }
-        let since = clock() - arrival.at
-        return since >= 0 && since < Self.arrivalWindow ? arrival : nil
+    /// The last slide, while the window server still names a desktop it left: `row` will be as
+    /// the slide has it. Nil once it is a step further, after `arrivalWindow`, and when
+    /// Scrollio began another switch since.
+    private func lastArrival(in row: DesktopRow) -> Slide? {
+        guard let arrival, arrival.slide.row.display == row.display, arrival.slide.row.count == row.count,
+              arrival.slide.left.contains(row.current), arrival.at > shortcutAt,
+              synthesizer.lastDesktopsSwipe?.number == arrival.slide.swipe else { return nil }
+        return (0..<Self.arrivalWindow).contains(clock() - arrival.at) ? arrival.slide : nil
     }
 }

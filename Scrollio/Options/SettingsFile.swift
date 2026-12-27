@@ -651,7 +651,7 @@ enum SettingsFile {
     }
 
     static func inRange(_ number: Double, scrollNumber name: String) -> Double {
-        // (One of the speeds, not a number between two.)
+        // (One of the speeds; any other number is the default, not the nearest.)
         if name == OptionItem.Desktops.SwitchSpeed { return Double(DesktopSwitchSpeed(stored: number).rawValue) }
         guard let range = range(ofScrollNumber: name) else { return number }
         return min(max(number, range.lowerBound), range.upperBound)

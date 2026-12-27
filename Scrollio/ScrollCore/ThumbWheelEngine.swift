@@ -104,17 +104,16 @@ struct ThumbWheelActionPerformer {
 
     /// - Returns: how many of the `times` sent nothing: the executor refused the action (a
     ///   Spaces action whose shortcut is switched off in System Settings, where its toast
-    ///   says so; a retired action, or one this version does not know).
+    ///   says so; a retired action, or one this version does not know), or the keyboard
+    ///   layout has no key for the zoom.
     @discardableResult
     func perform(_ action: ThumbWheelAction, times: Int) -> Int {
         guard times > 0 else { return 0 }
         // Zoom: the layout is asked once per step's action, not per key press.
         let zoomKey: MenuKey?
         switch action {
-        case .zoomIn:
-            let codes = zoomKeys.codes()
-            zoomKey = MenuKey(code: codes.zoomIn, withShift: codes.zoomInWithShift)
-        case .zoomOut: zoomKey = MenuKey(code: zoomKeys.codes().zoomOut)
+        case .zoomIn: zoomKey = zoomKeys.key(zoomingIn: true)
+        case .zoomOut: zoomKey = zoomKeys.key(zoomingIn: false)
         default: zoomKey = nil
         }
         var sentNothing = 0
@@ -131,8 +130,9 @@ struct ThumbWheelActionPerformer {
                 executor.execute(shortcut)
             case .zoomIn, .zoomOut:
                 if let key = zoomKey {
-                    let modifiers: CGEventFlags = key.withShift ? [.maskCommand, .maskShift] : .maskCommand
-                    executor.execute(code: key.code, flags: modifiers.rawValue)
+                    executor.execute(code: key.code, flags: key.modifiers.rawValue)
+                } else {
+                    sentNothing += 1
                 }
             case .volume(let key):
                 volumeKeys.press(key)
