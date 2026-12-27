@@ -34,6 +34,9 @@ final class FakeLogiMouse {
 
     let link: Link
     let name: String
+    /// What macOS says of it over Bluetooth: the product id, the name and the first usage
+    /// (Generic Desktop: 2 a mouse, 6 a keyboard).
+    var bluetooth: (productId: UInt16, name: String, usage: Int) = (0xB019, "MX Master 2S", 0x0002)
     /// Feature id -> index.
     var features: [UInt16: UInt8]
     var controls: [Control]
@@ -82,6 +85,16 @@ final class FakeLogiMouse {
         )
     }
 
+    /// An MX Master 3 over Bluetooth as macOS lists it (the registry dump in Chromium's "How
+    /// to file WebHID bugs"): 046D:B023, a keyboard first (usages 1/6, 1/2, 1/1 and
+    /// FF43/0202). It has the same eight buttons as the 2S.
+    static func mxMaster3OverBluetooth() -> FakeLogiMouse {
+        let mouse = FakeLogiMouse(link: .bluetooth, name: "MX Master 3", features: mxMaster2S(.bluetooth).features, controls: mxMaster2S(.bluetooth).controls)
+        mouse.features[0x2201] = 0x12  // pointer speed
+        mouse.bluetooth = (0xB023, "MX Master 3", 0x0006)
+        return mouse
+    }
+
     init(link: Link, name: String, features: [UInt16: UInt8], controls: [Control]) {
         self.link = link
         self.name = name
@@ -105,8 +118,8 @@ final class FakeLogiMouse {
         switch link {
         case .bluetooth:
             session = LogiDeviceSession(
-                testing: InputDevice(vendorId: 0x046D, productId: 0xB019, name: "MX Master 2S"),
-                transport: "Bluetooth Low Energy", usagePage: 0x0001, usage: 0x0002, featureCache: featureCache, send: send
+                testing: InputDevice(vendorId: 0x046D, productId: bluetooth.productId, name: bluetooth.name),
+                transport: "Bluetooth Low Energy", usagePage: 0x0001, usage: bluetooth.usage, featureCache: featureCache, send: send
             )
         case .receiver(let product, _):
             session = LogiDeviceSession(

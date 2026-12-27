@@ -8,6 +8,19 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**An MX Master 3 over Bluetooth gets everything Scrollio has for it:** it was taken for a
+keyboard.
+
+### Fixed
+
+- **MX Master 3 over Bluetooth:** Scrollio shows its battery and its settings, and the button
+  behind the wheel and the thumb button can have an action. It looked like a plain mouse
+  before, and the thumb button was recorded as ⌘Tab. The same goes for other Logitech mice
+  that tell your Mac they are a keyboard too.
+- **A Logitech keyboard over Bluetooth,** such as MX Keys, is no longer listed as a mouse.
+
 ## 1.3.0
 
 **Scrollio speaks your language:** it now comes in 15 languages, its shortcuts fit your

@@ -116,6 +116,29 @@ final class LogiMasterTwoSTests: XCTestCase {
         }
     }
 
+    /// An MX Master 3 over Bluetooth declares a keyboard before the mouse. It was skipped as a
+    /// keyboard: Scrollio showed a plain mouse, did not hear the button behind the wheel, and
+    /// recorded the thumb button as the ⌘Tab it types (issue 14).
+    func testAMouseThatDeclaresAKeyboardFirstIsAMouse() {
+        let mouse = FakeLogiMouse.mxMaster3OverBluetooth()
+        let session = connect(mouse)
+        XCTAssertTrue(session.isHIDPPCandidate)
+        wait("the panes know the mouse", seconds: 15) { !session.mouseDeviceStates().isEmpty }
+        XCTAssertEqual(session.mouseDeviceStates().first.map { MouseArtworkModel.model(forDeviceName: $0.deviceName) }, .mxMaster3)
+        record(session)
+        for (cid, role) in [(UInt16(0xC4), LogiControlRole.modeShift), (0xC3, .gesture)] {
+            heard = []
+            XCTAssertEqual(mouse.press(cid), .hidpp)
+            XCTAssertEqual(heard.compactMap { LogiCenter.shared.controlRole(forScrollioCode: $0) }, [role])
+            mouse.release()
+        }
+        manager.restoreDivertToBindings()
+        session.restoreDivertToBindings()
+        settle(session)
+        XCTAssertEqual(mouse.diverted, [], "every button is given back")
+        session.teardown()
+    }
+
     /// A mouse's buttons are recorded before the Mouse and the Buttons pane name the mouse:
     /// the card follows once some twenty features were looked up, one after the other, and one
     /// lost answer holds that up for seconds. The line about Logi Options+ waited for the

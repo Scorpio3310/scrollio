@@ -202,8 +202,14 @@ internal class LogiSessionManager {
         // 键盘接口跳过: Mos 对键盘没有 HID++ 用途, 一旦创建会话会在接口上注册
         // input-report 回调, 使键盘无法进入休眠, 导致背光常亮 (issue #948)。
         // 不创建 LogiDeviceSession 即可完全不触碰该 HID 接口。
-        guard Self.shouldAttachSession(usagePage: usagePage, usage: usage) else {
+        let transport = IOHIDDeviceGetProperty(device, kIOHIDTransportKey as CFString) as? String ?? ""
+        guard Self.shouldAttachSession(
+            usagePage: usagePage, usage: usage,
+            isBluetooth: LogiDeviceSession.isBluetooth(transport: transport), productId: UInt16(truncatingIfNeeded: productId)
+        ) else {
             LogiDebugPanel.log("[LogitechHID] Skipping keyboard interface (keeps device awake): \(productName)")
+            LogiSystemLog.note(String(format: "%04X:%04X (usage %04X/%04X) is a keyboard: no session",
+                                      vendorId & 0xFFFF, productId & 0xFFFF, usagePage & 0xFFFF, usage & 0xFFFF))
             return
         }
 
@@ -229,7 +235,16 @@ internal class LogiSessionManager {
     /// input-report 回调。该回调对键盘毫无用处 (`handleInputReport` 只处理
     /// HID++ 报文 `0x10/0x11`, 键盘不发), 却会让键盘 HID 端点保持活跃, 使其
     /// 无法休眠、背光常亮。因此对键盘接口整条跳过, 不创建会话。见 issue #948。
-    static func shouldAttachSession(usagePage: Int, usage: Int) -> Bool {
+    ///
+    /// Over Bluetooth the first usage does not tell a keyboard from a mouse: an MX Master 3
+    /// declares a keyboard first, so it was skipped as one and Scrollio showed it as a plain
+    /// mouse. There the product id decides (`LogiBluetoothCatalog`), and the usage only for
+    /// an id of neither kind.
+    static func shouldAttachSession(usagePage: Int, usage: Int, isBluetooth: Bool, productId: UInt16) -> Bool {
+        if isBluetooth {
+            if LogiBluetoothCatalog.isPointingDevice(pid: productId) { return true }
+            if LogiBluetoothCatalog.isKeyboard(pid: productId) { return false }
+        }
         // Generic Desktop (0x0001) Keyboard (0x0006)
         if usagePage == 0x0001 && usage == 0x0006 { return false }
         return true

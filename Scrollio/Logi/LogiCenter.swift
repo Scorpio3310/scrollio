@@ -409,6 +409,13 @@ final class LogiCenter {
         return registry.usages(of: code)
     }
 
+    /// Whether a device is a Logitech keyboard over Bluetooth. Some say of themselves that
+    /// they are a mouse too (MX Keys), and macOS lists them so.
+    static func isBluetoothKeyboard(vendorID: Int, productID: Int) -> Bool {
+        guard vendorID == LogiSessionManager.logitechVendorId, let pid = UInt16(exactly: productID) else { return false }
+        return LogiBluetoothCatalog.isKeyboard(pid: pid)
+    }
+
     /// Whether the receivers of this product id that are connected surely serve no mouse, only
     /// a keyboard, say: macOS lists every receiver as a mouse. False while it is not certain
     /// (not asked yet, a slot asleep) and for a product that is no receiver. Main thread.

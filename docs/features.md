@@ -958,7 +958,8 @@ nothing to it, and neither its settings nor its battery show in Scrollio: Logi O
 can have it. The other mice work as before.
 
 - Trackpads, the Magic Mouse and drawing tablets are not listed. The scrolling of a
-  trackpad and of the Magic Mouse Scrollio leaves to macOS anyway.
+  trackpad and of the Magic Mouse Scrollio leaves to macOS anyway. A Logitech keyboard over
+  Bluetooth is not listed either, though some tell macOS that they are a mouse too.
 - A mouse is told apart by its maker's and its model's number, and its serial number;
   without one, by its name. The same mouse over a Logitech receiver and over Bluetooth is
   two mice. Every mouse paired with one Logitech receiver is one: macOS cannot tell their

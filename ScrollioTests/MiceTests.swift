@@ -141,6 +141,23 @@ final class ConnectedMiceTests: XCTestCase {
         XCTAssertEqual(mice.map(\.connection), [.bluetooth, .usb])
     }
 
+    /// An MX Keys over Bluetooth declares a mouse beside its keys and was listed as one; an MX
+    /// Master 3 declares a keyboard beside its mouse and is one (issue 14).
+    func testAKeyboardThatDeclaresAMouseIsNotListed() {
+        func bluetooth(_ productID: Int, _ name: String, vendorID: Int = 0x046D) -> HIDEventServiceRecord {
+            return HIDEventServiceRecord(
+                registryID: UInt64(productID), className: "AppleUserHIDEventService", vendorID: vendorID, productID: productID,
+                serialNumber: name, product: name, transport: "Bluetooth Low Energy", builtIn: false,
+                usages: [HIDUsage(page: 1, usage: 6), .mouse, .pointer]
+            )
+        }
+        let keyboard = bluetooth(0xB35B, "MX Keys")
+        let mice = ConnectedMice.mice(from: [keyboard, bluetooth(0xB023, "MX Master 3"), bluetooth(0xB35B, "Other", vendorID: 0x1532)])
+        XCTAssertEqual(mice.map(\.identity.name), ["MX Master 3", "Other"], "the ids are Logitech's")
+        // Left to macOS while it was listed: no row for it now, connected or not.
+        XCTAssertEqual(MiceRow.rows(connected: mice, leftToMacOS: [keyboard.identity]).map(\.identity.name), ["MX Master 3", "Other"])
+    }
+
     /// A Magic Trackpad has several pointing services; one that declares no touch surface
     /// still makes the device no mouse here.
     func testOneServiceOfATouchSurface_takesTheWholeDeviceOut() {

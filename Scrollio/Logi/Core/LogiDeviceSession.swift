@@ -618,6 +618,11 @@ class LogiDeviceSession {
     /// `deinit` does nothing more.
     private var retired = false
 
+    /// "Bluetooth" or "Bluetooth Low Energy".
+    static func isBluetooth(transport: String) -> Bool {
+        return transport.lowercased().contains("bluetooth")
+    }
+
     /// 是否为 HID++ 候选接口
     var isHIDPPCandidate: Bool {
         return Self.isHIDPPCandidate(isBLE: isBLE, usagePage: usagePage, usage: usage, productId: deviceInfo.productId)
@@ -625,13 +630,16 @@ class LogiDeviceSession {
 
     /// Whether Scrollio talks HID++ to an interface (anything else of Logitech's is left
     /// alone: no session traffic, no report callback).
-    /// - Bluetooth: the mouse interface (HID++ shares it).
+    /// - Bluetooth: the mouse interface (HID++ shares it). It is one whose first usage is a
+    ///   mouse, or a keyboard on a mouse's product id: an MX Master 3 declares its keys first
+    ///   (`LogiBluetoothCatalog`). Never a keyboard's.
     /// - USB: a vendor-specific interface of a receiver. Only of a receiver: every USB
     ///   interface of Logitech with such a usage page used to be taken for one and got six
     ///   slot pings at every start (a headset, a webcam, a light, a wired keyboard or mouse).
     static func isHIDPPCandidate(isBLE: Bool, usagePage: Int, usage: Int, productId: UInt16) -> Bool {
         if isBLE {
-            return usagePage == 0x0001 && usage == 0x0002
+            guard usagePage == 0x0001, !LogiBluetoothCatalog.isKeyboard(pid: productId) else { return false }
+            return usage == 0x0002 || (usage == 0x0006 && LogiBluetoothCatalog.isPointingDevice(pid: productId))
         }
         let vendorPage = usagePage == 0xFF00 || usagePage == 0xFF43 || usagePage == 0xFFC0
         return vendorPage && LogiReceiverCatalog.isReceiver(pid: productId)
@@ -1438,7 +1446,7 @@ class LogiDeviceSession {
     // MARK: - Setup / Teardown
 
     func setup() {
-        isBLE = transport.lowercased().contains("bluetooth")
+        isBLE = Self.isBluetooth(transport: transport)
 
         // 确定连接模式
         if isBLE {

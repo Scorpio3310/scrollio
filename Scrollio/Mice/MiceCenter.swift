@@ -420,8 +420,9 @@ struct MiceRow: Equatable {
             MiceRow(identity: $0.identity, isConnected: true, connection: $0.connection,
                     isLeftToMacOS: leftKeys.contains($0.identity.key))
         }
+        // (A keyboard was listed until 1.3.0 and may have been left to macOS.)
         let away = leftToMacOS
-            .filter { !connectedKeys.contains($0.key) }
+            .filter { !connectedKeys.contains($0.key) && !$0.isKeyboard }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
             .map { MiceRow(identity: $0, isConnected: false, connection: nil, isLeftToMacOS: true) }
         return present + away
