@@ -211,6 +211,15 @@ final class LogiGestureController {
         return change.flags
     }
 
+    /// A write never reached the mouse. One that was to end raw XY left it on: the next write
+    /// states it again, or the pointer would stand still while the button is held.
+    func noteRefusedWrite(cid: UInt16, flags: UInt8) {
+        if flags == LogiGestureProtocol.ReportingChange.undivertAndClearRawXY.flags
+            || flags == LogiGestureProtocol.ReportingChange.divertWithoutRawXY.flags {
+            leftoverRawXY.insert(cid)
+        }
+    }
+
     private func nextChange(cid: UInt16, divert: Bool) -> LogiGestureProtocol.ReportingChange {
         if divert && wantsRawXY(cid) { return .divertWithRawXY }
         let rawXYMayBeOn = rawXYPhases[cid] != nil || hasLeftoverRawXY(cid)

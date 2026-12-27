@@ -248,6 +248,8 @@ internal class LogiSessionManager {
             return
         }
 
+        // (It may have waited, and be connected by another way than the end of that wait.)
+        withheld.remove(device)
         // 创建会话
         let session = LogiDeviceSession(hidDevice: device)
         sessions[device] = session
@@ -314,13 +316,15 @@ internal class LogiSessionManager {
     func requestWasRefused(by session: LogiDeviceSession, result: IOReturn) {
         guard result == kIOReturnNotPermitted,
               LogiKeyboardAccess.isNeeded(usagePage: session.usagePage, usage: session.usage) else { return }
-        guard !keyboardAccess.isWithheld() else {
+        // (A mouse that was known: also when that is over by now, since the answer of a write
+        // comes later than the write.)
+        guard !keyboardAccess.isWithheld(), !session.debugReprogInitComplete else {
             if let device = session.hidDevice { refusing.insert(device) }
             keyboardAccess.wait()
             return
         }
-        // Withheld no more, and it refuses all the same: it was opened a moment too early, or
-        // Input Monitoring is off. The next larger step, each once for a connection.
+        // Withheld no more, and a new session is refused all the same: it was opened a moment
+        // too early. The next larger step, each once for a connection.
         guard let device = session.hidDevice, sessions[device] === session, let id = Self.registryID(of: device) else { return }
         if renewed.insert(id).inserted {
             renew(device)
@@ -354,6 +358,7 @@ internal class LogiSessionManager {
     /// Gives a mouse a new session on a device opened anew; the other mice and the event taps
     /// go on. The buttons it had are given back first.
     private func renew(_ device: IOHIDDevice) {
+        refusing.remove(device)
         guard let session = sessions[device] else { return }
         Self.registryID(of: device).map { _ = renewed.insert($0) }
         LogiSystemLog.note(String(format: "046D:%04X: requests were refused (the screen was locked, or a password was typed); opened anew",

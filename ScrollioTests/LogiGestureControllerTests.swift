@@ -457,6 +457,19 @@ final class LogiGestureControllerTests: XCTestCase {
         XCTAssertEqual(writes.last, Write(cid: Self.gesture, flags: 0x02))
     }
 
+    /// macOS did not let "disarm" out (a password was being typed): the mouse still tracks the
+    /// button, and the next give-back ends that too.
+    func testARefusedDisarmIsStatedAgain() {
+        let controller = makeController()
+        controller.setRawXYRequest([Self.gesture])
+        XCTAssertEqual(controller.reportingFlags(cid: Self.gesture, divert: true), 0x33)
+        let refused = controller.reportingFlags(cid: Self.gesture, divert: false)
+        XCTAssertEqual(refused, 0x22)
+        controller.noteRefusedWrite(cid: Self.gesture, flags: refused)
+        XCTAssertEqual(controller.reportingFlags(cid: Self.gesture, divert: false), 0x22)
+        XCTAssertEqual(controller.reportingFlags(cid: Self.gesture, divert: false), 0x02, "said once")
+    }
+
     func testALeftoverIsReArmedWhenTrackingIsWanted() {
         let controller = makeController()
         controller.noteDeviceReporting(cid: Self.gesture, reportingFlags: 0x11)

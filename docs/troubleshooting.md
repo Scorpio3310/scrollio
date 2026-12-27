@@ -83,8 +83,8 @@ can be the reason: see "Another mouse app can take a button" under
 Some mice, such as the MX Master 3 and the M720 over Bluetooth, tell the Mac that they are a
 keyboard too. While the screen is locked or you type a password, macOS lets no app talk to
 them. If such a mouse connects then, it works as a plain mouse until that is over, and a few
-seconds longer. If you quit or pause Scrollio at such a moment, a button it had can stay dead:
-start Scrollio again, or switch the mouse off and on.
+seconds longer. If you quit or pause Scrollio at such a moment, or leave the mouse to macOS, a
+button it had can stay dead: switch the mouse off and on.
 
 ## The wheel scrolls much too far while Scrollio is paused or not running
 

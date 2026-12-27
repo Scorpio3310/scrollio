@@ -154,7 +154,8 @@ final class LogiMasterTwoSTests: XCTestCase {
         access.isWithheld = { false }
         session.refreshReportingState()
         settle(session)
-        XCTAssertFalse(access.isWaiting, "refused for another reason, such as Input Monitoring")
+        XCTAssertTrue(access.isWaiting, "over by the time the answer came: this mouse was known")
+        access.cancel()
         access.isWithheld = { true }
         manager.restoreDivertToBindings()
         session.restoreDivertToBindings()

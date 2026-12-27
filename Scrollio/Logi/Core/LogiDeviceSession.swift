@@ -1756,7 +1756,9 @@ class LogiDeviceSession {
     private func noteRefusedGiveBack(_ report: [UInt8], result: IOReturn) {
         guard result == kIOReturnNotPermitted, connectionMode == .bleDirect, report.count > 6,
               report[2] == featureIndex[Self.featureReprogV4], report[3] >> 4 == 3 else { return }
-        divertLedger.noteRefusedWrite(cid: UInt16(report[4]) << 8 | UInt16(report[5]), flags: report[6])
+        let cid = UInt16(report[4]) << 8 | UInt16(report[5])
+        divertLedger.noteRefusedWrite(cid: cid, flags: report[6])
+        gestureController(slot: deviceIndex).noteRefusedWrite(cid: cid, flags: report[6])
     }
 
     /// A button of this mouse is down, as far as it said.
