@@ -2887,6 +2887,18 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.welcomeStep.features.map(\.model), [.mxMaster4, .mxMaster4, .mxMaster4])
     }
 
+    /// The name of the pane in the System Settings window that is drawn stays inside it: a
+    /// long one is written smaller, every other at the window's own size.
+    func testTheDrawnWindowsTitleStaysInIt() {
+        XCTAssertEqual(WelcomeGuideAccessPicture.titleSize(for: "System & App Protection Override"), 13)
+        let long = "Umgehen von Schutzfunktionen für System und Apps"
+        let size = WelcomeGuideAccessPicture.titleSize(for: long)
+        XCTAssertLessThan(size, 13)
+        XCTAssertGreaterThan(size, 11, "still easy to read")
+        let width = (long as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .bold)]).width
+        XCTAssertLessThanOrEqual(98 + width, WelcomeGuideAccessPicture.windowRect.width - 10)
+    }
+
     func testTheSwitchLoopAndItsStills() {
         let target = WelcomeGuideAccessPicture.pointerTarget
         let early = WelcomeGuideAccessPicture.frame(at: 0.2)
@@ -3179,7 +3191,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
         wholeWindow: Bool = false,
         prepare: (IntroductionViewController, GuideWorld) -> Void
     ) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let world = GuideWorld()
             worlds.append(world)
             configure(world)
@@ -3283,7 +3295,7 @@ final class WelcomeGuideRenderTests: XCTestCase {
             controller.accessibilityPermissionsChecker(nil)
         }
         // The help, in its popover's material.
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let help = WelcomeGuideHelpViewController(showInFinder: {})
             let view = help.view

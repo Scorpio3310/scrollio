@@ -264,6 +264,32 @@ final class PreferencesGroupedFormTests: XCTestCase {
         XCTAssertNil(long.titleLabel.toolTip)
     }
 
+    /// A long explanation of a row with a wide button runs under the button, as wide as the row,
+    /// and does not touch it; the title keeps clear of the button.
+    func testALongExplanationRunsUnderTheButtonBesideTheTitle() {
+        let text = String(repeating: "Off for Scrollio, and a mouse is not recognized. ", count: 4)
+        func row(_ placement: PreferencesGroupRow.Placement, title: String = "Input Monitoring") -> PreferencesGroupRow {
+            let button = NSButton(title: "Systemeinstellungen öffnen", target: nil, action: nil)
+            let row = PreferencesGroupRow(title: title, explanation: text, accessory: button, placement: placement, controls: [button])
+            row.wrapsTitle = true
+            return row
+        }
+        let beside = row(.trailing), under = row(.besideTitle)
+        let longTitle = row(.besideTitle, title: "Monitorización de los dispositivos de entrada")
+        let root = makePane([PreferencesGroupBox(width: boxWidth, rows: [beside, under, longTitle])])
+        root.layoutSubtreeIfNeeded()
+
+        XCTAssertLessThan(under.frame.height, beside.frame.height, "fewer lines")
+        for row in [under, longTitle] {
+            let button = frame(of: row.accessory!, in: root), explanation = frame(of: row.explanationLabel, in: root)
+            XCTAssertFalse(button.intersects(explanation), row.title)
+            XCTAssertFalse(button.intersects(frame(of: row.titleLabel, in: root)), row.title)
+            XCTAssertGreaterThan(explanation.maxX, button.minX, "it reaches under the button")
+            XCTAssertEqual(row.explanationLabel.preferredMaxLayoutWidth, boxWidth - 2 * Form.rowHorizontalInset, accuracy: 0.5)
+        }
+        XCTAssertEqual(TextFit.finds(in: root), [], "nothing is cut")
+    }
+
     /// A title that is cut with "…" says itself whole in its tooltip (QA B7: "⌥⌘ Gesture
     /// button (button 6)" beside a 240 pt pull-down was cut with nothing to read it by); a
     /// title that fits has none, and neither has one a row or its owner gave a tooltip.

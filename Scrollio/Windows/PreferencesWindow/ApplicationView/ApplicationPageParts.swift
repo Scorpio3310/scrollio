@@ -221,8 +221,8 @@ extension ApplicationTriggerRow {
 
     /// The widest the push button of the Gestures and Shortcut Ring parts' first rows gets:
     /// "Show in <app> › Buttons" with a long name is cut short (the whole of it in its tooltip), and
-    /// the row's line keeps its room.
-    static let buttonMaxWidth: CGFloat = 200
+    /// the row's line keeps its room. (More in other languages: the same words are longer.)
+    static let buttonMaxWidth: CGFloat = LocalizedText.isEnglish ? 200 : 240
 
     /// Makes `button` such a push button: no wider than `buttonMaxWidth`.
     static func limitWidth(of button: NSButton) {
@@ -365,6 +365,7 @@ final class ApplicationScrollingPartViewController: NSViewController, Applicatio
             explanation: Self.explanation(of: .sameAsScrolling, name: name),
             accessory: popUp
         )
+        row.wrapsTitle = !LocalizedText.isEnglish
         choiceRow = row
         let section = PreferencesGroupSection(
             width: PreferencesGroupedForm.boxWidth(paneWidth: ApplicationDetailViewController.paneWidth),

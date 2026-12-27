@@ -402,6 +402,9 @@ class PreferencesGroupRow: NSView {
     enum Placement {
         /// On the right, centred on the title line.
         case trailing
+        /// On the right, beside the title alone: a long explanation runs under both, as wide
+        /// as the row.
+        case besideTitle
         /// Under the title and the explanation, as wide as the row.
         case below
     }
@@ -454,9 +457,9 @@ class PreferencesGroupRow: NSView {
         }
     }
 
-    /// For a title that is a sentence ("Scrollio needs Accessibility access"): in a language
-    /// that needs more than the line beside the control, it takes a second one instead of
-    /// being cut. Every other title is one line.
+    /// For a title that is a sentence ("Scrollio needs Accessibility access"), and for the name
+    /// of a button in other languages than English: what does not fit the line beside the
+    /// control takes a second one instead of being cut. Every other title is one line.
     var wrapsTitle = false {
         didSet {
             titleLabel.cell?.wraps = wrapsTitle
@@ -518,7 +521,10 @@ class PreferencesGroupRow: NSView {
             titleLabel.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: vertical),
             titleLabel.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -vertical),
             explanationLabel.leadingAnchor.constraint(equalTo: titleLabel.leadingAnchor),
-            explanationLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: PreferencesGroupedForm.explanationSpacing),
+            explanationLabel.topAnchor.constraint(
+                equalTo: titleLabel.bottomAnchor,
+                constant: PreferencesGroupedForm.explanationSpacing + (placement == .besideTitle ? Self.roomUnderControl : 0)
+            ),
         ]
         // The title sits at the top padding unless a tall control needs more room, and the
         // row is no taller than what it holds.
@@ -536,7 +542,7 @@ class PreferencesGroupRow: NSView {
             accessory.translatesAutoresizingMaskIntoConstraints = false
             addSubview(accessory)
             switch placement {
-            case .trailing:
+            case .trailing, .besideTitle:
                 let anchorView = anchor ?? accessory
                 constraints += [
                     accessory.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -trailingInset),
@@ -544,7 +550,9 @@ class PreferencesGroupRow: NSView {
                     accessory.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: PreferencesGroupedForm.controlMinimumInset),
                     accessory.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -PreferencesGroupedForm.controlMinimumInset),
                     titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing),
-                    explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing),
+                    placement == .trailing
+                        ? explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing)
+                        : explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -trailingInset),
                 ]
             case .below:
                 let spacing = PreferencesGroupedForm.stackedControlSpacing
@@ -589,21 +597,44 @@ class PreferencesGroupRow: NSView {
         fatalError("PreferencesGroupRow is built in code")
     }
 
+    /// What a subclass puts between the title and the control, its spacing included.
+    var titleReserve: CGFloat {
+        return 0
+    }
+
     /// The width of the title column: the row's content minus the control on the right.
     var titleColumnWidth: CGFloat {
         let full = max(0, contentWidth - leadingInset - trailingInset)
-        guard let accessory, placement == .trailing else { return full }
+        guard let accessory, placement != .below else { return full }
         let accessoryWidth = accessory.frame.width > 0 ? accessory.frame.width : accessory.fittingSize.width
         return max(0, full - accessoryWidth - PreferencesGroupedForm.controlSpacing)
     }
 
+    /// The width the explanation wraps in: the title column, or the whole row.
+    private var explanationColumnWidth: CGFloat {
+        return placement == .trailing ? titleColumnWidth : max(0, contentWidth - leadingInset - trailingInset)
+    }
+
+    /// What a push button beside the title reaches further down than the title.
+    private static let roomUnderControl: CGFloat = 6
+
     override func layout() {
         super.layout()
         // A control may only know its size once it is in a window (NSSwitch): check again.
-        if contentWidth > 0, abs(explanationLabel.preferredMaxLayoutWidth - titleColumnWidth) > 0.5 {
+        if contentWidth > 0, abs(explanationLabel.preferredMaxLayoutWidth - explanationColumnWidth) > 0.5 {
             updateExplanationWidth()
         }
+        updateTitleWidth()
         updateTitleToolTip()
+    }
+
+    /// The room a title of two lines wraps in.
+    func updateTitleWidth() {
+        guard wrapsTitle, contentWidth > 0 else { return }
+        let width = titleColumnWidth - titleReserve
+        guard abs(titleLabel.preferredMaxLayoutWidth - width) > 0.5 else { return }
+        titleLabel.preferredMaxLayoutWidth = width
+        titleLabel.invalidateIntrinsicContentSize()
     }
 
     /// The tooltip this row gave its title because the title is cut; nil while it gave none.
@@ -632,13 +663,10 @@ class PreferencesGroupRow: NSView {
 
     private func updateExplanationWidth() {
         guard contentWidth > 0 else { return }
-        let width = titleColumnWidth
+        let width = explanationColumnWidth
         explanationLabel.preferredMaxLayoutWidth = width
         explanationLabel.invalidateIntrinsicContentSize()
-        if wrapsTitle {
-            titleLabel.preferredMaxLayoutWidth = width
-            titleLabel.invalidateIntrinsicContentSize()
-        }
+        updateTitleWidth()
 
         reservedHeightConstraint?.isActive = false
         reservedHeightConstraint = nil

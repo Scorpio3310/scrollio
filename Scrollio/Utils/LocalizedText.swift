@@ -47,6 +47,10 @@ enum LocalizedText {
         return english?.localizedString(forKey: key, value: value, table: table) ?? (value.isEmpty ? key : value)
     }
 
+    /// The app speaks English. (For a layout that has to give other languages more room than
+    /// English needs, and leaves English as it is.)
+    static let isEnglish = (Bundle.main.preferredLocalizations.first ?? sourceLanguage) == sourceLanguage
+
     /// What ends a sentence that code puts together.
     static var fullStop: String {
         let language = Bundle.main.preferredLocalizations.first ?? sourceLanguage

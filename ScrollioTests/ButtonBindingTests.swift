@@ -490,9 +490,15 @@ final class ButtonBindingTests: XCTestCase {
         XCTAssertEqual(ButtonActionPullDown.width, 240)
         // A language with longer words gets more, within limits: "Default (Scroll Sideways)" in
         // Spanish, and one that is too long for any row.
-        XCTAssertEqual(ButtonActionPullDown.width(forTitles: ["Default"]), 240)
-        XCTAssertEqual(ButtonActionPullDown.width(forTitles: ["Por omisión (Desplazar en horizontal)"]), 268, accuracy: 3)
-        XCTAssertEqual(ButtonActionPullDown.width(forTitles: [String(repeating: "Wort ", count: 20)]), 272)
+        func width(_ titles: [String], actions: [String] = []) -> CGFloat {
+            return ButtonActionPullDown.width(forTitles: titles, actions: actions, from: 240, to: 272)
+        }
+        XCTAssertEqual(width(["Default"], actions: ["Copy"]), 240)
+        XCTAssertEqual(width(["Por omisión (Desplazar en horizontal)"]), 268, accuracy: 3)
+        XCTAssertEqual(width([String(repeating: "Wort ", count: 20)]), 272)
+        XCTAssertEqual(width(["Default"], actions: ["Уменьшить скорость указателя"]), 260, accuracy: 3, "the symbol before it has its room")
+        XCTAssertEqual(width(["Default"], actions: [String(repeating: "Wort ", count: 20)]), 240, "cut in any case")
+        XCTAssertEqual(ButtonActionPullDown.gestureWidth, 264)
         XCTAssertEqual(ButtonActionPullDown.width, RingPreferencesViewController.popUpWidth)
         XCTAssertEqual(GesturesPreferencesViewController.popUpWidth, ButtonActionPullDown.gestureWidth)
         XCTAssertGreaterThan(ButtonActionPullDown.gestureWidth, ButtonActionPullDown.width)

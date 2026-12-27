@@ -267,6 +267,7 @@ final class PreferencesSidebarCellView: NSTableCellView {
         title.font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
         title.textColor = .labelColor
         title.lineBreakMode = .byTruncatingTail
+        title.allowsDefaultTighteningForTruncation = true
         title.translatesAutoresizingMaskIntoConstraints = false
         title.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
@@ -282,7 +283,8 @@ final class PreferencesSidebarCellView: NSTableCellView {
             tile.widthAnchor.constraint(equalToConstant: size),
             tile.heightAnchor.constraint(equalToConstant: size),
             title.leadingAnchor.constraint(equalTo: tile.trailingAnchor, constant: PreferencesSidebarViewController.titleSpacing),
-            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -4),
+            // (To the very edge of the row: "Anneau de raccourcis" just fits.)
+            title.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
             title.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
     }

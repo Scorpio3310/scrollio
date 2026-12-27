@@ -2756,7 +2756,7 @@ final class PreferencesScrollingRenderTests: XCTestCase {
         let host = NSView(frame: view.frame)
         host.addSubview(view)
         defer { view.removeFromSuperview() }
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             host.appearance = appearance
             view.layoutSubtreeIfNeeded()

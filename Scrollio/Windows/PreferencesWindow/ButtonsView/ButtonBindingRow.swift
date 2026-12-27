@@ -397,7 +397,12 @@ final class ButtonBindingRow: PreferencesListRow {
             removeTitle = NSLocalizedString("buttons-clear-action", comment: "")
         }
         isRemovable = part == nil || isStored
+        wrapsTitle = !LocalizedText.isEnglish
         applyNote()
+    }
+
+    override var titleReserve: CGFloat {
+        return infoButton.isHidden ? 0 : infoButton.fittingSize.width + Self.infoSpacing
     }
 
     /// How far the picture's button reaches beyond the picture on each side.

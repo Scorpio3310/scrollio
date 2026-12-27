@@ -439,8 +439,11 @@ class PreferencesGeneralViewController: NSViewController {
             title: text("general-input-monitoring"),
             explanation: text("general-input-monitoring-hint"),
             accessory: accessory,
+            // Next to the button the sentence would be a narrow column of four to seven lines.
+            placement: .besideTitle,
             controls: [button]
         )
+        row.wrapsTitle = !LocalizedText.isEnglish
         row.isHidden = true
         inputMonitoringRow = row
         return row

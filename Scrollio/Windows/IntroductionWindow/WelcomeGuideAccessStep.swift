@@ -478,6 +478,14 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
         apply(Frame(switchOn: 1, ring: !isAllowed))
     }
 
+    /// 13 points, or as much smaller as the pane's name needs to stay in the window drawn
+    /// ("Umgehen von Schutzfunktionen für System und Apps").
+    static func titleSize(for name: String) -> CGFloat {
+        let room = windowRect.width - 98 - 14
+        let width = (name as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 13, weight: .bold)]).width
+        return width > room ? 13 * room / width : 13
+    }
+
     func apply(_ frame: Frame) {
         guard frame != shownFrame else { return }
         shownFrame = frame
@@ -520,8 +528,9 @@ final class WelcomeGuideAccessPicture: WelcomeGuideAnimatedView {
         chevrons.lineJoinStyle = .round
         WelcomeGuidePalette.faint.setStroke()
         chevrons.stroke()
-        let title = NSAttributedString(string: WelcomeGuideText.localized("general-accessibility"), attributes: [
-            .font: NSFont.systemFont(ofSize: 13, weight: .bold),
+        let name = WelcomeGuideText.localized("general-accessibility")
+        let title = NSAttributedString(string: name, attributes: [
+            .font: NSFont.systemFont(ofSize: Self.titleSize(for: name), weight: .bold),
             .foregroundColor: NSColor.labelColor,
         ])
         title.draw(at: NSPoint(x: window.minX + 98, y: window.minY + 8))

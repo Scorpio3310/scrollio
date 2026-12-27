@@ -35,6 +35,15 @@ import ObjectiveC
 import XCTest
 @testable import Scrollio_Debug
 
+/// The names the fixtures give buttons, as the app names them in the language it is drawn in.
+private enum FixtureName {
+    static let gesture = NSLocalizedString("buttons-trigger-gesture", comment: "")
+    static let thumbPanel = NSLocalizedString("buttons-trigger-thumb-panel", comment: "")
+    static let back = NSLocalizedString("buttons-trigger-back", comment: "")
+    static let forward = NSLocalizedString("buttons-trigger-forward", comment: "")
+    static let gestureButton6 = String(format: NSLocalizedString("buttons-trigger-placed", comment: ""), gesture, 6)
+}
+
 final class PreferencesWindowRenderTests: XCTestCase {
 
     private let app = Bundle(for: PreferencesSplitViewController.self)
@@ -202,7 +211,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                     MouseGestureBindingSummary(
                         hasGestureButton: item.bound,
                         hasLogitechGestureButton: item.support.deviceTracking,
-                        buttonTitles: item.bound ? (item.support.deviceTracking ? ["Gesture button"] : ["Back button"]) : [],
+                        buttonTitles: item.bound ? (item.support.deviceTracking ? [FixtureName.gesture] : [FixtureName.back]) : [],
                         picture: item.bound ? self.gesturePicture(logitech: item.support.deviceTracking) : .none
                     )
                 }
@@ -327,7 +336,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 gestures.deviceSource = MouseGestureDeviceSource(support: { .none }, refresh: {})
                 gestures.bindingSummary = {
                     MouseGestureBindingSummary(
-                        hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: ["Back button"],
+                        hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: [FixtureName.back],
                         picture: self.gesturePicture(logitech: false)
                     )
                 }
@@ -352,7 +361,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         try renderPane(RingPreferencesViewController.tabIdentifier, name: "ring-pane", titled: TitledCut(), replacement: {
             let ring = RingPreferencesViewController()
             ring.bindingSummary = {
-                ShortcutRingBindingSummary(triggerTitles: ["Thumb panel", "⌃⌥ Space"], picture: TriggerPictureSource(event: thumbPanel))
+                ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel, "⌃⌥ Space"], picture: TriggerPictureSource(event: thumbPanel))
             }
             return ring
         }, afterLoad: { controller in
@@ -383,7 +392,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 let ring = RingPreferencesViewController()
                 ring.bindingSummary = {
                     opens
-                        ? ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"], picture: TriggerPictureSource(event: thumbPanel))
+                        ? ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel], picture: TriggerPictureSource(event: thumbPanel))
                         : ShortcutRingBindingSummary(triggerTitles: [])
                 }
                 return ring
@@ -403,7 +412,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                     MouseGestureBindingSummary(
                         hasGestureButton: opens,
                         hasLogitechGestureButton: opens,
-                        buttonTitles: opens ? ["Gesture button"] : [],
+                        buttonTitles: opens ? [FixtureName.gesture] : [],
                         picture: opens ? self.gesturePicture(logitech: true) : .none
                     )
                 }
@@ -609,7 +618,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("ring-generic", try menuItems(gestures: false, mouse: "Mouse", bindings: [])),
         ]
         for menu in menus {
-            for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (suffix, appearanceName) in RenderShots.appearances {
                 let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
                 let sheet = MenuStandInView(items: menu.items)
                 sheet.appearance = appearance
@@ -648,7 +657,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         Options.shared.ring = ring
         try renderPane(RingPreferencesViewController.tabIdentifier, name: "ring-pane-named", replacement: {
             let pane = RingPreferencesViewController()
-            pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"]) }
+            pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel]) }
             return pane
         }, afterLoad: { controller in
             (controller as? RingPreferencesViewController)?.placeHoverChanged(1, inside: true)
@@ -740,7 +749,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         Options.shared.ring = ring
         try renderPane(RingPreferencesViewController.tabIdentifier, name: "ring-pane-reset", replacement: {
             let pane = RingPreferencesViewController()
-            pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"]) }
+            pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel]) }
             return pane
         })
 
@@ -752,7 +761,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             gestures.deviceSource = MouseGestureDeviceSource(support: { .none }, refresh: {})
             gestures.bindingSummary = {
                 MouseGestureBindingSummary(
-                    hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: ["Back button"],
+                    hasGestureButton: true, hasLogitechGestureButton: false, buttonTitles: [FixtureName.back],
                     picture: self.gesturePicture(logitech: false)
                 )
             }
@@ -939,7 +948,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             }),
         ]
         for item in cases {
-            for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (suffix, appearanceName) in RenderShots.appearances {
                 let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
                 let sheet = Sheet(content: try item.content())
                 if let maximumHeight = item.maximumHeight {
@@ -988,9 +997,9 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("shared", nil, nil), ("own", windows, nil), ("follows-the-hand", follows, nil), ("app", windows, "Autodesk Fusion 360 for the Whole Family"),
         ]
         for item in cases {
-            for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (suffix, appearanceName) in RenderShots.appearances {
                 let sheet = ButtonGesturesSheetViewController(
-                    binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(item.own), title: "Back button",
+                    binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(item.own), title: FixtureName.back,
                     shared: .default, application: item.application, appHasOwnGestures: item.application != nil,
                     isInteractiveAvailable: { true }, followAvailability: { PreferencesGesturesTests.follows(apps: true) }
                 )
@@ -1250,14 +1259,16 @@ final class PreferencesWindowRenderTests: XCTestCase {
     /// the title, a submenu's chevron, the mark at the end, the separator), on the window
     /// colour: AppKit's menu itself cannot be drawn off screen.
     private func renderMenuStandIn(_ items: [NSMenuItem], name: String) throws {
-        let width: CGFloat = 300
+        // As wide as the longest title needs, as a menu is.
+        let titles = items.map { ($0.title as NSString).size(withAttributes: [.font: NSFont.menuFont(ofSize: 0)]).width }
+        let width = max(300, ceil((titles.max() ?? 0) + 90))
         let heights = items.map { item -> CGFloat in
             if item.isSeparatorItem { return 11 }
             if item.isSectionHeader { return 22 }
             return 30
         }
         let bounds = NSRect(x: 0, y: 0, width: width, height: heights.reduce(10, +))
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let scale: CGFloat = 2
             let canvas = try XCTUnwrap(NSBitmapImageRep(
@@ -1372,6 +1383,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("needs-access", state(access: false)),
             ("could-not-start", state(problem: .retrying)),
             ("tap-off", state(problem: .tapOff)),
+            ("cannot-post-events", state(problem: .cannotPostEvents)),
+            ("no-display-frames", state(problem: .noDisplayFrames)),
         ] {
             let menu = NSMenu()
             StatusMenu.build(into: menu, state: shown, actions: actions)
@@ -1397,7 +1410,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let cell: CGFloat = 32
         let size = ButtonsMouseMiniature.size
         let bounds = NSRect(x: 0, y: 0, width: cell * CGFloat(pictures.count), height: cell * 2)
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             for scale in [CGFloat(2), 6] {
                 let canvas = try XCTUnwrap(NSBitmapImageRep(
@@ -1448,7 +1461,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             artwork.setEmphasis(part, animated: false)
             strip.addSubview(artwork)
         }
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             strip.appearance = appearance
             strip.display()
@@ -2238,7 +2251,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             gestures.deviceSource = MouseGestureDeviceSource(support: { MouseGestureDeviceSupport(deviceTracking: true, haptics: true) }, refresh: {})
             gestures.bindingSummary = {
                 MouseGestureBindingSummary(
-                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: ["Gesture button"],
+                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: [FixtureName.gesture],
                     picture: self.gesturePicture(logitech: true)
                 )
             }
@@ -2327,7 +2340,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         for (name, status) in kinds {
             let note: ButtonRowNote?
             if let status {
-                note = ButtonRowNote.make(for: binding(1006, SystemShortcut.copy.identifier), captureStatus: status, scrollHoldKeys: [], standardButtonName: "Back button")
+                note = ButtonRowNote.make(for: binding(1006, SystemShortcut.copy.identifier), captureStatus: status, scrollHoldKeys: [], standardButtonName: FixtureName.back)
             } else {
                 note = ButtonRowNote.make(for: binding(4, SystemShortcut.copy.identifier), captureStatus: .normal, scrollHoldKeys: [ScrollHotkey(type: .mouse, code: 4)])
             }
@@ -2399,7 +2412,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 popover.showRefusalHint(NSLocalizedString("buttons-gesture-needs-mouse-button", comment: ""))
             }),
             ("combination-recorded", KeyRecordingMode.combination.waitingHint, { popover in
-                popover.keyPreview.update(from: ["⌥", "Back button"], status: .recorded)
+                popover.keyPreview.update(from: ["⌥", FixtureName.back], status: .recorded)
             }),
         ]
         for item in cases {
@@ -2411,6 +2424,62 @@ final class PreferencesWindowRenderTests: XCTestCase {
             view.layoutSubtreeIfNeeded()
             view.setFrameSize(view.fittingSize)
             try renderInPopoverMaterial(view, name: "key-recorder-\(item.name)")
+            popover.hide()
+        }
+    }
+
+    /// What is on no pane: every toast with something in its places, one under the other
+    /// (`toasts.png`), and the longest key caps, those of the keypad, in the card of the
+    /// Shortcut Ring's trigger (`keypad-trigger-…`) and in the recorder (`keypad-recorder-…`).
+    func testRenderToastsAndKeypadKeys() throws {
+        func text(_ key: String, _ arguments: CVarArg...) -> String {
+            return String(format: NSLocalizedString(key, comment: ""), arguments: arguments)
+        }
+        let mouse = "MX Master 3S", button = text("buttons-trigger-gesture"), file = "Projects.sh"
+        let toasts = [
+            text("toast-accessibility-lost"), text("toast-accessibility-lost-override"), text("toast-mos-quit"),
+            text("toast-system-shortcut-off", text("moveSpaceLeft")), text("toast-battery-low", mouse, "10%"),
+            text("toast-battery-critical", mouse, "5%"), text("toast-battery-critical-plain", mouse),
+            text("logi_ble_hidpp_unstable_toast", button), text("logi_ble_contention_standard_mouse_alias_toast", button),
+            text("logi_hidpp_contention_toast", button), text("featureNotAvailable", mouse, text("logi-feature-press-force")),
+            text("openTargetAppNotFound", "Safari"), text("openTargetScriptExitedWithError", file, 127),
+            text("openTargetScriptNotExecutable", file), text("toast-open-address-no-app", "obsidian://open"),
+            text("toast-shortcut-not-found", "Resize Images"), text("general-settings-file-exported", "Scrollio Settings.json"),
+            text("general-settings-file-imported"),
+        ]
+        let stack = NSStackView(views: toasts.map { message in
+            ToastContentView(
+                message: message, icon: ToastContentView.defaultIcon(for: .warning), accentColor: .systemOrange,
+                showsAccentIndicator: true, wrapWidth: ToastStorage.shared.defaultWrapWidth
+            )
+        })
+        stack.orientation = .vertical
+        stack.spacing = 8
+        stack.edgeInsets = NSEdgeInsets(top: 12, left: 12, bottom: 12, right: 12)
+        stack.appearance = NSAppearance(named: .darkAqua)
+        stack.setFrameSize(stack.fittingSize)
+        stack.layoutSubtreeIfNeeded()
+        try write(stack, appearance: try XCTUnwrap(NSAppearance(named: .darkAqua)), to: directory.appendingPathComponent("toasts.png"))
+
+        let modifiers = UInt((CGEventFlags.maskControl.rawValue | CGEventFlags.maskAlternate.rawValue | CGEventFlags.maskCommand.rawValue))
+        for (name, code) in [("5", UInt16(87)), ("clear", 71), ("page-down", 121)] {
+            let event = RecordedEvent(type: .keyboard, code: code, modifiers: modifiers, deviceFilter: nil)
+            let binding = ButtonBinding(triggerEvent: event, systemShortcutName: SystemShortcut.shortcutRing.identifier, isEnabled: true)
+            try renderPane(RingPreferencesViewController.tabIdentifier, name: "keypad-trigger-\(name)", titled: TitledCut(boxes: 1), replacement: {
+                let pane = RingPreferencesViewController()
+                pane.bindingSummary = { ShortcutRingBindingSummary(bindings: [binding]) }
+                return pane
+            }, afterLoad: { controller in
+                (controller as? RingPreferencesViewController).map { Self.stillTriggerCard(of: $0, mouse: .mxMaster4) }
+            })
+            let popover = KeyPopover()
+            popover.announce = { _ in }
+            popover.testingPrepareContent(waitingHint: KeyRecordingMode.combination.waitingHint)
+            popover.keyPreview.update(from: event.displayComponents, status: .recorded)
+            let view = try XCTUnwrap(popover.testingContentView)
+            view.layoutSubtreeIfNeeded()
+            view.setFrameSize(view.fittingSize)
+            try renderInPopoverMaterial(view, name: "keypad-recorder-\(name)")
             popover.hide()
         }
     }
@@ -2565,7 +2634,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             gestures.deviceSource = MouseGestureDeviceSource(support: { MouseGestureDeviceSupport(deviceTracking: true, haptics: true) }, refresh: {})
             gestures.bindingSummary = {
                 MouseGestureBindingSummary(
-                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: ["Gesture button"],
+                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: [FixtureName.gesture],
                     picture: self.gesturePicture(logitech: true)
                 )
             }
@@ -2758,7 +2827,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                     MouseGestureBindingSummary(
                         hasGestureButton: true,
                         hasLogitechGestureButton: mouse.device != nil,
-                        buttonTitles: [mouse.device != nil ? "Gesture button" : "Back button"],
+                        buttonTitles: [mouse.device != nil ? FixtureName.gesture : FixtureName.back],
                         picture: self.gesturePicture(logitech: mouse.device != nil)
                     )
                 }
@@ -2836,7 +2905,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             left: GestureAction(SystemShortcut.windowLeftHalf), right: GestureAction(SystemShortcut.windowRightHalf), click: .none
         )
         let sheet = ButtonGesturesSheetViewController(
-            binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(windows), title: "Back button",
+            binding: binding(3, SystemShortcut.mouseGestureNavigation.identifier).withGestures(windows), title: FixtureName.back,
             shared: .default, application: nil, appHasOwnGestures: false,
             isInteractiveAvailable: { true }, followAvailability: { PreferencesGesturesTests.follows(apps: true) }
         )
@@ -2986,7 +3055,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let columns = 4
         let rows = (tiles.count + columns - 1) / columns
         let bounds = NSRect(x: 0, y: 0, width: tile.width * CGFloat(columns), height: tile.height * CGFloat(rows))
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let old = NSImage(contentsOf: directory.appendingPathComponent("before/art-\(name)-plain-\(suffix).png"))
             try renderSheet(bounds: bounds, scale: 3, appearance: appearance, to: "views-\(name)-sheet-\(suffix).png") {
@@ -3177,7 +3246,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let holder = NSView(frame: view.bounds)
         holder.wantsLayer = true
         holder.addSubview(view)
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             holder.appearance = appearance
             holder.display()
@@ -3219,7 +3288,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         let columns = parts.count + 3
         let bounds = NSRect(x: 0, y: 0, width: label + cell * CGFloat(columns), height: cell * CGFloat(2 * MouseArtworkModel.allCases.count))
         let size = ButtonsMouseMiniature.size
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let scale: CGFloat = 4
             let canvas = try XCTUnwrap(NSBitmapImageRep(
@@ -3352,7 +3421,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         replacement: (() -> NSViewController)? = nil,
         afterLoad: @escaping (NSViewController) -> Void = { _ in }
     ) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let (window, preferences) = try makeWindow(appearance: appearanceName, key: key, prepare: prepare)
             XCTAssertTrue(preferences.selectPane(withIdentifier: identifier), identifier)
             if let replacement {
@@ -3393,7 +3462,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
 
     /// The popover's content in its own material, as NSPopover shows it.
     private func renderInPopoverMaterial(_ view: NSView, name: String) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let outer = NSView(frame: view.frame)
             outer.appearance = appearance
@@ -3550,7 +3619,7 @@ private final class ListRenderController: NSViewController {
             list.setRows([
                 PreferencesListRow(id: "back", title: "⌥ Back button", explanation: "Hold and move the mouse. Set the directions under Gestures.",
                                    icon: .symbol("computermouse"), accessory: accessory, centeredOn: selectedPopUp, controls: [selectedPopUp]),
-                PreferencesListRow(id: "forward", title: "Forward button", icon: .symbol("arrow.right.circle"), accessory: popUp),
+                PreferencesListRow(id: "forward", title: FixtureName.forward, icon: .symbol("arrow.right.circle"), accessory: popUp),
                 PreferencesListRow(id: "calculator", title: "Calculator", explanation: "Uses its own scrolling settings.",
                                    icon: .image(calculator), showsChevron: true),
                 PreferencesListRow(id: "dimmed", title: "Button 6", explanation: "Choose what this button does.",
@@ -3791,7 +3860,7 @@ extension PreferencesWindowRenderTests {
     }
 
     private func round2Menu(_ items: [NSMenuItem], name: String) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let sheet = MenuStandInView(items: items)
             sheet.appearance = appearance
@@ -3922,7 +3991,7 @@ extension PreferencesWindowRenderTests {
         let popover = KeyPopover()
         popover.announce = { _ in }
         popover.testingPrepareContent(waitingHint: NSLocalizedString("buttons-recorder-waiting-gesture", comment: ""))
-        popover.keyPreview.update(from: ["Back button"], status: .recorded)
+        popover.keyPreview.update(from: [FixtureName.back], status: .recorded)
         popover.showRecordedNote(note)
         let view = try XCTUnwrap(popover.testingContentView)
         view.layoutSubtreeIfNeeded()
@@ -4059,7 +4128,7 @@ extension PreferencesWindowRenderTests {
         let popover = KeyPopover()
         popover.announce = { _ in }
         popover.testingPrepareContent(waitingHint: NSLocalizedString("buttons-recorder-waiting-gesture", comment: ""))
-        popover.keyPreview.update(from: ["⌥", "Back button"], status: .recorded)
+        popover.keyPreview.update(from: ["⌥", FixtureName.back], status: .recorded)
         popover.showRecordedNote(note)
         let view = try XCTUnwrap(popover.testingContentView)
         view.layoutSubtreeIfNeeded()
@@ -4313,7 +4382,7 @@ extension PreferencesWindowRenderTests {
             gestures.deviceSource = MouseGestureDeviceSource(support: { support }, refresh: {})
             gestures.bindingSummary = {
                 MouseGestureBindingSummary(
-                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: ["Gesture button"],
+                    hasGestureButton: true, hasLogitechGestureButton: true, buttonTitles: [FixtureName.gesture],
                     picture: self.gesturePicture(logitech: true)
                 )
             }
@@ -4341,7 +4410,7 @@ extension PreferencesWindowRenderTests {
     }
 
     private func round3C1Sheet(_ items: [NSMenuItem], opened: NSMenuItem?, name: String) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let appearance = try XCTUnwrap(NSAppearance(named: appearanceName))
             let sheet = Round3C1MenuSheet(items: items, opened: opened)
             sheet.appearance = appearance
@@ -4852,9 +4921,9 @@ extension PreferencesWindowRenderTests {
 
         let cases: [(name: String, settings: MouseGestureSettings, support: MouseGestureDeviceSupport, bindings: [ButtonBinding],
                      titles: [String], holder: MouseGesturePointerHolder)] = [
-            ("mouse-holds", tracking, master4, [tracked], ["Gesture button"], .mouse),
-            ("some", tracking, master4, [tracked, back], ["Gesture button", "Back button"], .mouseForSome),
-            ("no-logitech", .default, .none, [back], ["Back button"], .scrollio),
+            ("mouse-holds", tracking, master4, [tracked], [FixtureName.gesture], .mouse),
+            ("some", tracking, master4, [tracked, back], [FixtureName.gesture, FixtureName.back], .mouseForSome),
+            ("no-logitech", .default, .none, [back], [FixtureName.back], .scrollio),
         ]
         for item in cases {
             Options.shared.gesture = item.settings
@@ -5045,7 +5114,7 @@ extension PreferencesWindowRenderTests {
         _ identifier: String, name: String, tail: CGFloat = 130,
         prepare: @escaping (PreferencesSplitViewController) -> Void
     ) throws {
-        for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+        for (suffix, appearanceName) in RenderShots.appearances {
             let (window, preferences) = try makeWindow(appearance: appearanceName, prepare: prepare)
             XCTAssertTrue(preferences.selectPane(withIdentifier: identifier), identifier)
             let controller = try XCTUnwrap(preferences.host.currentController)
@@ -5110,7 +5179,7 @@ extension PreferencesWindowRenderTests {
         try renderPane(RingPreferencesViewController.tabIdentifier, name: "r4-d6-pane-menu-at-drop", titled: TitledCut(), replacement: {
             let pane = RingPreferencesViewController()
             pane.bindingSummary = {
-                ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"], picture: TriggerPictureSource(event: thumbPanel))
+                ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel], picture: TriggerPictureSource(event: thumbPanel))
             }
             return pane
         }, afterLoad: { controller in
@@ -5146,7 +5215,7 @@ extension PreferencesWindowRenderTests {
             }
         }
         let pane = RingPreferencesViewController()
-        pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"]) }
+        pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel]) }
         _ = pane.view
         let secondary = try XCTUnwrap(pane.contextMenu(forPlace: 0))
         try renderMenuStandIn(standIns(secondary.items), name: "r4-d6-menu-secondary")
@@ -5189,7 +5258,7 @@ extension PreferencesWindowRenderTests {
         func cut(_ name: String, pane identifier: String, afterLoad: (NSViewController) -> Void = { _ in },
                  box: (NSViewController) -> PreferencesScrollingViewController?) throws {
             let defaults = uiDefaults(advanced: false)
-            for (suffix, appearanceName) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (suffix, appearanceName) in RenderShots.appearances {
                 let (window, preferences) = try makeWindow(appearance: appearanceName) { preferences in
                     (preferences.controller(for: PANEL_IDENTIFIER.scrolling) as? PreferencesScrollingViewController)?
                         .uiStateDefaults = defaults
@@ -5274,15 +5343,15 @@ extension PreferencesWindowRenderTests {
             }
         }
         let pane = RingPreferencesViewController.tabIdentifier
-        try renderPane(pane, name: "qa-f4-ring-short-name", prepare: ring(ShortcutRingBindingSummary(triggerTitles: ["Back button"])))
-        try renderPane(pane, name: "qa-f4-ring-long-name", prepare: ring(ShortcutRingBindingSummary(triggerTitles: ["Gesture button (button 6)"])))
+        try renderPane(pane, name: "qa-f4-ring-short-name", prepare: ring(ShortcutRingBindingSummary(triggerTitles: [FixtureName.back])))
+        try renderPane(pane, name: "qa-f4-ring-long-name", prepare: ring(ShortcutRingBindingSummary(triggerTitles: [FixtureName.gestureButton6])))
         try renderPane(pane, name: "qa-f4-ring-endless-name", prepare: ring(ShortcutRingBindingSummary(
             triggerTitles: ["⌃⌥⇧⌘ Gesture button of the left hand (button 16)"]
         )))
         let long = ["DaVinci Resolve Studio", "Adobe Premiere Pro 2026", "Microsoft Visual Studio Code Insiders", "Final Cut Pro Trial"]
         try renderPane(pane, name: "qa-f4-ring-only-in-long", prepare: ring(ShortcutRingBindingSummary(
             triggerTitles: [],
-            onlyInApps: ApplicationTriggers(applicationNames: Array(long.prefix(2)), triggerTitles: ["Thumb panel"], ownOnly: .shortcutRing)
+            onlyInApps: ApplicationTriggers(applicationNames: Array(long.prefix(2)), triggerTitles: [FixtureName.thumbPanel], ownOnly: .shortcutRing)
         )))
         try renderPane(pane, name: "qa-f4-ring-only-in-key", prepare: ring(ShortcutRingBindingSummary(
             triggerTitles: [],
@@ -5290,9 +5359,9 @@ extension PreferencesWindowRenderTests {
         )))
 
         let four = ApplicationTriggers(
-            applicationNames: long, triggerTitles: ["Thumb panel", "Back button", "Gesture button (button 6)", "Forward button"],
+            applicationNames: long, triggerTitles: [FixtureName.thumbPanel, FixtureName.back, FixtureName.gestureButton6, FixtureName.forward],
             ownOnly: .gestureNavigation,
-            appTriggerTitles: [["Thumb panel"], ["Back button"], ["Gesture button (button 6)"], ["Forward button"]]
+            appTriggerTitles: [[FixtureName.thumbPanel], [FixtureName.back], [FixtureName.gestureButton6], [FixtureName.forward]]
         )
         try renderPane(GesturesPreferencesViewController.tabIdentifier, name: "qa-f4-gestures-only-in-four", prepare: { preferences in
             let gestures = preferences.controller(for: GesturesPreferencesViewController.tabIdentifier) as? GesturesPreferencesViewController
@@ -5338,8 +5407,8 @@ extension PreferencesWindowRenderTests {
         }
         let lines: [(name: String, keys: [String], status: KeyPreview.Status, hint: String)] = [
             ("paused", [KeyPreview.WAITING_WORDING], .recording, text("key-recorder-paused")),
-            ("in-list", ["Gesture button"], .duplicate, text("buttons-recorder-in-list")),
-            ("own-button", ["Back button"], .duplicate, text("buttons-recorder-own-button")),
+            ("in-list", [FixtureName.gesture], .duplicate, text("buttons-recorder-in-list")),
+            ("own-button", [FixtureName.back], .duplicate, text("buttons-recorder-own-button")),
         ]
         for line in lines {
             let popover = KeyPopover()

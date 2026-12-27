@@ -2506,7 +2506,8 @@ final class ApplicationPageTests: XCTestCase {
     private func drainMainQueue() {
         let drained = expectation(description: "the run loop's timers and the main queue ran")
         UpdateWindows.fromTheRunLoop { DispatchQueue.main.async { drained.fulfill() } }
-        wait(for: [drained], timeout: 1)
+        // (A busy Mac took longer than a second; the wait ends as soon as they ran.)
+        wait(for: [drained], timeout: 10)
     }
 
     /// "None in Calculator" because a row of the app's own is on the button that does it

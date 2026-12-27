@@ -2615,6 +2615,26 @@ final class ShortcutRingPanelTests: XCTestCase {
         XCTAssertEqual(ShortcutRingScreens.flipped(ShortcutRingScreens.flipped(rect, mainScreenHeight: 900), mainScreenHeight: 900), rect)
     }
 
+    /// A word wider than the hub was broken in its middle ("Скопироват" / "ь"): the name gets
+    /// as much smaller as its longest word needs, and stays as it is where every word fits.
+    func testALongWordInTheHubGetsSmallerAndIsNotBroken() {
+        func width(_ word: String, _ size: CGFloat) -> CGFloat {
+            return (word as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: size, weight: .semibold)]).width
+        }
+        func size(of title: String, from size: CGFloat = 10) -> CGFloat {
+            return ShortcutRingArtwork.sizeForTheLongestWord(of: title, width: room, pointSize: size)
+        }
+        let room = width("Скопировать", 10) - 4
+        let layout = ShortcutRingArtwork.titleLayout("Скопировать", width: room, pointSize: 10)
+        XCTAssertEqual(layout.lines, 1)
+        XCTAssertLessThan(layout.pointSize, 10)
+        XCTAssertLessThanOrEqual(width("Скопировать", layout.pointSize), room)
+        XCTAssertEqual(size(of: "Copy"), 10)
+        XCTAssertEqual(size(of: "Desktop on the Left"), 10, "it has its spaces")
+        XCTAssertEqual(size(of: "スクリーンショットを撮る"), 10, "breaks anywhere")
+        XCTAssertEqual(size(of: String(repeating: "w", count: 60), from: 9), 6, accuracy: 0.01, "never too small to read")
+    }
+
     /// The name in the hub: one or two lines as it is; a name that needs a third gets it
     /// a little smaller instead of being cut. No offered shortcut needs more, on screen
     /// (the hub is 88 points wide) or in the Settings pane's smaller drawing.

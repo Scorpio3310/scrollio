@@ -10789,7 +10789,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "How hard you have to press the thumb panel to click."
+            "value": "How hard to press the thumb panel to click."
           }
         },
         "es": {
@@ -38203,7 +38203,7 @@
       }
     },
     "general-input-monitoring-hint": {
-      "comment": "General › Permissions: the line under “Input Monitoring”, beside “Open System Settings”. It may take three lines.",
+      "comment": "General › Permissions: the line under “Input Monitoring” and its button “Open System Settings”, as wide as the box. It may take three lines.",
       "extractionState": "manual",
       "localizations": {
         "de": {
@@ -40818,7 +40818,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (Maustaste %2$d)"
+            "value": "%1$@ (Maustaste %2$d)"
           }
         },
         "en": {
@@ -40830,19 +40830,19 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (botón %2$d)"
+            "value": "%1$@ (botón %2$d)"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (bouton %2$d)"
+            "value": "%1$@ (bouton %2$d)"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (pulsante %2$d)"
+            "value": "%1$@ (pulsante %2$d)"
           }
         },
         "ja": {
@@ -40854,43 +40854,43 @@
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@(버튼 %2$d)"
+            "value": "%1$@(버튼 %2$d)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (knop %2$d)"
+            "value": "%1$@ (knop %2$d)"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (przycisk %2$d)"
+            "value": "%1$@ (przycisk %2$d)"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (botão %2$d)"
+            "value": "%1$@ (botão %2$d)"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (кнопка %2$d)"
+            "value": "%1$@ (кнопка %2$d)"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (gumb %2$d)"
+            "value": "%1$@ (gumb %2$d)"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%1$@ (düğme %2$d)"
+            "value": "%1$@ (düğme %2$d)"
           }
         },
         "zh-Hans": {
@@ -46109,7 +46109,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Más pequeño"
+            "value": "Menor"
           }
         },
         "fr": {
@@ -46205,7 +46205,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Más grande"
+            "value": "Mayor"
           }
         },
         "fr": {
@@ -53379,7 +53379,7 @@
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Comme un trackpad"
+            "value": "Façon trackpad"
           }
         },
         "it": {
@@ -53415,7 +53415,7 @@
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Como um trackpad"
+            "value": "Estilo trackpad"
           }
         },
         "ru": {
@@ -96355,7 +96355,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Показать в разделе «%1$@ › %2$@»"
+            "value": "Показать «%1$@ › %2$@»"
           }
         },
         "sl": {

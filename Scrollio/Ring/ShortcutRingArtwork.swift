@@ -807,7 +807,7 @@ enum ShortcutRingArtwork {
         _ name: String, keys: String, width: CGFloat, pointSize: CGFloat
     ) -> (namePointSize: CGFloat, nameLines: Int, nameHeight: CGFloat, keysPointSize: CGFloat, gap: CGFloat, height: CGFloat) {
         let smallest = pointSize * namedTitleSmallest
-        var size = pointSize
+        var size = max(smallest, sizeForTheLongestWord(of: name, width: width, pointSize: pointSize))
         var measured = titleLines(name, width: width, pointSize: size)
         while measured.lines > 2, size > smallest {
             size = max(smallest, size - pointSize * namedTitleStep)
@@ -828,7 +828,8 @@ enum ShortcutRingArtwork {
 
     /// How a name stands in a hub with `width` of room: at `pointSize` on up to two lines, else
     /// smaller on up to three.
-    static func titleLayout(_ title: String, width: CGFloat, pointSize: CGFloat) -> (pointSize: CGFloat, lines: Int, height: CGFloat) {
+    static func titleLayout(_ title: String, width: CGFloat, pointSize usualSize: CGFloat) -> (pointSize: CGFloat, lines: Int, height: CGFloat) {
+        let pointSize = sizeForTheLongestWord(of: title, width: width, pointSize: usualSize)
         let usual = titleLines(title, width: width, pointSize: pointSize)
         if usual.lines <= 2 {
             return (pointSize, usual.lines, usual.lineHeight * CGFloat(usual.lines) + 1)
@@ -837,6 +838,18 @@ enum ShortcutRingArtwork {
         let shrunk = titleLines(title, width: width, pointSize: smaller)
         let lines = min(3, shrunk.lines)
         return (smaller, lines, shrunk.lineHeight * CGFloat(lines) + 1)
+    }
+
+    /// `pointSize`, or as much smaller as the longest word of `title` needs to stand on one
+    /// line ("Скопировать"): the text system breaks a word that is wider than its room
+    /// anywhere. Down to two thirds. (Chinese and Japanese break between any two characters.)
+    static func sizeForTheLongestWord(of title: String, width: CGFloat, pointSize: CGFloat) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: pointSize, weight: .semibold)
+        let widest = title.split(whereSeparator: \.isWhitespace)
+            .filter { !$0.unicodeScalars.contains(where: \.isIdeographOrKana) }
+            .map { (String($0) as NSString).size(withAttributes: [.font: font]).width }.max() ?? 0
+        guard widest > width, widest > 0 else { return pointSize }
+        return max(pointSize * 2 / 3, pointSize * (width - 0.5) / widest)
     }
 
     /// How many lines a name takes in `width` at `pointSize`, and how high one line is, as

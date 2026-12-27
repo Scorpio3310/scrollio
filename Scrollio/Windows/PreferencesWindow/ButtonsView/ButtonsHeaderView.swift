@@ -180,6 +180,13 @@ final class ButtonsHeaderView: NSView {
         titleLabel.font = MouseHeaderView.nameFont
         titleLabel.textColor = .labelColor
         titleLabel.lineBreakMode = .byTruncatingTail
+        if !LocalizedText.isEnglish {
+            // "That's Gesture button (button 6)" takes a second line where it needs one.
+            titleLabel.cell?.wraps = true
+            titleLabel.cell?.truncatesLastVisibleLine = true
+            titleLabel.lineBreakMode = .byWordWrapping
+            titleLabel.maximumNumberOfLines = 2
+        }
         subtitleLabel.font = MouseHeaderView.detailFont
         subtitleLabel.textColor = .secondaryLabelColor
         subtitleLabel.isSelectable = false
@@ -191,6 +198,7 @@ final class ButtonsHeaderView: NSView {
         // The column right of the mouse in the pane's box width; `layout` follows the card.
         let textWidth = PreferencesGroupedForm.boxWidth(paneWidth: PreferencesWindowLayout.contentWidth)
             - Self.artworkColumnWidth - Self.textTrailingInset
+        titleLabel.preferredMaxLayoutWidth = LocalizedText.isEnglish ? 0 : textWidth
         subtitleLabel.preferredMaxLayoutWidth = textWidth
         hintLabel.preferredMaxLayoutWidth = textWidth
         for label in [titleLabel, subtitleLabel, hintLabel] {

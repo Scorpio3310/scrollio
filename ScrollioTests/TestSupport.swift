@@ -158,6 +158,12 @@ enum RenderShots {
     /// The variable as the test process sees it.
     static let variable = "SCROLLIO_SHOTS_DIR"
 
+    /// The appearances to draw, with what their pictures' names end in. Another language than
+    /// English is looked at for its texts, which are the same in both: light alone, in half
+    /// the time.
+    static let appearances: [(String, NSAppearance.Name)] = Bundle.main.preferredLocalizations.first == "en"
+        ? [("light", .aqua), ("dark", .darkAqua)] : [("light", .aqua)]
+
     /// The folder the pictures go to (made if needed), or a skip that says how to ask.
     /// - Parameters:
     ///   - what: what would be rendered, for the skip's text ("the Mouse tab").
@@ -302,7 +308,13 @@ enum TextFit {
         if let segments = view as? NSSegmentedControl {
             let titles = (0..<segments.segmentCount).compactMap { segments.label(forSegment: $0) }
             guard !titles.isEmpty else { return nil }
-            return (titles.joined(separator: " / "), NSSize(width: segments.intrinsicContentSize.width, height: 0))
+            // (Segments of one width: AppKit asks for more room around the longest word than it
+            // needs to show it whole.)
+            let font = segments.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+            let widest = titles.map { NSAttributedString(string: $0, attributes: [.font: font]).size().width }.max() ?? 0
+            let needed = segments.segmentDistribution == .fillEqually
+                ? CGFloat(segments.segmentCount) * (widest + 14) : segments.intrinsicContentSize.width
+            return (titles.joined(separator: " / "), NSSize(width: needed, height: 0))
         }
         if let button = view as? NSButton {
             let title = (button as? NSPopUpButton)?.titleOfSelectedItem ?? button.title
