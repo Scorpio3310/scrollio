@@ -97,6 +97,15 @@ enum SettingsFileText {
         if contents.groups.contains(.gesture) {
             items.append(Item(symbolName: "hand.draw", text: text("general-settings-import-gestures")))
         }
+        if contents.groups.contains(.desktops), let number = contents.scrollNumbers[OptionItem.Desktops.SwitchSpeed] {
+            items.append(Item(
+                symbolName: SystemShortcut.moveSpaceRight.symbolName,
+                text: String(
+                    format: text("general-settings-import-desktops"),
+                    DesktopSwitchSpeed(stored: number).localizedName
+                )
+            ))
+        }
         if contents.groups.contains(.ring) {
             items.append(Item(symbolName: SystemShortcut.shortcutRing.symbolName, text: text("general-settings-import-ring")))
         }

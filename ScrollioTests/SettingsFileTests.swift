@@ -129,7 +129,7 @@ final class SettingsFileFormatTests: XCTestCase {
             "smooth", "reverse", "reverseVertical", "reverseHorizontal", "step", "speed", "duration", "deadZone",
             "smoothSimTrackpad",
             "smoothVertical", "smoothHorizontal", "reverseScreenZoom", "dash", "slow", "toggle", "zoom", "block",
-            "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings",
+            "thumbWheelSettings", "allowlist", "applications", "buttonBindings", "mouseGestureSettings", "desktopSwitchSpeed",
             "shortcutRingSettings", "logiWheelSettings", "logiMouseSettings", "precisePointerSpeed", "hideStatusItem",
         ])
         XCTAssertEqual(SettingsFile.leftOut.map { $0.key + ($0.isPrefix ? "*" : "") }, [
@@ -222,6 +222,7 @@ final class SettingsFileFormatTests: XCTestCase {
         options.logiWheel = LogiWheelSettings(managedByScrollio: true, mode: .ratchet)
         options.logiMouse = LogiMouseSettings(pointerDPI: 1600)
         options.precisePointerSpeed = 0.45
+        options.desktopSwitchSpeed = .faster
         return own
     }
 
@@ -348,6 +349,7 @@ final class SettingsFileFormatTests: XCTestCase {
           "trackingSpeed": 1,
           "upAction": "missionControl"
         },
+        "desktopSwitchSpeed": 2.0,
         "shortcutRingSettings": {
           "freezePointer": false,
           "places": [
@@ -1381,8 +1383,8 @@ final class SettingsFileFormatTests: XCTestCase {
             "smoothSimTrackpad": false, "smoothVertical": true, "smoothHorizontal": true, "reverseScreenZoom": false,
         ])
         XCTAssertEqual(contents.scrollNumbers, [
-            "step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0, "precisePointerSpeed": 0.45,
-        ], "and Precise Pointer's speed, the one number of another group")
+            "step": 33.6, "speed": 4.5, "duration": 3.69, "deadZone": 1.0, "precisePointerSpeed": 0.45, "desktopSwitchSpeed": 2,
+        ], "and Precise Pointer's speed and the desktops' switching speed, the two numbers of other groups")
         XCTAssertEqual(contents.scrollHotkeys, [
             "dash": ScrollHotkey(type: .keyboard, code: 58), "block": ScrollHotkey(type: .keyboard, code: 55),
         ], "no \"toggle\": that hold key is none")

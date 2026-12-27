@@ -516,14 +516,37 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     pressed first.
 - With a Logitech MX Master, the mouse can track the gesture itself (Beta), and an MX
   Master 4 can pulse when a gesture locks in.
+- "Switching speed", under Desktops in the Gestures pane, says how fast Desktop on the Left
+  and Desktop on the Right bring the next desktop, whoever runs them: a button, a key, a
+  direction in "One action per hold", the Shortcut Ring, or the thumb wheel's Switch
+  Desktops in steps. It is one setting for all of them, and in every app.
+  - "Left to macOS" (the default) presses your shortcut for it, and macOS slides the
+    desktops in its own time: a good half second (0.55 s) on a display of 60 Hz, nearly a
+    second (0.95 s) in a test at 120 Hz, and until it is over a click reaches no window.
+    macOS has no setting for that.
+  - "Fast" takes 0.3 s and "Faster" 0.15 s for the slide, "Instant" shows the next desktop
+    at once. It takes clicks right after. Scrollio then sends the swipe a trackpad would,
+    the whole way by itself, so the shortcut is not needed and may be switched off in
+    System Settings. The times are the same whatever the display's refresh rate. With
+    "Reduce motion" on, the desktops fade in that time instead of sliding, as macOS does it.
+  - A press during a slide does not wait: the slide is put at its end and the next one
+    begins. At the first and the last desktop nothing happens, as with the shortcut.
+  - The desktops of the display under the pointer switch. Full-screen apps count as desktops.
+  - Not changed by it: the keys you press yourself, a trackpad, "Follow the hand" and the
+    thumb wheel's "Follow the wheel" (there the desktop goes with your hand, and macOS
+    finishes it), a key combination you recorded, and macOS switching by itself when you
+    click an app in the Dock.
+  - While a swipe of "Follow the hand" or "Follow the wheel" runs, the action presses the
+    shortcut, as with "Left to macOS". It uses the same private macOS interface as those
+    two; where that is missing, "Desktops" is not in the pane.
 - "Reset to Defaults" at the bottom of the Gestures pane puts every gesture setting back
   to what a new installation has: the mode, the action of each direction and of the
-  click, and the pane's switches and swipe speed. The button to hold stays as it is. The
+  click, the pane's switches and swipe speed, and the desktops' switching speed. The button to hold stays as it is. The
   reset can be taken back: for a few seconds the button reads "Undo Reset" (Edit › Undo
   does the same).
 - While no button runs Gesture Navigation, the Gestures pane folds the settings under
-  the button's box under their titles: a click on a title opens them, and everything
-  can be set. Once a button runs it, they show as usual.
+  the button's box under their titles (all but Desktops, which is for every button): a
+  click on a title opens them, and everything can be set. Once a button runs it, they show as usual.
 
 ## Shortcut Ring
 
@@ -707,7 +730,8 @@ wheel.
   "Move left a space" and "Move right a space" have in System Settings › Keyboard ›
   Keyboard Shortcuts › Mission Control, so the two must be switched on there: with one
   off nothing is sent that way, and a note says where to switch it on. Follow the wheel
-  does not need them.
+  does not need them, nor do the steps with a "Switching speed" of Scrollio's own
+  (Gestures › Desktops, see [Mouse gestures](#mouse-gestures)).
 - Reverse direction, one switch for each action: the box shows the chosen action's, and
   each action keeps its own (Volume can be turned around without Switch Desktops). For
   Scroll Sideways it turns the wheel around on top of Scrolling's "Reverse wheel
@@ -1043,7 +1067,7 @@ move to another Mac, to keep a copy, or to pass a setup on.
   editor opens. It holds what you set in Scrollio's panes: the scroll settings and the
   thumb wheel, the buttons and keys with their actions, the gestures, what the
   Shortcut Ring holds, the apps with their own settings (an app's own buttons, gestures and ring among them) and "Change scrolling only in these apps", the Logitech values,
-  Precise Pointer's speed, and "Show in menu bar".
+  Precise Pointer's speed, the desktops' switching speed, and "Show in menu bar".
 - It does not hold, and an import never changes: "Let Scrollio manage this mouse" (it
   stays as it is on each Mac: the Logitech values of a file are imported, but they are
   written to a mouse only where that switch is on), "Open at login", the Welcome Guide's

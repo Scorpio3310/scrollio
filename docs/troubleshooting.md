@@ -209,7 +209,9 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   from macOS 27 on also how often the distance of a warp of the pointer was taken out of
   the movement that came after it, `… after 12 of 14 warp(s)`; never where the pointer
   was; "the pointer movement event tap does not run" when the pointer kept its speed
-  because of it), each action a gesture runs (`Gestures: up ran
+  because of it), each switch of the desktop with a "Switching speed" of Scrollio's own
+  (`Desktops: 2 to 3 of 5 in 0.15 s`, or `Desktops: none further on, nothing sent (5 of 5)`;
+  no line while it is left to macOS), each action a gesture runs (`Gestures: up ran
   missionControl`; "asked for" a Logitech action; "sent nothing" and why for an action
   that sent nothing, such as a Spaces action whose shortcut is off in System Settings;
   a key combination only as "a recorded key combination", never its

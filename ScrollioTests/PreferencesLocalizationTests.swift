@@ -191,6 +191,8 @@ final class PreferencesLocalizationTests: XCTestCase {
 
     /// Gestures pane and its gesture controls.
     static let gesturesKeys = [
+        "gestures-desktops-header", "gestures-desktops-speed", "gestures-desktops-speed-hint", "gestures-desktops-speed-macos",
+        "gestures-desktops-speed-fast", "gestures-desktops-speed-faster", "gestures-desktops-speed-instant",
         "gesture-direction-up", "gesture-direction-down",
         "gesture-direction-left", "gesture-direction-right", "gesture-direction-click", "gesture-action-none",
         "gesture-recorder-waiting", "gesture-recorder-refused",
@@ -302,6 +304,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-source-plain", "general-settings-import-scrolling", "general-settings-import-thumb-wheel",
         "general-settings-import-actions-none", "general-settings-import-actions-other",
         "general-settings-import-gestures", "general-settings-import-logitech", "general-settings-import-precise-pointer",
+        "general-settings-import-desktops",
         "general-settings-import-apps-none", "general-settings-import-apps-other",
         "general-settings-import-apps-limit", "general-settings-import-menu-bar-on", "general-settings-import-menu-bar-off",
         "general-settings-import-launch-other", "general-settings-import-launch-hint",
@@ -584,6 +587,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-settings-import-gesture-line-button": "@@@",
         "general-settings-import-gesture-defaults-button": "@",
         "general-settings-import-precise-pointer": "@",
+        "general-settings-import-desktops": "@",
         "general-options-plus-source": "@",
         "general-options-plus-item": "@@",
         "general-options-plus-instead": "@@",

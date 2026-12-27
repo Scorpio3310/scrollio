@@ -13929,6 +13929,102 @@
         }
       }
     },
+    "gestures-desktops-header": {
+      "comment": "Gestures pane: title of the box about switching desktops (Spaces)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Desktops"
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed": {
+      "comment": "Gestures pane, Desktops: row title; how fast the next desktop (Space) comes. Beside it a pop-up: Left to macOS, Fast, Faster, Instant",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching speed"
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed-hint": {
+      "comment": "Gestures pane, Desktops: under Switching speed (at most three lines). The actions are Desktop on the Left and Desktop on the Right, from a button, a key, a gesture, the Shortcut Ring or the thumb wheel; not changed are the keyboard shortcuts of macOS for it and a trackpad's swipes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "How fast Scrollio's actions switch desktops. The shortcuts and swipes of macOS stay as they are."
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed-macos": {
+      "comment": "Gestures pane, Desktops, Switching speed, pop-up item: macOS slides the desktops in its own time",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left to macOS"
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed-fast": {
+      "comment": "Gestures pane, Desktops, Switching speed, pop-up item: the slide takes about half the time macOS takes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fast"
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed-faster": {
+      "comment": "Gestures pane, Desktops, Switching speed, pop-up item: the slide takes about a quarter of the time macOS takes",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Faster"
+          }
+        }
+      }
+    },
+    "gestures-desktops-speed-instant": {
+      "comment": "Gestures pane, Desktops, Switching speed, pop-up item: the next desktop is there at once, without a slide",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instant"
+          }
+        }
+      }
+    },
+    "general-settings-import-desktops": {
+      "comment": "The sheet before an import of a settings file: a line of what the file holds; %@ is a speed of Gestures › Desktops (“Fast”, “Left to macOS”)",
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching speed of desktops: %@"
+          }
+        }
+      }
+    },
     "key-name-caps-lock": {
       "comment": "A key cap in the recorder and in Buttons: the Caps Lock key",
       "extractionState": "manual",

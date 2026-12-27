@@ -109,7 +109,9 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
   - for a swipe of the desktops ("Follow the hand", and the thumb wheel's "Follow the
     wheel"): the window server's list of the desktops (Spaces) of the display under the
     pointer, for how many there are, when a swipe begins; "Follow the wheel" also hears
-    from macOS that the desktop in use changed, to begin the next swipe;
+    from macOS that the desktop in use changed, to begin the next swipe. With a
+    "Switching speed" of Scrollio's own (Gestures › Desktops) the same list is read, for
+    how many there are and which is in use, each time an action switches the desktop;
   - for "Up and Down follow the hand too": four switches in the Dock's settings
     (`showMissionControlGestureEnabled`, `showDesktopGestureEnabled`,
     `showLaunchpadGestureEnabled` and `showAppExposeGestureEnabled` of `com.apple.dock`),

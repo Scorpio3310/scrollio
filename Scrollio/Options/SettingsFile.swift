@@ -177,6 +177,8 @@ enum SettingsFile {
         Key(name: OptionItem.Button.Bindings, group: .buttons, kind: .bindings),
         // Gestures
         Key(name: OptionItem.Gesture.Settings, group: .gesture, kind: .gesture),
+        // Gestures › Desktops: how fast desktops switch
+        Key(name: OptionItem.Desktops.SwitchSpeed, group: .desktops, kind: .number),
         // The Shortcut Ring: what its places hold. (What opens it is a button or key above.)
         Key(name: OptionItem.Ring.Settings, group: .ring, kind: .ring),
         // Logitech: the wheel and the basics
@@ -298,8 +300,9 @@ enum SettingsFile {
         var hidesMenuBarIcon: Bool?
         /// The switches of Scrolling, by their key.
         var scrollSwitches: [String: Bool] = [:]
-        /// The numbers of Scrolling, by their key (and Precise Pointer's speed, the one
-        /// number of another group, `OptionItem.Pointer.PreciseSpeed`).
+        /// The numbers of Scrolling, by their key (and the two of other groups: Precise
+        /// Pointer's speed, `OptionItem.Pointer.PreciseSpeed`, and how fast desktops
+        /// switch, `OptionItem.Desktops.SwitchSpeed`).
         var scrollNumbers: [String: Double] = [:]
         /// The hold keys of Scrolling, by their key. A key not in here is "none".
         var scrollHotkeys: [String: ScrollHotkey] = [:]
@@ -641,11 +644,15 @@ enum SettingsFile {
         case OptionItem.Scroll.DeadZone: return deadZoneRange
         // Not of Scrolling, but a number with a range all the same (Mouse › Precise Pointer).
         case OptionItem.Pointer.PreciseSpeed: return PrecisePointerSpeed.range
+        // Nor is this one (Gestures › Desktops): the numbers of the speeds.
+        case OptionItem.Desktops.SwitchSpeed: return DesktopSwitchSpeed.range
         default: return nil
         }
     }
 
     static func inRange(_ number: Double, scrollNumber name: String) -> Double {
+        // (One of the speeds, not a number between two.)
+        if name == OptionItem.Desktops.SwitchSpeed { return Double(DesktopSwitchSpeed(stored: number).rawValue) }
         guard let range = range(ofScrollNumber: name) else { return number }
         return min(max(number, range.lowerBound), range.upperBound)
     }

@@ -792,25 +792,48 @@ enum DockSwipeGeometry {
     /// Number of Spaces (full-screen apps included) on a display, read from the window
     /// server. Nil when the private calls are missing or the display is not listed.
     static func spaceCount(forDisplay displayID: CGDirectDisplayID) -> Int? {
-        guard let api = spacesAPI,
-              let displays = api.copySpaces(api.mainConnection())?.takeRetainedValue() as? [[String: Any]] else {
-            return nil
-        }
-
-        var identifier: String?
-        if let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() {
-            identifier = CFUUIDCreateString(nil, uuid) as String?
-        }
-        return spaceCount(inManagedDisplaySpaces: displays, displayIdentifier: identifier)
+        guard let displays = managedDisplaySpaces() else { return nil }
+        return spaceCount(inManagedDisplaySpaces: displays, displayIdentifier: identifier(ofDisplay: displayID))
     }
 
     /// With "Displays have separate Spaces" off there is a single entry named "Main".
     static func spaceCount(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> Int? {
-        let match = displays.first { ($0["Display Identifier"] as? String) == displayIdentifier }
-        guard let entry = match ?? (displays.count == 1 ? displays.first : nil),
-              let spaces = entry["Spaces"] as? [Any] else {
+        return (entry(inManagedDisplaySpaces: displays, displayIdentifier: displayIdentifier)?["Spaces"] as? [Any])?.count
+    }
+
+    /// The desktops of the display under the pointer and the current one of them (a swipe
+    /// moves that display's; `DesktopSwitcher`). Nil as for `spaceCount(forDisplay:)`.
+    static func desktopRowUnderPointer() -> DesktopRow? {
+        let location = NSEvent.mouseLocation
+        let screens = NSScreen.screens
+        let screen = screens.first { NSMouseInRect(location, $0.frame, false) } ?? NSScreen.main ?? screens.first
+        guard let displayID = (screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value,
+              let displays = managedDisplaySpaces() else { return nil }
+        return desktopRow(inManagedDisplaySpaces: displays, displayIdentifier: identifier(ofDisplay: displayID))
+    }
+
+    static func desktopRow(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> DesktopRow? {
+        guard let entry = entry(inManagedDisplaySpaces: displays, displayIdentifier: displayIdentifier),
+              let spaces = entry["Spaces"] as? [[String: Any]],
+              let current = ((entry["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? NSNumber)?.int64Value,
+              let index = spaces.firstIndex(where: { ($0["ManagedSpaceID"] as? NSNumber)?.int64Value == current }) else {
             return nil
         }
-        return spaces.count
+        return DesktopRow(display: entry["Display Identifier"] as? String ?? "", count: spaces.count, current: index)
+    }
+
+    private static func managedDisplaySpaces() -> [[String: Any]]? {
+        guard let api = spacesAPI else { return nil }
+        return api.copySpaces(api.mainConnection())?.takeRetainedValue() as? [[String: Any]]
+    }
+
+    private static func identifier(ofDisplay displayID: CGDirectDisplayID) -> String? {
+        guard let uuid = CGDisplayCreateUUIDFromDisplayID(displayID)?.takeRetainedValue() else { return nil }
+        return CFUUIDCreateString(nil, uuid) as String?
+    }
+
+    private static func entry(inManagedDisplaySpaces displays: [[String: Any]], displayIdentifier: String?) -> [String: Any]? {
+        let match = displays.first { ($0["Display Identifier"] as? String) == displayIdentifier }
+        return match ?? (displays.count == 1 ? displays.first : nil)
     }
 }

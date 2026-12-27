@@ -456,6 +456,13 @@ class ShortcutExecutor {
         ? { _ in false }
         : { ShortcutExecutor.askDock(for: $0) }
 
+    /// "Desktop on the Right" (true) or "Desktop on the Left" with a "Switching speed" of
+    /// Scrollio's own (`DesktopSwitcher`). False: it is left to macOS, or cannot be done
+    /// here, and the user's shortcut is pressed. Under XCTest always false.
+    var switchDesktop: (_ towardNext: Bool) -> Bool = AppRuntime.isRunningXCTest
+        ? { _ in false }
+        : { DesktopSwitcher.shared.takes(towardNext: $0) }
+
     /// Told right before Scrollio asks the Dock for one of its views in one go (Mission
     /// Control or Show Desktop by name or by key, Apps by its key), whoever runs the action:
     /// a button, a gesture, the Shortcut Ring. The Dock hears one voice about its views at
@@ -886,6 +893,11 @@ class ShortcutExecutor {
             if let event = SyntheticGestureEvent.smartZoom(at: pointer) {
                 post(event)
             }
+            return nil
+        }
+        // With a "Switching speed" of Scrollio's own the desktop is not switched by a
+        // shortcut at all (`DesktopSwitcher`), so it does not matter whether that is on.
+        if let towardNext = DesktopSwitcher.direction(of: shortcutName), switchDesktop(towardNext) {
             return nil
         }
         // "Move left a space" and "Move right a space" work through the user's shortcut for
