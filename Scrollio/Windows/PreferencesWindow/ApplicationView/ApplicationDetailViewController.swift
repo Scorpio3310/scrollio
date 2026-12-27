@@ -503,9 +503,16 @@ final class ApplicationDetailViewController: NSViewController {
         }
     }
 
-    /// The dot's diameter, and the room after it, before the segment's title.
+    /// The dot's diameter, and the room before it and after it, up to the segment's title.
+    /// macOS 26 puts a segment's picture at the segment's edge, away from the title (macOS 27
+    /// centres the two together): there the room is before the dot, so that it stands by the
+    /// title and not by the edge.
     static let dotSide: CGFloat = 6
-    static let dotGap: CGFloat = 3
+    static let dotRoom: (before: CGFloat, after: CGFloat) = {
+        if #available(macOS 27.0, *) { return (0, 3) }
+        if #available(macOS 26.0, *) { return (6, 0) }
+        return (0, 3)
+    }()
 
     /// The dot on a part's segment: a small circle in the accent colour, said as the mark of
     /// the list ("Own gestures"), with room after it before the title. On the selected
@@ -520,10 +527,11 @@ final class ApplicationDetailViewController: NSViewController {
     /// it, so the control keeps its width and no segment moves when a switch below makes a
     /// part the app's own or takes it away.
     static func segmentImage(own label: String?, onSelection: Bool) -> NSImage {
-        let image = NSImage(size: NSSize(width: dotSide + dotGap, height: dotSide), flipped: false) { _ in
+        let size = NSSize(width: dotRoom.before + dotSide + dotRoom.after, height: dotSide)
+        let image = NSImage(size: size, flipped: false) { _ in
             guard label != nil else { return true }
             (onSelection ? NSColor.black : NSColor.controlAccentColor).setFill()
-            NSBezierPath(ovalIn: NSRect(x: 0, y: 0, width: dotSide, height: dotSide)).fill()
+            NSBezierPath(ovalIn: NSRect(x: dotRoom.before, y: 0, width: dotSide, height: dotSide)).fill()
             return true
         }
         image.isTemplate = onSelection

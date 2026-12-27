@@ -1165,6 +1165,38 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertEqual(revealed, [URL(fileURLWithPath: Self.calculator)])
     }
 
+    /// The dot belongs to the title: it is nearer to it than to the segment's edge. On macOS
+    /// 26, which puts a segment's picture at its edge, it stood 4 points from the edge and 11
+    /// from the title.
+    func testTheDotStandsByItsTitle() throws {
+        guard #available(macOS 26.0, *) else { throw XCTSkip("where older systems put it was not looked at") }
+        let control = NSSegmentedControl(labels: ["Shortcut Ring"], trackingMode: .selectAny, target: nil, action: nil)
+        control.appearance = NSAppearance(named: .aqua)
+        control.setImage(ApplicationDetailViewController.ownDot(label: "Own Shortcut Ring"), forSegment: 0)
+        control.sizeToFit()
+        let width = Int(control.bounds.width) * 2, height = Int(control.bounds.height) * 2
+        let picture = try XCTUnwrap(NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+        ))
+        picture.size = control.bounds.size
+        control.cacheDisplay(in: control.bounds, to: picture)
+        func shade(_ x: Int, _ y: Int) -> [CGFloat] {
+            guard let color = picture.colorAt(x: x, y: y) else { return [0, 0, 0, 0] }
+            return [color.redComponent, color.greenComponent, color.blueComponent, color.alphaComponent]
+        }
+        // The columns with something else than the segment's own colour, at the dot's height.
+        let paper = shade(5, height / 2)
+        let inked = (4..<(width - 4)).filter { x in
+            ((height / 2 - 6)...(height / 2 + 6)).contains { y in zip(shade(x, y), paper).contains { abs($0 - $1) > 0.25 } }
+        }
+        let first = try XCTUnwrap(inked.first, "nothing is drawn")
+        let dotEnd = try XCTUnwrap(inked.first { !inked.contains($0 + 1) })
+        let title = try XCTUnwrap(inked.first { $0 > dotEnd }, "no title")
+        XCTAssertEqual(CGFloat(dotEnd + 1 - first) / 2, ApplicationDetailViewController.dotSide, accuracy: 1, "the first thing is the dot")
+        XCTAssertLessThan(title - dotEnd, first, "pixels between the dot and the title, and before the dot")
+    }
+
     /// Every segment keeps the dot's room, with a gap between the dot and the title, so the
     /// control keeps its width, and no segment moves under the pointer, when a switch below
     /// makes a part the app's own or takes it away.
@@ -1175,7 +1207,7 @@ final class ApplicationPageTests: XCTestCase {
         let page = try XCTUnwrap(pane.detailController)
         let control = try XCTUnwrap(page.partControl)
         let dot = ApplicationDetailViewController.ownDot(label: "Own Shortcut Ring")
-        XCTAssertGreaterThanOrEqual(dot.size.width, dot.size.height + 2, "room between the dot and the title")
+        XCTAssertGreaterThanOrEqual(dot.size.width, dot.size.height + 2, "room beside the dot")
         func layout() -> (width: CGFloat, images: [CGFloat?], dots: [Bool]) {
             let segments = 0..<control.segmentCount
             return (
