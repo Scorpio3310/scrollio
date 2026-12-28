@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.3.2
 
 **Volume follows your hand in gestures:** keep the button down and move on, and it
 changes until you let go.
