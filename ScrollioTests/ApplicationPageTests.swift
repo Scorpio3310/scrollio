@@ -2263,7 +2263,7 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertTrue(row.superview === part.modeRow?.superview, "in the box of the app's mode")
         XCTAssertEqual(toggle.state, .on, "the set started as a copy of the pane's")
         XCTAssertTrue(row.isEnabled)
-        XCTAssertEqual(row.explanation, "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(row.explanation, "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
         XCTAssertEqual(title(up), "Mission Control follows the hand")
         XCTAssertTrue(up.isEnabled)
         XCTAssertEqual(title(down), SystemShortcut.appExpose.localizedName, "Apps runs once where it is held back")
@@ -2280,7 +2280,7 @@ final class ApplicationPageTests: XCTestCase {
         NotificationCenter.default.post(name: DockGestureSwitches.didChangeNotification, object: nil)
         XCTAssertEqual(title(up), SystemShortcut.missionControl.localizedName)
         XCTAssertEqual(up.toolTip, "Runs once. Its trackpad gesture is off in System Settings.")
-        XCTAssertEqual(row.explanation, "Show Desktop opens with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(row.explanation, "Show Desktop opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
         mac = PreferencesGesturesTests.follows()
         NotificationCenter.default.post(name: DockGestureSwitches.didChangeNotification, object: nil)
         XCTAssertEqual(title(up), "Mission Control follows the hand")
@@ -2289,7 +2289,7 @@ final class ApplicationPageTests: XCTestCase {
         // and the switch's help carries the note after the line.
         mac = PreferencesGesturesTests.follows(apps: true)
         NotificationCenter.default.post(name: DockGestureSwitches.didChangeNotification, object: nil)
-        let three = "Mission Control, Apps, and Show Desktop open with your hand, like on a trackpad. Other actions run once."
+        let three = "Mission Control, Apps, and Show Desktop open with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
         XCTAssertEqual(row.explanation, three)
         XCTAssertEqual(title(down), "Apps follow the hand")
         XCTAssertNil(down.toolTip)

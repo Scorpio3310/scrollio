@@ -176,7 +176,8 @@ struct MouseGestureFollowPresentation: Equatable {
 
     /// The line under the switch in "Follow the hand": what opens with the hand on this
     /// Mac, `targets` in the line's own order ("Mission Control and Show Desktop open with
-    /// your hand, like on a trackpad. Other actions run once."), or that nothing can now.
+    /// your hand, like on a trackpad. Other actions run once, but volume follows your hand."),
+    /// or that nothing can now.
     static func hint(naming targets: [DockFollowTarget], majorVersion: Int) -> String {
         let named = namedOrder.filter(targets.contains)
         guard let first = named.first else { return text("gesture-follow-actions-hint-none") }

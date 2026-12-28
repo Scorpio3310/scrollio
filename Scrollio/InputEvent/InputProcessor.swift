@@ -256,6 +256,11 @@ class InputProcessor: ModifierFlagsProviding {
         var swipeNumber = 0
         /// The motion this hold drives up or down, in numbers, for its line in the log.
         var followed: DockFollowedMotion?
+        /// The volume under the hand, once a direction with Volume Up or Volume Down ran its
+        /// first step (`GestureVolume`); nil: every other hold.
+        var volume: GestureVolume?
+        /// A look at `volume` is scheduled: one at a time, none while no step waits.
+        var isVolumeLookScheduled = false
         /// The gesture of another held button took the movement this one read too: this hold
         /// runs no direction any more.
         var gaveWay = false
@@ -548,6 +553,7 @@ class InputProcessor: ModifierFlagsProviding {
         dockBelief.doubt()
         for session in activeMouseGestures.values {
             session.watchdog?.cancel()
+            endVolume(of: session)
         }
         activeMouseGestures.removeAll()
         pointerTrackedGestureCount = 0
@@ -1435,6 +1441,7 @@ class InputProcessor: ModifierFlagsProviding {
         if pointerTrackedGestureCount == 0 {
             MouseGesturePointerLock.shared.unlock()
         }
+        endVolume(of: session)
         if session.interactive != nil {
             releaseInteractiveGesture(session, key: key)
         } else if session.recognizer.shouldReplayClick {
@@ -1463,6 +1470,10 @@ class InputProcessor: ModifierFlagsProviding {
 
         for session in activeMouseGestures.values
         where session.interactive == nil && session.movementSource == .pointer && !session.isAbandoned {
+            if session.volume != nil {
+                moveVolume(of: session, by: delta)
+                continue
+            }
             guard let direction = session.recognizer.append(deltaX: delta.x, deltaY: delta.y),
                   takesTheMovement(session) else { continue }
             let action = session.settings.action(for: direction)
@@ -1504,8 +1515,12 @@ class InputProcessor: ModifierFlagsProviding {
             accumulateInteractiveMovement(CGPoint(x: deltaX, y: deltaY))
             return
         }
-        guard session.interactive == nil,
-              let direction = session.recognizer.append(deltaX: deltaX, deltaY: deltaY),
+        guard session.interactive == nil else { return }
+        if session.volume != nil {
+            moveVolume(of: session, by: CGPoint(x: deltaX, y: deltaY))
+            return
+        }
+        guard let direction = session.recognizer.append(deltaX: deltaX, deltaY: deltaY),
               takesTheMovement(session) else { return }
         let action = session.settings.action(for: direction)
         playLockInHaptic(for: session, action: action)
@@ -1609,6 +1624,10 @@ class InputProcessor: ModifierFlagsProviding {
     /// the callback re-enters the event pipeline and can time out the tap.
     private func executeMouseGestureAction(_ gestureAction: GestureAction, part: MouseGesturePart, of session: ActiveMouseGestureSession) {
         guard !gestureAction.isEmpty else { return }
+        if case .direction(let direction) = part {
+            // Volume Up and Volume Down go on with the hand after this first step.
+            session.volume = GestureVolume(action: gestureAction, direction: direction, at: interactiveEnvironment.now())
+        }
         let appsOwn = session.isAppsOwn, buttonsOwn = session.isButtonsOwn
         let log = mouseGestureLog
         DispatchQueue.main.async {
@@ -1618,6 +1637,62 @@ class InputProcessor: ModifierFlagsProviding {
                 gestureAction, part: part, appsOwn: appsOwn, buttonsOwn: buttonsOwn, outcome: MouseGestureOutcome(action, result)
             ))
         }
+    }
+
+    // MARK: - Volume under the hand
+
+    /// Movement of a hold whose direction turns the volume. Runs inside the callbacks that
+    /// bring the movement: a few sums, and one block when a step waits and no look is
+    /// scheduled. Nothing is posted here.
+    private func moveVolume(of session: ActiveMouseGestureSession, by delta: CGPoint) {
+        guard turnsTheVolume(session) else {
+            session.volume?.dropWaiting()
+            return
+        }
+        session.volume?.move(deltaX: delta.x, deltaY: delta.y, at: interactiveEnvironment.now())
+        scheduleVolumeLook(session)
+    }
+
+    /// Whether the movement is `session`'s to turn the volume with. It is not while something
+    /// begun later reads it: the gesture of another held button (one that ran, one that may
+    /// still, a swipe), a Shortcut Ring that is held open, Drag to Scroll or Auto Scroll.
+    private func turnsTheVolume(_ session: ActiveMouseGestureSession) -> Bool {
+        let source = session.movementSource
+        guard !session.gaveWay,
+              interactiveGestureKey == nil || interactiveGestureSource != source || session.interactive != nil else { return false }
+        if source == .pointer, hasHeldShortcutRing || PointerScrollController.existing?.readsPointer == true { return false }
+        // (Nearly always the one held button.)
+        return activeMouseGestures.count < 2 || !activeMouseGestures.values.contains {
+            $0 !== session && $0.movementSource == source && $0.waitsForADirection
+        }
+    }
+
+    private func scheduleVolumeLook(_ session: ActiveMouseGestureSession) {
+        guard !session.isVolumeLookScheduled, let due = session.volume?.nextPressAt else { return }
+        session.isVolumeLookScheduled = true
+        interactiveEnvironment.schedule(max(0, due - interactiveEnvironment.now())) { [weak self, weak session] in
+            guard let self, let session else { return }
+            session.isVolumeLookScheduled = false
+            guard self.turnsTheVolume(session) else {
+                session.volume?.dropWaiting()
+                return
+            }
+            // (Nil once the hold is over: what still waited is dropped.)
+            if let press = session.volume?.next(at: self.interactiveEnvironment.now()) {
+                ShortcutExecutor.shared.press(press.key, quarterStep: press.isQuarter)
+            }
+            self.scheduleVolumeLook(session)
+        }
+    }
+
+    /// The hold is over (released, abandoned, or everything stops): the volume stays where
+    /// it is, and the log gets the hold's line.
+    private func endVolume(of session: ActiveMouseGestureSession) {
+        guard let volume = session.volume else { return }
+        session.volume = nil
+        guard volume.wentOn else { return }
+        let time = interactiveEnvironment.now()
+        noteMouseGesture { volume.line(endedAt: time) }
     }
 
     // MARK: - Interactive Gesture ("follow the hand")
@@ -1710,6 +1785,11 @@ class InputProcessor: ModifierFlagsProviding {
               let session = activeMouseGestures[key] else { return }
         let now = interactiveEnvironment.now()
         lastInteractiveFlushTime = now
+        if session.volume != nil {
+            // Up or Down turned out to be the volume: the hold drives nothing else.
+            moveVolume(of: session, by: delta)
+            return
+        }
         let commands = session.interactive?.move(deltaX: delta.x, deltaY: delta.y, at: now) ?? []
         perform(commands, for: session)
     }
@@ -1811,6 +1891,7 @@ class InputProcessor: ModifierFlagsProviding {
         session.isAbandoned = true
         session.watchdog?.cancel()
         session.watchdog = nil
+        endVolume(of: session)
         if interactiveGestureKey == key {
             let commands = session.interactive?.expire() ?? []
             perform(commands, for: session, cancelledBy: interruption)

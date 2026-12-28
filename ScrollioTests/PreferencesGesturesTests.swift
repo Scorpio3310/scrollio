@@ -542,7 +542,7 @@ final class PreferencesGesturesTests: XCTestCase {
 
     // MARK: - Up and Down follow the hand too
 
-    private static let followsOnceElsewhere = "like on a trackpad. Other actions run once."
+    private static let followsOnceElsewhere = "like on a trackpad. Other actions run once, but volume follows your hand."
 
     /// "Follow the hand" with the switch on, as stored.
     private func followSettings(up: String? = nil, down: String? = nil) -> MouseGestureSettings {
@@ -703,16 +703,16 @@ final class PreferencesGesturesTests: XCTestCase {
             return Follow.make(settings: settings ?? followSettings(), mode: interactive, availability: availability).hint
         }
         func open(_ names: [String]) -> String {
-            return "\(InterfaceList.joined(names)) open with your hand, like on a trackpad. Other actions run once."
+            return "\(InterfaceList.joined(names)) open with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
         }
         // macOS 27 with Apps held back; before macOS 27; macOS 27 as every build is made.
         XCTAssertEqual(hint(follows()), open(["Mission Control", "Show Desktop"]))
-        XCTAssertEqual(open(["Mission Control", "Show Desktop"]), "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(open(["Mission Control", "Show Desktop"]), "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
         for macOS in [14, 15, 26] {
             for apps in [false, true] {
                 XCTAssertEqual(
                     hint(follows(macOS: macOS, apps: apps)),
-                    "Mission Control opens with your hand, like on a trackpad. Other actions run once.", "macOS \(macOS), apps \(apps)"
+                    "Mission Control opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand.", "macOS \(macOS), apps \(apps)"
                 )
             }
         }
@@ -720,14 +720,14 @@ final class PreferencesGesturesTests: XCTestCase {
         // The Dock's own switch for a gesture is off: that one is left out.
         var switches = DockGestureSwitches.allOn
         switches.missionControl = false
-        XCTAssertEqual(hint(follows(switches: switches)), "Show Desktop opens with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(hint(follows(switches: switches)), "Show Desktop opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
         XCTAssertEqual(hint(follows(apps: true, switches: switches)), open(["Apps", "Show Desktop"]))
         switches = .allOn
         switches.showDesktop = false
         for apps in [false, true] {
             XCTAssertEqual(
                 hint(follows(apps: apps, switches: switches)),
-                "Mission Control opens with your hand, like on a trackpad. Other actions run once.", "apps \(apps)"
+                "Mission Control opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand.", "apps \(apps)"
             )
         }
         // Nothing can: the gestures are off, or macOS does not let Scrollio post events.
@@ -874,7 +874,7 @@ final class PreferencesGesturesTests: XCTestCase {
         XCTAssertEqual(Options.shared.gesture.upAction, SystemShortcut.missionControl.identifier, "what is stored is the action")
         XCTAssertEqual(
             controller.followRow.explanation,
-            "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once."
+            "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
         )
         // Left and Right are the desktops', as before; Click runs once.
         XCTAssertEqual(title(of: controls.actionPopUp(for: .left)), "Desktop follows the hand")
@@ -931,7 +931,7 @@ final class PreferencesGesturesTests: XCTestCase {
         XCTAssertEqual(Options.shared.gesture.downAction, SystemShortcut.appExpose.identifier)
         XCTAssertEqual(
             controller.followRow.explanation,
-            "\(InterfaceList.joined(["Mission Control", "Apps", "Show Desktop"])) open with your hand, like on a trackpad. Other actions run once."
+            "\(InterfaceList.joined(["Mission Control", "Apps", "Show Desktop"])) open with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
         )
 
         // The switch off, and on again.
@@ -1057,7 +1057,7 @@ final class PreferencesGesturesTests: XCTestCase {
         let controller = makeController()
         let up = controller.controls.actionPopUp(for: .up)
         XCTAssertEqual(title(of: up), "Mission Control follows the hand")
-        XCTAssertEqual(controller.followRow.explanation, "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(controller.followRow.explanation, "Mission Control and Show Desktop open with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
 
         var switches = DockGestureSwitches.allOn
         switches.missionControl = false
@@ -1066,7 +1066,7 @@ final class PreferencesGesturesTests: XCTestCase {
 
         XCTAssertEqual(title(of: up), SystemShortcut.missionControl.localizedName)
         XCTAssertEqual(up.toolTip, "Runs once. Its trackpad gesture is off in System Settings.")
-        XCTAssertEqual(controller.followRow.explanation, "Show Desktop opens with your hand, like on a trackpad. Other actions run once.")
+        XCTAssertEqual(controller.followRow.explanation, "Show Desktop opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand.")
     }
 
     /// The pane is as tall whatever the mode, the switch, the actions and what can follow

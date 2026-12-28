@@ -444,9 +444,13 @@ class ShortcutExecutor {
 
     /// One press of a special key of an Apple keyboard (a listed action of Media or
     /// Display): its down and its up, through `post`, as `SystemVolumeKeys` presses the
-    /// volume keys for the thumb wheel.
-    func press(_ key: SystemKey) {
-        if let down = key.event(down: true) { post(down) }
+    /// volume keys for the thumb wheel. `quarterStep`: with ⌥⇧, for which macOS changes the
+    /// volume by a quarter of its step (`GestureVolume`); the up carries neither, so nothing
+    /// is left that reads as a held modifier key.
+    func press(_ key: SystemKey, quarterStep: Bool = false) {
+        if let down = key.event(down: true, modifiers: quarterStep ? SystemDefinedKeyEvent.quarterStepModifiers : []) {
+            post(down)
+        }
         if let up = key.event(down: false) { post(up) }
     }
 

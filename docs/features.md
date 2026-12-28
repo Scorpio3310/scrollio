@@ -390,6 +390,17 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
 - Two modes: "One action per hold", and "Follow the hand", in which moving sideways
   slides the desktops with your hand, like a trackpad swipe. "Follow the hand" uses a
   private macOS interface; where it is missing, the mode is not available.
+- Volume Up and Volume Down follow your hand, in both modes (in "Follow the hand" as Up
+  or Down: Left and Right are the desktops there). The first step comes where every
+  action runs, and for 0.25 s nothing follows it, so a flick is one step of the volume,
+  as the key makes it, also when your hand comes back before you let go. Keep the button
+  down and move on, and the volume goes on in quarters of a step, one for every 24 points
+  of travel; move back and it goes back; let go and it stays. A quick hand gets whole
+  steps too, at most 20 presses a second. The steps are the volume keys of an Apple
+  keyboard (for a quarter with ⌥⇧, which is how macOS itself makes small steps), so macOS
+  shows its volume display. Only movement along the direction's own axis counts, and none
+  while another button you press meanwhile uses it (another gesture, the Shortcut Ring,
+  Drag to Scroll). A hold ends by itself after ten seconds, as every gesture's.
 - "Up and Down follow the hand too", a switch for "Follow the hand", off until you turn
   it on: an Up or Down direction whose action is Mission Control, Show Desktop or Apps
   opens that view with your hand, like the trackpad gesture, instead of running once.
@@ -407,8 +418,8 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   Mission Control follows on every macOS that has "Follow the hand", Show Desktop and
   Apps on macOS 27 and later (before that they run once; before macOS 26 Apps is called
   Launchpad).
-  Everything else is as before: every other action runs once, Left and Right are the
-  desktops, the click is the click. The preview shows a direction that follows as its
+  Everything else is as before: every other action runs once (volume follows your hand
+  anyway, see above), Left and Right are the desktops, the click is the click. The preview shows a direction that follows as its
   view opening with the hand, and one that runs once as its view in one go. It draws
   the views as the Mac has them: Mission Control without the menu bar, its Spaces bar
   along the top edge with the names of the desktops (their pictures only come when the

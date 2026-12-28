@@ -227,7 +227,9 @@ log stream --predicate 'subsystem == "com.nikklemenc.Scrollio" AND category == "
   a key combination only as "a recorded key combination", never its
   keys or its name; ", the button has its own gestures" when the set was the button's,
   ", the app in front has its own gestures" when it was an app's own, never which app),
-  one line for each hold whose Up or Down followed the hand
+  one line for each hold whose Volume Up or Volume Down went on after its first step
+  (`Gestures: the volume went on with the hand for 840 ms, whole steps 1, quarter steps
+  12`), one line for each hold whose Up or Down followed the hand
   ("Up and Down follow the hand too"), written when its last event went out
   (`Gestures: up followed the hand: missionControl, vertical +, began after 48 ms, 37
   updates, furthest 0.82, released at 0.74, 1.9/s: ended, expected to open`: the view by

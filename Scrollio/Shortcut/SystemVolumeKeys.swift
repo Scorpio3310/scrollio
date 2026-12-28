@@ -25,14 +25,17 @@ enum SystemDefinedKeyEvent {
         return (keyType << 16) | ((down ? keyDownState : keyUpState) << 8)
     }
 
+    /// What macOS takes with a volume key for a quarter of its step.
+    static let quarterStepModifiers: NSEvent.ModifierFlags = [.option, .shift]
+
     /// The key's down or up event, marked as Scrollio's own (`ScrollioEventMarker`) like
-    /// every key it posts.
-    static func event(keyType: Int, down: Bool) -> CGEvent? {
+    /// every key it posts. `modifiers`: the modifier keys it is pressed with.
+    static func event(keyType: Int, down: Bool, modifiers: NSEvent.ModifierFlags = []) -> CGEvent? {
         let state = down ? keyDownState : keyUpState
         guard let event = NSEvent.otherEvent(
             with: .systemDefined,
             location: .zero,
-            modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)),
+            modifierFlags: NSEvent.ModifierFlags(rawValue: UInt(state << 8)).union(modifiers),
             timestamp: 0,
             windowNumber: 0,
             context: nil,
@@ -141,7 +144,7 @@ enum SystemKey: Int, CaseIterable, Equatable {
     }
 
     /// The key's down or up event, as the keyboard sends it.
-    func event(down: Bool) -> CGEvent? {
-        return SystemDefinedKeyEvent.event(keyType: keyType, down: down)
+    func event(down: Bool, modifiers: NSEvent.ModifierFlags = []) -> CGEvent? {
+        return SystemDefinedKeyEvent.event(keyType: keyType, down: down, modifiers: modifiers)
     }
 }

@@ -7440,91 +7440,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Jede Richtung führt ihre Aktion nur einmal aus, solange du die Taste gedrückt hältst."
+            "value": "Jede Richtung führt ihre Aktion nur einmal aus, solange du die Taste gedrückt hältst. Die Lautstärke folgt deiner Hand."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each direction runs its action once per hold."
+            "value": "Each direction runs its action once per hold. Volume follows your hand."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada dirección ejecuta su acción una sola vez por pulsación."
+            "value": "Cada dirección ejecuta su acción una sola vez por pulsación. El volumen sigue tu mano."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chaque direction lance son action une fois par appui."
+            "value": "Chaque direction lance son action une fois par appui. Le volume suit votre main."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "A ogni pressione, la direzione scelta esegue la sua azione una volta."
+            "value": "A ogni pressione, la direzione scelta esegue la sua azione una volta. Il volume segue la mano."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "1回押している間に、各方向のアクションがそれぞれ1回だけ実行されます。"
+            "value": "1回押している間に、各方向のアクションがそれぞれ1回だけ実行されます。音量は手の動きに追従します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "한 번 누르고 있는 동안 각 방향의 동작이 한 번씩만 실행됩니다."
+            "value": "한 번 누르고 있는 동안 각 방향의 동작이 한 번씩만 실행됩니다. 음량은 손을 따라 바뀝니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Elke richting voert de actie maar één keer uit zolang je de knop ingedrukt houdt."
+            "value": "Elke richting voert de actie maar één keer uit zolang je de knop ingedrukt houdt. Het volume volgt je hand."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Każdy kierunek uruchamia swoją czynność raz na przytrzymanie."
+            "value": "Każdy kierunek uruchamia swoją czynność raz na przytrzymanie. Głośność podąża za ręką."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cada direção executa sua ação uma vez por gesto."
+            "value": "Cada direção executa sua ação uma vez por gesto. O volume segue a mão."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Каждое направление выполняет свое действие один раз за удержание."
+            "value": "Каждое направление выполняет свое действие один раз за удержание. Громкость меняется вслед за рукой."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ob vsakem pridržanju gumba vsaka smer izvede svoje dejanje enkrat."
+            "value": "Ob vsakem pridržanju gumba vsaka smer izvede svoje dejanje enkrat. Glasnost sledi roki."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Her yön, düğmeye her basışınızda eylemini bir kez çalıştırır."
+            "value": "Her yön, düğmeye her basışınızda eylemini bir kez çalıştırır. Ses yüksekliği elinizi takip eder."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次按住时，各方向的操作只执行一次。"
+            "value": "每次按住时，各方向的操作只执行一次。音量会跟随手部动作变化。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每次按住時，每個方向的動作只執行一次。"
+            "value": "每次按住時，每個方向的動作只執行一次。音量會隨手部移動變化。"
           }
         }
       }
@@ -103495,91 +103495,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie auf dem Trackpad öffnet sich mit deiner Hand: %@. Andere Aktionen werden einmal ausgeführt."
+            "value": "Wie auf dem Trackpad öffnet sich mit deiner Hand: %@. Andere Aktionen werden einmal ausgeführt, aber die Lautstärke folgt deiner Hand."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ opens with your hand, like on a trackpad. Other actions run once."
+            "value": "%@ opens with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ sigue tu mano, como en un trackpad. Las demás acciones se ejecutan una vez."
+            "value": "%@ sigue tu mano, como en un trackpad. Las demás acciones se ejecutan una vez, pero el volumen sigue tu mano."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ s’ouvre en suivant votre main, comme sur un trackpad. Les autres actions se lancent en une fois."
+            "value": "%@ s’ouvre en suivant votre main, comme sur un trackpad. Les autres actions se lancent en une fois, mais le volume suit votre main."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ si apre seguendo la mano, come sul trackpad. Le altre azioni vengono eseguite una volta."
+            "value": "%@ si apre seguendo la mano, come sul trackpad. Le altre azioni vengono eseguite una volta, ma il volume segue la mano."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トラックパッドのように、手の動きに合わせて開くアクション: %@。ほかのアクションは1回だけ実行されます。"
+            "value": "トラックパッドのように、手の動きに合わせて開くアクション: %@。ほかのアクションは1回だけ実行されますが、音量は手の動きに追従します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "트랙패드에서처럼 손을 따라 열리는 동작: %@. 다른 동작은 한 번 실행됩니다."
+            "value": "트랙패드에서처럼 손을 따라 열리는 동작: %@. 다른 동작은 한 번 실행되지만, 음량은 손을 따라 바뀝니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ opent met je hand mee, zoals op een trackpad. Andere acties worden één keer uitgevoerd."
+            "value": "%@ opent met je hand mee, zoals op een trackpad. Andere acties worden één keer uitgevoerd, maar het volume volgt je hand."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Razem z ręką, jak na gładziku, otwiera się: %@. Inne czynności są wykonywane raz."
+            "value": "Razem z ręką, jak na gładziku, otwiera się: %@. Inne czynności są wykonywane raz, ale głośność podąża za ręką."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ abre acompanhando a mão, como em um trackpad. As outras ações são executadas uma vez."
+            "value": "%@ abre acompanhando a mão, como em um trackpad. As outras ações são executadas uma vez, mas o volume segue a mão."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открывается вслед за рукой, как на трекпаде: %@. Остальные действия выполняются один раз."
+            "value": "Открывается вслед за рукой, как на трекпаде: %@. Остальные действия выполняются один раз, а громкость меняется вслед за рукой."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z roko, kot na sledilni ploščici, odprete: %@. Druga dejanja se izvedejo enkrat."
+            "value": "Z roko, kot na sledilni ploščici, odprete: %@. Druga dejanja se izvedejo enkrat, glasnost pa sledi roki."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@, izleme dörtgenindeki gibi elinizle birlikte açılır. Diğer eylemler bir kez çalışır."
+            "value": "%@, izleme dörtgenindeki gibi elinizle birlikte açılır. Diğer eylemler bir kez çalışır, ses yüksekliği ise elinizi takip eder."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@”会跟随你的手部动作打开，就像在触控板上一样。其他操作只执行一次。"
+            "value": "“%@”会跟随你的手部动作打开，就像在触控板上一样。其他操作只执行一次，但音量会跟随手部动作变化。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "「%@」會隨手部移動打開，就像在觸控式軌跡板上一樣。其他動作只執行一次。"
+            "value": "「%@」會隨手部移動打開，就像在觸控式軌跡板上一樣。其他動作只執行一次，但音量會隨手部移動變化。"
           }
         }
       }
@@ -103591,91 +103591,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Wie auf dem Trackpad öffnen sich mit deiner Hand: %@. Andere Aktionen werden einmal ausgeführt."
+            "value": "Wie auf dem Trackpad öffnen sich mit deiner Hand: %@. Andere Aktionen werden einmal ausgeführt, aber die Lautstärke folgt deiner Hand."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ open with your hand, like on a trackpad. Other actions run once."
+            "value": "%@ open with your hand, like on a trackpad. Other actions run once, but volume follows your hand."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ siguen tu mano, como en un trackpad. Las demás acciones se ejecutan una vez."
+            "value": "%@ siguen tu mano, como en un trackpad. Las demás acciones se ejecutan una vez, pero el volumen sigue tu mano."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ s’ouvrent en suivant votre main, comme sur un trackpad. Les autres actions se lancent en une fois."
+            "value": "%@ s’ouvrent en suivant votre main, comme sur un trackpad. Les autres actions se lancent en une fois, mais le volume suit votre main."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ si aprono seguendo la mano, come sul trackpad. Le altre azioni vengono eseguite una volta."
+            "value": "%@ si aprono seguendo la mano, come sul trackpad. Le altre azioni vengono eseguite una volta, ma il volume segue la mano."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "トラックパッドのように、手の動きに合わせて開くアクション: %@。ほかのアクションは1回だけ実行されます。"
+            "value": "トラックパッドのように、手の動きに合わせて開くアクション: %@。ほかのアクションは1回だけ実行されますが、音量は手の動きに追従します。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "트랙패드에서처럼 손을 따라 열리는 동작: %@. 다른 동작은 한 번 실행됩니다."
+            "value": "트랙패드에서처럼 손을 따라 열리는 동작: %@. 다른 동작은 한 번 실행되지만, 음량은 손을 따라 바뀝니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ openen met je hand mee, zoals op een trackpad. Andere acties worden één keer uitgevoerd."
+            "value": "%@ openen met je hand mee, zoals op een trackpad. Andere acties worden één keer uitgevoerd, maar het volume volgt je hand."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Razem z ręką, jak na gładziku, otwierają się: %@. Inne czynności są wykonywane raz."
+            "value": "Razem z ręką, jak na gładziku, otwierają się: %@. Inne czynności są wykonywane raz, ale głośność podąża za ręką."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ abrem acompanhando a mão, como em um trackpad. As outras ações são executadas uma vez."
+            "value": "%@ abrem acompanhando a mão, como em um trackpad. As outras ações são executadas uma vez, mas o volume segue a mão."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Открываются вслед за рукой, как на трекпаде: %@. Остальные действия выполняются один раз."
+            "value": "Открываются вслед за рукой, как на трекпаде: %@. Остальные действия выполняются один раз, а громкость меняется вслед за рукой."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Z roko, kot na sledilni ploščici, odprete: %@. Druga dejanja se izvedejo enkrat."
+            "value": "Z roko, kot na sledilni ploščici, odprete: %@. Druga dejanja se izvedejo enkrat, glasnost pa sledi roki."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@, izleme dörtgenindeki gibi elinizle birlikte açılır. Diğer eylemler bir kez çalışır."
+            "value": "%@, izleme dörtgenindeki gibi elinizle birlikte açılır. Diğer eylemler bir kez çalışır, ses yüksekliği ise elinizi takip eder."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@会跟随你的手部动作打开，就像在触控板上一样。其他操作只执行一次。"
+            "value": "%@会跟随你的手部动作打开，就像在触控板上一样。其他操作只执行一次，但音量会跟随手部动作变化。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@會隨手部移動打開，就像在觸控式軌跡板上一樣。其他動作只執行一次。"
+            "value": "%@會隨手部移動打開，就像在觸控式軌跡板上一樣。其他動作只執行一次，但音量會隨手部移動變化。"
           }
         }
       }

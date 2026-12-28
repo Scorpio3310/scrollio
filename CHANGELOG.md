@@ -8,6 +8,17 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Volume follows your hand in gestures:** keep the button down and move on, and it
+changes until you let go.
+
+### New
+
+- **Volume Up and Volume Down in Gestures** go on with your hand while you hold the button, in
+  small steps when you move slowly. Move back and the volume goes back, let go and it stays.
+  Before, each hold was one step. A quick flick still makes one step.
+
 ## 1.3.1
 
 **An MX Master 3 over Bluetooth gets everything Scrollio has for it:** it was taken for a
