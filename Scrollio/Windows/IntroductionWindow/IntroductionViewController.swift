@@ -241,6 +241,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         step.artwork.prefersReducedMotion = reducedMotion
         return step
     }()
+    /// "Import…" had the keyboard when the reading began.
+    private var importButtonHadKeyboard = false
     /// From "Import…" to imported settings, as in General.
     private(set) lazy var importFlow = SettingsImportFlow(owner: self)
 
@@ -896,7 +898,17 @@ extension IntroductionViewController: SettingsImportOwner {
 
     /// "Import…" is off while the settings are read (a tenth of a second).
     func optionsPlusReadingDidChange() {
-        optionsPlusStep.importButton.isEnabled = !importFlow.isReading
+        let button = optionsPlusStep.importButton!
+        // A button that is switched off gives the keyboard to the next one: "Back" had it when
+        // the sheet closed.
+        if importFlow.isReading {
+            importButtonHadKeyboard = view.window?.firstResponder === button
+        }
+        button.isEnabled = !importFlow.isReading
+        if !importFlow.isReading, importButtonHadKeyboard {
+            importButtonHadKeyboard = false
+            view.window?.makeFirstResponder(button)
+        }
     }
 
     /// The sheet says why. The step stays, so that the dots do not change under the user;
