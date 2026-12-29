@@ -44,6 +44,8 @@ enum GesturePreviewEffect: Equatable {
     /// A recorded key combination without a symbol for an icon: the same pulse with the
     /// character the user chose for its icon, or else with its keys ("⇧⌘R").
     case pulseText(String)
+    /// One with a picture of the user's own for its icon: the pulse with that picture.
+    case pulsePicture(ShortcutPicture)
 
     /// The effect of a stored action identifier ("" is "No Action").
     init(action identifier: String) {
@@ -80,6 +82,8 @@ enum GesturePreviewEffect: Equatable {
             self = .pulse(symbolName: name)
         case .character(let character)?:
             self = .pulseText(character)
+        case .picture(let picture)?:
+            self = .pulsePicture(picture)
         case .symbol?, nil:
             if action.label == nil, let listed = SystemShortcut.displayShortcut(matchingBindingName: action.action) {
                 self = .pulse(symbolName: listed.symbolName)
@@ -119,7 +123,7 @@ enum GesturePreviewEffect: Equatable {
         case .missionControl, .appGrid, .showDesktop:
             return GesturePreviewLoop.overlayIn + GesturePreviewLoop.overlayHold + GesturePreviewLoop.overlayOut
         case .space: return GesturePreviewLoop.slideDuration
-        case .pulse, .pulseText:
+        case .pulse, .pulseText, .pulsePicture:
             return GesturePreviewLoop.pulseIn + GesturePreviewLoop.pulseHold + GesturePreviewLoop.pulseOut
         }
     }
@@ -262,7 +266,7 @@ struct GesturePreviewLeg: Equatable {
         case .none: return fallback
         case .missionControl, .appGrid, .showDesktop: return fire + L.overlayIn + L.overlayHold / 2
         case .space: return fire + L.slideDuration / 2
-        case .pulse, .pulseText: return fire + L.pulseIn + L.pulseHold / 2
+        case .pulse, .pulseText, .pulsePicture: return fire + L.pulseIn + L.pulseHold / 2
         }
     }
 }
@@ -365,6 +369,8 @@ struct GesturePreviewLoop {
         var pulseSymbol: String?
         /// What the pulse shows instead of a symbol (`GesturePreviewEffect.pulseText`).
         var pulseText: String?
+        /// The same with a picture (`GesturePreviewEffect.pulsePicture`).
+        var pulsePicture: ShortcutPicture? = nil
         /// Where the pointer is from its place on the desktop (points, y down).
         var pointerOffset: CGPoint
         /// Actions that ran since the loop began.
@@ -546,7 +552,7 @@ struct GesturePreviewLoop {
             case .missionControl: frame.overview = opened
             case .appGrid: frame.appGrid = opened
             case .showDesktop: frame.showDesktop = opened
-            case .none, .space, .pulse, .pulseText: break
+            case .none, .space, .pulse, .pulseText, .pulsePicture: break
             }
         }
         var effectRunning = false
@@ -571,6 +577,9 @@ struct GesturePreviewLoop {
             case .pulseText(let text):
                 frame.pulse = Self.envelope(since, in: Self.pulseIn, hold: Self.pulseHold, out: Self.pulseOut)
                 frame.pulseText = text
+            case .pulsePicture(let picture):
+                frame.pulse = Self.envelope(since, in: Self.pulseIn, hold: Self.pulseHold, out: Self.pulseOut)
+                frame.pulsePicture = picture
             }
         }
         frame.desktop = Self.wrappedDesktop(position)

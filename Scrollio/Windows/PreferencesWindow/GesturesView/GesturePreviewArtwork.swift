@@ -732,7 +732,7 @@ final class GesturePreviewScreenCard: GesturePreviewArtworkView {
     static func looksTheSame(_ a: GesturePreviewLoop.Frame, _ b: GesturePreviewLoop.Frame) -> Bool {
         return a.desktop == b.desktop && a.overview == b.overview && a.appGrid == b.appGrid
             && a.showDesktop == b.showDesktop
-            && a.pulse == b.pulse && a.pulseSymbol == b.pulseSymbol && a.pulseText == b.pulseText
+            && a.pulse == b.pulse && a.pulseSymbol == b.pulseSymbol && a.pulseText == b.pulseText && a.pulsePicture == b.pulsePicture
             && a.pointerOffset == b.pointerOffset
             && a.isAtRest == b.isAtRest
     }
@@ -984,6 +984,8 @@ final class GesturePreviewScreenCard: GesturePreviewArtworkView {
             drawPulse(CGFloat(frame.pulse), symbol: symbol)
         } else if let frame, frame.pulse > 0, let text = frame.pulseText {
             drawPulse(CGFloat(frame.pulse), text: text)
+        } else if let frame, frame.pulse > 0, let picture = frame.pulsePicture {
+            drawPulse(CGFloat(frame.pulse), picture: picture)
         }
         drawPointer(offset: frame?.pointerOffset ?? .zero, atRest: frame?.isAtRest ?? true)
 
@@ -1370,6 +1372,19 @@ final class GesturePreviewScreenCard: GesturePreviewArtworkView {
         let rect = NSRect(x: centre.x - width / 2, y: centre.y - side / 2, width: width, height: side)
         drawPulsePanel(rect, progress: progress) {
             attributed.draw(at: NSPoint(x: centre.x - size.width / 2, y: centre.y - size.height / 2))
+        }
+    }
+
+    /// The pulse of a key combination whose icon is a picture of the user's own.
+    private func drawPulse(_ progress: CGFloat, picture: ShortcutPicture) {
+        let side = 44 * (0.86 + 0.14 * progress)
+        let centre = pulseCentre
+        drawPulsePanel(NSRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side), progress: progress) {
+            guard let image = ShortcutPictureMaker.image(of: picture) else { return }
+            let shown = side * 0.6
+            ShortcutPictureMaker.draw(
+                image, in: NSRect(x: centre.x - shown / 2, y: centre.y - shown / 2, width: shown, height: shown)
+            )
         }
     }
 

@@ -89,6 +89,10 @@ final class ShortcutIconWell: NSButton {
             image = ShortcutIconSet.image(of: .character(character), side: 24)
             contentTintColor = nil
             name = String(format: text("key-recorder-icon-well"), character)
+        case .picture?:
+            image = icon.flatMap { ShortcutIconSet.image(of: $0, side: 24) }
+            contentTintColor = nil
+            name = text("key-recorder-icon-choose")
         case nil:
             image = Self.symbol("plus", size: 13, colour: .secondaryLabelColor)
             contentTintColor = .secondaryLabelColor

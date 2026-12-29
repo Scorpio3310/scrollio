@@ -157,8 +157,8 @@ enum ShortcutIconSet {
     // MARK: Drawing an icon small
 
     /// `icon` as a picture `side` points high, for a row's pull-down or a button: the
-    /// symbol, or the typed character in `ink` (the label colour; an emoji in its own
-    /// colours). Nil for a symbol this Mac does not have.
+    /// symbol, the typed character in `ink` (the label colour; an emoji in its own colours),
+    /// or the user's picture. Nil for a symbol this Mac does not have.
     static func image(of icon: ShortcutLabel.Icon, side: CGFloat = 16, ink: NSColor = .labelColor) -> NSImage? {
         switch icon {
         case .symbol(let name):
@@ -182,6 +182,12 @@ enum ShortcutIconSet {
                 return true
             }
             return image
+        case .picture(let picture):
+            guard let shown = ShortcutPictureMaker.image(of: picture) else { return nil }
+            return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+                ShortcutPictureMaker.draw(shown, in: rect)
+                return true
+            }
         }
     }
 }

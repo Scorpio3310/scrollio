@@ -11,8 +11,8 @@
 //  - The opening: the place drops start in the middle, small and transparent, and travel
 //    to their places on a spring, one after the other clockwise from the top, showing as
 //    they come out of the hub; the hub grows. Everything has settled after `openDuration`.
-//  - The lit place: its drop grows, moves a little outwards along its ray and takes the
-//    accent colour, eased over `litDuration`. The place lit before eases back in the same
+//  - The lit place: its drop grows and moves a little outwards along its ray, and one
+//    without a color of its own turns a pale gray, eased over `litDuration`. The place lit before eases back in the same
 //    time (`Lighting`), so going from one place to the next never jumps.
 //  - An empty place is a small faint drop that travels like the others and never lights.
 //  - With "Reduce motion" there is no opening and no easing: `frame` gives the settled
