@@ -255,13 +255,15 @@ final class RingEditorStageView: NSView {
         hub.frame = bounds
         addSubview(hub)
         for drop in drops {
-            drop.frame.origin = home(of: drop.place)
+            // (The place, not the drop: a drop must not hold itself.)
+            let place = drop.place
+            drop.frame.origin = home(of: place)
             addSubview(drop)
-            drop.onPress = { [weak self] in self?.onPress?(drop.place) }
-            drop.onMenu = { [weak self] in self?.menuForPlace?(drop.place) }
-            drop.onStep = { [weak self] in self?.step($0, from: drop.place) }
+            drop.onPress = { [weak self] in self?.onPress?(place) }
+            drop.onMenu = { [weak self] in self?.menuForPlace?(place) }
+            drop.onStep = { [weak self] in self?.step($0, from: place) }
             drop.onFocus = { [weak self] focused in
-                if focused { self?.setTabStop(drop.place) }
+                if focused { self?.setTabStop(place) }
                 self?.showLit()
             }
         }
@@ -676,23 +678,27 @@ final class ShortcutRingCardView: NSView {
         for (place, label) in labels.enumerated() {
             let inStage = RingEditorStageView.middle(ofPlace: place)
             let middle = NSPoint(x: stage.minX + inStage.x, y: stage.minY + RingEditorStageView.side - inStage.y)
-            let size = label.fittingSize
-            let height = size.height
+            func size(within room: CGFloat) -> NSSize {
+                let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: max(room, 20), height: 100)) ?? .zero
+                return NSSize(width: ceil(size.width), height: min(ceil(size.height), 32))
+            }
             switch place {
             case 0, ShortcutRingSettings.placeCount / 2:
-                let width = min(size.width, 200)
-                let y = place == 0 ? middle.y - radius - 6 - height : middle.y + radius + 6
+                // (Above and below it there is room for one line, and for a long one.)
+                let size = size(within: 260)
+                let y = place == 0 ? max(4, middle.y - radius - 6 - size.height) : middle.y + radius + 6
                 label.alignment = .center
-                label.frame = NSRect(x: middle.x - width / 2, y: y, width: width, height: height)
+                label.frame = NSRect(x: middle.x - size.width / 2, y: y, width: size.width, height: size.height)
             case 1..<(ShortcutRingSettings.placeCount / 2):
                 let x = middle.x + radius + gap
+                let size = size(within: bounds.width - edge - x)
                 label.alignment = .left
-                label.frame = NSRect(x: x, y: middle.y - height / 2, width: min(size.width, bounds.width - edge - x), height: height)
+                label.frame = NSRect(x: x, y: middle.y - size.height / 2, width: size.width, height: size.height)
             default:
                 let right = middle.x - radius - gap
-                let width = min(size.width, right - edge)
+                let size = size(within: right - edge)
                 label.alignment = .right
-                label.frame = NSRect(x: right - width, y: middle.y - height / 2, width: width, height: height)
+                label.frame = NSRect(x: right - size.width, y: middle.y - size.height / 2, width: size.width, height: size.height)
             }
         }
         // The line stands on the hairline of the colors, one line of it or two.
@@ -709,7 +715,12 @@ final class ShortcutRingCardView: NSView {
         addSubview(stage)
         for label in labels {
             label.font = PreferencesGroupedForm.explanationFont.withSize(12)
-            label.lineBreakMode = .byTruncatingTail
+            // One line, or two where the card's edge is near; what is longer still is cut.
+            label.cell?.usesSingleLineMode = false
+            label.cell?.wraps = true
+            label.lineBreakMode = .byWordWrapping
+            label.maximumNumberOfLines = 2
+            label.cell?.truncatesLastVisibleLine = true
             // (The drop itself says its place and what it holds.)
             label.setAccessibilityElement(false)
             label.cell?.setAccessibilityElement(false)

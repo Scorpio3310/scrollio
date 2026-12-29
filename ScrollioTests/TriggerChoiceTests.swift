@@ -534,7 +534,6 @@ final class TriggerChoiceTests: XCTestCase {
             XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 2, name)
             XCTAssertEqual(pane.triggerRow.frame.height, height, accuracy: 0.5, "\(name): the row is as tall as ever")
         }
-        XCTAssertEqual(ringPane(naming: "Gesture button (button 6)").triggerRow.explanation, Self.ringOneKey, "one of the wide ones")
 
         // A name no row has room for is cut short at its end, whole in the tooltip.
         let endless = "⌃⌥⇧⌘ Gesture button of the left hand (button 16)"

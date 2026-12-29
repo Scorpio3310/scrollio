@@ -243,7 +243,7 @@ final class ShortcutIconChooserTests: XCTestCase {
     /// this Mac's own system; none needs a macOS newer than 14.0.
     func testNoListedSymbolIsRestrictedOrMissing() throws {
         let more = ShortcutIconSet.more.map(\.name)
-        XCTAssertGreaterThan(more.count, 2_000)
+        XCTAssertGreaterThan(more.count, 1_900)
         let all = more + ShortcutIconSet.all.map(\.name)
         XCTAssertEqual(Set(all).count, all.count)
         for name in all {

@@ -1,12 +1,12 @@
 //
 //  RingPlaceMenu.swift
 //  Scrollio
-//  The ring's drawing as an editor (`RingPreferencesViewController`): "Swap With", which
+//  The ring's card as an editor (`RingPreferencesViewController`): "Swap With", which
 //  exchanges a place with one of the seven others, and "Clear". A secondary click on a drop
-//  of the drawing offers the two; "Swap With" also ends every place's own menu, which is
-//  how the keyboard and VoiceOver reach it (the drawing is one image to them). The submenu
-//  names each place in Title Case with what its row shows, "Top Right (Copy)"; an item that
-//  would change nothing to see is disabled.
+//  offers the two (VoiceOver's menu of a drop too); "Swap With" also ends the menu of
+//  actions of the place that is open, which is how the keyboard reaches it. The submenu
+//  names each place in Title Case with what it holds, "Top Right (Copy)"; an item that would
+//  change nothing to see is disabled.
 //
 
 import Cocoa

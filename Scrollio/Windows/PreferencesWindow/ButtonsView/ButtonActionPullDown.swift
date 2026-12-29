@@ -30,6 +30,10 @@
 //  Recording other keys keeps the name and icon; a listed action, a mouse button or an
 //  app in their place drops them.
 //
+//  While a row holds recorded keys, "Edit" stands before the pull-down and opens the same
+//  popover (`editButton`). The two take the room the pull-down has alone, so the rows'
+//  names keep theirs and everything lines up.
+//
 //  The rows of the Shortcut Ring pane and of the Gestures pane use it too (`Use`): their
 //  menus offer what a place or a direction can hold, and their recorder takes only what a
 //  place of the ring can run (a key combination, the Back or the Forward button).
@@ -85,6 +89,11 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             return self != .binding
         }
     }
+
+    private var widthConstraint: NSLayoutConstraint?
+    /// "Edit", before the pull-down while the row holds recorded keys.
+    let editButton = NSButton(title: NSLocalizedString("buttons-edit-shortcut", comment: ""), target: nil, action: nil)
+    private static let editSpacing: CGFloat = 6
 
     /// A width of the owner's own (the fields beside the ring), instead of `width(for:)`.
     private let ownWidth: CGFloat?
@@ -331,7 +340,9 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         self.ownWidth = ownWidth
         super.init(frame: .zero, pullsDown: true)
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: ownWidth ?? Self.width(for: use)).isActive = true
+        let width = widthAnchor.constraint(equalToConstant: ownWidth ?? Self.width(for: use))
+        width.isActive = true
+        widthConstraint = width
         // The tick is the menu's own (`tickShownAction`), not the item AppKit last chose.
         (cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false
         configure(with: binding)
@@ -595,8 +606,50 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         return shortcut.identifier == SystemShortcut.shortcutRing.identifier
     }
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        editButton.removeFromSuperview()
+        guard ownWidth == nil, let row = superview as? PreferencesGroupRow else { return }
+        editButton.bezelStyle = .push
+        editButton.target = self
+        editButton.action = #selector(editPressed(_:))
+        // (At the press: the popover that is open closes for the same click.)
+        editButton.sendAction(on: .leftMouseDown)
+        editButton.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(editButton)
+        NSLayoutConstraint.activate([
+            editButton.trailingAnchor.constraint(equalTo: leadingAnchor, constant: -Self.editSpacing),
+            editButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        showEditButton()
+    }
+
+    override var isEnabled: Bool {
+        didSet { editButton.isEnabled = isEnabled }
+    }
+
+    /// "Edit" is there while the row holds recorded keys and says so.
+    private func showEditButton() {
+        guard let row = editButton.superview as? PreferencesGroupRow else { return }
+        let shows = holdsRecordedKeys && face == nil
+        let room = shows ? ceil(editButton.intrinsicContentSize.width) + Self.editSpacing : 0
+        editButton.isHidden = !shows
+        editButton.setAccessibilityLabel([editButton.title, row.title].joined(separator: ", "))
+        widthConstraint?.constant = Self.width(for: use) - room
+        row.controlReserve = room
+    }
+
+    @objc private func editPressed(_ sender: NSButton) {
+        if let detailsPopover {
+            detailsPopover.hide()
+        } else {
+            openShortcutDetails()
+        }
+    }
+
     /// Puts the action into the title (item 0).
     func refreshActionDisplay() {
+        showEditButton()
         guard let titleItem = menu?.items.first else { return }
         if let face, !isCustomRecordingActive || inlineKeys != nil {
             // A sentence in place of the action: no picture, nothing in grey.
@@ -712,6 +765,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// Again" is pressed there.
     func openShortcutDetails() {
         guard holdsRecordedKeys, detailsPopover == nil else { return }
+        // (Opened from "Edit": at the pull-down, not where its menu was opened last.)
         let popover = makeDetailsPopover()
         adoptDetails(popover)
         presentShortcutDetails(popover, popoverAnchor, Self.keyComponents(of: binding.systemShortcutName), binding.label)

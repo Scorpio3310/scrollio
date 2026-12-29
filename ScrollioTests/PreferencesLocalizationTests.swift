@@ -173,7 +173,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "key-recorder-left-right-refused", "key-recorder-left-refused", "key-recorder-secure-input",
         "key-recorder-name", "key-recorder-name-placeholder", "key-recorder-icon", "key-recorder-icon-search",
         "key-recorder-icon-use-character", "key-recorder-icon-no-match", "key-recorder-icon-no-match-hint",
-        "key-recorder-done", "key-recorder-keys", "key-recorder-keys-change", "key-recorder-keys-none", "key-recorder-keys-press",
+        "key-recorder-done", "buttons-edit-shortcut", "key-recorder-keys", "key-recorder-keys-change", "key-recorder-keys-none", "key-recorder-keys-press",
         "key-recorder-icon-search-short", "key-recorder-icon-your-picture", "key-recorder-icon-none",
         "key-recorder-icon-group-design", "key-recorder-icon-group-other", "key-recorder-icon-picture-refused",
         "key-recorder-icon-group-arrows", "key-recorder-icon-group-editing", "key-recorder-icon-group-files",
@@ -436,7 +436,7 @@ final class PreferencesLocalizationTests: XCTestCase {
     /// The Shortcut Ring: its action, its pane and its lines elsewhere.
     static let ringKeys = [
         "shortcutRing", "ring-menu-tooltip", "ring-tab-title",
-        "ring-trigger", "ring-trigger-none", "ring-trigger-bound", "ring-trigger-choice-record", "ring-undo-choose-trigger", "ring-trigger-apps",
+        "ring-trigger", "ring-trigger-none", "ring-trigger-none-short", "ring-trigger-bound", "ring-trigger-choice-record", "ring-undo-choose-trigger", "ring-trigger-apps",
         "ring-trigger-set-up", "ring-freeze-pointer", "ring-freeze-pointer-hint",
         "ring-trigger-one", "ring-trigger-one-key", "ring-trigger-named",
        

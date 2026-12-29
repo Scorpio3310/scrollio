@@ -200,7 +200,7 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   if you like. A press on the keys ("Change") records others and keeps the name and the
   icon; Esc then goes back to the keys that were there. "Done", Return or a click
   elsewhere closes the popover and keeps what you set. On a row that already has recorded
-  keys, "Keyboard Shortcut…" opens it with them. The row then shows the icon and the name,
+  keys, "Edit" beside them (or "Keyboard Shortcut…" in the menu) opens it with them. The row then shows the icon and the name,
   and the keys after them in grey. The icons:
   - "No Icon" comes first, then about 200 symbols in seven groups, the common ones first,
     then those for design, photo and video (lasso, crop, layers, align, eyedropper, text

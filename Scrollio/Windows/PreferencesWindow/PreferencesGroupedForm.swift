@@ -470,6 +470,23 @@ class PreferencesGroupRow: NSView {
         }
     }
 
+    /// Room right before the control for a small one that belongs to it ("Edit" of recorded
+    /// keys, `ButtonActionPullDown`): the title and the explanation end before it.
+    var controlReserve: CGFloat = 0 {
+        didSet {
+            guard controlReserve != oldValue else { return }
+            for constraint in textEndConstraints {
+                constraint.constant = -PreferencesGroupedForm.controlSpacing - controlReserve
+            }
+            controlReserveDidChange()
+            updateExplanationWidth()
+        }
+    }
+    private var textEndConstraints: [NSLayoutConstraint] = []
+
+    /// For a subclass that puts something of its own before the control.
+    func controlReserveDidChange() {}
+
     private var reservedHeightConstraint: NSLayoutConstraint?
     /// Active while the explanation shows, and while it does not.
     private var explanationShownConstraints: [NSLayoutConstraint] = []
@@ -544,15 +561,21 @@ class PreferencesGroupRow: NSView {
             switch placement {
             case .trailing, .besideTitle:
                 let anchorView = anchor ?? accessory
+                let titleEnd = titleLabel.trailingAnchor.constraint(
+                    lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing
+                )
+                let explanationEnd = placement == .trailing
+                    ? explanationLabel.trailingAnchor.constraint(
+                        lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing
+                    )
+                    : explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -trailingInset)
+                textEndConstraints = placement == .trailing ? [titleEnd, explanationEnd] : [titleEnd]
                 constraints += [
                     accessory.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -trailingInset),
                     anchorView.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
                     accessory.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: PreferencesGroupedForm.controlMinimumInset),
                     accessory.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -PreferencesGroupedForm.controlMinimumInset),
-                    titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing),
-                    placement == .trailing
-                        ? explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing)
-                        : explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -trailingInset),
+                    titleEnd, explanationEnd,
                 ]
             case .below:
                 let spacing = PreferencesGroupedForm.stackedControlSpacing
@@ -607,7 +630,7 @@ class PreferencesGroupRow: NSView {
         let full = max(0, contentWidth - leadingInset - trailingInset)
         guard let accessory, placement != .below else { return full }
         let accessoryWidth = accessory.frame.width > 0 ? accessory.frame.width : accessory.fittingSize.width
-        return max(0, full - accessoryWidth - PreferencesGroupedForm.controlSpacing)
+        return max(0, full - accessoryWidth - PreferencesGroupedForm.controlSpacing - controlReserve)
     }
 
     /// The width the explanation wraps in: the title column, or the whole row.

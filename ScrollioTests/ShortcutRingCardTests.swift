@@ -374,6 +374,23 @@ final class ShortcutRingCardTests: XCTestCase {
         check("nothing opens the ring")
     }
 
+    /// A name too long for the room beside its drop takes a second line, inside the card and
+    /// clear of the names over and under it.
+    func testALongNameTakesTwoLinesInsideTheCard() throws {
+        let long = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: "Paste Unformatted Text X", icon: nil))
+        Options.shared.ring = ShortcutRingSettings(places: Array(repeating: long, count: 8))
+        let (pane, _, _) = makePane()
+        let labels = pane.cardView.labels, card = pane.cardView.bounds.insetBy(dx: 8, dy: 2)
+        for (place, label) in labels.enumerated() {
+            XCTAssertTrue(card.contains(label.frame), "\(place): \(label.frame)")
+            for (other, second) in labels.enumerated() where other > place {
+                XCTAssertFalse(label.frame.intersects(second.frame), "\(place) and \(other)")
+            }
+        }
+        XCTAssertGreaterThan(labels[2].frame.height, labels[0].frame.height)
+        XCTAssertFalse(labels[4].frame.intersects(pane.cardView.tipLabel.frame))
+    }
+
     // MARK: Pictures
 
     /// The pane in its states, light and dark: at rest, a key combination open, one color,

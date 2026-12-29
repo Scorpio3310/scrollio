@@ -968,6 +968,40 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertNil(popover.editedLabel, "No Icon")
     }
 
+    /// "Edit" stands before the pull-down while the row holds recorded keys and opens the
+    /// same popover; the two take the pull-down's room, so the row's name keeps its own.
+    func testEditStandsBesideRecordedKeysAndOpensThePopover() throws {
+        let pullDown = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        quiet(pullDown)
+        let row = PreferencesGroupRow(title: "Back button", accessory: pullDown)
+        let box = PreferencesGroupBox(width: 480, rows: [row])
+        box.setFrameSize(box.fittingSize)
+        box.layoutSubtreeIfNeeded()
+        let left = pullDown.frame.minX, height = row.frame.height
+        XCTAssertTrue(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width)
+
+        pullDown.configure(with: ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
+        box.layoutSubtreeIfNeeded()
+        XCTAssertFalse(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.editButton.title, "Edit")
+        XCTAssertEqual(pullDown.editButton.accessibilityLabel(), "Edit, Back button")
+        XCTAssertEqual(pullDown.editButton.frame.minX, left, accuracy: 1, "where the pull-down began")
+        XCTAssertLessThan(pullDown.editButton.frame.maxX, pullDown.frame.minX)
+        XCTAssertEqual(row.frame.height, height)
+        XCTAssertFalse(box.hasAmbiguousLayout)
+        pullDown.editButton.sendAction(pullDown.editButton.action, to: pullDown.editButton.target)
+        let popover = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover)
+        XCTAssertEqual(popover.editedLabel, reload)
+        pullDown.editButton.sendAction(pullDown.editButton.action, to: pullDown.editButton.target)
+        XCTAssertNil(pullDown.detailsPopover, "pressed again it closes")
+        XCTAssertTrue(ShortcutRingPlace.empty.asBinding().systemShortcutName.isEmpty)
+        pullDown.configure(with: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        box.layoutSubtreeIfNeeded()
+        XCTAssertTrue(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width)
+    }
+
     /// Other keys were asked for and none came (Esc): the popover goes on with the keys the
     /// row holds; without any it closes.
     func testARecordingThatBringsNothingGoesBackToTheKeys() throws {

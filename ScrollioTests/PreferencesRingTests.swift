@@ -361,13 +361,13 @@ final class PreferencesRingTests: XCTestCase {
     }
 
     /// The row answers "can a key open it?" whether or not something opens the ring yet:
-    /// yes, also a keystroke that Logi Options+ sends for a button.
+    /// yes; while nothing does, also a keystroke that Logi Options+ sends for a button.
     func testTheRowSaysThatAKeyCombinationWorks() {
         for titles in [[], ["Thumb panel"]] {
             summary = ShortcutRingBindingSummary(triggerTitles: titles)
             let explanation = makeController().triggerRow.explanation ?? ""
             XCTAssertTrue(explanation.contains("key combination works too"), explanation)
-            XCTAssertTrue(explanation.contains("Logi Options+"), explanation)
+            XCTAssertEqual(explanation.contains("Logi Options+"), titles.isEmpty, explanation)
         }
     }
 

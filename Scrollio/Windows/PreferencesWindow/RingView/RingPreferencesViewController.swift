@@ -130,7 +130,8 @@ struct ShortcutRingBindingSummary: Equatable {
             let apps = width.map { onlyInApps.text(fittingTwoLinesOf: $0) { String(format: format, $0) } } ?? onlyInApps.text
             return String(format: format, apps)
         }
-        return NSLocalizedString("ring-trigger-none", comment: "")
+        let none = NSLocalizedString("ring-trigger-none", comment: "")
+        return Self.fitsTwoLines(none, width: width) ? none : NSLocalizedString("ring-trigger-none-short", comment: "")
     }
 
     /// Whether `text` takes two lines at most `width` wide in the explanations' font, as
