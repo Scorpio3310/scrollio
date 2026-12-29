@@ -171,10 +171,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "categoryDisplay", "brightnessUp", "brightnessDown",
         "key-recorder-waiting-combination", "key-recorder-waiting-adaptive", "buttons-recorder-waiting-gesture",
         "key-recorder-left-right-refused", "key-recorder-left-refused", "key-recorder-secure-input",
-        "key-recorder-name", "key-recorder-name-placeholder", "key-recorder-icon", "key-recorder-icon-choose",
-        "key-recorder-icon-well", "key-recorder-icon-remove", "key-recorder-icon-search", "key-recorder-icon-emoji",
+        "key-recorder-name", "key-recorder-name-placeholder", "key-recorder-icon", "key-recorder-icon-search",
         "key-recorder-icon-use-character", "key-recorder-icon-no-match", "key-recorder-icon-no-match-hint",
-        "key-recorder-label-note", "key-recorder-label-note-settings", "key-recorder-record-again", "key-recorder-done",
+        "key-recorder-done", "buttons-edit-shortcut", "key-recorder-keys", "key-recorder-keys-change", "key-recorder-keys-none", "key-recorder-keys-press",
+        "key-recorder-icon-search-short", "key-recorder-icon-your-picture", "key-recorder-icon-none",
+        "key-recorder-icon-group-design", "key-recorder-icon-group-other", "key-recorder-icon-picture-refused",
         "key-recorder-icon-group-arrows", "key-recorder-icon-group-editing", "key-recorder-icon-group-files",
         "key-recorder-icon-group-common", "key-recorder-icon-group-media", "key-recorder-icon-group-tools",
         "open-target-mode-label", "open-target-mode-open", "open-target-mode-open-tooltip",
@@ -253,7 +254,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "apps-part-undo", "apps-undo-remove-buttons", "apps-undo-copy-gestures", "apps-undo-copy-ring",
         "apps-undo-use-suggested", "apps-undo-copy-scrolling",
         "apps-ring-layout-empty-other", "apps-ring-layout-would-empty-other",
-        "apps-ring-suggestion-offer", "apps-add-suggested-ring",
+        "apps-add-suggested-ring",
         "apps-trigger-everywhere", "apps-trigger-only-here", "apps-trigger-mixed", "apps-trigger-none",
         "apps-trigger-show-in-buttons",
         "apps-summary-own", "apps-summary-scrolling", "apps-summary-buttons-other",
@@ -440,10 +441,9 @@ final class PreferencesLocalizationTests: XCTestCase {
     /// The Shortcut Ring: its action, its pane and its lines elsewhere.
     static let ringKeys = [
         "shortcutRing", "ring-menu-tooltip", "ring-tab-title",
-        "ring-trigger", "ring-trigger-none", "ring-trigger-bound", "ring-trigger-choice-record", "ring-undo-choose-trigger", "ring-trigger-apps",
+        "ring-trigger", "ring-trigger-none", "ring-trigger-none-short", "ring-trigger-bound", "ring-trigger-choice-record", "ring-undo-choose-trigger", "ring-trigger-apps",
         "ring-trigger-set-up", "ring-freeze-pointer", "ring-freeze-pointer-hint",
         "ring-trigger-one", "ring-trigger-one-key", "ring-trigger-named",
-        "ring-places-header", "ring-places-hint",
         "ring-place-top", "ring-place-top-right", "ring-place-right", "ring-place-bottom-right",
         "ring-place-bottom", "ring-place-bottom-left", "ring-place-left", "ring-place-top-left",
         "ring-action-none", "ring-preview-description", "buttons-note-shortcut-ring",
@@ -459,6 +459,11 @@ final class PreferencesLocalizationTests: XCTestCase {
         "ring-undo-reset",
         "ring-panel-label-app",
         // Round 4 D6: the drawing as an editor ("Swap With", "Clear", "Undo Swap")
+        "ring-color", "ring-color-none", "ring-color-each", "ring-color-other", "ring-color-blue",
+        "ring-color-purple", "ring-color-pink", "ring-color-red", "ring-color-orange", "ring-color-yellow",
+        "ring-color-green", "ring-color-teal", "ring-card-tip", "ring-card-shared", "ring-editor-action",
+        "ring-editor-opens", "ring-editor-address", "ring-editor-runs", "ring-editor-choose", "ring-editor-empty",
+        "ring-place-add", "ring-undo-color",
         "ring-menu-swap-with", "ring-menu-swap-item", "ring-menu-clear", "ring-undo-swap",
         "ring-menu-place-top", "ring-menu-place-top-right", "ring-menu-place-right", "ring-menu-place-bottom-right",
         "ring-menu-place-bottom", "ring-menu-place-bottom-left", "ring-menu-place-left", "ring-menu-place-top-left",
@@ -475,7 +480,6 @@ final class PreferencesLocalizationTests: XCTestCase {
     /// garbage or crashes. Add the key with its arguments when you format a new string.
     static let formatArguments: [String: String] = [
         // The recorder's popover: the icon well, and a typed character in the chooser
-        "key-recorder-icon-well": "@",
         "key-recorder-icon-use-character": "@",
         // "Keypad 5"
         "key-name-keypad": "@",
@@ -549,7 +553,6 @@ final class PreferencesLocalizationTests: XCTestCase {
         "apps-undo-copy-scrolling": "@",
         "apps-ring-layout-empty-other": "d",
         "apps-ring-layout-would-empty-other": "d",
-        "apps-ring-suggestion-offer": "@",
         // General pane
         "about-version": "@@",
         "about-version-commit": "@@@",
@@ -910,9 +913,7 @@ final class PreferencesLocalizationTests: XCTestCase {
             let mention = try NSRegularExpression(
                 pattern: "(?:\\b[Uu]nder|\\b[Ii]n|\\b[Ff]rom|\\b[Aa]s|\\bto|›) (?:the )?\(word)\\b(?! in\\b)(?!-)|\\b\(word) ›"
             )
-            // ("Shown in the Shortcut Ring and in Settings." is about the ring on the screen: a
-            // language may give it an ending.)
-            for (key, entry) in catalog.translated where key != "key-recorder-label-note" {
+            for (key, entry) in catalog.translated {
                 let text = (entry.texts["en"]?["other"] ?? entry.texts["en"]?[""] ?? "")
                     // (A path in System Settings has macOS's names.)
                     .replacingOccurrences(of: "System Settings › \(english)", with: "")

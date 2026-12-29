@@ -490,10 +490,12 @@ final class TestIsolationTests: XCTestCase {
             "Scrollio/Windows/PreferencesWindow/GeneralView/PreferencesGeneralViewController.swift",
             "Scrollio/Windows/PreferencesWindow/ApplicationView/ApplicationDetailViewController.swift",
         ]),
-        // The system's Emoji & Symbols viewer, a panel on the screen: the chooser of icons
-        // opens it through a closure that does nothing under XCTest.
-        Effect(name: "opens the Emoji & Symbols viewer", pattern: #"orderFrontCharacterPalette\("#, allowed: [
-            "Scrollio/Keys/ShortcutIconChooser.swift",
+        // The system's Emoji & Symbols viewer, a panel on the screen: nothing opens it.
+        Effect(name: "opens the Emoji & Symbols viewer", pattern: #"orderFrontCharacterPalette\("#, allowed: []),
+        // The colors of macOS, another panel: the ring's "Other Color…" opens it through a
+        // closure that does nothing under XCTest (ShortcutRingColorPanel).
+        Effect(name: "opens the colors of macOS", pattern: #"NSColorPanel\.shared"#, allowed: [
+            "Scrollio/Windows/PreferencesWindow/RingView/ShortcutRingColorRow.swift",
         ]),
         // Scripts and shortcuts: ShortcutExecutor.opensTargets is off under XCTest. The
         // list of "Run Shortcut" (`shortcuts list`): AppleShortcuts.toolLister starts
@@ -676,5 +678,24 @@ final class TestIsolationTests: XCTestCase {
         RunLoop.main.run(until: Date().addingTimeInterval(0.3))
 
         XCTAssertFalse(ToastManager.shared.testingToasts.contains { $0.message.contains(name) }, "the executor went on to open the file")
+    }
+}
+
+// MARK: - The Shortcut Ring's card
+
+extension RingPreferencesViewController {
+
+    /// The pull-down of `place`: the place is opened beside the ring for it, at once.
+    func pullDown(ofPlace place: Int) -> ButtonActionPullDown {
+        if editedPlace != place { open(place, animated: false) }
+        return editor.pullDown
+    }
+
+    /// The face the card shows.
+    var face: ShortcutRingFace { return cardView.content.face }
+
+    /// The place that is open, or whose drop has the keyboard.
+    var shownPlace: Int? {
+        return editedPlace ?? (view.window?.firstResponder as? RingDropView)?.place
     }
 }

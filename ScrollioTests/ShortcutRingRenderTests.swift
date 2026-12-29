@@ -66,7 +66,7 @@ final class ShortcutRingRenderTests: XCTestCase {
                 return "Stand-in. Real glass bends and brightens what is behind it, has its own highlights and "
                     + "shadow, and lets drops flow into each other while they are close. None of that can be "
                     + "drawn off screen. Exact here: where each drop is, its size, the symbols (in the label "
-                    + "colour inside the glass) and the lit drop's accent tint."
+                    + "colour inside the glass) and the lit drop's gray."
             case .blur:
                 return "Stand-in. The real material blurs the desktop behind each drop (the same material the "
                     + "ring's disc had). Exact here: the drops' places and sizes, the thin rim, the symbols and "
@@ -348,74 +348,6 @@ final class ShortcutRingRenderTests: XCTestCase {
             header: "An app's own ring: the app's icon in the middle while nothing is lit (light above, dark below). "
                 + "The blur and the glass are flat stand-ins here; the icon, its size and its opacity are the app's."
         )
-    }
-
-    /// The drawing of the ring in Settings (`ring-preview-app-icon.png`): the Shortcut Ring
-    /// pane's (the general ring, its middle empty) and Safari › Shortcut Ring's (Safari's
-    /// icon), at rest and with a place pointed at, light above and dark below.
-    func testRenderTheDrawingOfAnAppsOwnRing() throws {
-        let safari = ShortcutRingAppMark.make(forPath: "/Applications/Safari.app")
-        let cells: [(caption: String, icon: NSImage?, lit: Int?)] = [
-            ("Shortcut Ring pane: the general ring", nil, nil),
-            ("Safari › Shortcut Ring: Safari's icon", safari.icon, nil),
-            ("Safari › Shortcut Ring, a place pointed at", safari.icon, 3),
-        ]
-        let size = CGSize(width: 460, height: ShortcutRingPreviewView.preferredHeight)
-        let margin: CGFloat = 24, gap: CGFloat = 14, captionHeight: CGFloat = 26
-        let names: [NSAppearance.Name] = [.aqua, .darkAqua]
-        let sheet = CGSize(
-            width: margin * 2 + CGFloat(cells.count) * size.width + CGFloat(cells.count - 1) * gap,
-            height: margin * 2 + CGFloat(names.count) * (size.height + captionHeight) + gap
-        )
-        var pictures: [[NSBitmapImageRep]] = []
-        for name in names {
-            var row: [NSBitmapImageRep] = []
-            for cell in cells {
-                let preview = ShortcutRingPreviewView(frame: NSRect(origin: .zero, size: size))
-                preview.reducesTransparency = { false }
-                preview.face = ShortcutRingFace(.default)
-                preview.appIcon = cell.icon
-                preview.lit = cell.lit
-                let appearance = try XCTUnwrap(NSAppearance(named: name))
-                preview.appearance = appearance
-                let rep = try XCTUnwrap(NSBitmapImageRep(
-                    bitmapDataPlanes: nil, pixelsWide: Int(size.width * 2), pixelsHigh: Int(size.height * 2),
-                    bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                    colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-                ))
-                rep.size = size
-                NSGraphicsContext.saveGraphicsState()
-                NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-                appearance.performAsCurrentDrawingAppearance { preview.draw(preview.bounds) }
-                NSGraphicsContext.restoreGraphicsState()
-                row.append(rep)
-            }
-            pictures.append(row)
-        }
-        try render(size: sheet, scale: 2, appearance: .aqua, to: directory.appendingPathComponent("ring-preview-app-icon.png")) {
-            // The light row's window ground above, the dark row's below.
-            let half = sheet.height - margin - size.height - captionHeight - gap / 2
-            NSColor(white: 0.93, alpha: 1).setFill()
-            CGRect(x: 0, y: half, width: sheet.width, height: sheet.height - half).fill()
-            NSColor(white: 0.16, alpha: 1).setFill()
-            CGRect(x: 0, y: 0, width: sheet.width, height: half).fill()
-            for (row, name) in names.enumerated() {
-                for (column, cell) in cells.enumerated() {
-                    let rect = CGRect(
-                        x: margin + CGFloat(column) * (size.width + gap),
-                        y: sheet.height - margin - CGFloat(row + 1) * size.height - CGFloat(row) * (captionHeight + gap),
-                        width: size.width, height: size.height
-                    )
-                    pictures[row][column].draw(
-                        in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil
-                    )
-                    RingMock.drawText(
-                        cell.caption, in: CGRect(x: rect.minX, y: rect.minY - captionHeight, width: rect.width, height: captionHeight - 6),
-                        size: 12, weight: .medium, alignment: .center, dark: name == .darkAqua
-                    )
-                }
-            }
-        }
     }
 
     /// One picture of the panel's views: how the system draws it, how long after the

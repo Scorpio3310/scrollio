@@ -1362,7 +1362,7 @@ final class PreferencesApplicationTests: XCTestCase {
         XCTAssertEqual(page.ringPart.triggerButton.title, "Set Up…")
         page.generalRingSwitch.state = .off
         send(page.generalRingSwitch)
-        XCTAssertNotNil(page.ringController)
+        XCTAssertEqual(page.ringController?.isEditable, true)
         XCTAssertEqual(page.ringPart.triggerRow.explanation, "None in Calculator")
         XCTAssertEqual(page.generalRingRow.explanation, Self.catalog("apps-detail-ring-general-off", "Calculator"))
     }
@@ -1570,9 +1570,9 @@ final class PreferencesApplicationTests: XCTestCase {
     }
 
     /// The page's "Shortcut Ring" part. While "Use the general ring" is on (as for every
-    /// app until the user turns it off) there is what opens the ring and the switch, and
-    /// nothing else: no drawing, no rows, and nothing new is stored for the app.
-    func testTheShortcutRingSectionHasOnlyItsSwitchWhileTheAppUsesTheGeneralRing() throws {
+    /// app until the user turns it off) there is what opens the ring, the switch and the
+    /// general ring to look at, and nothing new is stored for the app.
+    func testTheShortcutRingPartShowsTheGeneralRingWhileTheAppUsesIt() throws {
         setGeneralRing(.default)
         let calculator = application(Self.calculator, inherit: true)
         Options.shared.application.applications = Self.makeStore([calculator])
@@ -1586,24 +1586,22 @@ final class PreferencesApplicationTests: XCTestCase {
         XCTAssertEqual(page.generalRingSwitch.state, .on)
         XCTAssertEqual(page.generalRingSwitch.controlSize, PreferencesGroupedForm.switchControlSize)
         XCTAssertEqual(page.generalRingRow.explanation, Self.catalog("apps-detail-ring-general-on", "Calculator"))
-        XCTAssertNil(page.ringController, "no drawing and no rows")
-        XCTAssertFalse(allSubviews(of: page.view).contains { $0 is ShortcutRingPreviewView || $0 is ButtonActionPullDown })
-        // The section is the part's first box, and the part ends under it.
+        XCTAssertEqual(page.ringController?.isEditable, false, "the general ring, to look at")
+        XCTAssertTrue(allSubviews(of: page.view).contains { $0 is ShortcutRingCardView })
+        // The section is the part's first box.
         page.view.layoutSubtreeIfNeeded()
         XCTAssertFalse(page.view.hasAmbiguousLayout)
         XCTAssertEqual(page.ringPart.view.frame.height - page.ringSection.frame.maxY, PreferencesGroupedForm.margin, accuracy: 0.5)
-        XCTAssertEqual(page.ringSection.frame.minY, PreferencesGroupedForm.margin, accuracy: 0.5)
         let stored = try XCTUnwrap(try storedObject()?.firstObject as? NSDictionary)
         XCTAssertEqual(Set(stored.allKeys.compactMap { $0 as? String }), ["path", "displayName", "inherit", "scroll"])
     }
 
     /// Switched off, the app's ring starts as a copy of the general ring as it is at that
-    /// moment, and the page shows it with the pieces of the Shortcut Ring pane: the
-    /// drawing, the freeze switch and the eight rows, in the pane's order, without what
-    /// opens the ring. A row, the freeze switch too, changes the app's ring and not the
-    /// general one. Switched on again the rows go and the app's ring is kept;
-    /// off again it comes back as it was left.
-    func testSwitchingOffUseTheGeneralRingShowsTheAppsOwnRingWhichItsRowsEdit() throws {
+    /// moment, and the page edits it on the card of the Shortcut Ring pane, with the freeze
+    /// switch, without what opens the ring. The card, the freeze switch too, changes the
+    /// app's ring and not the general one. Switched on again the card shows the general ring
+    /// and the app's is kept; off again it comes back as it was left.
+    func testSwitchingOffUseTheGeneralRingShowsTheAppsOwnRingWhichTheCardEdits() throws {
         var general = ShortcutRingSettings.default
         general[1] = ShortcutRingPlace(SystemShortcut.undo)
         general[6] = .empty
@@ -1619,7 +1617,7 @@ final class PreferencesApplicationTests: XCTestCase {
         let page = try XCTUnwrap(controller.detailController)
         var heightChanges = 0
         page.onHeightChange = { heightChanges += 1 }
-        let shortHeight = page.view.fittingSize.height
+        let height = page.view.fittingSize.height
 
         page.generalRingSwitch.state = .off
         send(page.generalRingSwitch)
@@ -1630,49 +1628,40 @@ final class PreferencesApplicationTests: XCTestCase {
         let ring = try XCTUnwrap(page.ringController)
         XCTAssertTrue(ring.view.isDescendant(of: page.view))
         XCTAssertTrue(page.ringPart.children.contains(ring))
-        XCTAssertEqual(ring.sections.count, 3, "the drawing, the freeze switch and the box of rows")
+        XCTAssertEqual(ring.sections.count, 2, "the card and the freeze switch")
         let freezeRow = try XCTUnwrap(ring.freezeRow)
         XCTAssertEqual(freezeRow.title, "Freeze pointer while the ring is held open")
         XCTAssertTrue(freezeRow.isDescendant(of: ring.sections[1]))
         let freeze = try XCTUnwrap(ring.freezeToggle as? NSSwitch)
         XCTAssertEqual(freeze.state, .off, "a copy of the general ring's switch")
-        XCTAssertEqual(ring.placeRows.map(\.title), [
-            "Top", "Top right", "Right", "Bottom right", "Bottom", "Bottom left", "Left", "Top left",
-        ])
-        XCTAssertEqual(ring.placePopUps.map { $0.menu?.items.first?.title }[1], SystemShortcut.undo.localizedName)
-        XCTAssertEqual(ring.placePopUps[6].menu?.items.first?.title, "No Action")
-        XCTAssertEqual(ring.previewView.face.places[1].title, SystemShortcut.undo.localizedName)
-        XCTAssertEqual(ring.previewView.face.filled[6], false)
+        XCTAssertEqual(ring.cardView.content.names[1], SystemShortcut.undo.localizedName)
+        XCTAssertEqual(ring.pullDown(ofPlace: 6).menu?.items.first?.title, "No Action")
+        XCTAssertEqual(ring.face.places[1].title, SystemShortcut.undo.localizedName)
+        XCTAssertEqual(ring.face.filled[6], false)
         // What opens the ring stays in the Shortcut Ring pane, and its reset (the part has
         // its own).
         XCTAssertNil(ring.triggerRow)
         XCTAssertNil(ring.resetToDefaults)
-        XCTAssertNil(ring.placesHintLabel)
         page.view.layoutSubtreeIfNeeded()
         XCTAssertFalse(page.view.hasAmbiguousLayout)
-        // (Something opens the ring with the app in front: nothing folds, no title.)
-        XCTAssertNil(page.ringPart.ownRingFold)
         func frame(_ view: NSView) -> NSRect {
             return view.convert(view.bounds, to: page.ringPart.view)
         }
-        XCTAssertEqual(frame(ring.view).maxY, page.ringSection.frame.minY, accuracy: 0.5, "under the switch's box")
+        XCTAssertEqual(frame(ring.cardView).maxY, page.ringSection.frame.minY - PreferencesGroupedForm.boxSpacing, accuracy: 0.5)
         // Then "Reset to Defaults", and the page ends with it.
         let footer = try XCTUnwrap(page.ringPart.resetFooter)
         XCTAssertEqual(frame(footer).maxY, frame(ring.view).minY, accuracy: 0.5, "the ring's margin over the footer")
         XCTAssertEqual(frame(footer).minY, PreferencesGroupedForm.margin, accuracy: 0.5, "the page ends with it")
-        XCTAssertEqual(
-            page.view.fittingSize.height, shortHeight + ring.view.fittingSize.height + footer.fittingSize.height, accuracy: 0.5
-        )
+        XCTAssertEqual(page.view.fittingSize.height, height, accuracy: 0.5, "as high as with the general ring")
 
         // A row's pull-down: the app's ring changes, the general ring does not.
-        ring.placePopUps[0].onShortcutSelected?(SystemShortcut.paste)
-        ring.placePopUps[3].onShortcutSelected?(nil)
+        ring.pullDown(ofPlace: 0).onShortcutSelected?(SystemShortcut.paste)
+        ring.pullDown(ofPlace: 3).onShortcutSelected?(nil)
         XCTAssertEqual(calculator.ownRingPlaces?[0].action, "paste")
         XCTAssertEqual(calculator.ownRingPlaces?[3], .empty)
         XCTAssertEqual(Options.shared.ring, general, "the general ring is untouched")
-        XCTAssertEqual(ring.previewView.face.places[0].title, SystemShortcut.paste.localizedName)
-        XCTAssertEqual(ring.placePopUps[0].menu?.items.first?.title, SystemShortcut.paste.localizedName)
-        XCTAssertEqual(ring.selectedPlace, 3)
+        XCTAssertEqual(ring.face.places[0].title, SystemShortcut.paste.localizedName)
+        XCTAssertEqual(ring.pullDown(ofPlace: 0).menu?.items.first?.title, SystemShortcut.paste.localizedName)
         freeze.state = .on
         send(freeze)
         XCTAssertEqual(calculator.ring?.freezePointer, true)
@@ -1684,7 +1673,7 @@ final class PreferencesApplicationTests: XCTestCase {
         Options.shared.ring[2] = ShortcutRingPlace(SystemShortcut.copy)
         page.syncViewWithOptions()
         XCTAssertEqual(calculator.ownRingPlaces?[2], general[2])
-        XCTAssertEqual(ring.placePopUps[2].menu?.items.first?.title, SystemShortcut.moveSpaceRight.localizedName)
+        XCTAssertEqual(ring.pullDown(ofPlace: 2).menu?.items.first?.title, SystemShortcut.moveSpaceRight.localizedName)
 
         // Stored with the app's entry.
         let stored = try XCTUnwrap(try storedObject()?.firstObject as? NSDictionary)
@@ -1693,21 +1682,20 @@ final class PreferencesApplicationTests: XCTestCase {
         XCTAssertEqual((storedRing["places"] as? NSArray)?.count, 8)
         XCTAssertEqual(storedRing["freezePointer"] as? Bool, true)
 
-        // On again: the rows go, the ring is kept and not used.
+        // On again: the ring is kept and not used.
         page.generalRingSwitch.state = .on
         send(page.generalRingSwitch)
         XCTAssertTrue(calculator.usesGeneralRing)
-        XCTAssertNil(page.ringController)
-        XCTAssertNil(ring.view.superview)
-        XCTAssertFalse(page.ringPart.children.contains(ring))
+        XCTAssertEqual(page.ringController?.isEditable, false)
+        XCTAssertEqual(ring.cardView.content.names[0], SystemShortcut.missionControl.localizedName)
         XCTAssertEqual(calculator.ring?[0].action, "paste", "kept in storage")
-        XCTAssertEqual(page.view.fittingSize.height, shortHeight, accuracy: 0.5)
+        XCTAssertEqual(page.view.fittingSize.height, height, accuracy: 0.5)
         XCTAssertEqual(heightChanges, 2)
         // Off again: the app's ring as it was left, not a new copy.
         page.generalRingSwitch.state = .off
         send(page.generalRingSwitch)
         XCTAssertEqual(calculator.ownRingPlaces?[0].action, "paste")
-        XCTAssertEqual(page.ringController?.placePopUps[0].menu?.items.first?.title, SystemShortcut.paste.localizedName)
+        XCTAssertEqual(page.ringController?.pullDown(ofPlace: 0).menu?.items.first?.title, SystemShortcut.paste.localizedName)
         XCTAssertEqual(Options.shared.ring[0], general[0])
     }
 
@@ -1724,17 +1712,17 @@ final class PreferencesApplicationTests: XCTestCase {
         let page = try XCTUnwrap(controller.detailController)
         XCTAssertEqual(page.generalRingSwitch.state, .off)
         let ring = try XCTUnwrap(page.ringController)
-        XCTAssertEqual(ring.placePopUps[4].menu?.items.first?.title, SystemShortcut.copy.localizedName)
+        XCTAssertEqual(ring.pullDown(ofPlace: 4).menu?.items.first?.title, SystemShortcut.copy.localizedName)
 
         var presented: [OpenTargetPayload?] = []
         ring.presentOpenTarget = { _, _, existing in presented.append(existing) }
-        ring.placePopUps[4].onOpenTargetSelectionRequested?()
+        ring.pullDown(ofPlace: 4).onOpenTargetSelectionRequested?()
         let textEdit = OpenTargetPayload(path: Self.textEdit, bundleID: "com.apple.TextEdit", arguments: "", kind: .application)
         try XCTUnwrap(ring.openTargetPopover).onCommit?(textEdit)
         XCTAssertEqual(presented.count, 1)
         XCTAssertEqual(calculator.ownRingPlaces?[4], ShortcutRingPlace(openTarget: textEdit))
         XCTAssertEqual(Options.shared.ring, .default)
-        XCTAssertNotNil(ring.previewView.face.places[4].image, "the app's icon in the drawing")
+        XCTAssertNotNil(ring.face.places[4].image, "the app's icon in the drawing")
 
         // Removed and brought back by Undo onto an entry added again: the ring comes along.
         let again = application(Self.calculator, inherit: true)

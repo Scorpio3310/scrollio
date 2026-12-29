@@ -12,9 +12,14 @@
 //  name of the lit action, or, in an app's own ring while nothing is lit, the app's icon,
 //  faint: `ShortcutRingAppMark`). The body depends on the material (`Backdrop`): drawn opaque
 //  by `drawBodies`; or the system's blurred material, which only the window server can
-//  draw, with `drawBodies` adding its rim and the lit colour and `drawMask` cutting it to
+//  draw, with `drawBodies` adding its rim and the colours and `drawMask` cutting it to
 //  the drops; or Liquid Glass, which is views of its own (`ShortcutRingPanel`) and gets
 //  nothing drawn here.
+//
+//  A place with a color of its own (`ShortcutRingColor`) is filled with it, lit or not, and
+//  what stands in it is white or near black, whichever can be read on it. The lit place only
+//  grows and moves outwards: no outline, no other color. One without a color also turns a
+//  pale gray (`litFill`).
 //
 
 import Cocoa
@@ -40,6 +45,11 @@ struct ShortcutRingFace {
         /// `glyphs` is the one character the user chose as the icon, not keys: drawn as
         /// the keys are, at a symbol's size.
         var glyphIsIcon = false
+        /// `image` is a picture of the user's own, the icon of a key combination: drawn
+        /// whole, its corners a little round, not as an app's icon.
+        var isPicture = false
+        /// The place's own color, already one the drawing takes; nil: none.
+        var color: NSColor?
         /// Nothing is here, or nothing this version runs: a faint dot.
         var isEmpty: Bool
         /// How the app or file was on disk when its name and icon were looked up; nil when
@@ -54,6 +64,11 @@ struct ShortcutRingFace {
     /// Which places hold an action that runs, as `ShortcutRingSession` wants it.
     var filled: [Bool] {
         return places.map { !$0.isEmpty }
+    }
+
+    /// Each place's own color, nil where it has none or is empty.
+    var colors: [NSColor?] {
+        return places.map { $0.isEmpty ? nil : $0.color }
     }
 
     init(places: [Place]) {
@@ -84,6 +99,12 @@ struct ShortcutRingFace {
     static func place(
         _ stored: ShortcutRingPlace, looksOnDisk: Bool = true, resolver: ActionDisplayResolver = ActionDisplayResolver()
     ) -> Place {
+        var place = content(of: stored, looksOnDisk: looksOnDisk, resolver: resolver)
+        place.color = stored.color?.nsColor
+        return place
+    }
+
+    private static func content(of stored: ShortcutRingPlace, looksOnDisk: Bool, resolver: ActionDisplayResolver) -> Place {
         let place = stored.inUse
         switch place.content {
         case .nothing:
@@ -107,6 +128,12 @@ struct ShortcutRingFace {
             case .character(let character)?:
                 shown.glyphs = [character]
                 shown.glyphIsIcon = true
+            case .picture(let picture)?:
+                // (One that is no picture after all: the keys, as without an icon.)
+                guard let image = ShortcutPictureMaker.image(of: picture) else { break }
+                shown.image = image
+                shown.isPicture = true
+                shown.glyphs = []
             case .symbol?, nil:
                 // (A symbol this Mac does not have: the keys, as without an icon.)
                 break
@@ -358,6 +385,23 @@ enum ShortcutRingOwner: Equatable {
     }
 }
 
+extension ShortcutRingColor {
+
+    var nsColor: NSColor {
+        return NSColor(srgbRed: CGFloat(red) / 255, green: CGFloat(green) / 255, blue: CGFloat(blue) / 255, alpha: 1)
+    }
+
+    /// The nearest sRGB color, without its transparency; nil for a color that has none (a
+    /// pattern).
+    init?(_ color: NSColor) {
+        guard let color = color.usingColorSpace(.sRGB) else { return nil }
+        func byte(_ part: CGFloat) -> UInt8 {
+            return UInt8((min(max(part, 0), 1) * 255).rounded())
+        }
+        self.init(red: byte(color.redComponent), green: byte(color.greenComponent), blue: byte(color.blueComponent))
+    }
+}
+
 enum ShortcutRingArtwork {
 
     /// What the drops' bodies are.
@@ -365,8 +409,8 @@ enum ShortcutRingArtwork {
         /// Opaque drops, drawn here: "Reduce transparency", "Increase contrast", the
         /// Settings pane and pictures made without a screen.
         case drawn
-        /// The window's blurred material shows in each drop: only the rim and the lit
-        /// colour are drawn.
+        /// The window's blurred material shows in each drop: only the rim and the colours
+        /// are drawn.
         case material
         /// Liquid Glass: the bodies are glass views, nothing of them is drawn.
         case glass
@@ -387,6 +431,8 @@ enum ShortcutRingArtwork {
     static let symbolPointSize: CGFloat = 20
     /// An app's or a file's icon in a place.
     static let iconSide: CGFloat = 34
+    /// A picture of the user's own in a place: a square one keeps its corners off the edge.
+    static let pictureSide: CGFloat = 30
     /// A key combination's text in a place: at most this large, smaller when it is long,
     /// and never wider than this part of the place.
     static let glyphPointSize: CGFloat = 15
@@ -416,15 +462,22 @@ enum ShortcutRingArtwork {
 
     // MARK: Colours
 
-    /// The lit place: the accent colour (the app's purple, or the user's own choice).
-    static var litFill: NSColor { return NSColor.controlAccentColor }
-
-    /// What stands on a lit place: white, or near black on an accent colour that is light
-    /// itself (white on the system's yellow cannot be read).
-    static var litInk: NSColor {
-        return litInk(on: litFill)
+    /// The body of the lit place when it has no color of its own: a pale gray, never the
+    /// accent colour; further from the drops around it under "Increase contrast".
+    static let litFill = NSColor(name: "ShortcutRingLitFill") { appearance in
+        let dark = appearance.bestMatch(from: [
+            .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+        ])
+        switch dark {
+        case .darkAqua?: return NSColor(srgbRed: 0.39, green: 0.39, blue: 0.42, alpha: 1)
+        case .accessibilityHighContrastDarkAqua?: return NSColor(srgbRed: 0.40, green: 0.40, blue: 0.43, alpha: 1)
+        case .accessibilityHighContrastAqua?: return NSColor(srgbRed: 0.76, green: 0.77, blue: 0.80, alpha: 1)
+        default: return NSColor(srgbRed: 0.80, green: 0.81, blue: 0.84, alpha: 1)
+        }
     }
 
+    /// What stands on `fill` (a place's own color, the accent colour of a key): white, or
+    /// near black on one that is light itself (white on the system's yellow cannot be read).
     static func litInk(on fill: NSColor) -> NSColor {
         guard let colour = fill.usingColorSpace(.sRGB) else { return .white }
         func linear(_ value: CGFloat) -> CGFloat {
@@ -492,14 +545,14 @@ enum ShortcutRingArtwork {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
         let dark = isDark()
         let scale = style.scale
-        drawBodies(drops, centre: centre, style: style)
+        drawBodies(drops, colors: face.colors, centre: centre, style: style)
         for (place, drop) in zip(face.places, drops.places) where !place.isEmpty && drop.opacity > 0 {
             context.saveGState()
             context.setAlpha(drop.opacity)
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             drawContent(
                 of: place, at: middle(of: drop, centre: centre, scale: scale),
-                scale: scale * drop.contentScale, colour: blend(ink(dark: dark), litInk, drop.lit)
+                scale: scale * drop.contentScale, colour: place.color.map { litInk(on: $0) } ?? ink(dark: dark)
             )
             context.endTransparencyLayer()
             context.restoreGState()
@@ -518,6 +571,35 @@ enum ShortcutRingArtwork {
                 )
             )
         }
+    }
+
+    /// One place by itself, its middle at `middle`, `lit` (0 … 1) of the way to its lit size:
+    /// the drop, its shadow and what stands in it (the card in Settings, where each drop is
+    /// an element of its own, and grows by `growth`: names stand beside it). An empty place
+    /// is its small faint drop.
+    static func drawPlace(
+        _ place: ShortcutRingFace.Place, lit: CGFloat, growth: CGFloat = ShortcutRingDrops.litScale, middle: CGPoint,
+        style: Style = Style()
+    ) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let less = (1 + (growth - 1) * lit) / (1 + (ShortcutRingDrops.litScale - 1) * lit)
+        let drop = ShortcutRingDrops.Drop(
+            offset: .zero,
+            restDiameter: place.isEmpty ? ShortcutRingDrops.emptyDiameter : ShortcutRingGeometry.placeDiameter * less,
+            grow: 1, lit: place.isEmpty ? 0 : lit, opacity: place.isEmpty ? ShortcutRingDrops.emptyOpacity : 1
+        )
+        let noHub = ShortcutRingDrops.Drop(offset: .zero, restDiameter: 0, grow: 0, lit: 0, opacity: 0)
+        drawBodies(
+            ShortcutRingDrops.Frame(places: [drop], hub: noHub), colors: [place.isEmpty ? nil : place.color],
+            centre: middle, style: style
+        )
+        guard !place.isEmpty else { return }
+        context.saveGState()
+        drawContent(
+            of: place, at: middle, scale: style.scale * drop.contentScale,
+            colour: place.color.map { litInk(on: $0) } ?? ink(dark: isDark())
+        )
+        context.restoreGState()
     }
 
     /// The app's icon in the middle of its own ring: `side` wide about `centre`, `opacity`
@@ -547,14 +629,20 @@ enum ShortcutRingArtwork {
 
     /// The drops' bodies as far as they are drawn (see `Backdrop`), each with a soft shadow
     /// around it and none under it: what lies under a drop of material must show through.
-    static func drawBodies(_ drops: ShortcutRingDrops.Frame, centre: CGPoint, style: Style = Style()) {
+    /// `colors`: each place's own, clockwise from the top (`ShortcutRingFace.colors`).
+    static func drawBodies(
+        _ drops: ShortcutRingDrops.Frame, colors: [NSColor?] = [], centre: CGPoint, style: Style = Style()
+    ) {
         guard style.backdrop != .glass, let context = NSGraphicsContext.current?.cgContext else { return }
         let dark = isDark()
         let contrast = style.increasesContrast
         let scale = style.scale
-        let visible = drops.stacked.filter { $0.opacity > 0 && $0.diameter > 0 }
+        // From the bottom up: the hub, then the places with their colors.
+        let visible = ([(drops.hub, nil)] + drops.places.enumerated().map { index, drop in
+            (drop, colors.indices.contains(index) ? colors[index] : nil)
+        } as [(drop: ShortcutRingDrops.Drop, color: NSColor?)]).filter { $0.drop.opacity > 0 && $0.drop.diameter > 0 }
 
-        for drop in visible {
+        for (drop, _) in visible {
             let circle = self.circle(of: drop, centre: centre, scale: scale)
             context.saveGState()
             let outside = CGMutablePath()
@@ -572,23 +660,27 @@ enum ShortcutRingArtwork {
         }
 
         let rimWidth: CGFloat = contrast ? 1.5 : 1
-        for drop in visible {
+        for (drop, color) in visible {
             let circle = self.circle(of: drop, centre: centre, scale: scale)
             context.saveGState()
             context.setAlpha(drop.opacity)
             context.beginTransparencyLayer(auxiliaryInfo: nil)
             switch style.backdrop {
             case .drawn:
-                blend(dropFill(dark: dark, contrast: contrast), litFill, drop.lit).setFill()
+                (color ?? blend(dropFill(dark: dark, contrast: contrast), litFill, drop.lit)).setFill()
                 NSBezierPath(ovalIn: circle).fill()
             case .material, .glass:
-                if drop.lit > 0 {
+                if let color {
+                    color.setFill()
+                    NSBezierPath(ovalIn: circle).fill()
+                } else if drop.lit > 0 {
                     litFill.withAlphaComponent(drop.lit).setFill()
                     NSBezierPath(ovalIn: circle).fill()
                 }
             }
-            // A lit drop needs no outline, except where outlines are asked for.
-            let rimAlpha = contrast ? 1 : 1 - drop.lit
+            // A lit drop and one with a color need no outline, except where outlines are
+            // asked for.
+            let rimAlpha = contrast ? 1 : color != nil ? 0 : 1 - drop.lit
             if rimAlpha > 0, circle.width > rimWidth * 2 {
                 let outline = NSBezierPath(ovalIn: circle.insetBy(dx: rimWidth / 2, dy: rimWidth / 2))
                 outline.lineWidth = rimWidth
@@ -616,6 +708,11 @@ enum ShortcutRingArtwork {
     /// as on screen at rest. Nothing for an empty place.
     static func drawContent(of place: ShortcutRingFace.Place, at middle: CGPoint, scale: CGFloat, colour: NSColor) {
         guard !place.isEmpty, scale > 0 else { return }
+        if let image = place.image, place.isPicture {
+            let side = pictureSide * scale
+            ShortcutPictureMaker.draw(image, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side))
+            return
+        }
         if let image = place.image {
             let side = iconSide * scale
             image.draw(

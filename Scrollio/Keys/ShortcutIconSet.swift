@@ -7,11 +7,19 @@
 //  icon is drawn small (a row's pull-down, the popover's own button).
 //
 //  The set is a choice, not a catalogue: what a keyboard shortcut of an app usually does
-//  (go back, reload, copy, save, zoom, play, send, build, hide …). Every name in it is an
-//  SF Symbol that macOS 14 has (a test asks the Mac it runs on for each; that Mac runs a
-//  newer macOS, so 14 itself is not asked).
-//  Anything else is the one character the user types instead. A stored symbol does not
-//  have to be in the set: a file may name another, and it is shown if this Mac has it.
+//  (go back, reload, copy, save, zoom, crop, align, play, send, build, hide …). Every name
+//  in it is an SF Symbol that macOS 14 has (a test asks the Mac it runs on for each; that
+//  Mac runs a newer macOS, so 14 itself is not asked).
+//  The search also finds the other SF Symbols by the words of their names
+//  (`more(matching:)`): `SymbolNames.txt` is a plain list of names, about 2,200, one to a
+//  line. macOS draws them; nothing of Apple's is in the app. The list holds what macOS 14.0
+//  has and leaves out every symbol Apple restricts to its own products and features
+//  (`ShortcutIconChooserTests` asks this Mac's own list of them), the filled and enclosed
+//  variants, older names of a symbol that has a newer one, other scripts, and signs that only name a letter, a number or a key of a game
+//  controller.
+//  Anything else is the one character the user types instead, or a picture of the user's
+//  own. A stored symbol does not have to be in the set: a file may name another, and it is
+//  shown if this Mac has it.
 //
 
 import Cocoa
@@ -69,8 +77,9 @@ enum ShortcutIconSet {
         return Group(titleKey: titleKey, symbols: symbols.map { Symbol(name: $0.0, words: $0.1) })
     }
 
-    /// Six groups, each a whole number of rows of the chooser's eight columns (16 or 24),
-    /// "Common" first: what a shortcut most often does. No symbol stands in two groups.
+    /// Seven groups, each a whole number of rows of eight, "Common" first: what a shortcut
+    /// most often does; then what the apps for pictures, drawing and film do. No symbol
+    /// stands in two groups.
     static let groups: [Group] = [
         group("key-recorder-icon-group-common", [
             ("arrow.clockwise", "reload refresh redo"), ("arrow.uturn.backward", "undo back"),
@@ -81,6 +90,40 @@ enum ShortcutIconSet {
             ("speaker.slash", "mute silence"), ("lock", "private secure"), ("star", "favourite favorite rate"),
             ("trash", "delete remove bin"), ("doc.on.doc", "copy duplicate"), ("gearshape", "settings preferences"),
         ]),
+        group("key-recorder-icon-group-design", [
+            ("lasso", "select selection free"), ("crop", "trim cut frame"), ("crop.rotate", "straighten turn free transform"),
+            ("arrow.left.and.right.righttriangle.left.righttriangle.right", "mirror reflect"),
+            ("arrow.up.and.down.righttriangle.up.righttriangle.down", "mirror reflect"),
+            ("rotate.left", "turn counterclockwise"), ("rotate.right", "turn clockwise"),
+            ("skew", "distort transform slant perspective"), ("square.3.layers.3d", "stack merge new layer"),
+            ("square.2.layers.3d", "stack merge layer"), ("square.stack.3d.up", "pile bring front assets"),
+            ("rectangle.3.group", "objects ungroup combine"), ("align.horizontal.left", "arrange edge"),
+            ("align.horizontal.center", "arrange middle"), ("align.horizontal.right", "arrange edge"),
+            ("align.vertical.top", "arrange edge"), ("align.vertical.center", "arrange middle"),
+            ("align.vertical.bottom", "arrange edge"), ("distribute.horizontal.center", "space evenly arrange"),
+            ("distribute.vertical.center", "space evenly arrange"), ("eyedropper", "color pick sample"),
+            ("paintbrush", "paint style format"), ("paintbrush.pointed", "paint draw fine"),
+            ("paintpalette", "colors palette art"), ("swatchpalette", "colors library styles"),
+            ("pencil.and.outline", "draw sketch annotate"), ("scribble.variable", "draw freehand pen"),
+            ("eraser", "rubber delete clean"), ("bandage", "heal patch retouch repair"),
+            ("circle.dashed", "ellipse marquee mask select"), ("drop", "blur water ink saturation"),
+            ("circle.lefthalf.filled", "contrast invert appearance"), ("sun.max", "brightness light exposure day"),
+            ("camera.filters", "effect look preset"), ("camera.aperture", "lens depth of field iris"),
+            ("slider.vertical.3", "levels mixer equalizer adjust"), ("dial.low", "knob value hardness"),
+            ("photo.stack", "images album gallery"), ("person.crop.rectangle", "portrait face id mask subject"),
+            ("aspectratio", "size proportions canvas"), ("textformat", "font type letters"),
+            ("textformat.size", "font bigger smaller type"), ("character.cursor.ibeam", "type insert caret tool"),
+            ("ruler", "measure guides size"), ("grid", "guides snap table"), ("viewfinder", "focus frame scan capture"),
+            ("rectangle.dashed", "frame artboard marquee"), ("square.on.circle", "component shapes combine pathfinder"),
+            ("plus.square.on.square", "copy new another"), ("film", "video clip movie composition"),
+            ("film.stack", "clips video library"), ("f.cursive", "fx function formula expression"),
+            ("diamond", "animation marker shape rhombus"), ("timeline.selection", "range in out edit video"),
+            ("waveform", "audio sound level"), ("captions.bubble", "subtitles closed cc text"),
+            ("backward.frame", "previous step"), ("forward.frame", "next step"), ("gobackward.10", "rewind skip seconds"),
+            ("goforward.10", "skip seconds"), ("repeat", "loop again cycle"),
+            ("speedometer", "speed retime fast performance"),
+            ("arrow.up.left.and.down.right.magnifyingglass", "zoom fit screen window all"), ("cube", "3d object model box"),
+        ]),
         group("key-recorder-icon-group-arrows", [
             ("arrow.left", "back previous"), ("arrow.right", "forward next"), ("arrow.up", "top"), ("arrow.down", "bottom"),
             ("chevron.left", "back previous"), ("chevron.right", "forward next"),
@@ -90,6 +133,11 @@ enum ShortcutIconSet {
             ("arrow.down.right.and.arrow.up.left", "shrink collapse exit"), ("arrowshape.turn.up.left", "reply"),
             ("arrowshape.turn.up.right", "forward share"), ("arrow.up.to.line", "top beginning start"),
             ("return", "enter newline"),
+            ("arrow.up.and.down.and.arrow.left.and.right", "move drag pan position"),
+            ("arrow.left.to.line", "start home beginning first"), ("arrow.right.to.line", "end last tab"),
+            ("arrow.down.to.line", "bottom end last download"), ("chevron.up", "top previous collapse"),
+            ("chevron.down", "bottom next expand"), ("arrow.up.right", "open external link outside"),
+            ("arrow.triangle.branch", "git split merge fork"),
         ]),
         group("key-recorder-icon-group-editing", [
             ("pencil", "edit rename write"), ("square.and.pencil", "compose new edit"), ("scissors", "cut"),
@@ -98,6 +146,10 @@ enum ShortcutIconSet {
             ("bold", "strong"), ("italic", "emphasis"), ("underline", ""), ("strikethrough", ""),
             ("list.bullet", "list"), ("text.alignleft", "align paragraph"), ("highlighter", "mark highlight"),
             ("wand.and.stars", "magic auto fix"),
+            ("list.number", "ordered numbers"), ("checklist", "tasks to do reminders"),
+            ("text.aligncenter", "center paragraph middle"), ("text.alignright", "right paragraph"),
+            ("increase.indent", "tab nest right"), ("decrease.indent", "outdent left"),
+            ("text.badge.plus", "insert line add"), ("text.magnifyingglass", "find replace look up"),
         ]),
         group("key-recorder-icon-group-files", [
             ("doc", "file document new"), ("folder", "open directory"), ("printer", "print"),
@@ -106,6 +158,10 @@ enum ShortcutIconSet {
             ("sidebar.right", "inspector panel"), ("rectangle.split.2x1", "split columns"),
             ("square.grid.2x2", "grid overview"), ("rectangle.on.rectangle", "windows tabs"),
             ("eye", "show preview view"), ("eye.slash", "hide"),
+            ("folder.badge.plus", "new directory create"), ("archivebox", "store pack zip box"),
+            ("tray.and.arrow.down", "save inbox receive"), ("externaldrive", "disk volume backup eject"),
+            ("doc.text", "page note file read"), ("tablecells", "spreadsheet rows columns cells"),
+            ("chart.bar", "graph statistics data"), ("rectangle.split.3x1", "panes thirds layout"),
         ]),
         group("key-recorder-icon-group-media", [
             ("play", "start run"), ("pause", ""), ("stop", ""), ("backward", "rewind previous"),
@@ -116,6 +172,10 @@ enum ShortcutIconSet {
             ("bubble.left", "message chat comment"), ("phone", "call"), ("bell", "notification alert"),
             ("bell.slash", "mute silence do not disturb"), ("person", "user account contact"),
             ("person.2", "people team share"), ("at", "mention"), ("hand.raised", "stop raise"),
+            ("phone.down", "end call leave"), ("headphones", "audio listen music"),
+            ("backward.end", "previous beginning skip"), ("forward.end", "skip last"), ("heart", "love like favorite"),
+            ("hand.thumbsup", "like approve good yes"), ("person.badge.plus", "invite add contact user"),
+            ("flag", "mark important follow"),
         ]),
         group("key-recorder-icon-group-tools", [
             ("slider.horizontal.3", "adjust filter controls"), ("terminal", "console shell command"),
@@ -124,6 +184,9 @@ enum ShortcutIconSet {
             ("bolt", "quick action run"), ("power", "off quit"), ("moon", "dark night"), ("lightbulb", "idea hint"),
             ("sparkles", "new ai magic"), ("calendar", "date event"), ("clock", "time history recent"),
             ("globe", "web browser language"),
+            ("pin", "keep attach top"), ("timer", "countdown stopwatch"), ("key", "password unlock secret"),
+            ("display", "screen monitor desktop"), ("questionmark.circle", "help support"),
+            ("info.circle", "about details get info"), ("lock.open", "unlock open"), ("number", "hash tag channel pound"),
         ]),
     ]
 
@@ -154,11 +217,30 @@ enum ShortcutIconSet {
         }
     }
 
+    // MARK: The other symbols
+
+    /// The names of `SymbolNames.txt` that are not in the set. Read at the first search.
+    static let more: [Symbol] = {
+        guard let url = Bundle.main.url(forResource: "SymbolNames", withExtension: "txt"),
+              let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
+        let chosen = Set(all.map(\.name))
+        return text.split(separator: "\n").map(String.init).filter { !chosen.contains($0) }.map { Symbol(name: $0, words: "") }
+    }()
+
+    /// Those of them that `query` finds by the words of their names, the shortest name
+    /// first (the plain symbol before what is made of it); none for an empty query.
+    static func more(matching query: String) -> [Symbol] {
+        guard query.contains(where: { $0.isLetter || $0.isNumber }) else { return [] }
+        return more.enumerated().filter { $0.element.matches(query) }
+            .sorted { ($0.element.name.count, $0.offset) < ($1.element.name.count, $1.offset) }
+            .map(\.element)
+    }
+
     // MARK: Drawing an icon small
 
     /// `icon` as a picture `side` points high, for a row's pull-down or a button: the
-    /// symbol, or the typed character in `ink` (the label colour; an emoji in its own
-    /// colours). Nil for a symbol this Mac does not have.
+    /// symbol, the typed character in `ink` (the label colour; an emoji in its own colours),
+    /// or the user's picture. Nil for a symbol this Mac does not have.
     static func image(of icon: ShortcutLabel.Icon, side: CGFloat = 16, ink: NSColor = .labelColor) -> NSImage? {
         switch icon {
         case .symbol(let name):
@@ -182,6 +264,12 @@ enum ShortcutIconSet {
                 return true
             }
             return image
+        case .picture(let picture):
+            guard let shown = ShortcutPictureMaker.image(of: picture) else { return nil }
+            return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+                ShortcutPictureMaker.draw(shown, in: rect)
+                return true
+            }
         }
     }
 }

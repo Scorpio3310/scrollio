@@ -1267,12 +1267,12 @@ final class SettingsFileFormatTests: XCTestCase {
         var large = Fixture.file(speed)
         large.append(Data(repeating: 0x20, count: SettingsFile.maximumFileSize))
         XCTAssertEqual(problem(large), .tooLarge)
-        XCTAssertEqual(SettingsFile.maximumFileSize, 2 * 1024 * 1024)
+        XCTAssertEqual(SettingsFile.maximumFileSize, 16 * 1024 * 1024)
     }
 
     /// A file may bring a thousand buttons and keys and a thousand apps, far more than
-    /// anybody sets by hand. 2 MB hold twelve times as many bindings and a hundred times
-    /// as many apps, and putting those in effect took seconds on the main thread; such a
+    /// anybody sets by hand. 16 MB hold a hundred times as many bindings and more
+    /// apps, and putting those in effect took seconds on the main thread; such a
     /// file is refused before an entry is decoded.
     func testAFileWithTooManyEntriesIsRefused() throws {
         XCTAssertEqual(SettingsFile.maximumEntries, 1000)

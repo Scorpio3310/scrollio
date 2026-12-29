@@ -564,33 +564,6 @@ final class ApplicationDetailViewController: NSViewController {
         return allowlistNoteText(name: ApplicationPagePart.name(name, fittingTwoLinesOf: width) { [allowlistNoteText(name: $0)] })
     }
 
-    /// What opens the Shortcut Ring while an app is in front: whether the part folds the
-    /// app's own ring.
-    enum RingTrigger: Equatable {
-        /// A button or key opens it there (Buttons', or one of the app's own).
-        case opens
-        /// Nothing opens it anywhere yet: neither Buttons nor any app's own buttons.
-        case noTrigger
-        /// Something opens it in other apps (a binding of Buttons, or another app's own),
-        /// but nothing with this app in front.
-        case replacedHere
-
-        /// What opens the ring while `application` is in front, by the rule the Shortcut
-        /// Ring pane counts by (`ApplicationTriggerRule`): Buttons' bindings with the app's
-        /// own in them, as a press goes by them; and else whether anything opens it with
-        /// another app in front.
-        static func of(
-            _ application: Application, general: [ButtonBinding],
-            applications: [Application] = ApplicationTriggerRule.storedApplications
-        ) -> RingTrigger {
-            let rule = ApplicationTriggerRule.shortcutRing
-            if !rule.bindings(general: general, own: application.ownButtonBindings).isEmpty { return .opens }
-            let elsewhere = !rule.bindings(general: general).isEmpty
-                || !rule.onlyInApps(general: general, applications: applications).isEmpty
-            return elsewhere ? .replacedHere : .noTrigger
-        }
-    }
-
     /// "While Safari is in front, the general ring opens." / "While Safari is in front,
     /// the ring below opens." (The app in front decides, not the one under the pointer.)
     /// What opens it there is the part's first row ("Button or key").

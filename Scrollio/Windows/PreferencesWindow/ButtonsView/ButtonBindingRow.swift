@@ -321,6 +321,13 @@ final class ButtonBindingRow: PreferencesListRow {
     var placeMenu: (() -> NSMenu?)?
     /// Keeps the title off the ⓘ while it shows.
     private var titleBeforeInfo: NSLayoutConstraint?
+    private var infoEnd: NSLayoutConstraint?
+
+    /// "Edit" of recorded keys stands before the pull-down: the sign of a problem before it.
+    override func controlReserveDidChange() {
+        infoEnd?.constant = -Self.infoSpacing - controlReserve
+    }
+
     /// The picture the icon shows now, on which mouse, and whether drawn for the selection.
     private var shownPicture: (picture: ButtonTriggerPicture, mouse: MouseArtworkModel, highlighted: Bool)?
 
@@ -378,8 +385,10 @@ final class ButtonBindingRow: PreferencesListRow {
         )
         addSubview(info)
         let spacing = Self.infoSpacing
+        let infoEnd = info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing)
+        self.infoEnd = infoEnd
         NSLayoutConstraint.activate([
-            info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing),
+            infoEnd,
             info.centerYAnchor.constraint(equalTo: pullDown.centerYAnchor),
         ])
         titleBeforeInfo = titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: info.leadingAnchor, constant: -spacing)

@@ -156,7 +156,7 @@ struct ShortcutRingSuggestion: Equatable {
     /// empty: the layout cannot type their keys and they have no alternative there.
     /// (Places the suggestion leaves empty on purpose are not counted.)
     func placesLeftEmpty(in places: [ShortcutRingPlace]) -> Int {
-        return zip(slots, places).filter { $0.place != nil && $1 == .empty }.count
+        return zip(slots, places).filter { $0.place != nil && $1.isEmpty }.count
     }
 
     /// Of those (`placesLeftEmpty(in:)`), how many the ring `own` still has empty: a place
@@ -165,7 +165,7 @@ struct ShortcutRingSuggestion: Equatable {
     /// as an empty place there.
     func placesStillEmpty(in places: [ShortcutRingPlace], own: [ShortcutRingPlace]) -> Int {
         return zip(zip(slots, places), own).filter { suggested, mine in
-            suggested.0.place != nil && suggested.1 == .empty && (mine == .empty || (mine.suggested != nil && !mine.runs))
+            suggested.0.place != nil && suggested.1.isEmpty && (mine.isEmpty || (mine.suggested != nil && !mine.runs))
         }.count
     }
 
@@ -175,7 +175,7 @@ struct ShortcutRingSuggestion: Equatable {
         return slots.indices.filter { index in
             guard slots[index].place == nil else { return false }
             guard let own else { return true }
-            return own.indices.contains(index) && own[index] == .empty
+            return own.indices.contains(index) && own[index].isEmpty
         }.count
     }
 

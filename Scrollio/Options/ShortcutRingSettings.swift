@@ -47,6 +47,11 @@
 //  keeps one; a version from before it ignores it, runs the keys under "action" and drops
 //  it when it next writes the place.
 //
+//  A place can have a color of its own, whatever it holds, under "color"
+//  (`ShortcutRingColor`: "#2F7BFF"). A place without one is written as before; one that
+//  cannot be read is none; a version from before colors ignores it and drops it when it
+//  next writes the place.
+//
 //  Read value by value: a missing or unreadable place is an empty one, a list that is too
 //  short is filled up with empty places and one that is too long is cut. Only data without
 //  a list of places at all gives the default places. A missing or unreadable
@@ -70,6 +75,9 @@ struct ShortcutRingPlace: Codable, Equatable {
     /// keyboard layout; nil for every other place. With it the place runs and shows what
     /// `inUse` gives, and `action` is only the keys it was filled with.
     let suggested: ShortcutRingSuggestion.LayoutFreeKeys?
+    /// The color the place has in the ring; nil: none, as a new ring's. An empty place can
+    /// have one too, for what is put there next.
+    let color: ShortcutRingColor?
 
     static let empty = ShortcutRingPlace(action: "")
 
@@ -78,8 +86,9 @@ struct ShortcutRingPlace: Codable, Equatable {
     /// (`ButtonBinding.init(from:)`), and it could show one thing and run another.
     init(
         action: String, openTarget: OpenTargetPayload? = nil, label: ShortcutLabel? = nil,
-        suggested: ShortcutRingSuggestion.LayoutFreeKeys? = nil
+        suggested: ShortcutRingSuggestion.LayoutFreeKeys? = nil, color: ShortcutRingColor? = nil
     ) {
+        self.color = color
         guard (action == ButtonBinding.openTargetSentinel) == (openTarget != nil) else {
             self.action = ""
             self.openTarget = nil
@@ -106,8 +115,19 @@ struct ShortcutRingPlace: Codable, Equatable {
         return action.isEmpty
     }
 
+    /// The place with this color (nil: none), else as it is.
+    func colored(_ color: ShortcutRingColor?) -> ShortcutRingPlace {
+        guard color != self.color else { return self }
+        return ShortcutRingPlace(action: action, openTarget: openTarget, label: label, suggested: suggested, color: color)
+    }
+
+    /// Whether the two hold the same, whatever their colors.
+    func holdsTheSame(as other: ShortcutRingPlace) -> Bool {
+        return colored(nil) == other.colored(nil)
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case action, openTarget, label, suggested
+        case action, openTarget, label, suggested, color
     }
 
     init(from decoder: Decoder) throws {
@@ -118,7 +138,8 @@ struct ShortcutRingPlace: Codable, Equatable {
         let label = (try? c.decodeIfPresent(ShortcutLabel.self, forKey: .label)) ?? nil
         // (Nor is a layout-free form that cannot be read one: the place keeps its keys.)
         let suggested = (try? c.decodeIfPresent(ShortcutRingSuggestion.LayoutFreeKeys.self, forKey: .suggested)) ?? nil
-        self.init(action: action, openTarget: target, label: label, suggested: suggested)
+        let color = (try? c.decodeIfPresent(ShortcutRingColor.self, forKey: .color)) ?? nil
+        self.init(action: action, openTarget: target, label: label, suggested: suggested, color: color)
     }
 
     // MARK: On the keyboard layout in use
@@ -131,16 +152,18 @@ struct ShortcutRingPlace: Codable, Equatable {
     /// or not at all). Every other place is itself. Never holds a layout-free form.
     var inUse: ShortcutRingPlace {
         guard let suggested else { return self }
-        return suggested.place(labelled: label.map(ShortcutRingSuggestion.shown), on: ShortcutRingSuggestions.layout())
+        return suggested.place(labelled: label.map(ShortcutRingSuggestion.shown), on: ShortcutRingSuggestions.layout()).colored(color)
     }
 
     /// What a row's recorder or name editor gives for this place: `action` under `label`,
     /// a place of the user's own. While the keys are still those this place has on the
     /// layout in use (only its name or icon changed) it stays the suggested shortcut and
-    /// goes on following the layout.
+    /// goes on following the layout. The color stays the place's.
     func taking(action: String, label: ShortcutLabel?) -> ShortcutRingPlace {
-        guard let suggested, inUse.action == action else { return ShortcutRingPlace(action: action, label: label) }
-        return ShortcutRingPlace(action: self.action, label: label, suggested: suggested)
+        guard let suggested, inUse.action == action else {
+            return ShortcutRingPlace(action: action, label: label, color: color)
+        }
+        return ShortcutRingPlace(action: self.action, label: label, suggested: suggested, color: color)
     }
 
     // MARK: What a place runs

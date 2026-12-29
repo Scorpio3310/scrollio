@@ -2,169 +2,133 @@
 //  ShortcutLabelEditor.swift
 //  Scrollio
 //
-//  The part of the recorder's popover where a recorded key combination gets its name and
-//  its icon (`ShortcutLabel`): one row with the icon well and the name field, a line that
-//  says where they show, and "Record Again" and "Done". It has one size whatever it holds.
-//  The well shows the icon and opens the chooser (`ShortcutIconChooser.swift`) in a
-//  popover of its own that points at it, as the small colour well of macOS opens its
-//  picker. `KeyPopover` shows the editor under the keys once keys are there; while keys
-//  are being recorded it is hidden, since the recording takes every key.
+//  The fields of a recorded key combination: its keys (`ShortcutKeysField`: a press records
+//  others, there), its name and its icon (`ShortcutLabel`), the icons always in sight under
+//  them (`ShortcutIconChooserView`). One view for the popover of a button's or a gesture's
+//  shortcut (`KeyPopover`) and for a place of the Shortcut Ring in Settings, where the row of
+//  the place's color stands between the name and the icons (`accessoryRow`).
 //
-//  It only holds what is typed and chosen (`label`); whoever opened the popover stores it
-//  when the popover closes.
+//  It has one size whatever it holds and while it records: then the name and the icons are
+//  dimmed, since the recording takes every key, and what the recorder has to say (why a
+//  press was refused) stands over the icons.
+//
+//  It only holds what is typed and chosen (`label`); whoever shows it stores it.
 //
 
 import Cocoa
 
-/// The icon well: a small square button that shows the icon (a symbol in the accent
-/// colour, or the typed character), or a quiet plus when there is none. A click, or Space
-/// while it has the keyboard, opens the chooser; Delete takes the icon away.
-final class ShortcutIconWell: NSButton {
+/// A field with its word before it: "Name" and what is typed. The words of the rows under
+/// each other end at the same place.
+final class ShortcutFieldRow: NSView {
 
-    static let side: CGFloat = 36
+    static let spacing: CGFloat = 8
 
-    /// Delete or Forward Delete while the well has the keyboard.
-    var onDelete: (() -> Void)?
+    let titleLabel: NSTextField
+    let field: NSView
 
-    init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
-        bezelStyle = .flexiblePush
-        setButtonType(.momentaryPushIn)
-        title = ""
-        imagePosition = .imageOnly
-        imageScaling = .scaleNone
-        if #available(macOS 26.0, *) {
-            borderShape = .roundedRectangle
-        }
+    init(title: String, field: NSView, titleWidth: CGFloat) {
+        titleLabel = Self.makeTitle(title)
+        self.field = field
+        super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
+        field.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(titleLabel)
+        addSubview(field)
         NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Self.side),
-            heightAnchor.constraint(equalToConstant: Self.side),
+            titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
+            titleLabel.widthAnchor.constraint(equalToConstant: titleWidth),
+            titleLabel.centerYAnchor.constraint(equalTo: field.centerYAnchor),
+            field.leadingAnchor.constraint(equalTo: titleLabel.trailingAnchor, constant: Self.spacing),
+            field.trailingAnchor.constraint(equalTo: trailingAnchor),
+            field.topAnchor.constraint(equalTo: topAnchor),
+            field.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
-        show(nil)
     }
 
     required init?(coder: NSCoder) {
-        fatalError("ShortcutIconWell is built in code")
+        fatalError("ShortcutFieldRow is built in code")
     }
 
-    // The well takes the keyboard (Tab from the name stops at it, and focus comes back to
-    // it from the chooser) also without "Keyboard navigation" on in System Settings: it is
-    // the one way to the icon.
-    override var acceptsFirstResponder: Bool {
-        return true
+    private static func makeTitle(_ title: String) -> NSTextField {
+        let label = NSTextField(labelWithString: title)
+        label.font = PreferencesGroupedForm.explanationFont
+        label.textColor = .secondaryLabelColor
+        label.alignment = .right
+        label.lineBreakMode = .byTruncatingTail
+        label.translatesAutoresizingMaskIntoConstraints = false
+        return label
     }
 
-    override var canBecomeKeyView: Bool {
-        return true
-    }
-
-    override func keyDown(with event: NSEvent) {
-        switch event.keyCode {
-        case 51, 117: // Delete, Forward Delete
-            onDelete?()
-        default:
-            super.keyDown(with: event)
-        }
-    }
-
-    /// A symbol drawn in `colour`. (The colour is in the picture: a bordered button of
-    /// macOS 26 and later draws its image in the label colour whatever its tint.)
-    private static func symbol(_ name: String, size: CGFloat, colour: NSColor) -> NSImage? {
-        let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [colour]))
-        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
-    }
-
-    /// Shows `icon`, and says it to VoiceOver: "Icon: Reload arrow", or "Choose Icon".
-    func show(_ icon: ShortcutLabel.Icon?) {
-        let text = { (key: String) in NSLocalizedString(key, comment: "") }
-        let name: String
-        switch icon {
-        case .symbol(let symbol)?:
-            image = Self.symbol(symbol, size: 18, colour: .controlAccentColor)
-            contentTintColor = .controlAccentColor
-            name = String(format: text("key-recorder-icon-well"), ShortcutIconSet.readableName(ofSymbol: symbol))
-        case .character(let character)?:
-            image = ShortcutIconSet.image(of: .character(character), side: 24)
-            contentTintColor = nil
-            name = String(format: text("key-recorder-icon-well"), character)
-        case nil:
-            image = Self.symbol("plus", size: 13, colour: .secondaryLabelColor)
-            contentTintColor = .secondaryLabelColor
-            name = text("key-recorder-icon-choose")
-        }
-        if image == nil, case .symbol? = icon {
-            // A symbol this Mac does not have (a settings file may name one).
-            image = Self.symbol("questionmark", size: 15, colour: .secondaryLabelColor)
-        }
-        toolTip = name
-        setAccessibilityLabel(name)
+    /// The room the longest of these words needs.
+    static func titleWidth(of keys: [String]) -> CGFloat {
+        return keys.map { ceil(makeTitle(NSLocalizedString($0, comment: "")).fittingSize.width) }.max() ?? 40
     }
 }
 
-final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate, NSPopoverDelegate {
+final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate {
 
     enum Identifier {
+        static let keys = NSUserInterfaceItemIdentifier("shortcut-label-keys")
         static let name = NSUserInterfaceItemIdentifier("shortcut-label-name")
-        static let icon = NSUserInterfaceItemIdentifier("shortcut-label-icon")
-        static let note = NSUserInterfaceItemIdentifier("shortcut-label-note")
-        static let recordAgain = NSUserInterfaceItemIdentifier("shortcut-label-record-again")
         static let done = NSUserInterfaceItemIdentifier("shortcut-label-done")
     }
 
-    static let width: CGFloat = 280
+    /// In a popover.
+    static let width: CGFloat = 272
+    static let rowSpacing: CGFloat = 7
+    static let rowTitleKeys = ["key-recorder-keys", "key-recorder-name"]
 
+    let keysField = ShortcutKeysField()
     let nameField = NSTextField()
-    /// Shows the icon and opens the chooser.
-    let iconWell = ShortcutIconWell()
-    let noteLabel = NSTextField(labelWithString: "")
-    let recordAgainButton = NSButton(title: "", target: nil, action: nil)
-    let doneButton = NSButton(title: "", target: nil, action: nil)
+    let iconChooser = ShortcutIconChooserView()
+    /// "Done", in a popover; nil where whoever shows the fields has one.
+    private(set) var doneButton: NSButton?
 
-    /// The icon as chosen now.
-    private(set) var icon: ShortcutLabel.Icon?
     /// The name as the field held it after the last edit it kept: an edit that would make it
     /// too long is measured against it.
     private var keptName = ""
 
-    var onRecordAgain: (() -> Void)?
+    /// A press on the keys: record others.
+    var onChangeKeys: (() -> Void)?
+    /// An icon was chosen, or none.
+    var onIconChosen: (() -> Void)?
+    /// The name was typed and the field left, or Return pressed.
+    var onNameEnded: (() -> Void)?
     var onDone: (() -> Void)?
-    /// The chooser is about to open: the popover around the editor must not close for a
-    /// click in it (`KeyPopover` makes itself semi-transient).
-    var onChooserOpen: (() -> Void)?
-    /// The chooser closed; `true`: by a click outside both popovers (or another app came
-    /// forward), so the popover around the editor closes too.
-    var onChooserClose: ((_ closesParent: Bool) -> Void)?
-    /// Shows the chooser's popover at the well. Tests replace it: a popover needs a window.
-    var presentChooser: (NSPopover, NSView) -> Void = { popover, well in
-        guard well.window != nil else { return }
-        // Under the well, whichever way its view counts y.
-        popover.show(relativeTo: well.bounds, of: well, preferredEdge: well.isFlipped ? .maxY : .minY)
+    /// Esc in the name or over the icons; nil: it goes on (a popover closes by itself).
+    var onCancel: (() -> Void)? {
+        didSet { iconChooser.onCancel = onCancel }
     }
 
-    /// The chooser, while it is open.
-    private(set) var chooser: ShortcutIconChooserController?
-    private var chooserPopover: NSPopover?
-    private var chooserClosesParent = false
-    /// The moment of a mouse-down on the well that closed the chooser (it was outside the
-    /// chooser): the click that follows from it must not open the chooser again.
-    private var chooserClosedByWellAt: TimeInterval?
+    /// The icon as chosen now.
+    var icon: ShortcutLabel.Icon? {
+        return iconChooser.icon
+    }
 
     /// What the name field and the icon hold, as it is stored; nil: neither.
     var label: ShortcutLabel? {
         return ShortcutLabel(name: nameField.stringValue, icon: icon)
     }
 
-    /// The chooser is open.
-    var isChoosingIcon: Bool {
-        return chooser != nil
+    /// Keys are being recorded into the field.
+    var isRecording: Bool {
+        return keysField.isRecording
     }
 
-    init() {
-        super.init(frame: NSRect(x: 0, y: 0, width: Self.width, height: 10))
+    /// - Parameters:
+    ///   - width: how wide the fields are; nil: as wide as whoever holds them makes them.
+    ///   - titleWidth: the room of the words before the fields.
+    ///   - accessoryRow: a row between the name and the icons.
+    ///   - gridHeight: how high the icons under the search are; nil: what is left.
+    init(
+        width: CGFloat? = ShortcutLabelEditorView.width,
+        titleWidth: CGFloat = ShortcutFieldRow.titleWidth(of: ShortcutLabelEditorView.rowTitleKeys),
+        accessoryRow: NSView? = nil, gridHeight: CGFloat? = ShortcutIconChooserLayout.popoverGridHeight,
+        hasDoneButton: Bool = true
+    ) {
+        super.init(frame: NSRect(x: 0, y: 0, width: width ?? Self.width, height: 10))
         translatesAutoresizingMaskIntoConstraints = false
-        build()
+        build(width: width, titleWidth: titleWidth, accessoryRow: accessoryRow, gridHeight: gridHeight, hasDoneButton: hasDoneButton)
         show(nil)
     }
 
@@ -176,27 +140,32 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate, NSPopoverDeleg
         return NSLocalizedString(key, comment: "")
     }
 
-    /// The line under the name: where the name and the icon show. A place's of the
-    /// Shortcut Ring in the ring and in Settings; a button's or a direction's in Settings.
-    static func note(showsInRing: Bool) -> String {
-        return text(showsInRing ? "key-recorder-label-note" : "key-recorder-label-note-settings")
-    }
-
     // MARK: Filling
 
-    /// Shows `label` (nil: an empty name, no icon), with the chooser closed.
+    /// Shows `label` (nil: an empty name, no icon). What is typed at the moment stays, and
+    /// so do the icons when the icon is the one they show.
     func show(_ label: ShortcutLabel?) {
-        closeChooser()
+        if nameField.currentEditor() == nil {
+            nameField.stringValue = label?.name ?? ""
+            keptName = nameField.stringValue
+        }
+        if label?.icon != icon {
+            iconChooser.show(label?.icon)
+        }
+    }
+
+    /// The same from the start: another shortcut stands in the fields.
+    func reset(keys: String, label: ShortcutLabel?) {
+        endRecording(keys: keys)
+        nameField.abortEditing()
         nameField.stringValue = label?.name ?? ""
         keptName = nameField.stringValue
-        icon = label?.icon
-        iconWell.show(icon)
+        iconChooser.show(label?.icon)
     }
 
     /// `icon` (nil: none) is the icon now.
     func choose(_ newIcon: ShortcutLabel.Icon?) {
-        icon = newIcon.flatMap(ShortcutLabel.cleaned)
-        iconWell.show(icon)
+        iconChooser.show(newIcon.flatMap(ShortcutLabel.cleaned))
     }
 
     /// The symbol `name` is the icon.
@@ -204,134 +173,44 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate, NSPopoverDeleg
         choose(.symbol(name))
     }
 
-    // MARK: The chooser
+    // MARK: Recording
 
-    /// Opens the chooser at the well, its search field with the keyboard.
-    func openChooser() {
-        guard chooser == nil else { return }
-        let controller = ShortcutIconChooserController(icon: icon)
-        controller.onChoose = { [weak self] chosen in
-            guard let self else { return }
-            self.choose(chosen)
-            self.closeChooser()
-        }
-        controller.onCancel = { [weak self] in
-            self?.closeChooser()
-        }
-        let popover = NSPopover()
-        popover.contentViewController = controller
-        controller.view.layoutSubtreeIfNeeded()
-        popover.contentSize = controller.view.fittingSize
-        popover.behavior = .transient
-        popover.delegate = self
-        chooser = controller
-        chooserPopover = popover
-        chooserClosesParent = false
-        // (Before it shows: a transient popover that opens may close the other ones.)
-        onChooserOpen?()
-        presentChooser(popover, iconWell)
-        controller.focusSearch()
+    /// The keys field asks for keys; the rest is dimmed.
+    func beginRecording() {
+        window?.makeFirstResponder(nil)
+        keysField.content = .recording(held: "")
+        nameField.isEnabled = false
+        iconChooser.isEnabled = false
+        iconChooser.say(nil)
     }
 
-    /// Closes the chooser, if it is open; the keyboard goes back to the well, unless
-    /// `refocus` is false: the card around the editor is going away, and its window must
-    /// not be made the key one again.
-    func closeChooser(refocus: Bool = true) {
-        guard let popover = chooserPopover else { return }
-        // (Told here, not by the system: a popover that was never on screen closes without
-        // a word.)
-        popover.delegate = nil
-        popover.close()
-        chooserClosed(closesParent: false, refocus: refocus)
+    /// `keys` stand in the field (nil: what stands there stays), and the name and the icons
+    /// can be used, as soon as there are keys they can belong to.
+    func endRecording(keys: String?) {
+        if let keys {
+            keysField.content = .keys(keys)
+        }
+        nameField.isEnabled = true
+        iconChooser.isEnabled = true
+        iconChooser.say(nil)
     }
 
-    private func chooserClosed(closesParent: Bool, refocus: Bool) {
-        chooser = nil
-        chooserPopover = nil
-        onChooserClose?(closesParent)
-        guard refocus, !closesParent, let window = iconWell.window else { return }
-        window.makeFirstResponder(iconWell)
+    /// What the recorder has to say, over the icons; nil: nothing.
+    func say(_ text: String?) {
+        iconChooser.say(text)
+    }
+
+    /// The name field takes the keyboard. (While keys were recorded nothing in the window
+    /// could take it, so a popover's window may not be the key window yet.)
+    func focusName() {
+        guard let window else { return }
+        window.makeFirstResponder(nameField)
         if !window.isKeyWindow, window.canBecomeKey {
             window.makeKey()
         }
     }
 
-    /// The system closed the chooser. It says so after the chooser's animation: a click
-    /// in the card that closed it may have given the name field the keyboard by then, and
-    /// the field keeps it (typed keys must not go to the well, where Delete takes the icon
-    /// away). Otherwise the keyboard goes back to the well.
-    private func chooserClosedByTheSystem(closesParent: Bool) {
-        let elsewhere = (iconWell.window?.firstResponder as? NSView).map { $0 !== iconWell && $0.isDescendant(of: self) } ?? false
-        chooserClosed(closesParent: closesParent, refocus: !elsewhere)
-    }
-
-    /// Whether the chooser, closed by the system, takes the popover around the editor with
-    /// it: when the click that closed it was in neither popover (`mouseDownInWindow`: the
-    /// window number of a mouse-down that closed it, nil for anything else), or when the
-    /// app is no longer in front. Esc, a choice and a click in either popover keep it.
-    static func closesParent(mouseDownInWindow: Int?, parentWindow: Int?, chooserWindow: Int?, appIsActive: Bool) -> Bool {
-        guard appIsActive else { return true }
-        guard let clicked = mouseDownInWindow else { return false }
-        return clicked != parentWindow && clicked != chooserWindow
-    }
-
-#if DEBUG
-    /// As if the system closed the chooser (a click, the app in the background), the
-    /// rule's answer given.
-    func testingCloseChooserAsTheSystemDoes(closesParent: Bool) {
-        guard let popover = chooserPopover else { return }
-        popover.delegate = nil
-        popover.close()
-        chooserClosedByTheSystem(closesParent: closesParent)
-    }
-#endif
-
-    func popoverDidShow(_ notification: Notification) {
-        guard notification.object as? NSPopover === chooserPopover else { return }
-        chooser?.focusSearch()
-    }
-
-    func popoverWillClose(_ notification: Notification) {
-        guard notification.object as? NSPopover === chooserPopover else { return }
-        let event = NSApp.currentEvent
-        let mouseDowns: [NSEvent.EventType] = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
-        let clicked = event.flatMap { mouseDowns.contains($0.type) ? $0.windowNumber : nil }
-        if let event, clicked != nil, clicked == window?.windowNumber,
-           iconWell.bounds.contains(iconWell.convert(event.locationInWindow, from: nil)) {
-            chooserClosedByWellAt = event.timestamp
-        }
-        chooserClosesParent = Self.closesParent(
-            mouseDownInWindow: clicked, parentWindow: window?.windowNumber,
-            chooserWindow: chooser?.view.window?.windowNumber, appIsActive: NSApp.isActive
-        )
-    }
-
-    func popoverDidClose(_ notification: Notification) {
-        guard notification.object as? NSPopover === chooserPopover else { return }
-        chooserClosedByTheSystem(closesParent: chooserClosesParent)
-    }
-
     // MARK: Actions
-
-    @objc private func wellClicked(_ sender: NSButton) {
-        if let closedAt = chooserClosedByWellAt {
-            chooserClosedByWellAt = nil
-            // (The same click: the well closed the chooser, as a second click on a colour
-            // well closes its picker.)
-            if let now = NSApp.currentEvent?.timestamp, now - closedAt < 1 {
-                return
-            }
-        }
-        if isChoosingIcon {
-            closeChooser()
-        } else {
-            openChooser()
-        }
-    }
-
-    @objc private func recordAgain(_ sender: NSButton) {
-        onRecordAgain?()
-    }
 
     @objc private func done(_ sender: Any?) {
         onDone?()
@@ -379,24 +258,34 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate, NSPopoverDeleg
         return (cut, cut.utf16.count)
     }
 
-    /// Return in the name field is "Done".
+    func controlTextDidEndEditing(_ notification: Notification) {
+        guard notification.object as? NSTextField === nameField else { return }
+        onNameEnded?()
+    }
+
+    /// Return in the name field is "Done"; Esc is `onCancel`.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        guard control === nameField, commandSelector == #selector(NSResponder.insertNewline(_:)) else { return false }
-        done(control)
-        return true
+        guard control === nameField else { return false }
+        switch commandSelector {
+        case #selector(NSResponder.insertNewline(_:)):
+            done(control)
+            return true
+        case #selector(NSResponder.cancelOperation(_:)):
+            guard let onCancel else { return false }
+            onCancel()
+            return true
+        default:
+            return false
+        }
     }
 
     // MARK: Building
 
-    private func build() {
+    private func build(width: CGFloat?, titleWidth: CGFloat, accessoryRow: NSView?, gridHeight: CGFloat?, hasDoneButton: Bool) {
         let text = Self.text
 
-        iconWell.target = self
-        iconWell.action = #selector(wellClicked(_:))
-        iconWell.identifier = Identifier.icon
-        iconWell.onDelete = { [weak self] in
-            self?.choose(nil)
-        }
+        keysField.identifier = Identifier.keys
+        keysField.onPress = { [weak self] in self?.onChangeKeys?() }
 
         nameField.placeholderString = text("key-recorder-name-placeholder")
         nameField.delegate = self
@@ -404,59 +293,54 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate, NSPopoverDeleg
         nameField.lineBreakMode = .byTruncatingTail
         nameField.cell?.usesSingleLineMode = true
         nameField.setAccessibilityLabel(text("key-recorder-name"))
-        nameField.translatesAutoresizingMaskIntoConstraints = false
+        nameField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        noteLabel.stringValue = Self.note(showsInRing: false)
-        noteLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        noteLabel.textColor = .secondaryLabelColor
-        noteLabel.identifier = Identifier.note
-        // One line, always: the card never grows.
-        noteLabel.maximumNumberOfLines = 1
-        noteLabel.lineBreakMode = .byTruncatingTail
-        noteLabel.translatesAutoresizingMaskIntoConstraints = false
+        iconChooser.onChoose = { [weak self] _ in self?.onIconChosen?() }
 
-        recordAgainButton.title = text("key-recorder-record-again")
-        recordAgainButton.bezelStyle = .push
-        recordAgainButton.target = self
-        recordAgainButton.action = #selector(recordAgain(_:))
-        recordAgainButton.identifier = Identifier.recordAgain
-        recordAgainButton.translatesAutoresizingMaskIntoConstraints = false
-
-        doneButton.title = text("key-recorder-done")
-        doneButton.bezelStyle = .push
-        doneButton.keyEquivalent = "\r"
-        doneButton.target = self
-        doneButton.action = #selector(done(_:))
-        doneButton.identifier = Identifier.done
-        doneButton.translatesAutoresizingMaskIntoConstraints = false
-
-        for view in [iconWell, nameField, noteLabel, recordAgainButton, doneButton] as [NSView] {
-            addSubview(view)
+        var rows: [NSView] = [
+            ShortcutFieldRow(title: text("key-recorder-keys"), field: keysField, titleWidth: titleWidth),
+            ShortcutFieldRow(title: text("key-recorder-name"), field: nameField, titleWidth: titleWidth),
+        ]
+        if let accessoryRow { rows.append(accessoryRow) }
+        rows.append(iconChooser)
+        var constraints: [NSLayoutConstraint] = []
+        var above = topAnchor
+        for (index, row) in rows.enumerated() {
+            addSubview(row)
+            constraints += [
+                row.topAnchor.constraint(equalTo: above, constant: index == 0 ? 0 : Self.rowSpacing),
+                row.leadingAnchor.constraint(equalTo: leadingAnchor),
+                row.trailingAnchor.constraint(equalTo: trailingAnchor),
+            ]
+            above = row.bottomAnchor
         }
-        // Tab: the name, the well, then the buttons (with "Keyboard navigation" on).
-        nameField.nextKeyView = iconWell
-        iconWell.nextKeyView = recordAgainButton
-        recordAgainButton.nextKeyView = doneButton
-        doneButton.nextKeyView = nameField
-        NSLayoutConstraint.activate([
-            widthAnchor.constraint(equalToConstant: Self.width),
-            // The well and the name, one row.
-            iconWell.topAnchor.constraint(equalTo: topAnchor),
-            iconWell.leadingAnchor.constraint(equalTo: leadingAnchor),
-            nameField.leadingAnchor.constraint(equalTo: iconWell.trailingAnchor, constant: 8),
-            nameField.trailingAnchor.constraint(equalTo: trailingAnchor),
-            nameField.centerYAnchor.constraint(equalTo: iconWell.centerYAnchor),
-            // The line under them.
-            noteLabel.topAnchor.constraint(equalTo: iconWell.bottomAnchor, constant: 8),
-            noteLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
-            noteLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor),
-            // "Record Again" on the left, "Done" on the right.
-            recordAgainButton.topAnchor.constraint(equalTo: noteLabel.bottomAnchor, constant: 14),
-            recordAgainButton.leadingAnchor.constraint(equalTo: leadingAnchor),
-            doneButton.centerYAnchor.constraint(equalTo: recordAgainButton.centerYAnchor),
-            doneButton.trailingAnchor.constraint(equalTo: trailingAnchor),
-            doneButton.leadingAnchor.constraint(greaterThanOrEqualTo: recordAgainButton.trailingAnchor, constant: 8),
-            recordAgainButton.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        if let width { constraints.append(widthAnchor.constraint(equalToConstant: width)) }
+        if let gridHeight {
+            constraints.append(iconChooser.heightAnchor.constraint(
+                equalToConstant: ShortcutIconChooserLayout.searchHeight + gridHeight
+            ))
+        }
+        if hasDoneButton {
+            let done = NSButton(title: text("key-recorder-done"), target: self, action: #selector(done(_:)))
+            done.bezelStyle = .push
+            done.keyEquivalent = "\r"
+            done.identifier = Identifier.done
+            done.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(done)
+            constraints += [
+                done.topAnchor.constraint(equalTo: above, constant: 10),
+                done.trailingAnchor.constraint(equalTo: trailingAnchor),
+                done.bottomAnchor.constraint(equalTo: bottomAnchor),
+            ]
+            doneButton = done
+        } else {
+            constraints.append(above.constraint(equalTo: bottomAnchor))
+        }
+        NSLayoutConstraint.activate(constraints)
+        // Tab: the name, the search, "Your Picture…", the icons, "Done".
+        nameField.nextKeyView = iconChooser.searchField
+        iconChooser.grid.nextKeyView = doneButton ?? keysField
+        doneButton?.nextKeyView = keysField
+        keysField.nextKeyView = nameField
     }
 }

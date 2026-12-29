@@ -367,7 +367,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         }, afterLoad: { controller in
             guard let ring = controller as? RingPreferencesViewController else { return }
             Self.stillTriggerCard(of: ring, mouse: .mxMaster4)
-            ring.placeHoverChanged(5, inside: true)
+            ring.cardView.stage.point(at: 5)
         })
     }
 
@@ -400,7 +400,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                 guard let ring = controller as? RingPreferencesViewController else { return }
                 Self.stillTriggerCard(of: ring, mouse: .mxMaster4)
                 if unfolds {
-                    ring.placesSection?.setExpanded(true)
+                    ring.open(5, animated: false)
                     PreferencesForm.fitToContent(ring)
                 }
             })
@@ -434,10 +434,9 @@ final class PreferencesWindowRenderTests: XCTestCase {
     /// The trigger card of a Shortcut Ring pane shows `mouse`, as Reduce Motion has it: no
     /// press, the light and the turn at once.
     private static func stillTriggerCard(of ring: RingPreferencesViewController, mouse: MouseArtworkModel) {
-        guard let card = ring.triggerCard else { return }
-        card.prefersReducedMotion = { true }
-        card.mouseSource = { mouse }
-        card.reloadMouse()
+        ring.mouseSource = { mouse }
+        ring.cardView.prefersReducedMotion = { true }
+        ring.reload()
     }
 
     /// The picture of what opens the Shortcut Ring (`ring-trigger-<case>-<appearance>.png`):
@@ -660,7 +659,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel]) }
             return pane
         }, afterLoad: { controller in
-            (controller as? RingPreferencesViewController)?.placeHoverChanged(1, inside: true)
+            (controller as? RingPreferencesViewController)?.cardView.stage.point(at: 1)
         })
 
         func button(_ code: UInt16, _ action: String, _ label: ShortcutLabel?) -> ButtonBinding {
@@ -684,10 +683,10 @@ final class PreferencesWindowRenderTests: XCTestCase {
         try renderButtons(name: "buttons-pane-named", source: source)
     }
 
-    /// The recorder's popover after keys were recorded: the details card with the icon well
-    /// and the name (`details-empty-<appearance>.png`: right after a recording, nothing set;
+    /// The popover of "Keyboard Shortcut…" after keys were recorded: the keys, the name and
+    /// the icons (`details-empty-<appearance>.png`: right after a recording, nothing set;
     /// `details-named-…`: a name and a symbol; `details-character-…`: a typed emoji), and
-    /// the chooser of icons, a popover of its own (`chooser-…`: a symbol of the last group
+    /// the icons by themselves (`chooser-…`: a symbol of the last group
     /// chosen and scrolled into view; `chooser-search-…`; `chooser-character-…`: an emoji
     /// typed in the search, offered first; `chooser-no-result-…`). Drawn without the
     /// popovers' arrows.
@@ -699,7 +698,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("details-character", ShortcutLabel(name: "Sync", icon: .character("🔄")), .normal),
         ]
         for item in details {
-            let popover = KeyPopover()
+            let popover = KeyPopover(forShortcut: true)
             popover.announce = { _ in }
             popover.testingPrepareContent(waitingHint: KeyRecordingMode.adaptive.waitingHint)
             popover.keyPreview.update(from: ["⇧", "⌘", "R"], status: item.status)
@@ -719,21 +718,24 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("chooser-no-result", .symbol("star"), "zzz"),
         ]
         for item in choosers {
-            let chooser = ShortcutIconChooserController(icon: item.icon)
-            let view = chooser.view
+            let view = ShortcutIconChooserView(icon: item.icon)
+            view.translatesAutoresizingMaskIntoConstraints = true
+            view.setFrameSize(NSSize(
+                width: ShortcutLabelEditorView.width,
+                height: ShortcutIconChooserLayout.searchHeight + ShortcutIconChooserLayout.popoverGridHeight
+            ))
             if !item.search.isEmpty {
-                chooser.searchField.stringValue = item.search
-                chooser.search(item.search)
+                view.searchField.stringValue = item.search
+                view.search(item.search)
             }
             // In a window that is never shown: the grid makes the items of the place it is
             // scrolled to only in a window.
-            let window = RenderWindow(contentRect: NSRect(origin: .zero, size: view.fittingSize), styleMask: [.borderless], backing: .buffered, defer: true)
+            let window = RenderWindow(contentRect: view.bounds, styleMask: [.borderless], backing: .buffered, defer: true)
             window.isReleasedWhenClosed = false
-            window.contentView = view
+            window.contentView?.addSubview(view)
             view.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
-            window.contentView = nil
-            view.setFrameSize(view.fittingSize)
+            view.removeFromSuperview()
             try renderInPopoverMaterial(view, name: item.name)
         }
     }
@@ -1727,7 +1729,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             }, afterLoad: { controller in
                 let apps = controller as? PreferencesApplicationViewController
                 apps?.openApplication(withID: calculator.path, part: .ring)
-                apps?.detailController?.ringController?.placeHoverChanged(0, inside: true)
+                apps?.detailController?.ringController?.cardView.stage.point(at: 0)
             })
         }
     }
@@ -2020,11 +2022,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         // Nothing opens the ring or runs the gestures.
         Options.shared.buttons.binding = []
         ButtonUtils.shared.invalidateCache()
-        try page("app-fold-ring", app: calculator, part: .ring)
-        try page("app-fold-ring-open", app: calculator, part: .ring) { detail in
-            detail.ringPart.ownRingFold?.setExpanded(true)
-            detail.ringPart.onHeightChange?()
-        }
+        try page("app-ring-shared", app: calculator, part: .ring)
         try page("app-fold-gestures", app: calculator, part: .gestures)
     }
 
@@ -4666,11 +4664,8 @@ extension PreferencesWindowRenderTests {
         }
 
         try renderPane(RingPreferencesViewController.tabIdentifier, name: "r3-c2-ring", prepare: { split = $0 }, afterLoad: { controller in
-            guard let ring = controller as? RingPreferencesViewController, let places = ring.placesSection else {
-                return XCTFail("no ring")
-            }
-            places.setExpanded(true)
-            undo({ ring.placePopUps[6].onShortcutSelected?(SystemShortcut.copy) }, in: ring, before: { places.setExpanded(false) })
+            guard let ring = controller as? RingPreferencesViewController else { return XCTFail("no ring") }
+            undo({ ring.pullDown(ofPlace: 6).onShortcutSelected?(SystemShortcut.copy) }, in: ring)
         })
 
         try renderPane(GesturesPreferencesViewController.tabIdentifier, name: "r3-c2-gestures", prepare: { split = $0 }, afterLoad: { controller in
@@ -4695,7 +4690,7 @@ extension PreferencesWindowRenderTests {
             guard let apps = controller as? PreferencesApplicationViewController else { return XCTFail("no apps") }
             apps.openApplication(withID: path, part: .ring)
             guard let ring = apps.detailController?.ringPart.ringController else { return XCTFail("no own ring") }
-            undo({ ring.placePopUps[5].onShortcutSelected?(SystemShortcut.paste) }, in: ring, before: {
+            undo({ ring.pullDown(ofPlace: 5).onShortcutSelected?(SystemShortcut.paste) }, in: ring, before: {
                 apps.showList(focusList: false)
             })
         })
@@ -5166,13 +5161,8 @@ extension PreferencesWindowRenderTests {
 
 extension PreferencesWindowRenderTests {
 
-    /// The ring's drawing as an editor (`r4-d6-<case>-<appearance>.png`). `pane-menu-at-drop`
-    /// and `app-page-menu-at-drop`: the pane, and Calculator's own ring on its page, as they
-    /// stand while a place's menu is open at its drop: the place lit, its row's title tinted
-    /// and the row's pull-down showing its action although the menu's title item is hidden.
-    /// The red circles are drawn by this test: the views over the drops that the recorder,
-    /// the name and icon and "Open App or File…" stand at. AppKit's menus cannot be drawn
-    /// off screen: `menu-secondary`, `menu-swap-with` and `menu-own` are their items (the
+    /// The ring as an editor (`r4-d6-<case>-<appearance>.png`): the pane, and Calculator's own
+    /// ring on its page, with a place open. AppKit's menus cannot be drawn off screen: `menu-secondary`, `menu-swap-with` and `menu-own` are their items (the
     /// secondary click's two, the seven places of "Swap With" from "Top", and a place's own
     /// menu, which ends with "Swap With"), drawn by the test.
     func testRenderRound4D6() throws {
@@ -5190,21 +5180,8 @@ extension PreferencesWindowRenderTests {
         ring[6] = .empty
         Options.shared.ring = ring
 
-        func standAtDrop(_ controller: RingPreferencesViewController?, place: Int) {
-            guard let controller else { return }
-            controller.presentPlaceMenu = { _, _, _ in }
-            controller.openMenu(forPlace: place)
-            controller.placePopUps[place].menu?.items.first?.isHidden = true
-            for other in 0..<ShortcutRingSettings.placeCount {
-                let anchor = controller.previewView.anchor(forPlace: other)
-                let outline = Round4D6Outline(frame: anchor.bounds)
-                outline.autoresizingMask = [.width, .height]
-                anchor.addSubview(outline)
-            }
-        }
-
         let thumbPanel = RecordedEvent(type: .mouse, code: LogiCenter.shared.scrollioCode(for: .thumbPanel), modifiers: 0, deviceFilter: nil)
-        try renderPane(RingPreferencesViewController.tabIdentifier, name: "r4-d6-pane-menu-at-drop", titled: TitledCut(), replacement: {
+        try renderPane(RingPreferencesViewController.tabIdentifier, name: "r4-d6-pane-place-open", titled: TitledCut(), replacement: {
             let pane = RingPreferencesViewController()
             pane.bindingSummary = {
                 ShortcutRingBindingSummary(triggerTitles: [FixtureName.thumbPanel], picture: TriggerPictureSource(event: thumbPanel))
@@ -5213,20 +5190,20 @@ extension PreferencesWindowRenderTests {
         }, afterLoad: { controller in
             guard let pane = controller as? RingPreferencesViewController else { return }
             Self.stillTriggerCard(of: pane, mouse: .mxMaster4)
-            standAtDrop(pane, place: 1)
+            pane.open(1, animated: false)
         })
 
         let calculator = Application(path: "/System/Applications/Calculator.app")
         calculator.setUsesGeneralRing(false, general: ring)
         Options.shared.application.applications = EnhanceArray<Application>(withArray: [calculator], matchKey: "path")
         let defaults = uiDefaults(advanced: false)
-        try renderPane(PANEL_IDENTIFIER.application, name: "r4-d6-app-page-menu-at-drop", prepare: { preferences in
+        try renderPane(PANEL_IDENTIFIER.application, name: "r4-d6-app-page-place-open", prepare: { preferences in
             (preferences.controller(for: PANEL_IDENTIFIER.application) as? PreferencesApplicationViewController)?
                 .uiStateDefaults = defaults
         }, afterLoad: { controller in
             let apps = controller as? PreferencesApplicationViewController
             apps?.openApplication(withID: calculator.path, part: .ring)
-            standAtDrop(apps?.detailController?.ringController, place: 5)
+            apps?.detailController?.ringController?.open(5, animated: false)
         })
 
         /// The items as the stand-in draws them: a disabled one dimmed, a submenu's chevron.
@@ -5250,19 +5227,9 @@ extension PreferencesWindowRenderTests {
         let swapWith = try XCTUnwrap(secondary.items.first?.submenu)
         swapWith.delegate?.menuNeedsUpdate?(swapWith)
         try renderMenuStandIn(standIns(swapWith.items), name: "r4-d6-menu-swap-with")
-        let own = try XCTUnwrap(pane.placePopUps[0].menu)
-        pane.placePopUps[0].menuWillOpen(own)
+        let own = try XCTUnwrap(pane.pullDown(ofPlace: 0).menu)
+        pane.pullDown(ofPlace: 0).menuWillOpen(own)
         try renderMenuStandIn(standIns(Array(own.items.dropFirst().filter { !$0.isHidden })), name: "r4-d6-menu-own")
-    }
-}
-
-/// A red circle, for a picture that shows where something stands.
-private final class Round4D6Outline: NSView {
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor.systemRed.setStroke()
-        let circle = NSBezierPath(ovalIn: bounds.insetBy(dx: 0.5, dy: 0.5))
-        circle.lineWidth = 1
-        circle.stroke()
     }
 }
 

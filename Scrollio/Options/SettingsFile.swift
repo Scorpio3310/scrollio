@@ -59,6 +59,11 @@
 //  `applicationGestures`), the gestures of a button's own inside its binding (`gestureSet`)
 //  and an app's own thumb wheel (`applicationThumbWheels`).
 //
+//  The color of a place (`ShortcutRingColor`) and a picture that is a shortcut's icon
+//  (`ShortcutPicture`) are checked where they are read, by what they are and by their size,
+//  before anything decodes a picture; one that is not fine is left out and its place or
+//  binding stays. Neither makes the app do anything, so the sheet does not list them.
+//
 //  All that is for a file from anywhere. The settings of this Mac itself, that is a backup
 //  "Restore…" brings back and the settings an import from Logi Options+ adds to, are taken
 //  as the launch takes them (`Source.thisMac`): what this version cannot read or does not
@@ -95,12 +100,14 @@ enum SettingsFile {
     /// by opening the file.
     static let fileExtension = "json"
     /// A file larger than this is refused before it is parsed. A real one has a few
-    /// kilobytes; 200 apps and 200 buttons stay under 200 KB.
-    static let maximumFileSize = 2 * 1024 * 1024
+    /// kilobytes (200 apps and 200 buttons stay under 200 KB) and up to 54 for each picture
+    /// that is a shortcut's icon (`ShortcutPicture`): 300 of the largest fit, so what
+    /// "Export…" and a backup write can be read back.
+    static let maximumFileSize = 16 * 1024 * 1024
     /// How many buttons and keys (those of every app and each app's own together), and
     /// how many apps, a file may bring. Far more than anybody sets by hand; a file with
-    /// more is refused. (2 MB hold about 12,000 bindings or 100,000 apps, and putting
-    /// that many in effect takes seconds on the main thread.)
+    /// more is refused. (Every megabyte holds about 6,000 bindings or 50,000 apps, and
+    /// putting that many in effect takes seconds on the main thread.)
     static let maximumEntries = 1000
 
     /// The names of the file's top level. Persisted identifiers: never rename one.
@@ -403,8 +410,12 @@ enum SettingsFile {
         /// Return does not import.
         var bringsActions: Bool {
             guard allBindings.isEmpty else { return true }
-            if let ring, ring.places != ShortcutRingSettings.default.places { return true }
-            if applicationRings.contains(where: { $0.places != ShortcutRingSettings.default.places }) { return true }
+            // (Colors alone are no action.)
+            func holdsOtherActions(_ places: [ShortcutRingPlace]) -> Bool {
+                return !zip(places, ShortcutRingSettings.default.places).allSatisfy { $0.holdsTheSame(as: $1) }
+            }
+            if let ring, holdsOtherActions(ring.places) { return true }
+            if applicationRings.contains(where: { holdsOtherActions($0.places) }) { return true }
             if applicationGestures.contains(where: { $0.gestures.actions != GestureActions.default || $0.gestures.invertHorizontal }) {
                 return true
             }

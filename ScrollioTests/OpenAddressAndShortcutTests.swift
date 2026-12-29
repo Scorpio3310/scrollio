@@ -856,9 +856,21 @@ final class OpenAddressAndShortcutPaneTests: XCTestCase {
         controller.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
         _ = controller.view
 
-        try chooseShortcut(in: controller.placePopUps[2])
+        try chooseShortcut(in: controller.pullDown(ofPlace: 2))
         XCTAssertEqual(Options.shared.ring[2].openTarget, .shortcut(named: "Make GIF"))
-        try chooseAddress("obsidian://open?vault=Notes", in: controller.placePopUps[5])
+        // The address has a field of its own beside the ring; what is no address is said and
+        // not stored.
+        let pullDown = controller.pullDown(ofPlace: 5)
+        pullDown.shortcutSelected(try XCTUnwrap(pullDown.menu?.items.first {
+            $0.representedObject as? String == ShortcutManager.MenuMarker.openAddress
+        }))
+        XCTAssertEqual(controller.editor.fields, .address)
+        controller.editor.addressField.stringValue = "not an address"
+        controller.editor.endAddress()
+        XCTAssertFalse(controller.editor.addressNote.isHidden)
+        XCTAssertEqual(Options.shared.ring[5], ShortcutRingSettings.default[5])
+        controller.editor.addressField.stringValue = "obsidian://open?vault=Notes"
+        controller.editor.endAddress()
         XCTAssertEqual(Options.shared.ring[5].openTarget, .address(url("obsidian://open?vault=Notes")))
         XCTAssertEqual(Options.shared.ring[0], ShortcutRingSettings.default[0], "the other places stay")
     }

@@ -401,8 +401,7 @@ final class ShortcutLabelRingTests: XCTestCase {
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = .center
         paragraph.lineBreakMode = .byWordWrapping
-        let paneScale = ShortcutRingPreviewView.ringScale
-        for (what, scale) in [("on screen", CGFloat(1)), ("in the pane", paneScale)] {
+        for (what, scale) in [("on screen", CGFloat(1))] {
             let width = ShortcutRingArtwork.titleWidth * scale
             let size = ShortcutRingArtwork.titleFont.pointSize * scale
             let diameter = ShortcutRingDrops.hubDiameter * scale
@@ -640,55 +639,49 @@ final class ShortcutLabelRowsTests: XCTestCase {
 
     // MARK: Shortcut Ring
 
-    func testTheRowOfAPlaceShowsTheIconTheNameAndTheKeysInGrey() throws {
+    /// Beside the ring each part of a named combination has its field: the keys, the name, the
+    /// icon; the pull-down only says that it is a keyboard shortcut. The card names the place
+    /// by the name, else by the keys.
+    func testThePlaceShowsTheKeysTheNameAndTheIconInTheirFields() throws {
         var ring = ShortcutRingSettings.default
         ring[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload", symbol: "arrow.clockwise"))
-        ring[4] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload"))
         ring[6] = ShortcutRingPlace(action: shiftCommandR)
         Options.shared.ring = ring
         let controller = RingPreferencesViewController()
         controller.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
         _ = controller.view
 
-        let both = try XCTUnwrap(controller.placePopUps[2].menu?.items.first)
-        XCTAssertEqual(both.title, "Reload  \(keys)")
-        XCTAssertEqual(both.attributedTitle?.string, "Reload  \(keys)")
-        XCTAssertEqual(try colour(of: keys, in: both.attributedTitle), .secondaryLabelColor)
-        XCTAssertNotNil(both.image)
-        XCTAssertEqual(controller.placePopUps[2].binding.label, ring[2].label, "the pull-down holds the place's label")
+        let pullDown = controller.pullDown(ofPlace: 2)
+        let title = try XCTUnwrap(pullDown.menu?.items.first)
+        let fields = controller.editor.labelEditor
+        XCTAssertEqual(title.title, "Keyboard Shortcut")
+        XCTAssertNil(title.attributedTitle)
+        XCTAssertEqual(pullDown.binding.label, ring[2].label, "the pull-down holds the place's label")
+        XCTAssertEqual(fields.keysField.content, .keys(keys))
+        XCTAssertEqual(fields.label, ring[2].label)
+        XCTAssertEqual(controller.cardView.content.names[2], "Reload")
+        XCTAssertEqual(controller.cardView.content.names[6], keys)
+        _ = controller.pullDown(ofPlace: 6)
+        XCTAssertEqual(fields.keysField.content, .keys(keys))
+        XCTAssertNil(fields.label, "nothing of the place before is left in the fields")
+        XCTAssertEqual(controller.face.places[2].symbolName, "arrow.clockwise")
+        XCTAssertEqual(controller.face.places[2].title, "Reload")
 
-        let named = try XCTUnwrap(controller.placePopUps[4].menu?.items.first)
-        XCTAssertEqual(named.title, "Reload  \(keys)")
-        XCTAssertNotNil(named.image, "the keyboard symbol stays")
-
-        let plain = try XCTUnwrap(controller.placePopUps[6].menu?.items.first)
-        XCTAssertEqual(plain.title, keys)
-        XCTAssertNil(plain.attributedTitle)
-
-        let listed = try XCTUnwrap(controller.placePopUps[0].menu?.items.first)
-        XCTAssertEqual(listed.title, SystemShortcut.missionControl.localizedName)
-        XCTAssertNil(listed.attributedTitle)
-
-        // The drawing above the rows shows the same place.
-        XCTAssertEqual(controller.previewView.face.places[2].symbolName, "arrow.clockwise")
-        XCTAssertEqual(controller.previewView.face.places[2].title, "Reload")
-
-        // A row that goes back to an action without a name loses the grey part.
+        _ = controller.pullDown(ofPlace: 2)
         controller.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 2)
-        XCTAssertEqual(both.title, SystemShortcut.copy.localizedName)
-        XCTAssertNil(both.attributedTitle)
+        XCTAssertEqual(title.title, SystemShortcut.copy.localizedName)
         XCTAssertNil(Options.shared.ring[2].label)
     }
 
-    /// An app's own ring: the same rows, with the app's own names.
-    func testTheRowOfAnAppsPlaceShowsItsOwnName() throws {
+    /// An app's own ring: the same, with the app's own names.
+    func testAnAppsPlaceShowsItsOwnName() throws {
         Options.shared.ring[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload", symbol: "arrow.clockwise"))
         let mail = Application(path: "/System/Applications/Mail.app")
         mail.setUsesGeneralRing(false, general: Options.shared.ring)
         mail.ring?[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reply to All"))
         let controller = RingPreferencesViewController(application: mail)
         _ = controller.view
-        XCTAssertEqual(controller.placePopUps[2].menu?.items.first?.title, "Reply to All  \(keys)")
+        XCTAssertEqual(controller.cardView.content.names[2], "Reply to All")
         XCTAssertEqual(Options.shared.ring[2].label?.name, "Reload", "the general ring keeps its own")
     }
 
@@ -862,7 +855,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     }
 
     private func details(keys: [String] = ["⇧", "⌘", "R"], label: ShortcutLabel? = nil) throws -> (KeyPopover, ShortcutLabelEditorView) {
-        let popover = KeyPopover()
+        let popover = KeyPopover(forShortcut: true)
         popover.announce = { _ in }
         popover.testingPrepareDetails(keys: keys, label: label)
         return (popover, try XCTUnwrap(popover.labelEditor))
@@ -870,7 +863,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
 
     /// The seams of a pull-down that would open a window or tap the system's events.
     private func quiet(_ pullDown: ButtonActionPullDown) {
-        pullDown.makeDetailsPopover = { QuietPopover() }
+        pullDown.makeDetailsPopover = { QuietPopover(forShortcut: true) }
         pullDown.presentShortcutDetails = { popover, anchor, keys, label in
             popover.showDetails(at: anchor, keys: keys, label: label)
         }
@@ -908,50 +901,126 @@ final class ShortcutLabelPopoverTests: XCTestCase {
 
     // MARK: The popover itself
 
-    /// While it waits for keys the popover is what it was: the name and icon are not
-    /// there (every key belongs to the recording). Once keys are there, they are.
-    func testTheNameAndTheIconComeOnceKeysAreThere() throws {
-        let popover = KeyPopover()
+    /// One popover of one size: while it waits for keys the name and the icons are there,
+    /// dimmed (every key belongs to the recording), with what the recorder says over them;
+    /// once keys are there they can be used.
+    func testTheKeysTheNameAndTheIconsAreInOnePopoverOfOneSize() throws {
+        let popover = KeyPopover(forShortcut: true)
         popover.announce = { _ in }
         popover.testingPrepareContent(waitingHint: KeyRecordingMode.adaptive.waitingHint)
         let content = try XCTUnwrap(popover.testingContentView)
         let editor = try XCTUnwrap(popover.labelEditor)
-        XCTAssertTrue(editor.isHidden)
-        XCTAssertFalse(popover.isShowingDetails)
-        XCTAssertTrue(popover.testingWaitingIsVisible)
-        XCTAssertTrue(popover.testingHintIsVisible)
-        XCTAssertNil(popover.editedLabel)
-        let waiting = content.fittingSize
-        XCTAssertLessThan(waiting.height, 110, "the waiting popover is as small as before")
-
-        popover.keyPreview.update(from: ["⇧", "⌘", "R"], status: .recorded)
-        popover.turnToDetails(label: nil)
-        XCTAssertTrue(popover.isShowingDetails)
-        XCTAssertFalse(editor.isHidden)
-        XCTAssertFalse(popover.testingWaitingIsVisible, "nothing asks for keys any more")
-        XCTAssertFalse(popover.testingHintIsVisible, "nor says how to cancel a recording")
         content.layoutSubtreeIfNeeded()
         let size = content.fittingSize
-        XCTAssertGreaterThan(size.height, waiting.height + 50)
-        XCTAssertEqual(size.width, ShortcutLabelEditorView.width + 32, accuracy: 1)
-        XCTAssertFalse(content.hasAmbiguousLayout)
-        content.setFrameSize(size)
+        XCTAssertFalse(popover.isShowingDetails)
+        XCTAssertNil(popover.editedLabel)
+        XCTAssertEqual(editor.keysField.content, .recording(held: ""))
+        XCTAssertEqual(editor.keysField.keysLabel.stringValue, "Press a shortcut")
+        XCTAssertFalse(editor.nameField.isEnabled)
+        XCTAssertFalse(editor.iconChooser.isEnabled)
+        XCTAssertFalse(editor.iconChooser.isHidden)
+
+        // Held modifiers show in the field; a refusal is said over the icons.
+        popover.keyPreview.updateForRecording(modifiers: [.maskShift, .maskCommand])
+        XCTAssertEqual(editor.keysField.content, .recording(held: "⇧⌘"))
+        popover.showRefusalHint("A button can't press itself")
+        XCTAssertEqual(editor.iconChooser.messageLabel.stringValue, "A button can't press itself")
+        XCTAssertFalse(editor.iconChooser.messageLabel.isHidden)
+        XCTAssertEqual(content.fittingSize, size)
+        popover.showEscHint()
+        XCTAssertTrue(editor.iconChooser.messageLabel.isHidden)
+
+        popover.keyPreview.update(from: ["⇧", "⌘", "R"], status: .recorded)
+        XCTAssertEqual(editor.keysField.content, .caught("⇧⌘R", isRefused: false))
+        popover.turnToDetails(label: nil)
+        XCTAssertTrue(popover.isShowingDetails)
+        XCTAssertEqual(editor.keysField.content, .keys("⇧⌘R"))
+        XCTAssertTrue(editor.nameField.isEnabled)
+        XCTAssertTrue(editor.iconChooser.isEnabled)
         content.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(popover.keyPreview.frame.minY, editor.frame.maxY, "the keys stand over the name and the icon")
-        XCTAssertTrue(content.bounds.contains(editor.frame))
-        XCTAssertFalse(editor.isChoosingIcon, "the symbols open when asked for")
+        XCTAssertEqual(content.fittingSize, size, "the size is the same in every state")
+        XCTAssertEqual(size.width, ShortcutLabelEditorView.width + 24, accuracy: 1)
+        XCTAssertFalse(content.hasAmbiguousLayout)
         XCTAssertEqual(editor.nameField.placeholderString, "What these keys do")
-        XCTAssertEqual(editor.iconWell.accessibilityLabel(), "Choose Icon")
-        XCTAssertEqual(editor.recordAgainButton.title, "Record Again")
-        XCTAssertEqual(editor.doneButton.title, "Done")
-        XCTAssertEqual(editor.doneButton.keyEquivalent, "\r")
-        // The explanation is one line, whole.
-        let font = try XCTUnwrap(editor.noteLabel.font)
-        let lineHeight = ceil(font.ascender - font.descender + font.leading)
-        XCTAssertLessThanOrEqual(editor.noteLabel.frame.height, lineHeight + 2, editor.noteLabel.stringValue)
-        XCTAssertLessThanOrEqual(
-            editor.noteLabel.attributedStringValue.size().width, editor.noteLabel.frame.width + 0.5, "not cut short"
-        )
+        XCTAssertEqual(editor.doneButton?.title, "Done")
+        XCTAssertEqual(editor.doneButton?.keyEquivalent, "\r")
+        editor.choose(.symbol("lasso"))
+        editor.iconChooser.search("qqqq")
+        XCTAssertEqual(content.fittingSize, size)
+    }
+
+    /// The icon: a symbol, one character that was typed, or none, chosen among the icons
+    /// that are always in sight.
+    func testTheIconIsASymbolOrOneTypedCharacterChosenAmongTheIcons() throws {
+        let (popover, editor) = try details()
+        let chooser = editor.iconChooser
+        XCTAssertEqual(chooser.choices.first, .noIcon)
+        chooser.search("reload")
+        chooser.chooseSelected()
+        XCTAssertEqual(popover.editedLabel, label(nil, symbol: "arrow.clockwise"))
+        chooser.search("🔄x")
+        XCTAssertNil(chooser.choices.indexPath(of: .character("🔄")), "two characters are a search, not an icon")
+        chooser.search("🔄")
+        chooser.chooseSelected()
+        XCTAssertEqual(popover.editedLabel, label(nil, character: "🔄"))
+        chooser.search("")
+        chooser.choose(at: IndexPath(item: 0, section: 0))
+        XCTAssertNil(popover.editedLabel, "No Icon")
+    }
+
+    /// "Edit" stands before the pull-down while the row holds recorded keys and opens the
+    /// same popover; the two take the pull-down's room, so the row's name keeps its own.
+    func testEditStandsBesideRecordedKeysAndOpensThePopover() throws {
+        let pullDown = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        quiet(pullDown)
+        let row = PreferencesGroupRow(title: "Back button", accessory: pullDown)
+        let box = PreferencesGroupBox(width: 480, rows: [row])
+        box.setFrameSize(box.fittingSize)
+        box.layoutSubtreeIfNeeded()
+        let left = pullDown.frame.minX, height = row.frame.height
+        XCTAssertTrue(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width)
+
+        pullDown.configure(with: ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
+        box.layoutSubtreeIfNeeded()
+        XCTAssertFalse(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.editButton.title, "Edit")
+        XCTAssertEqual(pullDown.editButton.accessibilityLabel(), "Edit, Back button")
+        XCTAssertEqual(pullDown.editButton.frame.minX, left, accuracy: 1, "where the pull-down began")
+        XCTAssertLessThan(pullDown.editButton.frame.maxX, pullDown.frame.minX)
+        XCTAssertEqual(row.frame.height, height)
+        XCTAssertFalse(box.hasAmbiguousLayout)
+        pullDown.editButton.sendAction(pullDown.editButton.action, to: pullDown.editButton.target)
+        let popover = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover)
+        XCTAssertEqual(popover.editedLabel, reload)
+        pullDown.editButton.sendAction(pullDown.editButton.action, to: pullDown.editButton.target)
+        XCTAssertNil(pullDown.detailsPopover, "pressed again it closes")
+        XCTAssertTrue(ShortcutRingPlace.empty.asBinding().systemShortcutName.isEmpty)
+        pullDown.configure(with: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        box.layoutSubtreeIfNeeded()
+        XCTAssertTrue(pullDown.editButton.isHidden)
+        XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width)
+    }
+
+    /// Other keys were asked for and none came (Esc): the popover goes on with the keys the
+    /// row holds; without any it closes.
+    func testARecordingThatBringsNothingGoesBackToTheKeys() throws {
+        let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
+        pullDown.shortcutSelected(try keyboardShortcutItem(of: pullDown))
+        let popover = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover)
+        let editor = try XCTUnwrap(popover.labelEditor)
+        editor.onChangeKeys?()
+        popover.show(at: pullDown, waitingHint: "")
+        XCTAssertFalse(popover.isShowingDetails)
+        XCTAssertTrue(pullDown.keepsPopover(KeyRecorder(), popover))
+        XCTAssertTrue(popover.isShowingDetails)
+        XCTAssertEqual(editor.keysField.content, .keys("⇧⌘R"))
+        XCTAssertEqual(popover.editedLabel, reload)
+
+        let empty = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        let first = QuietPopover(forShortcut: true)
+        first.show(at: empty, waitingHint: "")
+        XCTAssertFalse(empty.keepsPopover(KeyRecorder(), first))
     }
 
     func testTheNameIsWhatWasTypedCleanedAndNeverTooLong() throws {
@@ -999,52 +1068,22 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         let (popover, editor) = try details(label: reload)
         XCTAssertEqual(editor.nameField.stringValue, "Reload")
         XCTAssertEqual(editor.icon, .symbol("arrow.clockwise"))
-        XCTAssertNotNil(editor.iconWell.image)
-        XCTAssertEqual(editor.iconWell.accessibilityLabel(), "Icon: Reload arrow")
         XCTAssertEqual(popover.editedLabel, reload)
 
         let (_, typed) = try details(label: label("Reload", character: "🔄"))
         XCTAssertEqual(typed.icon, .character("🔄"))
-        XCTAssertNotNil(typed.iconWell.image)
-        XCTAssertEqual(typed.iconWell.accessibilityLabel(), "Icon: 🔄")
-    }
-
-    /// The icon: a symbol or one character chosen in the chooser, or none.
-    func testTheIconIsASymbolOrOneTypedCharacterChosenInTheChooser() throws {
-        let (popover, editor) = try details()
-        editor.iconWell.performClick(nil)
-        let chooser = try XCTUnwrap(editor.chooser)
-        XCTAssertTrue(chooser.removeButton.isHidden, "nothing to remove")
-        chooser.search("reload")
-        chooser.chooseSelected()
-        XCTAssertEqual(popover.editedLabel, label(nil, symbol: "arrow.clockwise"))
-        XCTAssertFalse(editor.isChoosingIcon, "chosen: the chooser closes")
-
-        editor.iconWell.performClick(nil)
-        let again = try XCTUnwrap(editor.chooser)
-        XCTAssertFalse(again.removeButton.isHidden)
-        again.search("🔄x")
-        XCTAssertNil(again.choices.indexPath(of: .character("🔄")), "two characters are a search, not an icon")
-        again.search("🔄")
-        again.chooseSelected()
-        XCTAssertEqual(popover.editedLabel, label(nil, character: "🔄"))
-
-        editor.iconWell.performClick(nil)
-        try XCTUnwrap(editor.chooser).removeButton.performClick(nil)
-        XCTAssertNil(popover.editedLabel)
-        XCTAssertFalse(editor.isChoosingIcon)
     }
 
     // MARK: The set of symbols
 
-    /// About a hundred symbols in six groups, "Common" first, each group whole rows of the
+    /// About two hundred symbols in seven groups, "Common" first, each group whole rows of the
     /// chooser's eight columns. (The Mac that runs this is newer than macOS 14: that 14
     /// has every name is not asked here.)
     func testEverySymbolOfTheSetIsThereOnceAndCanBeStored() {
         let names = ShortcutIconSet.all.map { $0.name }
         XCTAssertEqual(Set(names).count, names.count, "no symbol twice")
-        XCTAssertEqual(names.count, 104)
-        XCTAssertEqual(ShortcutIconSet.groups.count, 6)
+        XCTAssertEqual(names.count, 208)
+        XCTAssertEqual(ShortcutIconSet.groups.count, 7)
         XCTAssertEqual(ShortcutIconSet.groups.first?.titleKey, "key-recorder-icon-group-common")
         XCTAssertEqual(ShortcutIconSet.groups.first?.symbols.count, 16)
         for name in ["arrow.clockwise", "arrow.uturn.backward", "square.and.arrow.up", "magnifyingglass", "xmark",
@@ -1095,7 +1134,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         spin(0.3)
         XCTAssertEqual(recorderStarts, 1)
 
-        let popover = QuietPopover()
+        let popover = QuietPopover(forShortcut: true)
         popover.show(at: pullDown, waitingHint: KeyRecordingMode.adaptive.waitingHint)
         XCTAssertTrue(record(shiftCommandRPressed, into: pullDown, popover: popover))
         XCTAssertEqual(stored.map { $0.action }, [shiftCommandR], "the keys are stored at once")
@@ -1109,7 +1148,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         type("Reload", into: editor.nameField, of: editor)
         editor.chooseSymbol("arrow.clockwise")
         XCTAssertEqual(stored.count, 1, "nothing more is stored while the popover is open")
-        editor.doneButton.performClick(nil)
+        editor.doneButton?.performClick(nil)
         XCTAssertFalse(popover.isOpen)
         XCTAssertNil(pullDown.detailsPopover)
         XCTAssertEqual(stored.count, 2)
@@ -1161,7 +1200,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
 
         // The name is changed, then other keys are asked for: what was typed stays.
         type("Reload Page", into: editor.nameField, of: editor)
-        editor.recordAgainButton.performClick(nil)
+        editor.keysField.onPress?()
         spin(0.1)
         XCTAssertEqual(recorderStarts, 1)
         XCTAssertEqual(pullDown.actionState, .recordingPrompt)
@@ -1170,8 +1209,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         popover.show(at: pullDown, waitingHint: KeyRecordingMode.adaptive.waitingHint)
         XCTAssertTrue(popover.isOpen)
         XCTAssertFalse(popover.isShowingDetails)
-        XCTAssertTrue(editor.isHidden)
-        XCTAssertTrue(popover.testingWaitingIsVisible)
+        XCTAssertTrue(editor.isRecording)
 
         // ⌃⌥⇧⌘J: no listed action has it.
         let allFour = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | CGEventFlags.maskAlternate.rawValue
@@ -1193,7 +1231,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         var popover = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover)
         var editor = try XCTUnwrap(popover.labelEditor)
         type("", into: editor.nameField, of: editor)
-        editor.doneButton.performClick(nil)
+        editor.doneButton?.performClick(nil)
         XCTAssertEqual(stored.last?.label, label(nil, symbol: "arrow.clockwise"), "the icon stays")
         XCTAssertNil(pullDown.binding.label?.name)
         XCTAssertNil(pullDown.menu?.items.first?.attributedTitle, "nothing grey without a name")
@@ -1201,8 +1239,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         pullDown.shortcutSelected(try keyboardShortcutItem(of: pullDown))
         popover = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover)
         editor = try XCTUnwrap(popover.labelEditor)
-        editor.iconWell.performClick(nil)
-        try XCTUnwrap(editor.chooser).removeButton.performClick(nil)
+        editor.iconChooser.choose(at: IndexPath(item: 0, section: 0))
         popover.closeAsTheUserDoes()
         XCTAssertEqual(stored.count, 2)
         XCTAssertNil(stored.last?.label)
@@ -1214,7 +1251,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     /// there: a recorded combination that is a listed action, a mouse button.
     func testAListedShortcutAndAMouseButtonLetThePopoverClose() throws {
         let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
-        let popover = QuietPopover()
+        let popover = QuietPopover(forShortcut: true)
         popover.show(at: pullDown, waitingHint: "")
         XCTAssertFalse(record(pressed(8, .maskCommand), into: pullDown, popover: popover), "⌘C is Copy")
         XCTAssertEqual(stored.last?.action, "copy")
@@ -1239,39 +1276,13 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     /// keys are stored all the same.
     func testAPopoverThatIsGoneIsNotBroughtBack() {
         let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
-        let popover = QuietPopover()
+        let popover = QuietPopover(forShortcut: true)
         popover.show(at: pullDown, waitingHint: "")
         popover.closeAsTheUserDoes()
         XCTAssertFalse(record(shiftCommandRPressed, into: pullDown, popover: popover))
         XCTAssertEqual(stored.map { $0.action }, [shiftCommandR])
         XCTAssertNil(pullDown.detailsPopover)
         XCTAssertFalse(popover.isShowingDetails)
-    }
-
-    /// The line under the name says where it shows: a place's name in the Shortcut Ring
-    /// and in Settings, a button's or a direction's only in Settings (the ring never shows
-    /// it). The same whether the details open on keys that are there or after a recording.
-    func testTheNoteSaysWhereTheNameShows() throws {
-        let ring = "Shown in the Shortcut Ring and in Settings."
-        let settings = "Shown in Settings."
-        let named = ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload)
-        let uses: [(ButtonActionPullDown.Use, String)] = [
-            (.binding, settings), (.ringPlace, ring), (.gesture(showsLogiActions: false), settings),
-        ]
-        for (use, note) in uses {
-            let pullDown = makePullDown(named, use: use)
-            pullDown.shortcutSelected(try keyboardShortcutItem(of: pullDown))
-            let opened = try XCTUnwrap(pullDown.detailsPopover as? QuietPopover, "\(use)")
-            XCTAssertEqual(opened.labelEditor?.noteLabel.stringValue, note, "\(use)")
-            opened.closeAsTheUserDoes()
-
-            let recorded = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"), use: use)
-            let popover = QuietPopover()
-            popover.show(at: recorded, waitingHint: "")
-            XCTAssertTrue(record(shiftCommandRPressed, into: recorded, popover: popover), "\(use)")
-            XCTAssertEqual(popover.labelEditor?.noteLabel.stringValue, note, "\(use)")
-            popover.hide()
-        }
     }
 
     // MARK: The panes store it
@@ -1281,25 +1292,30 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         controller.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
         controller.startShortcutRecorder = { _ in }
         _ = controller.view
-        let popUp = controller.placePopUps[7]
-        quiet(popUp)
-        let popover = QuietPopover()
-        popover.show(at: popUp, waitingHint: "")
-        XCTAssertTrue(record(shiftCommandRPressed, into: popUp, popover: popover))
+        let popUp = controller.pullDown(ofPlace: 7)
+        let inline = try XCTUnwrap(popUp.inlineKeys)
+        inline.announce = { _ in }
+        inline.show(at: popUp, waitingHint: "")
+        XCTAssertEqual(controller.editor.fields, .keys, "the fields for keys are there while they are recorded")
+        XCTAssertFalse(record(shiftCommandRPressed, into: popUp, popover: inline), "no popover stays")
+        inline.hide()
         XCTAssertEqual(Options.shared.ring[7], ShortcutRingPlace(action: shiftCommandR))
-        let editor = try XCTUnwrap(popover.labelEditor)
+        let editor = controller.editor.labelEditor
+        XCTAssertEqual(editor.keysField.content, .keys("⇧⌘R"))
         type("Reload", into: editor.nameField, of: editor)
-        editor.chooseSymbol("arrow.clockwise")
-        editor.doneButton.performClick(nil)
+        XCTAssertNil(Options.shared.ring[7].label, "while it is typed nothing is stored")
+        editor.iconChooser.search("reload")
+        editor.iconChooser.chooseSelected()
+        controller.close(animated: false)
         XCTAssertEqual(Options.shared.ring[7], ShortcutRingPlace(action: shiftCommandR, label: reload))
-        XCTAssertEqual(controller.previewView.face.places[7].title, "Reload")
-        XCTAssertEqual(controller.previewView.face.places[7].symbolName, "arrow.clockwise")
-        XCTAssertEqual(popUp.menu?.items.first?.title.hasPrefix("Reload"), true)
+        XCTAssertEqual(controller.face.places[7].title, "Reload")
+        XCTAssertEqual(controller.face.places[7].symbolName, "arrow.clockwise")
+        XCTAssertEqual(controller.cardView.labels[7].stringValue, "Reload")
 
         // Another action in the place: the name goes with the keys.
         controller.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 7)
         XCTAssertNil(Options.shared.ring[7].label)
-        XCTAssertNil(popUp.binding.label)
+        XCTAssertNil(controller.pullDown(ofPlace: 7).binding.label)
     }
 
     func testAButtonStoresTheNameAndTheIcon() throws {
@@ -1324,8 +1340,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         let popover = try XCTUnwrap(row.pullDown.detailsPopover as? QuietPopover)
         let editor = try XCTUnwrap(popover.labelEditor)
         type("Reload", into: editor.nameField, of: editor)
-        editor.iconWell.performClick(nil)
-        let chooser = try XCTUnwrap(editor.chooser)
+        let chooser = editor.iconChooser
         chooser.search("R")
         chooser.chooseSelected()
         popover.closeAsTheUserDoes()
@@ -1429,7 +1444,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     private func startRecorder(_ delegate: Delegate) -> (KeyRecorder, FakeTap, QuietPopover, NSView) {
         let recorder = KeyRecorder()
         let tap = FakeTap()
-        let popover = QuietPopover()
+        let popover = QuietPopover(forShortcut: true)
         let anchor = NSView(frame: NSRect(x: 0, y: 0, width: 24, height: 22))
         recorder.delegate = delegate
         recorder.isSecureInputOn = { false }
@@ -1464,7 +1479,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertEqual(delegate.log.last, "started")
         XCTAssertTrue(popover.isOpen)
         XCTAssertFalse(popover.isShowingDetails)
-        XCTAssertEqual(popover.testingWaitingText, KeyRecordingMode.adaptive.waitingHint)
+        XCTAssertEqual(popover.labelEditor?.isRecording, true)
         // Esc there ends the recording and closes the popover, as ever.
         NotificationCenter.default.post(name: KeyRecorder.CANCEL_NOTI_NAME, object: nil)
         XCTAssertEqual(delegate.log.last, "stopped false")

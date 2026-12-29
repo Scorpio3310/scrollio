@@ -630,41 +630,35 @@ final class ApplicationScrollingPartViewController: NSViewController, Applicatio
 
 // MARK: - Shortcut Ring
 
-/// "Use the general ring" and, while it is off, the app's own ring: the drawing, the freeze
-/// switch and the eight rows of the Shortcut Ring pane (RingPreferencesViewController with
-/// this app), which open while the app is in front. What opens the ring is a binding of
-/// Buttons, or of the app's Buttons part: the first row, "Button or key", says which one
-/// opens it with the app in front ("Thumb panel, as everywhere", "None in Figma",
-/// `ApplicationTriggerRow`), and its button goes there ("Show in Buttons", "Show in Figma ›
-/// Buttons") or, with none, records one that opens it only in this app ("Set Up…").
+/// "Use the general ring" and under it the ring that opens while the app is in front, on the
+/// card of the Shortcut Ring pane with the freeze switch (`RingPreferencesViewController`
+/// with this app): while the switch is on the general ring, to look at, with "Show in
+/// Shortcut Ring" on the card and the freeze switch dimmed; while it is off the app's own,
+/// edited there. Both take the same room: the page never changes its height. What opens the
+/// ring is a binding of Buttons, or of the app's Buttons part: the first row, "Button or
+/// key", says which one opens it with the app in front ("Thumb panel, as everywhere", "None
+/// in Figma", `ApplicationTriggerRow`), and its button goes there ("Show in Buttons", "Show
+/// in Figma › Buttons") or, with none, records one that opens it only in this app ("Set
+/// Up…").
 ///
 /// For an app with suggested shortcuts (`ShortcutRingSuggestions`) the ring the switch
-/// makes starts with them, and while such an app uses the general ring and never had one
-/// of its own, a line under the switch's box says that there are some, with "Use
-/// Suggested Shortcuts", which does what turning the switch off does. Nothing is filled
-/// without a click: the switch, that button, or the button under the own ring.
+/// makes starts with them. Nothing is filled without a click: the switch, or the button
+/// under the card.
 ///
-/// The button under the own ring is named by what it does: "Use Suggested Shortcuts" for
-/// an app with a suggestion, else "Copy from Shortcut Ring". It ends the own ring, there
-/// with it: the ring goes back to where it started (the suggestion, the freeze switch left
-/// as it is; else a copy of the general ring as it is now, with its freeze switch), greyed
-/// while it is there; the switch stays; the window's Undo takes it back, also after the
-/// page closed. A quiet line under the switch's box says how many places of the
-/// suggestion the keyboard layout leaves empty, only while it leaves some.
-///
-/// While nothing opens the ring with the app in front (`ApplicationTriggerRule`), the own
-/// ring's eight rows are folded under their "Shortcuts" title (`PreferencesDisclosureSection`),
-/// as the Shortcut Ring pane folds its places: a click opens them, all of it editable; the
-/// drawing, the freeze switch and "Reset to Defaults" stay in sight (a click on a place of
-/// the drawing opens that place's menu at its drop and leaves the rows folded). Once
-/// something opens the ring there, "Shortcuts" is a plain title.
+/// That button is named by what it does: "Use Suggested Shortcuts" for an app with a
+/// suggestion, else "Copy from Shortcut Ring". It puts the ring back to where it started
+/// (the suggestion, the freeze switch left as it is; else a copy of the general ring as it
+/// is now, with its freeze switch), greyed while it is there. With the general ring in use
+/// "Use Suggested Shortcuts" also turns the switch off; "Copy from Shortcut Ring" has nothing
+/// to do then. The window's Undo takes it back, the switch included where the button turned
+/// it, also after the page closed. How many places of the suggestion the keyboard layout
+/// leaves empty, while it leaves some, stands under the ring.
 final class ApplicationRingPartViewController: NSViewController, ApplicationPagePartController {
 
     enum Identifier {
         static let generalRing = NSUserInterfaceItemIdentifier("apps-detail-general-ring")
         static let reset = NSUserInterfaceItemIdentifier("apps-detail-ring-reset")
         static let triggerButton = NSUserInterfaceItemIdentifier("apps-detail-ring-trigger")
-        static let useSuggested = NSUserInterfaceItemIdentifier("apps-detail-ring-use-suggested")
     }
 
     let application: Application
@@ -698,36 +692,14 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     private(set) var triggerButton: NSButton!
     /// What the row says now, and where its button leads.
     private(set) var shownTrigger: ApplicationTriggerRow?
-    /// The line under the switch's box: "Scrollio has suggested shortcuts for Figma." with
-    /// "Use Suggested Shortcuts" while the app has a suggestion and uses the general ring,
-    /// never having had one of its own; how many places of the suggestion the keyboard
-    /// layout leaves empty, while the own ring is in use and it leaves some; else no room.
-    private(set) var suggestionNote: ApplicationPageNote!
-    /// The app's own ring, its drawing and its eight rows: there only while "Use the
-    /// general ring" is off.
-    private(set) var ringController: RingPreferencesViewController?
-    /// "Reset to Defaults" under the own ring, there with it.
+    /// The ring's card and the freeze switch, for the general ring and the app's own.
+    private(set) var ringController: RingPreferencesViewController!
+    /// The button under the card.
     private(set) var resetToDefaults: PreferencesPaneReset!
     var resetToDefaultsButton: NSButton {
         return resetToDefaults.button
     }
     private(set) var resetFooter: PreferencesGroupFooter!
-    /// The own ring's view and "Reset to Defaults", as one view, under the switch's box:
-    /// there only while "Use the general ring" is off. Its width is the boxes'; the ring's
-    /// view inside it reaches past its edges by the margins the ring's view brings (clipped
-    /// away by a view of their own, which holds the ring's view alone: the button's focus
-    /// ring is not cut).
-    private(set) var ownRingBody: NSView?
-    /// "Shortcuts", which folds the own ring's eight rows: foldable while the own ring is in
-    /// use and nothing opens the ring with the app in front; nil otherwise.
-    var ownRingFold: PreferencesDisclosureSection? {
-        guard let places = ringController?.placesSection, places.isCollapsible else { return nil }
-        return places
-    }
-    /// The part ends under the switch's box (no own ring), or under the own ring.
-    private var endsUnderRingSection: NSLayoutConstraint!
-    private var ownRingConstraints: [NSLayoutConstraint] = []
-
     init(application: Application) {
         self.application = application
         suggestion = ShortcutRingSuggestions.suggestion(for: application)
@@ -768,8 +740,8 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             undoManager: { [weak self] in self?.undoTarget },
             reset: { [weak self] undo in self?.resetRing(undoManager: undo) }
         )
-        // What is being edited (a name typed in a row's popover) goes first.
-        reset.willReset = { [weak self] in self?.ringController?.endEditing() }
+        // What is being edited (a name) goes first.
+        reset.willReset = { [weak self] in self?.ringController.endEditing() }
         reset.button.identifier = Identifier.reset
         resetToDefaults = reset
         resetFooter = PreferencesGroupFooter(trailing: [reset.button])
@@ -780,25 +752,18 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             rows: [triggerRow, generalRing]
         )
         ringSection = section
-        let note = ApplicationPageNote(
-            boxWidth: PreferencesGroupedForm.boxWidth(paneWidth: ApplicationDetailViewController.paneWidth),
-            target: self, action: #selector(useSuggestedShortcutsClick(_:))
-        )
-        note.button.identifier = Identifier.useSuggested
-        suggestionNote = note
         root.addSubview(section)
-        root.addSubview(note)
+        let body = makeRingBody()
+        root.addSubview(body)
         let margin = PreferencesGroupedForm.margin
-        endsUnderRingSection = note.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -margin)
         NSLayoutConstraint.activate([
             section.topAnchor.constraint(equalTo: root.topAnchor, constant: margin),
             section.leadingAnchor.constraint(equalTo: root.leadingAnchor, constant: margin),
             section.trailingAnchor.constraint(equalTo: root.trailingAnchor, constant: -margin),
-            // (No room while it says nothing: the box's bottom is the note's then.)
-            note.topAnchor.constraint(equalTo: section.bottomAnchor),
-            note.leadingAnchor.constraint(equalTo: section.leadingAnchor),
-            note.trailingAnchor.constraint(equalTo: section.trailingAnchor),
-            endsUnderRingSection,
+            body.topAnchor.constraint(equalTo: section.bottomAnchor, constant: PreferencesGroupedForm.boxSpacing),
+            body.leadingAnchor.constraint(equalTo: section.leadingAnchor),
+            body.trailingAnchor.constraint(equalTo: section.trailingAnchor),
+            body.bottomAnchor.constraint(equalTo: root.bottomAnchor, constant: -margin),
         ])
         view = root
         syncViewWithOptions()
@@ -818,7 +783,6 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
         guard isViewLoaded else { return false }
         let usesGeneralRing = application.usesGeneralRing
         generalRingRow.isOn = usesGeneralRing
-        let opens = ApplicationDetailViewController.RingTrigger.of(application, general: Options.shared.buttons.binding)
         let line = ApplicationDetailViewController.generalRingExplanation(on: usesGeneralRing, name: application.getName())
         var remeasures = generalRingRow.explanation != line && view.superview != nil
         generalRingRow.explanation = line
@@ -832,13 +796,10 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             remeasures = remeasures || view.superview != nil
             triggerRow.explanation = trigger.text
         }
-        if showOwnRing(!usesGeneralRing, folds: opens != .opens) {
-            remeasures = remeasures || view.superview != nil
-        }
-        let suggestionMoved = showSuggestion()
-        ringController?.reload()
+        showSuggestion()
+        ringController.reload()
         resetToDefaults.settingsDidChange()
-        return remeasures || suggestionMoved
+        return remeasures
     }
 
     // MARK: - Suggested shortcuts
@@ -871,35 +832,21 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
         return application.ring?.startedFromSuggestion == true || own == suggested
     }
 
-    /// Whether the line offers the app's suggested shortcuts: the app has some, uses the
-    /// general ring and never had one of its own (turning the switch off then fills them in,
-    /// as the line's button does).
-    var offersSuggestion: Bool {
-        return suggestion != nil && application.ring == nil
-    }
-
-    /// The line under the switch's box: while `offersSuggestion`, that the app has suggested
-    /// shortcuts, with "Use Suggested Shortcuts"; while the app has a suggestion and its own
-    /// ring is in use, and the keyboard layout leaves places of it empty, how many (of a ring
-    /// that started from it, those still empty in it: a place filled by hand is not counted;
-    /// else those the button would leave empty). True when the line came, went or changed
-    /// while the part is on screen (the page measures again).
-    private func showSuggestion() -> Bool {
-        if offersSuggestion {
-            let line = String(format: NSLocalizedString("apps-ring-suggestion-offer", comment: ""), application.getName())
-            return suggestionNote.show(line, buttonTitle: NSLocalizedString("apps-ring-use-suggested", comment: "")) && view.superview != nil
-        }
+    /// How many places of the app's suggestion the keyboard layout leaves empty, under the
+    /// ring, while the app's own ring is in use and it leaves some (of a ring that started
+    /// from it, those still empty in it: a place filled by hand is not counted; else those
+    /// the button would leave empty).
+    private func showSuggestion() {
         var line: String?
-        if let suggestion, application.ownRingPlaces != nil, let suggested = suggestedPlaces() {
+        if let suggestion, let own = application.ownRingPlaces, let suggested = suggestedPlaces() {
             let started = ringStartedFromSuggestion(suggested: suggested)
-            let own = application.ownRingPlaces ?? []
             line = Self.suggestionNote(
                 emptyPlaces: started ? suggestion.placesStillEmpty(in: suggested, own: own) : suggestion.placesLeftEmpty(in: suggested),
                 startedFromIt: started,
                 emptyOnPurpose: started ? suggestion.placesEmptyOnPurpose(own: own) : suggestion.placesEmptyOnPurpose()
             )
         }
-        return suggestionNote.show(line) && view.superview != nil
+        ringController.note = line
     }
 
     // MARK: - Use Suggested Shortcuts, Copy from Shortcut Ring
@@ -929,132 +876,107 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// with suggested shortcuts ("Use Suggested Shortcuts") its places from them, and the
     /// freeze switch does not count (the button puts shortcuts in, and a switch flipped by
     /// hand is not its business); else ("Copy from Shortcut Ring") its places or its freeze
-    /// switch from the general ring's as it is now.
+    /// switch from the general ring's as it is now. While the app uses the general ring only
+    /// suggested shortcuts are something else.
     var hasSettingsToReset: Bool {
-        guard let own = application.ownRingPlaces else { return false }
+        guard let own = application.ownRingPlaces else { return suggestion != nil }
         if own != startPlaces() { return true }
         guard suggestion == nil else { return false }
         let general = Options.shared.ring
         return application.ringThatOpens(general: general).freezePointer != general.freezePointer
     }
 
-    /// The button under the own ring: its eight places as the ring started; "Copy from
-    /// Shortcut Ring" takes the general ring's freeze switch too, "Use Suggested Shortcuts"
-    /// leaves the app's as it is. "Use settings from Shortcut Ring" stays off. Edit › Undo
-    /// brings back what was there.
+    /// The button under the card: the eight places as an own ring starts; "Copy from Shortcut
+    /// Ring" takes the general ring's freeze switch too, "Use Suggested Shortcuts" leaves the
+    /// app's as it is. An app that used the general ring has its own from then on. Edit ›
+    /// Undo brings back what was there.
     private func resetRing(undoManager undo: UndoManager?) {
         guard hasSettingsToReset else { return }
         let showing = partShowing ?? { [weak self] entry in
             self?.application === entry ? self : nil
         }
         let suggested = suggestedPlaces()
+        let general = Options.shared.ring
         Self.fillRing(
-            of: application, with: suggested ?? Options.shared.ring.places,
-            freezePointer: suggested != nil ? application.ring?.freezePointer : Options.shared.ring.freezePointer,
-            fromSuggestion: suggested != nil,
+            of: application, with: RingStep(
+                places: suggested ?? general.places,
+                freezePointer: suggested == nil || application.ring == nil ? general.freezePointer : application.ring?.freezePointer,
+                fromSuggestion: suggested != nil, inherit: application.usesGeneralRing ? false : nil
+            ),
             actionName: Self.resetActionName(for: application, suggested: suggestion != nil),
             undoManager: undo, showing: showing, place: PreferencesUndoPlace(of: self)
         )
+    }
+
+    /// What a click on the button, its Undo or its Redo puts into an app's entry.
+    private struct RingStep {
+        var places: [ShortcutRingPlace] = []
+        var freezePointer: Bool?
+        var fromSuggestion = false
+        /// The switch as the step sets it; nil: it is not the step's (it stays as it is).
+        var inherit: Bool?
+        /// The entry had no ring of its own: it has none again.
+        var removesRing = false
     }
 
     /// As the removal of a thumb wheel (`ApplicationButtonsViewController`): the undo
     /// target is the settings, not the page; Undo and Redo find the app's entry by its path
     /// when they run, bring the app's page forward on this part (`place`; as an Undo of a
     /// place does) and show the change on the part `showing` gives for it. (A ring kept
-    /// for later takes them too: the switch is never touched. Nothing comes forward then:
-    /// the part would show the switch alone.)
-    /// (`fromSuggestion`: the places are the app's suggested shortcuts; Undo gives the ring
-    /// back what it knew of them before.)
+    /// for later takes them too. Nothing comes forward then, unless the step turns the
+    /// switch.) Undo gives the ring back what it knew of a suggestion before.
     private static func fillRing(
-        of application: Application, with places: [ShortcutRingPlace], freezePointer: Bool?, fromSuggestion: Bool,
-        actionName: String,
+        of application: Application, with step: RingStep, actionName: String,
         undoManager undo: UndoManager?, showing: @escaping (Application) -> ApplicationRingPartViewController?,
         place: PreferencesUndoPlace
     ) {
-        guard let before = application.ring else { return }
-        application.replaceOwnRing(places: places, freezePointer: freezePointer, startedFromSuggestion: fromSuggestion)
-        guard let after = application.ring,
-              after != before || after.startedFromSuggestion != before.startedFromSuggestion else { return }
+        let before = application.ring
+        if step.removesRing {
+            application.ring = nil
+        } else {
+            var ring = ApplicationRing(
+                inherit: step.inherit ?? before?.inherit ?? false, places: step.places, freezePointer: step.freezePointer
+            )
+            ring.startedFromSuggestion = step.fromSuggestion
+            guard ring != before || ring.startedFromSuggestion != before?.startedFromSuggestion else { return }
+            application.ring = ring
+        }
+        guard application.ring != before || application.ring?.startedFromSuggestion != before?.startedFromSuggestion else { return }
         showing(application)?.syncViewWithOptions()
         guard let undo else { return }
+        var back = RingStep(removesRing: before == nil)
+        if let before {
+            back = RingStep(
+                places: before.places, freezePointer: before.freezePointer, fromSuggestion: before.startedFromSuggestion,
+                inherit: step.inherit == nil ? nil : before.inherit
+            )
+        }
         let path = application.path
         undo.registerUndo(withTarget: Options.shared) { [weak undo] _ in
             guard let entry = PreferencesApplicationViewController.existingApplication(
                 forPaths: PreferencesApplicationViewController.knownPaths(forStoredPath: path)
             ) else { return }
-            if entry.ownRingPlaces != nil {
+            if entry.ownRingPlaces != nil || back.inherit == false {
                 place.bringForward(pageOf: entry, part: .ring)
             }
-            fillRing(
-                of: entry, with: before.places, freezePointer: before.freezePointer,
-                fromSuggestion: before.startedFromSuggestion, actionName: actionName, undoManager: undo, showing: showing,
-                place: place
-            )
+            fillRing(of: entry, with: back, actionName: actionName, undoManager: undo, showing: showing, place: place)
         }
         undo.setActionName(actionName)
     }
 
     func partWillHide() {
-        ringController?.endEditing()
+        ringController.endEditing()
         resetToDefaults.endUndoOffer()
     }
 
-    /// Puts the app's own ring (the drawing, the freeze switch and the eight rows) and
-    /// "Reset to Defaults" under the switch's box, or takes them away again: they are there
-    /// exactly while "Use the general ring" is off. While `folds`, the eight rows are folded
-    /// under their "Shortcuts" title (folded when it can fold); else the title is a plain one.
-    /// True when something came, went, folded or unfolded.
-    @discardableResult
-    private func showOwnRing(_ shows: Bool, folds: Bool) -> Bool {
-        guard shows else {
-            guard let ring = ringController else { return false }
-            ring.endEditing()
-            resetToDefaults.endUndoOffer()
-            NSLayoutConstraint.deactivate(ownRingConstraints)
-            ownRingConstraints = []
-            ownRingBody?.removeFromSuperview()
-            ownRingBody = nil
-            resetFooter.removeFromSuperview()
-            ring.view.removeFromSuperview()
-            ring.removeFromParent()
-            ringController = nil
-            endsUnderRingSection.isActive = true
-            return true
-        }
-        var moved = false
-        if ownRingBody == nil {
-            let body = makeOwnRingBody()
-            endsUnderRingSection.isActive = false
-            view.addSubview(body)
-            let margin = PreferencesGroupedForm.margin
-            ownRingConstraints = [
-                // The room the ring's own top margin always made under the box (and its line).
-                body.topAnchor.constraint(equalTo: suggestionNote.bottomAnchor, constant: margin),
-                body.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: margin),
-                body.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -margin),
-                body.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -margin),
-            ]
-            NSLayoutConstraint.activate(ownRingConstraints)
-            moved = true
-        }
-        if let places = ringController?.placesSection, places.isCollapsible != folds {
-            places.isCollapsible = folds
-            moved = true
-        }
-        return moved
-    }
-
-    /// The own ring's controller and the view that holds its view and "Reset to Defaults"
-    /// (`ownRingBody`).
-    private func makeOwnRingBody() -> NSView {
+    /// The ring's controller and the view that holds its view and the button under it.
+    private func makeRingBody() -> NSView {
         let ring = RingPreferencesViewController(application: application)
         ring.onPlaceChange = { [weak self] in
             guard let self else { return }
             self.resetToDefaults.settingsDidChange()
             // (A place filled by hand: the line counts one empty place less.)
-            if self.showSuggestion() {
-                self.onHeightChange?()
-            }
+            self.showSuggestion()
         }
         addChild(ring)
         ringController = ring
@@ -1068,8 +990,6 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
         ringClip.clipsToBounds = true
         let ringView = ring.view
         ringView.translatesAutoresizingMaskIntoConstraints = false
-        // The rows opened or folded: the page measures again.
-        ring.placesSection?.onExpandedChange = { [weak self] _ in self?.onHeightChange?() }
         ringClip.addSubview(ringView)
         body.addSubview(ringClip)
         body.addSubview(resetFooter)
@@ -1088,7 +1008,6 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             resetFooter.trailingAnchor.constraint(equalTo: body.trailingAnchor),
             resetFooter.bottomAnchor.constraint(equalTo: body.bottomAnchor),
         ])
-        ownRingBody = body
         return body
     }
 
@@ -1116,30 +1035,21 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
         }
     }
 
-    /// "Use Suggested Shortcuts" beside "Scrollio has suggested shortcuts for Figma.": what
-    /// turning "Use the general ring" off does for an app that never had a ring of its own,
-    /// its ring filled with the suggestion.
-    @objc func useSuggestedShortcutsClick(_ sender: NSButton) {
-        guard offersSuggestion, application.usesGeneralRing else { return }
-        application.setUsesGeneralRing(false, general: Options.shared.ring, suggested: suggestedPlaces())
-        sync()
-        onHeightChange?()
-    }
-
-    /// On: the ring of the Shortcut Ring pane opens while the app is in front; the app's
-    /// own ring stays stored for later. Off: the app's own ring, which starts with the
+    /// On: the ring of the Shortcut Ring pane opens while the app is in front, and the card
+    /// shows it; the app's own ring stays stored for later. Off: the app's own ring, which starts with the
     /// app's suggested shortcuts when it has some, else as a copy of the general ring as it
     /// is now, when the app never had one.
     @objc func generalRingClick(_ sender: NSSwitch) {
-        // First what is being edited (a name typed in a row's popover) goes into the ring,
-        // while it is still the app's own.
-        ringController?.endEditing()
+        // First what is being edited (a name) goes into the ring, while it is still the
+        // app's own.
+        ringController.endEditing()
         let uses = sender.state == .on
         application.setUsesGeneralRing(
             uses, general: Options.shared.ring, suggested: uses || application.ring != nil ? nil : suggestedPlaces()
         )
-        // (The own ring came or went: the page measures again, once.)
+        resetToDefaults.endUndoOffer()
         sync()
+        // (The page keeps its height; its summary and the app's mark follow.)
         onHeightChange?()
     }
 }

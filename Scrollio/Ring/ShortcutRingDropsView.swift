@@ -18,7 +18,7 @@
 //    (`ShortcutRingDrawnBodiesView`). What the pictures of the render tests show exactly.
 //  - `.blur` (macOS 14 and 15): ONE `NSVisualEffectView` as large as the ring, whose mask is
 //    the nine circles of the moment (`ShortcutRingArtwork.drawMask`), with the drawn view
-//    above it for the rims and the lit colour. One material view and not nine: a mask is a
+//    above it for the rims and the colours. One material view and not nine: a mask is a
 //    small bitmap, drawn again only for the frames of the opening (a third of a second)
 //    and of a change of the lit place, and the window server keeps one region to blur.
 //  - `.glass` (macOS 26 and later): one `NSGlassEffectView` per drop in one
@@ -26,9 +26,9 @@
 //    closer than its `spacing`: as they leave the middle. Each drop's content stands in its
 //    glass view's `contentView`, the only place the system promises to keep inside the
 //    glass, in the label colour, so it is as legible as the system's own glass buttons
-//    over a light or a dark desktop. The lit drop has the accent colour painted on its glass
-//    (`ShortcutRingLitFillView`): the glass's own tint is grey in a window that is not the
-//    active app's, and the ring's never is.
+//    over a light or a dark desktop. A place's own color, and the pale gray of the lit drop
+//    without one, are painted on the glass (`ShortcutRingFillView`): the glass's own tint
+//    is gray in a window that is not the active app's, and the ring's never is.
 //    A glass drop is never faded (only moved and resized, by its frame and corner radius).
 //
 //  Nobody saw real glass or a real blur when this was written (no screen may be captured
@@ -38,15 +38,24 @@
 
 import Cocoa
 
-// MARK: - The colour of the lit drop on glass
+// MARK: - The colour of a drop on glass
 
-/// A disc in the accent colour, `amount` (0 to 1) of it: a layer that is only given another
-/// colour, so that a frame of the ring's movement draws nothing.
-final class ShortcutRingLitFillView: NSView {
+/// A disc in the place's own color, or while it has none in the lit drop's gray, `amount`
+/// (0 to 1) of it: a layer that is only given another colour, so that a frame of the ring's
+/// movement draws nothing.
+final class ShortcutRingFillView: NSView {
 
+    /// How far the place is lit: shows only while it has no color of its own.
     var amount: CGFloat = 0 {
         didSet {
-            guard amount != oldValue else { return }
+            guard amount != oldValue, color == nil else { return }
+            needsDisplay = true
+        }
+    }
+    /// The place's own color, all of it whether the place is lit or not; nil: none.
+    var color: NSColor? {
+        didSet {
+            guard color != oldValue else { return }
             needsDisplay = true
         }
     }
@@ -58,15 +67,21 @@ final class ShortcutRingLitFillView: NSView {
     }
 
     required init?(coder: NSCoder) {
-        fatalError("ShortcutRingLitFillView is built in code")
+        fatalError("ShortcutRingFillView is built in code")
     }
 
     override var wantsUpdateLayer: Bool { return true }
 
-    /// (AppKit calls it with the view's appearance set, which the accent colour follows.)
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        needsDisplay = true
+    }
+
+    /// (AppKit calls it with the view's appearance set, which the lit gray follows.)
     override func updateLayer() {
         layer?.cornerRadius = bounds.width / 2
-        layer?.backgroundColor = amount > 0 ? ShortcutRingArtwork.litFill.withAlphaComponent(amount).cgColor : nil
+        layer?.backgroundColor = color?.cgColor
+            ?? (amount > 0 ? ShortcutRingArtwork.litFill.withAlphaComponent(amount).cgColor : nil)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -106,7 +121,7 @@ final class ShortcutRingDropContentView: NSView {
     var content = Content.nothing {
         didSet { needsDisplay = true }
     }
-    /// How far the place is lit: its content grows a little and takes the lit ink.
+    /// How far the place is lit: its content grows a little.
     var lit: CGFloat = 0 {
         didSet {
             guard lit != oldValue else { return }
@@ -195,7 +210,7 @@ final class ShortcutRingDropContentView: NSView {
             ShortcutRingArtwork.drawContent(
                 of: place, at: middle,
                 scale: 1 + (ShortcutRingDrops.litContentScale - 1) * lit,
-                colour: ShortcutRingArtwork.blend(ink, ShortcutRingArtwork.litInk, lit)
+                colour: place.color.map { ShortcutRingArtwork.litInk(on: $0) } ?? ink
             )
         case .name(let title, let keys):
             ShortcutRingArtwork.drawTitle(
@@ -212,7 +227,7 @@ final class ShortcutRingDropContentView: NSView {
 // MARK: - Bodies: drawn
 
 /// The drops' bodies where the app paints them: opaque drops (`.drawn`), or the rims and
-/// the lit colour over the blurred material (`.material`).
+/// the colours over the blurred material (`.material`).
 final class ShortcutRingDrawnBodiesView: NSView {
 
     var drops: ShortcutRingDrops.Frame? {
@@ -223,6 +238,13 @@ final class ShortcutRingDrawnBodiesView: NSView {
     }
     var style = ShortcutRingArtwork.Style() {
         didSet { needsDisplay = true }
+    }
+    /// Each place's own color.
+    var colors: [NSColor?] = [] {
+        didSet {
+            guard colors != oldValue else { return }
+            needsDisplay = true
+        }
     }
 
     override init(frame frameRect: NSRect) {
@@ -248,7 +270,7 @@ final class ShortcutRingDrawnBodiesView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         guard let drops else { return }
-        ShortcutRingArtwork.drawBodies(drops, centre: CGPoint(x: bounds.midX, y: bounds.midY), style: style)
+        ShortcutRingArtwork.drawBodies(drops, colors: colors, centre: CGPoint(x: bounds.midX, y: bounds.midY), style: style)
     }
 }
 
@@ -265,19 +287,19 @@ final class ShortcutRingGlassBodies {
     let drops: [NSGlassEffectView]
     /// Each drop's `contentView`: what stands in the drop goes in here.
     let holders: [NSView]
-    /// The lit drop's colour, under what stands in it.
-    let fills: [ShortcutRingLitFillView]
+    /// A place's own color or the lit drop's gray, under what stands in it.
+    let fills: [ShortcutRingFillView]
 
     init(count: Int) {
         var drops: [NSGlassEffectView] = []
         var holders: [NSView] = []
-        var fills: [ShortcutRingLitFillView] = []
+        var fills: [ShortcutRingFillView] = []
         for _ in 0..<count {
             let glass = NSGlassEffectView()
             glass.style = .regular
             let holder = NSView()
             holder.autoresizingMask = [.width, .height]
-            let fill = ShortcutRingLitFillView(frame: holder.bounds)
+            let fill = ShortcutRingFillView(frame: holder.bounds)
             fill.autoresizingMask = [.width, .height]
             holder.addSubview(fill)
             glass.contentView = holder
@@ -297,7 +319,14 @@ final class ShortcutRingGlassBodies {
         container.contentView = field
     }
 
-    /// Puts each drop in its circle (the container's coordinates) and colours the lit one.
+    /// Gives the places their own colors (nil: none). The hub has none.
+    func show(colors: [NSColor?]) {
+        for (index, fill) in fills.enumerated() {
+            fill.color = colors.indices.contains(index) ? colors[index] : nil
+        }
+    }
+
+    /// Puts each drop in its circle (the container's coordinates) and lights the lit one.
     func show(circles: [CGRect], lit: [CGFloat]) {
         for (index, glass) in drops.enumerated() where circles.indices.contains(index) {
             let circle = circles[index]
@@ -334,6 +363,11 @@ final class ShortcutRingDropsView: NSView {
             for (place, content) in zip(face.places, contents) {
                 content.content = place.isEmpty ? .nothing : .place(place)
                 content.isHidden = place.isEmpty
+            }
+            let colors = face.colors
+            bodiesView?.colors = colors
+            if #available(macOS 26.0, *), let glass = glassBodies as? ShortcutRingGlassBodies {
+                glass.show(colors: colors)
             }
         }
     }

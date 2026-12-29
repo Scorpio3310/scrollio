@@ -194,19 +194,16 @@ final class ShortcutRingSuggestionsFileTests: XCTestCase {
     }
 
     /// Every suggested name stands whole in the middle of the ring when its place lights,
-    /// on screen and in the pane: at the size `namedTitleLayout` gives a name with its keys
+    /// on screen: at the size `namedTitleLayout` gives a name with its keys
     /// under it, it takes at most two lines, so nothing is cut ("Paste Unformatted Text"
     /// needed three and was cut to "Paste / Unformatted T…").
     func testEverySuggestedNameStandsWholeInTheMiddleOfTheRing() {
-        for scale in [CGFloat(1), ShortcutRingPreviewView.ringScale] {
-            let width = ShortcutRingArtwork.titleWidth * scale
-            let size = ShortcutRingArtwork.titleFont.pointSize * scale
-            for app in catalog.apps {
-                for place in app.slots.compactMap(\.place) {
-                    let layout = ShortcutRingArtwork.namedTitleLayout(place.name, keys: "⌥⇧⌘V", width: width, pointSize: size)
-                    let lines = ShortcutRingArtwork.titleLines(place.name, width: width, pointSize: layout.namePointSize).lines
-                    XCTAssertLessThanOrEqual(lines, 2, "\(app.appName): \(place.name), scale \(scale)")
-                }
+        let width = ShortcutRingArtwork.titleWidth, size = ShortcutRingArtwork.titleFont.pointSize
+        for app in catalog.apps {
+            for place in app.slots.compactMap(\.place) {
+                let layout = ShortcutRingArtwork.namedTitleLayout(place.name, keys: "⌥⇧⌘V", width: width, pointSize: size)
+                let lines = ShortcutRingArtwork.titleLines(place.name, width: width, pointSize: layout.namePointSize).lines
+                XCTAssertLessThanOrEqual(lines, 2, "\(app.appName): \(place.name)")
             }
         }
         XCTAssertEqual(try SuggestionFixtures.place("Paste as Plain Text", of: "LibreOffice").keys.modifiers, [.maskAlternate, .maskShift, .maskCommand])
@@ -1270,35 +1267,52 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         return (try? SuggestionFixtures.app("Figma").places(on: .us)) ?? []
     }
 
-    /// While an app with suggested shortcuts uses the general ring and never had one of its
-    /// own, its Ring part says that it has some, with "Use Suggested Shortcuts", which does
-    /// what turning the switch off does: the ring filled with them. Nothing is filled
-    /// before the click; an app without a suggestion, and one whose own ring is kept for
-    /// later, get no line.
+    /// While an app with suggested shortcuts uses the general ring, the button under it is
+    /// "Use Suggested Shortcuts", which turns the switch off and fills the ring with them;
+    /// Undo takes both back. Nothing is filled before the click; an app without a suggestion
+    /// has nothing to copy then.
     func testTheRingPartOffersTheSuggestedShortcutsWhileTheAppUsesTheGeneralRing() throws {
         let figma = add(SuggestionFixtures.figmaPath, name: "Figma")
         let part = part(for: figma)
-        XCTAssertEqual(part.suggestionNote.text, "Scrollio has suggested shortcuts for Figma.")
-        let button = part.suggestionNote.button
-        XCTAssertFalse(button.isHidden)
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        part.paneUndoManager = undo
+        let button = part.resetToDefaultsButton
+        XCTAssertTrue(button.isEnabled)
         XCTAssertEqual(button.title, "Use Suggested Shortcuts")
         XCTAssertNil(figma.ring, "nothing is filled before the click")
         XCTAssertTrue(figma.usesGeneralRing)
 
+        undo.beginUndoGrouping()
         XCTAssertTrue(button.sendAction(button.action, to: button.target))
+        undo.endUndoGrouping()
         XCTAssertFalse(figma.usesGeneralRing, "as the switch turned off")
         XCTAssertEqual(part.generalRingRow.toggle.state, .off)
         XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
-        XCTAssertNotNil(part.ringController)
-        XCTAssertNil(part.suggestionNote.text, "no offer any more")
+        XCTAssertTrue(part.ringController.isEditable)
+        XCTAssertEqual(part.ringController.cardView.content.names[0], "Zoom In")
+        undo.undo()
+        XCTAssertNil(figma.ring, "as if the button was never pressed")
+        XCTAssertEqual(part.generalRingRow.toggle.state, .on)
+        undo.redo()
+        XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
         XCTAssertEqual(Options.shared.ring, .default, "the general ring is untouched")
 
-        // Back to the general ring: the own ring is kept, and the switch brings it back.
+        // Back to the general ring: the own ring is kept. The button fills it anew, and Undo
+        // brings back what was kept, and the switch.
+        part.ringController.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 0)
         turn(part, general: true)
-        XCTAssertNil(part.suggestionNote.text)
+        let kept = try XCTUnwrap(figma.ring)
+        undo.beginUndoGrouping()
+        XCTAssertTrue(button.sendAction(button.action, to: button.target))
+        undo.endUndoGrouping()
+        XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
+        undo.undo()
+        XCTAssertEqual(figma.ring, kept)
+        XCTAssertTrue(figma.usesGeneralRing)
 
         let calculator = add(SuggestionFixtures.calculatorPath)
-        XCTAssertNil(self.part(for: calculator).suggestionNote.text, "no suggestion, no line")
+        XCTAssertFalse(self.part(for: calculator).resetToDefaultsButton.isEnabled, "Copy from Shortcut Ring: it is that ring")
     }
 
     /// "+" of Apps marks the running apps that have suggested shortcuts "Suggested ring" in
@@ -1367,15 +1381,15 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
 
         turn(part, general: false)
         XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
-        XCTAssertNil(part.suggestionNote.text, "nothing new to say: the layout types every key")
+        XCTAssertNil(part.ringController.note, "nothing new to say: the layout types every key")
         XCTAssertEqual(part.resetToDefaultsButton.title, "Use Suggested Shortcuts")
         XCTAssertFalse(part.resetToDefaultsButton.isEnabled, "the ring is where it started")
-        XCTAssertNotNil(part.ringController)
+        XCTAssertTrue(part.ringController.isEditable)
 
         figma.ring?[0] = ShortcutRingPlace(SystemShortcut.find)
         figma.ring?[3] = .empty
         part.syncViewWithOptions()
-        XCTAssertNil(part.suggestionNote.text)
+        XCTAssertNil(part.ringController.note)
         XCTAssertTrue(part.resetToDefaultsButton.isEnabled)
         let edited = try XCTUnwrap(figma.ownRingPlaces)
 
@@ -1398,7 +1412,7 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
 
         // Back to the general ring: the own ring is kept for later.
         turn(part, general: true)
-        XCTAssertNil(part.suggestionNote.text)
+        XCTAssertNil(part.ringController.note)
         XCTAssertEqual(figma.ring?.places, figmaSuggestion)
     }
 
@@ -1479,7 +1493,7 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         let part = try XCTUnwrap(pane.detailController?.ringPart)
         XCTAssertFalse(part === first)
         func rows() throws -> [String?] {
-            return try XCTUnwrap(part.ringController).placePopUps.map { $0.menu?.items.first?.title }
+            return part.ringController.cardView.content.names
         }
         let suggestedRows = try rows()
         XCTAssertEqual(suggestedRows[0]?.hasPrefix("Zoom In"), true)
@@ -1506,19 +1520,19 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         let part = part(for: finder)
         turn(part, general: false)
         XCTAssertEqual(finder.ownRingPlaces?.filter { $0 == .empty }.count, 2, "Back and Forward")
-        XCTAssertEqual(part.suggestionNote.text, "2 places stay empty: their keys can't be typed on this keyboard layout.")
+        XCTAssertEqual(part.ringController.note, "2 places stay empty: their keys can't be typed on this keyboard layout.")
         finder.ring?[0] = ShortcutRingPlace(SystemShortcut.copy)
         part.syncViewWithOptions()
-        XCTAssertEqual(part.suggestionNote.text, "2 places stay empty: their keys can't be typed on this keyboard layout.")
+        XCTAssertEqual(part.ringController.note, "2 places stay empty: their keys can't be typed on this keyboard layout.")
 
         let lightroom = add(SuggestionFixtures.lightroomPath, name: "Adobe Lightroom Classic")
         let one = self.part(for: lightroom)
         turn(one, general: false)
-        XCTAssertEqual(one.suggestionNote.text, "1 place stays empty: its keys can't be typed on this keyboard layout.")
+        XCTAssertEqual(one.ringController.note, "1 place stays empty: its keys can't be typed on this keyboard layout.")
 
         ShortcutRingSuggestions.layout = { .us }
         part.syncViewWithOptions()
-        XCTAssertNil(part.suggestionNote.text)
+        XCTAssertNil(part.ringController.note)
     }
 
     /// Without a suggestion the part is as before: no line, the switch copies the general
@@ -1532,7 +1546,7 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         XCTAssertNil(part.suggestion)
         turn(part, general: false)
         XCTAssertEqual(calculator.ownRingPlaces, general.places)
-        XCTAssertNil(part.suggestionNote.text)
+        XCTAssertNil(part.ringController.note)
         XCTAssertEqual(part.resetToDefaultsButton.title, "Copy from Shortcut Ring")
     }
 
@@ -1557,10 +1571,6 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         XCTAssertEqual(choice, .general(Options.shared.ring))
         XCTAssertEqual(Options.shared.application.applications.count, 1)
         XCTAssertNil(Options.shared.application.applications.get(by: SuggestionFixtures.safariPath))
-        // "Reset to Defaults" does nothing while the general ring is in use.
-        XCTAssertFalse(part.resetToDefaultsButton.isEnabled)
-        part.resetToDefaults.click(nil)
-        XCTAssertNil(figma.ring)
     }
 
     /// The quiet line fits two lines when it says how many places the layout leaves empty.
@@ -1604,7 +1614,7 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         let part = part(for: figma, undo: undo)
         let suggestion = figmaSuggestion
         func startedFromSuggestion(_ part: ApplicationRingPartViewController) -> Bool {
-            XCTAssertNil(part.suggestionNote.text, "the layout types every key: no line")
+            XCTAssertNil(part.ringController.note, "the layout types every key: no line")
             return part.ringStartedFromSuggestion(suggested: suggestion)
         }
         XCTAssertFalse(startedFromSuggestion(part))
@@ -1651,7 +1661,7 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         finder.setUsesGeneralRing(false, general: .default, suggested: nil)
         let part = part(for: finder)
         XCTAssertEqual(
-            part.suggestionNote.text,
+            part.ringController.note,
             "Use Suggested Shortcuts leaves 2 places empty: their keys can't be typed on this keyboard layout."
         )
         XCTAssertEqual(
@@ -1668,21 +1678,20 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         let part = part(for: finder)
         turn(part, general: false)
         XCTAssertEqual(finder.ownRingPlaces?.filter { $0 == .empty }.count, 0, "filled on US: every place")
-        XCTAssertNil(part.suggestionNote.text)
+        XCTAssertNil(part.ringController.note)
 
         SuggestionFixtures.use(SuggestionFixtures.withoutBrackets, id: "made up", for: self)
         part.syncViewWithOptions()
         XCTAssertEqual(finder.ownRingPlaces?.filter { !$0.runs }.count, 2, "Back and Forward")
         XCTAssertEqual(finder.ownRingPlaces?.filter { $0 == .empty }.count, 0, "still stored")
-        XCTAssertEqual(part.suggestionNote.text, "2 places stay empty: their keys can't be typed on this keyboard layout.")
-        let rows = try XCTUnwrap(part.ringController?.placePopUps)
-        XCTAssertEqual(rows[6].binding.systemShortcutName, "", "the row shows no action")
-        XCTAssertNotEqual(rows[0].binding.systemShortcutName, "")
+        XCTAssertEqual(part.ringController.note, "2 places stay empty: their keys can't be typed on this keyboard layout.")
+        XCTAssertNil(part.ringController.cardView.content.names[6], "the place shows no action")
+        XCTAssertNotNil(part.ringController.cardView.content.names[0])
 
         SuggestionFixtures.use(.us, id: "US", for: self)
         part.syncViewWithOptions()
-        XCTAssertNil(part.suggestionNote.text)
-        XCTAssertNotEqual(try XCTUnwrap(part.ringController?.placePopUps)[6].binding.systemShortcutName, "")
+        XCTAssertNil(part.ringController.note)
+        XCTAssertNotNil(part.ringController.cardView.content.names[6])
     }
 
     /// A settings file carries the suggested shortcut of each place and gives it back; a

@@ -21,13 +21,18 @@
 //  (`sameAsOtherAppsTitle`, `onSameAsOtherApps`): the button follows Buttons there again.
 //
 //  "Keyboard Shortcut…" and a name: a recorded key combination can be called something
-//  and given an icon (`ShortcutLabel`). After a recording that caught one, the recorder's
-//  popover stays open and shows the name field and the icon choice under the keys
-//  (`takesPopover`); on a row that already holds one, "Keyboard Shortcut…" opens that
-//  state at once, with "Record Again" for other keys. The keys are stored when they are
-//  recorded, as ever; the name and icon when the popover closes, in whatever way.
+//  and given an icon (`ShortcutLabel`). One popover of one size has the keys, the name and
+//  the icons (`KeyPopover(forShortcut:)`): it records first, and stays open once keys are
+//  there (`takesPopover`); on a row that already holds some it opens with them, and a press
+//  on the keys records others. The keys are stored when they are recorded, as ever; the
+//  name and icon when the popover closes, in whatever way. Where the owner shows these
+//  fields itself (`inlineKeys`), the recording runs in them.
 //  Recording other keys keeps the name and icon; a listed action, a mouse button or an
 //  app in their place drops them.
+//
+//  While a row holds recorded keys, "Edit" stands before the pull-down and opens the same
+//  popover (`editButton`). The two take the room the pull-down has alone, so the rows'
+//  names keep theirs and everything lines up.
 //
 //  The rows of the Shortcut Ring pane and of the Gestures pane use it too (`Use`): their
 //  menus offer what a place or a direction can hold, and their recorder takes only what a
@@ -84,6 +89,14 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             return self != .binding
         }
     }
+
+    private var widthConstraint: NSLayoutConstraint?
+    /// "Edit", before the pull-down while the row holds recorded keys.
+    let editButton = NSButton(title: NSLocalizedString("buttons-edit-shortcut", comment: ""), target: nil, action: nil)
+    private static let editSpacing: CGFloat = 6
+
+    /// A width of the owner's own (the fields beside the ring), instead of `width(for:)`.
+    private let ownWidth: CGFloat?
 
     /// 240 pt in English. In a language whose "Default (Scroll Sideways)" or whose actions
     /// need more room it is as wide as they are, up to 272: the name of the button beside it
@@ -254,7 +267,11 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     private(set) var detailsPopover: KeyPopover?
     /// Makes the popover for the name and icon of a shortcut the row already holds.
     /// Tests replace it with one that opens no window.
-    var makeDetailsPopover: () -> KeyPopover = { KeyPopover() }
+    var makeDetailsPopover: () -> KeyPopover = { KeyPopover(forShortcut: true) }
+    /// The owner shows the keys, the name and the icon itself, beside the pull-down (a place
+    /// of the ring in Settings): "Keyboard Shortcut…" records into its fields, and no
+    /// popover opens. nil: a popover at the pull-down.
+    var inlineKeys: KeyPopover?
 
     /// An item of the row's owner that ends the menu, after a separator ("Swap With" of a
     /// place of the ring); nil: none. It is never ticked and never the row's action.
@@ -286,6 +303,9 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
 
     /// "Open Web Address", while it is open.
     private(set) var webAddressPopover: WebAddressPopover?
+    /// "Open Web Address…" was chosen and the owner has a field for the address itself; nil:
+    /// the popover asks for it.
+    var onWebAddressRequested: (() -> Void)?
     /// Shows "Open Web Address" at the pull-down (`popoverAnchor`) with the address the row
     /// opens now. Tests replace it: nothing opens.
     var presentWebAddress: (WebAddressPopover, NSView, String?) -> Void = { popover, anchor, existing in
@@ -314,12 +334,15 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         return use == .ringPlace
     }
 
-    init(binding: ButtonBinding, use: Use) {
+    init(binding: ButtonBinding, use: Use, width ownWidth: CGFloat? = nil) {
         self.binding = binding
         self.use = use
+        self.ownWidth = ownWidth
         super.init(frame: .zero, pullsDown: true)
         translatesAutoresizingMaskIntoConstraints = false
-        widthAnchor.constraint(equalToConstant: Self.width(for: use)).isActive = true
+        let width = widthAnchor.constraint(equalToConstant: ownWidth ?? Self.width(for: use))
+        width.isActive = true
+        widthConstraint = width
         // The tick is the menu's own (`tickShownAction`), not the item AppKit last chose.
         (cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false
         configure(with: binding)
@@ -583,10 +606,52 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         return shortcut.identifier == SystemShortcut.shortcutRing.identifier
     }
 
+    override func viewDidMoveToSuperview() {
+        super.viewDidMoveToSuperview()
+        editButton.removeFromSuperview()
+        guard ownWidth == nil, let row = superview as? PreferencesGroupRow else { return }
+        editButton.bezelStyle = .push
+        editButton.target = self
+        editButton.action = #selector(editPressed(_:))
+        // (At the press: the popover that is open closes for the same click.)
+        editButton.sendAction(on: .leftMouseDown)
+        editButton.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(editButton)
+        NSLayoutConstraint.activate([
+            editButton.trailingAnchor.constraint(equalTo: leadingAnchor, constant: -Self.editSpacing),
+            editButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        showEditButton()
+    }
+
+    override var isEnabled: Bool {
+        didSet { editButton.isEnabled = isEnabled }
+    }
+
+    /// "Edit" is there while the row holds recorded keys and says so.
+    private func showEditButton() {
+        guard let row = editButton.superview as? PreferencesGroupRow else { return }
+        let shows = holdsRecordedKeys && face == nil
+        let room = shows ? ceil(editButton.intrinsicContentSize.width) + Self.editSpacing : 0
+        editButton.isHidden = !shows
+        editButton.setAccessibilityLabel([editButton.title, row.title].joined(separator: ", "))
+        widthConstraint?.constant = Self.width(for: use) - room
+        row.controlReserve = room
+    }
+
+    @objc private func editPressed(_ sender: NSButton) {
+        if let detailsPopover {
+            detailsPopover.hide()
+        } else {
+            openShortcutDetails()
+        }
+    }
+
     /// Puts the action into the title (item 0).
     func refreshActionDisplay() {
+        showEditButton()
         guard let titleItem = menu?.items.first else { return }
-        if let face, !isCustomRecordingActive {
+        if let face, !isCustomRecordingActive || inlineKeys != nil {
             // A sentence in place of the action: no picture, nothing in grey.
             titleItem.attributedTitle = nil
             titleItem.title = face
@@ -642,17 +707,19 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// With `openPopover` (the details, "Record Again") the recording uses that popover
     /// where it is open.
     func beginCustomShortcutSelection(startRecorder: Bool = true, in openPopover: KeyPopover? = nil) {
+        let openPopover = openPopover ?? inlineKeys
         isCustomRecordingActive = true
         refreshActionDisplay()
         guard startRecorder else { return }
         // (After a menu the recorder waits a moment for it to close.)
-        DispatchQueue.main.asyncAfter(deadline: .now() + (openPopover == nil ? 0.15 : 0)) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (openPopover == nil || openPopover === inlineKeys ? 0.15 : 0)) { [weak self] in
             guard let self, self.window != nil else { return }
             if let start = self.startShortcutRecorder {
                 start(self)
             } else {
                 let recorder = self.customRecorder ?? KeyRecorder()
                 recorder.delegate = self
+                recorder.makePopover = { [weak self] in self?.makeDetailsPopover() ?? KeyPopover(forShortcut: true) }
                 self.customRecorder = recorder
                 recorder.startRecording(from: self.popoverAnchor, mode: .adaptive, in: openPopover)
             }
@@ -698,6 +765,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// Again" is pressed there.
     func openShortcutDetails() {
         guard holdsRecordedKeys, detailsPopover == nil else { return }
+        // (Opened from "Edit": at the pull-down, not where its menu was opened last.)
         let popover = makeDetailsPopover()
         adoptDetails(popover)
         presentShortcutDetails(popover, popoverAnchor, Self.keyComponents(of: binding.systemShortcutName), binding.label)
@@ -711,7 +779,6 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
 
     private func adoptDetails(_ popover: KeyPopover) {
         detailsPopover = popover
-        popover.labelShowsInRing = isForRingPlace
         popover.onRecordAgain = { [weak self, weak popover] in
             guard let self, let popover, self.detailsPopover === popover else { return }
             // What was typed so far stays with the row, whatever the recording brings.
@@ -770,7 +837,11 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             return
         case ShortcutManager.MenuMarker.openAddress?:
             refreshActionDisplay()
-            beginWebAddress()
+            if let onWebAddressRequested {
+                onWebAddressRequested()
+            } else {
+                beginWebAddress()
+            }
             return
         case ShortcutManager.MenuMarker.runShortcut?:
             // (The item only holds the submenu.)
@@ -780,7 +851,8 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             // Keys that are there already: their name and icon first, other keys from there.
             if holdsRecordedKeys {
                 refreshActionDisplay()
-                openShortcutDetails()
+                // (Fields that are in sight already are all there is to open.)
+                if inlineKeys == nil { openShortcutDetails() }
             } else {
                 beginCustomShortcutSelection()
             }
@@ -1019,9 +1091,17 @@ extension ButtonActionPullDown: KeyRecorderDelegate {
     /// user clicked elsewhere during the moment of feedback) is not brought back.
     func takesPopover(_ recorder: KeyRecorder, _ popover: KeyPopover) -> Bool {
         storeCaughtShortcut()
-        guard popover.isOpen, holdsRecordedKeys else { return false }
+        guard popover !== inlineKeys, popover.isOpen, holdsRecordedKeys else { return false }
         adoptDetails(popover)
         popover.turnToDetails(label: binding.label)
+        return true
+    }
+
+    /// Other keys were asked for and none came: the popover of the row's keys stays with
+    /// them. (One that is closed already is not brought back.)
+    func keepsPopover(_ recorder: KeyRecorder, _ popover: KeyPopover) -> Bool {
+        guard popover !== inlineKeys, detailsPopover === popover, popover.isOpen, holdsRecordedKeys else { return false }
+        popover.turnBackToDetails(keys: Self.keyComponents(of: binding.systemShortcutName))
         return true
     }
 

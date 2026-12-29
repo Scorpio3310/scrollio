@@ -80,6 +80,11 @@ protocol KeyRecorderDelegate: AnyObject {
     /// recording at once. False (the default): the recorder closes it, as ever.
     func takesPopover(_ recorder: KeyRecorder, _ popover: KeyPopover) -> Bool
 
+    /// A recording that caught nothing (Esc, a click, too long a wait, a press that was
+    /// refused) is over and its popover would close now. True: the delegate goes on with it
+    /// (it shows the keys the row holds again).
+    func keepsPopover(_ recorder: KeyRecorder, _ popover: KeyPopover) -> Bool
+
     /// A line the popover shows under a press it recorded (not one it refused), for as long
     /// as it still shows it: what taking the press changes ("Replaces: Copy"). Nil (the
     /// default): none, and the line under the keys goes as ever.
@@ -108,6 +113,10 @@ extension KeyRecorderDelegate {
         return false
     }
 
+    func keepsPopover(_ recorder: KeyRecorder, _ popover: KeyPopover) -> Bool {
+        return false
+    }
+    // Default: no note
     func recordedNote(_ recorder: KeyRecorder, event: InputEvent) -> String? {
         return nil
     }
@@ -240,8 +249,9 @@ class KeyRecorder: NSObject {
     /// - Parameters:
     ///   - sourceView: 触发录制的视图，用于显示 Popover
     ///   - mode: 录制模式，默认为组合键模式
-    ///   - openPopover: a popover that is already open at `sourceView` (the details of
-    ///     a recorded shortcut, "Record Again"): the recording uses it instead of a new one.
+    ///   - openPopover: a popover that is already open at `sourceView` (the fields of
+    ///     a recorded shortcut, whose keys were pressed), or fields in the window
+    ///     (`InlineKeyPopover`): the recording uses it instead of a new one.
     func startRecording(from sourceView: NSView, mode: KeyRecordingMode = .combination, in openPopover: KeyPopover? = nil) {
         // Guard: 防止重复执行
         guard !isRecording else { return }
@@ -412,6 +422,11 @@ class KeyRecorder: NSObject {
     /// typed there became the hold key.
     private func observeClosing(of popover: KeyPopover) {
         removeCloseObservers()
+        // (Fields that stand in the settings window do not close with it: `InlineKeyPopover`.)
+        popover.onOutOfSight = { [weak self, weak popover] in
+            guard let self, let popover, self.keyPopover === popover else { return }
+            self.stopRecording()
+        }
         closeObservers.append(NotificationCenter.default.addObserver(
             forName: NSPopover.didCloseNotification, object: nil, queue: .main
         ) { [weak self, weak popover] notification in
@@ -432,7 +447,7 @@ class KeyRecorder: NSObject {
     static func isPopover(_ closed: NSPopover, of keyPopover: KeyPopover) -> Bool {
         guard let content = closed.contentViewController?.view,
               let preview = keyPopover.keyPreview else { return false }
-        return preview.superview === content
+        return preview.isDescendant(of: content)
     }
 
     private func removeCloseObservers() {
@@ -972,6 +987,8 @@ class KeyRecorder: NSObject {
         var handedOn = false
         if didRecord, !recordedIsRefused, !isDeallocating, let popover = keyPopover {
             handedOn = delegate?.takesPopover(self, popover) ?? false
+        } else if !isDeallocating, let popover = keyPopover {
+            handedOn = delegate?.keepsPopover(self, popover) ?? false
         }
         if !handedOn {
             keyPopover?.hide()

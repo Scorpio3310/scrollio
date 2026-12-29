@@ -29,7 +29,8 @@ struct ActionPresentation {
     /// One character shown before the title instead of a symbol: the icon a user typed
     /// for a keyboard shortcut.
     let glyph: String?
-    /// A picture shown before the title instead of a symbol (an app's icon).
+    /// A picture shown before the title instead of a symbol (an app's icon, or the user's
+    /// own picture for a keyboard shortcut).
     let image: NSImage?
 
     init(
@@ -199,12 +200,15 @@ struct ActionDisplayResolver {
         let label = ShortcutLabel.kept(label, for: customBindingName)
         var symbolName: String? = payload.type == .mouse ? "computermouse" : "keyboard"
         var glyph: String?
+        var image: NSImage?
         switch label?.icon {
         case .symbol(let name)? where ShortcutRingFace.hasSymbol(named: name):
             symbolName = name
         case .character(let character)?:
             symbolName = nil
             glyph = character
+        case .picture?:
+            image = label?.icon.flatMap { ShortcutIconSet.image(of: $0, side: ButtonActionPullDown.imageSize) }
         case .symbol?, nil:
             break
         }
@@ -213,7 +217,8 @@ struct ActionDisplayResolver {
             title: label?.name ?? text,
             detail: label?.name == nil ? nil : text,
             symbolName: symbolName,
-            glyph: glyph
+            glyph: glyph,
+            image: image
         )
     }
 }

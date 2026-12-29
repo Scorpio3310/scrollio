@@ -17,19 +17,17 @@ import Cocoa
 /// Where nothing can be recorded at all (no Accessibility access) the same popover opens
 /// to say so, with two lines and no key slot (`showNotice`).
 ///
-/// For the "Keyboard Shortcut…" action it has a second state, the details: once a key
-/// combination is recorded (or when the row already holds one) the key slot shows the
-/// keys and under it stands `ShortcutLabelEditorView`, where the combination gets a name
-/// and an icon, with "Record Again" and "Done". The waiting hint and the Esc line are gone
-/// then: nothing is being recorded, and the keyboard types into the name. Whoever uses
-/// the popover hears when it closes (`onClose`) and reads `editedLabel`.
+/// For the "Keyboard Shortcut…" action (`forShortcut`) it shows the fields of a recorded
+/// combination instead (`ShortcutLabelEditorView`): the keys, a name, the icons and "Done",
+/// all in one popover of one size. The keys are recorded in their field while the rest is
+/// dimmed, and what the recorder has to say stands over the icons; once they are there (or
+/// when the row already holds some: `showDetails`) the name and the icon can be set, and a
+/// press on the keys records others. Whoever uses the popover hears when it closes
+/// (`onClose`) and reads `editedLabel`. While "Your Picture…" has its open panel up, a sheet
+/// on the window under it, the popover does not close.
 ///
-/// The icon is chosen in a second popover that points at the editor's icon well. A
-/// transient popover shown from inside another may close it, and a click in the second
-/// is outside the first: while the chooser is open this popover is semi-transient (a
-/// click in the settings window still closes it, a click in the chooser does not), and
-/// it closes with the chooser when that one closed for a click outside both, or when
-/// another app comes forward. Afterwards it is transient again.
+/// `InlineKeyPopover` is the same recording without a popover, in fields that stand in the
+/// window (a place of the Shortcut Ring in Settings).
 class KeyPopover: NSObject, NSPopoverDelegate {
     private enum RecordingHint {
         case escape
@@ -60,29 +58,35 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     /// Says `text` to VoiceOver. Tests replace it.
     var announce: (String) -> Void = KeyPopover.postAnnouncement
 
-    // MARK: - The details (a name and an icon for the recorded keys)
-    /// Where the name and the icon are set; hidden while keys are recorded.
-    private(set) var labelEditor: ShortcutLabelEditorView?
-    /// The popover shows the details, not a recording.
-    private(set) var isShowingDetails = false
+    // MARK: - The fields of a recorded combination
+    /// The popover is for "Keyboard Shortcut…": it shows the keys, the name and the icons.
+    let isForShortcut: Bool
+    /// Those fields; nil in every other popover.
+    var labelEditor: ShortcutLabelEditorView? { return fields }
+    private var fields: ShortcutLabelEditorView?
+    /// The keys are there and nothing is being recorded: the name and the icon can be set.
+    fileprivate(set) var isShowingDetails = false
     /// The popover says why nothing can be recorded (`showNotice`), not a recording.
-    private(set) var isShowingNotice = false
+    fileprivate(set) var isShowingNotice = false
     private var recordingConstraints: [NSLayoutConstraint] = []
-    private var detailsConstraints: [NSLayoutConstraint] = []
     private var noticeConstraints: [NSLayoutConstraint] = []
-    /// What the popover's behaviour was before the chooser opened; nil: it is not open.
-    private var behaviorBeforeChooser: NSPopover.Behavior?
-    private var appResignObserver: NSObjectProtocol?
-    /// The keys are a place's of the Shortcut Ring: the line under the name says it shows
-    /// in the ring too. A button's or a direction's name shows only in Settings.
-    var labelShowsInRing = false
-    /// "Record Again" was pressed.
+    /// What the popover's behaviour was before the open panel; nil: none is up.
+    private var behaviorBeforePanel: NSPopover.Behavior?
+    /// The keys were pressed: others are to be recorded.
     var onRecordAgain: (() -> Void)?
     /// The popover closed, in whatever way ("Done", a click elsewhere, Esc, `hide`). Told
     /// once, then forgotten: set it again for a popover that is used again.
     var onClose: (() -> Void)?
+    /// Nobody can see the recording any more, though nothing closed: the recorder ends it
+    /// (it swallows every key of the whole Mac). A real popover closes instead.
+    var onOutOfSight: (() -> Void)?
 
-    /// The name and icon as the details hold them now; nil: neither, or no details.
+    init(forShortcut: Bool = false) {
+        isForShortcut = forShortcut
+        super.init()
+    }
+
+    /// The name and icon as the fields hold them now; nil: neither, or no fields.
     var editedLabel: ShortcutLabel? {
         return labelEditor?.label
     }
@@ -134,7 +138,7 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     /// a window gets no popover (its content is still made, as for a test).
     func showNotice(at sourceView: NSView, title: String, detail: String) {
         hide()
-        setupPopover(waitingHint: title)
+        setupPopover(waitingHint: title, asFields: false)
         isShowingNotice = true
         keyPreview.isHidden = true
         hintLabel?.stringValue = detail
@@ -149,7 +153,7 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     }
 
     /// Opens the popover with keys that are already recorded: their name and icon can be
-    /// changed, and "Record Again" asks for other keys.
+    /// changed, and a press on them asks for others.
     func showDetails(at sourceView: NSView, keys: [String], label: ShortcutLabel?) {
         hide()
         setupPopover(waitingHint: "")
@@ -161,8 +165,6 @@ class KeyPopover: NSObject, NSPopoverDelegate {
 
     /// 隐藏 popover
     func hide() {
-        // (The card is going away: its window is not made the key one again.)
-        labelEditor?.closeChooser(refocus: false)
         guard let closing = popover else { return }
         popover = nil
         // (Told here, not by the system: a popover that was never on screen closes
@@ -176,96 +178,82 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     func popoverDidClose(_ notification: Notification) {
         guard let closed = notification.object as? NSPopover, closed === popover else { return }
         popover = nil
-        labelEditor?.closeChooser(refocus: false)
         tellClosed()
     }
 
-    // MARK: - The chooser of icons, a popover in this one
-
-    private func chooserWillOpen() {
-        guard let popover, behaviorBeforeChooser == nil else { return }
-        behaviorBeforeChooser = popover.behavior
-        popover.behavior = .semitransient
-        appResignObserver = NotificationCenter.default.addObserver(
-            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main
-        ) { [weak self] _ in
-            self?.hide()
+    /// "Your Picture…" opens (or closed) its panel on the window under the popover: a click
+    /// there must not close the popover, whose icon it chooses.
+    private func openPanelChanged(isOpen: Bool) {
+        guard let popover else { return }
+        if isOpen, behaviorBeforePanel == nil {
+            behaviorBeforePanel = popover.behavior
+            popover.behavior = .applicationDefined
+        } else if !isOpen, let behavior = behaviorBeforePanel {
+            popover.behavior = behavior
+            behaviorBeforePanel = nil
         }
     }
 
-    private func chooserDidClose(closesParent: Bool) {
-        if let observer = appResignObserver {
-            NotificationCenter.default.removeObserver(observer)
-            appResignObserver = nil
-        }
-        if let behavior = behaviorBeforeChooser {
-            popover?.behavior = behavior
-            behaviorBeforeChooser = nil
-        }
-        if closesParent {
-            hide()
-        }
-    }
-
-    private func tellClosed() {
+    fileprivate func tellClosed() {
         let handler = onClose
         onClose = nil
         handler?()
     }
 
-    // MARK: - The two states
+    // MARK: - The two states of the fields
 
-    /// The keys are recorded and stand in the key slot: the popover goes on to their name
+    /// The keys are recorded and stand in their field: the popover goes on to their name
     /// and icon, showing `label` (nil: none yet).
     func turnToDetails(label: ShortcutLabel?) {
         guard let editor = labelEditor else { return }
         isShowingDetails = true
-        waitingLabel?.isHidden = true
-        hintLabel?.isHidden = true
-        let note = ShortcutLabelEditorView.note(showsInRing: labelShowsInRing)
-        editor.noteLabel.stringValue = note
         editor.show(label)
-        editor.isHidden = false
-        NSLayoutConstraint.deactivate(recordingConstraints)
-        NSLayoutConstraint.activate(detailsConstraints)
-        contentView?.setAccessibilityLabel(NSLocalizedString("custom-shortcut", comment: ""))
-        updatePopoverContentSize()
+        editor.endRecording(keys: nil)
+        if case .caught(let keys, _) = editor.keysField.content {
+            editor.keysField.content = .keys(keys)
+        }
         focusNameField()
-        announce(Self.spokenText([NSLocalizedString("key-recorder-name", comment: ""), note]))
+        announce(Self.spokenText([NSLocalizedString("key-recorder-name", comment: "")]))
+    }
+
+    /// A recording brought nothing: `keys`, which the row still holds, stand in their field
+    /// again, and the name and the icon as they were.
+    func turnBackToDetails(keys: [String]) {
+        guard let editor = labelEditor else { return }
+        isShowingDetails = true
+        keyPreview.update(from: keys, status: .normal)
+        editor.endRecording(keys: nil)
     }
 
     /// Back to asking for keys, in the popover as it is open.
     private func turnToRecording(waitingHint: String) {
         isShowingDetails = false
-        labelEditor?.closeChooser()
-        labelEditor?.isHidden = true
-        waitingLabel?.stringValue = waitingHint
-        waitingLabel?.isHidden = false
-        hintLabel?.stringValue = RecordingHint.escape.localizedText
-        hintLabel?.isHidden = false
-        keyPreview.update(from: [KeyPreview.WAITING_WORDING], status: .recording)
-        NSLayoutConstraint.deactivate(detailsConstraints)
-        NSLayoutConstraint.activate(recordingConstraints)
-        contentView?.setAccessibilityLabel(Self.spokenText([waitingHint]))
+        guard let editor = labelEditor else {
+            waitingLabel?.stringValue = waitingHint
+            hintLabel?.stringValue = RecordingHint.escape.localizedText
+            keyPreview.update(from: [KeyPreview.WAITING_WORDING], status: .recording)
+            contentView?.setAccessibilityLabel(Self.spokenText([waitingHint]))
+            updatePopoverContentSize()
+            return
+        }
         // (The keyboard is the recording's now: nothing of the popover holds it.)
-        contentView?.window?.makeFirstResponder(nil)
-        updatePopoverContentSize()
+        editor.beginRecording()
     }
 
-    /// The name field takes the keyboard, once the popover has its window. (While keys
-    /// were recorded nothing in the popover could take it, so its window may not be the
-    /// key window yet.)
+    /// The name field takes the keyboard, once the popover has its window.
     private func focusNameField() {
-        guard let editor = labelEditor, let window = editor.window else { return }
-        window.makeFirstResponder(editor.nameField)
-        if !window.isKeyWindow, window.canBecomeKey {
-            window.makeKey()
-        }
+        guard popover?.isShown == true else { return }
+        labelEditor?.focusName()
     }
 
     // MARK: - Public Methods
     /// 显示 ESC 退出提示 (on from the start: this keeps it)
     func showEscHint() {
+        if let labelEditor {
+            // (The keys' field says it: nothing over the icons.)
+            labelEditor.say(nil)
+            return
+        }
         showHint(.escape)
     }
 
@@ -296,6 +284,11 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     /// The line under the key slot says `hint`; a new text grows the popover to fit and is
     /// said to VoiceOver.
     private func showHint(_ hint: RecordingHint) {
+        if let labelEditor {
+            labelEditor.say(hint.localizedText)
+            announce(hint.localizedText)
+            return
+        }
         guard let label = hintLabel else { return }
         let text = hint.localizedText
         guard label.stringValue != text else { return }
@@ -350,6 +343,7 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         setupPopover(waitingHint: "")
         keyPreview.update(from: keys, status: .normal)
         turnToDetails(label: label)
+        updatePopoverContentSize()
     }
 
     /// As if the user closed the popover (a click elsewhere): what the system tells it.
@@ -415,24 +409,6 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         let hintLabel = Self.makeLabel(RecordingHint.escape.localizedText, fontSize: Self.hintFontSize, color: .secondaryLabelColor)
         self.hintLabel = hintLabel
 
-        // The name and icon of the recorded keys, for the state after the recording.
-        let editor = ShortcutLabelEditorView()
-        editor.isHidden = true
-        editor.onRecordAgain = { [weak self] in
-            self?.onRecordAgain?()
-        }
-        editor.onDone = { [weak self] in
-            self?.hide()
-        }
-        editor.onChooserOpen = { [weak self] in
-            self?.chooserWillOpen()
-        }
-        editor.onChooserClose = { [weak self] closesParent in
-            self?.chooserDidClose(closesParent: closesParent)
-        }
-        labelEditor = editor
-        isShowingDetails = false
-
         // A column, each centred and kept off the sides; the popover is as wide as the
         // widest (at least `minWidth`) and as tall as all three.
         let insets = Self.insets
@@ -441,17 +417,6 @@ class KeyPopover: NSObject, NSPopoverDelegate {
             keyPreview.topAnchor.constraint(equalTo: waitingLabel.bottomAnchor, constant: 8),
             hintLabel.topAnchor.constraint(equalTo: keyPreview.bottomAnchor, constant: 6),
             hintLabel.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -insets.bottom),
-        ]
-        // The details: the keys on top, the editor under them.
-        detailsConstraints = [
-            keyPreview.topAnchor.constraint(equalTo: view.topAnchor, constant: insets.top + 2),
-            editor.topAnchor.constraint(equalTo: keyPreview.bottomAnchor, constant: 14),
-            editor.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -insets.top),
-            editor.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: insets.left),
-            editor.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -insets.right),
-            // (The two lines of a recording are hidden then; they still need a place.)
-            waitingLabel.topAnchor.constraint(equalTo: view.topAnchor),
-            hintLabel.topAnchor.constraint(equalTo: view.topAnchor),
         ]
         // A notice (`showNotice`): its two lines, no key slot between them.
         noticeConstraints = [
@@ -462,7 +427,6 @@ class KeyPopover: NSObject, NSPopoverDelegate {
             keyPreview.topAnchor.constraint(equalTo: view.topAnchor),
         ]
         isShowingNotice = false
-        view.addSubview(editor)
         var constraints: [NSLayoutConstraint] = recordingConstraints + [
             // 内容视图宽度约束
             view.widthAnchor.constraint(greaterThanOrEqualToConstant: Self.minWidth),
@@ -488,10 +452,47 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         return view
     }
 
-    private func setupPopover(waitingHint: String) {
+    /// The fields with the keys, the name and the icons, the popover's whole content.
+    private func makeFields() -> NSView {
+        let view = NSView()
+        contentView = view
+        waitingLabel = nil
+        hintLabel = nil
+        let editor = ShortcutLabelEditorView()
+        editor.onChangeKeys = { [weak self] in
+            // (While a recording runs, a press on the field is a click: it ends it.)
+            guard let self, self.isShowingDetails else { return }
+            self.onRecordAgain?()
+        }
+        editor.onDone = { [weak self] in self?.hide() }
+        editor.iconChooser.onPanel = { [weak self] in self?.openPanelChanged(isOpen: $0) }
+        fields = editor
+        keyPreview = editor.keysField.slot
+        view.addSubview(editor)
+        let inset: CGFloat = 12
+        NSLayoutConstraint.activate([
+            editor.topAnchor.constraint(equalTo: view.topAnchor, constant: inset),
+            editor.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: inset),
+            editor.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -inset),
+            editor.bottomAnchor.constraint(equalTo: view.bottomAnchor, constant: -inset),
+        ])
+        view.setAccessibilityElement(true)
+        view.setAccessibilityRole(.group)
+        view.setAccessibilityLabel(NSLocalizedString("custom-shortcut", comment: ""))
+        view.setFrameSize(view.fittingSize)
+        return view
+    }
+
+    private func setupPopover(waitingHint: String, asFields: Bool? = nil) {
         let newPopover = NSPopover()
         newPopover.contentViewController = NSViewController()
-        let view = getContentView(waitingHint: waitingHint)
+        isShowingDetails = false
+        isShowingNotice = false
+        fields = nil
+        behaviorBeforePanel = nil
+        let showsFields = asFields ?? isForShortcut
+        let view = showsFields ? makeFields() : getContentView(waitingHint: waitingHint)
+        if showsFields { labelEditor?.beginRecording() }
         newPopover.contentViewController?.view = view
         newPopover.contentSize = view.frame.size
         newPopover.behavior = .transient
@@ -506,5 +507,78 @@ class KeyPopover: NSObject, NSPopoverDelegate {
             .announcement: text,
             .priority: NSAccessibilityPriorityLevel.high.rawValue,
         ])
+    }
+}
+
+// MARK: - The same recording in fields of the window
+
+/// A recording that shows in fields which stand in the window already (a place of the
+/// Shortcut Ring in Settings), not in a popover: the recorder and the pull-down use it as
+/// theirs. Where nothing can be recorded, a popover at the keys says why.
+///
+/// A popover closes when its window is no longer the key one; the fields stay. So the
+/// recording is told to end (`onOutOfSight`) as soon as the window loses the keyboard, goes
+/// away, or the fields leave it.
+final class InlineKeyPopover: KeyPopover {
+
+    let editor: ShortcutLabelEditorView
+    /// A recording began in the fields, or ended.
+    var onRecordingChange: ((_ isRecording: Bool) -> Void)?
+    private(set) var isRecording = false
+    private var notice: KeyPopover?
+    private var observers: [NSObjectProtocol] = []
+
+    init(editor: ShortcutLabelEditorView) {
+        self.editor = editor
+        super.init(forShortcut: true)
+        keyPreview = editor.keysField.slot
+    }
+
+    deinit {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+    }
+
+    override var labelEditor: ShortcutLabelEditorView? { return editor }
+
+    override var isOpen: Bool { return isRecording }
+
+    override func show(at sourceView: NSView, waitingHint: String) {
+        notice?.hide()
+        isRecording = true
+        editor.beginRecording()
+        onRecordingChange?(true)
+        watch(editor.window)
+        announce(Self.spokenText([waitingHint, NSLocalizedString("Press ESC to cancel recording", comment: "")]))
+    }
+
+    override func hide() {
+        notice?.hide()
+        notice = nil
+        isShowingNotice = false
+        guard isRecording else { return }
+        isRecording = false
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = []
+        editor.endRecording(keys: nil)
+        onRecordingChange?(false)
+        tellClosed()
+    }
+
+    override func showNotice(at sourceView: NSView, title: String, detail: String) {
+        hide()
+        let popover = KeyPopover()
+        popover.announce = announce
+        notice = popover
+        isShowingNotice = true
+        popover.showNotice(at: sourceView, title: title, detail: detail)
+    }
+
+    private func watch(_ window: NSWindow?) {
+        observers.forEach { NotificationCenter.default.removeObserver($0) }
+        observers = [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification].map {
+            NotificationCenter.default.addObserver(forName: $0, object: window, queue: .main) { [weak self] _ in
+                self?.onOutOfSight?()
+            }
+        }
     }
 }
