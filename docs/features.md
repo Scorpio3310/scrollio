@@ -1202,22 +1202,29 @@ when there are any; everything below holds for both.
   System Settings, record yours instead).
 - What your Actions Rings hold comes over too, the one for every app and those of single apps:
   the sheet shows each under "Rings", drawn as it will be, with a check box. A ring is chosen
-  from the start only where Scrollio still has the ring it starts with, or where the app has
-  none of its own; choose any other to replace the one you set up here. The places stay where
-  they are. A key combination stays the keys it was, with the name you gave it: ⌘Space you
-  called "Raycast" is not Spotlight here. Only without a name of its own, or with the action's
-  own name, does it become the action Scrollio lists for these keys, and only while that action
-  sends just these keys, also for macOS shortcuts you changed in System Settings. An app, a file
+  from the start only where Scrollio still has the ring it starts with and nothing opens it
+  yet, or where the app has none of its own; choose any other to replace the one you use here. The places stay where
+  they are. A key combination stays the keys it was, with the name you gave it (up to 24
+  characters of it): ⌘Space you called "Raycast" is not Spotlight here. It becomes the action
+  Scrollio lists for these keys only with that action's own name, or without a name where the
+  keys do the same in every app (Copy, Undo, Find, Lock Screen …), and only while that action
+  sends just these keys, also for macOS shortcuts you changed in System Settings. ⌘N without a
+  name stays ⌘N. An app, a file
   or a web address is opened as before, but without the name you gave it: Scrollio shows its
   own. Play/Pause, the volume, the brightness, the tracks, the previous app, Finder, System
   Settings and Activity Monitor are the same here. A folder, an action with several steps, text or an AI prompt, an
   AppleScript, Easy-Switch and the actions of Logitech's plugins have no counterpart: their
   places stay empty and are named, and so does one that opens something that is not on this
-  Mac. The ring of an app goes to the app with its identifier (of several copies, the one macOS
+  Mac. (A file in your own folders or on another disk comes over even when it is gone: Scrollio
+  does not look there, because macOS could ask you for permission.) The ring of an app goes to the app with its identifier (of several copies, the one macOS
   opens) or, where Logi Options+ has only a name, to the one app of that name; when Scrollio
   cannot tell which app it is, the sheet says so. It also says when nothing opens the ring yet.
-  Icons do not come over. The ring Logi Options+ comes with is not offered
-  while you have changed nothing in it.
+  Icons do not come over. The ring Logi Options+ comes with is not offered while you have
+  changed nothing in it; the sheet says so when a button for the ring comes over.
+- Of an app that is on your list already an import keeps everything it brings nothing for: how
+  it scrolls, its other buttons, its gestures and its thumb wheel. Its ring is replaced only
+  when you choose the one from Logi Options+: then all eight places with their colors are the
+  new ones, and "Freeze pointer while the ring is held open" stays as it was.
 - What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
   "Do Nothing", what Scrollio has no action for, and apps that are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked
   at: Scrollio's Scrolling has settings of its own.
@@ -1246,8 +1253,10 @@ when there are any; everything below holds for both.
 - The SmartShift sensitivity gets another number, because the two apps count differently; the
   wheel should behave about the same. Pointer speed and the wheel's values reach the mouse
   only while "Let Scrollio manage this mouse" is on; the import never turns it on.
-- The sheet, the settings kept from before and "Restore…" are the ones of a settings file. A
-  script never comes over: a file Logi Options+ opens is opened with its app.
+- The sheet, the settings kept from before and "Restore…" are the ones of a settings file. What
+  Logi Options+ opens is opened as Finder opens it: most files with their app, but a
+  `.command` file runs in Terminal, and an address can run a shortcut. The sheet lists all of
+  it before anything changes.
 - Stop or remove Logi Options+ afterwards: while it runs it takes the same buttons, and to
   quit it is not enough (how to stop it is under [Logitech MX mice](#logitech-mx-mice)).
   Its own settings are only read, never changed.

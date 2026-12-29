@@ -50,7 +50,9 @@
 //  drawn small as it will be (`OptionsPlusRingRow`), its name and how many shortcuts it brings.
 //  A ring starts chosen only where nothing somebody set up is replaced. What the places of all
 //  of them open is in the box about that whether they are chosen or not: a check box changes
-//  only what "Import" does, never what the sheet shows or how tall it is.
+//  only what "Import" does, never what the sheet shows or how tall it is. That box stands after
+//  the rings here, names an app by its name, and speaks of a script or a shortcut only when one
+//  would run (`runs`).
 //
 //  The same sheet says why a file cannot be used, or why an export or import failed: a
 //  title, one or two plain sentences, "OK". It is a sheet on the settings window, never
@@ -236,14 +238,50 @@ enum SettingsFileText {
         return String(format: text("general-settings-import-launch-any-other"), actions.count)
     }
 
+    /// Opening it runs something: a script, a shortcut, a file Terminal runs when it is opened,
+    /// or an address that runs a shortcut.
+    static func runs(_ target: OpenTargetPayload) -> Bool {
+        switch target.kind {
+        case .script, .shortcut: return true
+        case .application: return false
+        case .file: return ["command", "tool", "terminal"].contains((target.path as NSString).pathExtension.lowercased())
+        case .url: return target.path.lowercased().hasPrefix("shortcuts:") && target.path.lowercased().contains("run-shortcut")
+        }
+    }
+
+    /// The box's title for what comes from Logi Options+: "2 actions open an app or a file",
+    /// with an address among them "2 actions open an app, a file or a web address"; the title of
+    /// a settings file when one of them runs something.
+    static func openTitle(of actions: [SettingsFile.LaunchAction]) -> String {
+        guard !actions.contains(where: { runs($0.target) }) else { return launchTitle(of: actions) }
+        let hasAddress = actions.contains { !$0.target.kind.isFile }
+        return String(format: text(hasAddress ? "general-settings-import-launch-open-any" : "general-settings-import-launch-open"), actions.count)
+    }
+
+    /// The line of what comes from Logi Options+: "Safari › Shortcut Ring, Top: opens the app
+    /// Notes". An app in the Applications folders by its name; anything else with its whole path
+    /// or address (`isPath`). `names`: what the rings' box calls the apps of the rings.
+    static func openLine(
+        for action: SettingsFile.LaunchAction, names: [String: String], logitech: ButtonTriggerNaming.Logitech = .live
+    ) -> (text: String, isPath: Bool) {
+        let place = action.ringPlace.map { place in
+            OptionsPlusRingOffer.name(ofPlace: place, inRingFor: action.applicationPath.map { names[$0] ?? fileName(ofApplicationAt: $0) })
+        }
+        guard action.target.kind == .application, OptionsPlusApplicationFinder.mayLook(at: action.target.path) else {
+            return (launchLine(for: action, trigger: place, logitech: logitech), true)
+        }
+        let trigger = place ?? launchTrigger(of: action, logitech: logitech)
+        return (String(format: text("general-settings-import-launch-app"), trigger, visible(Utils.getApplicationName(fromPath: action.target.path))), false)
+    }
+
     /// "⌥ Button 5: runs the script /Users/…/sync.sh (arguments: --all)": the button or
     /// key, what a press does, and the whole path as it is stored. An app is opened at
     /// its path, and when nothing is there, as the app macOS knows by the stored
     /// identifier (`ShortcutExecutor.applicationURL`): the identifier is part of what a
     /// press can open, so it is written out too.
-    /// `names`: what the rings' box calls the apps of the rings, by their paths.
+    /// `trigger`: what the line begins with, where it is not to be the usual name.
     static func launchLine(
-        for action: SettingsFile.LaunchAction, names: [String: String] = [:], logitech: ButtonTriggerNaming.Logitech = .live
+        for action: SettingsFile.LaunchAction, trigger: String? = nil, logitech: ButtonTriggerNaming.Logitech = .live
     ) -> String {
         var target = visible(action.target.path)
         if action.target.kind == .application, let identifier = action.target.bundleID, !identifier.isEmpty {
@@ -261,21 +299,24 @@ enum SettingsFileText {
         case .url: key = "general-settings-import-launch-address"
         case .shortcut: key = "general-settings-import-launch-shortcut"
         }
+        return String(format: text(key), trigger ?? launchTrigger(of: action, logitech: logitech), target)
+    }
+
+    private static func launchTrigger(of action: SettingsFile.LaunchAction, logitech: ButtonTriggerNaming.Logitech) -> String {
         // A place of the Shortcut Ring is named by where it is ("Shortcut Ring, Top right"),
         // one of an app's own ring with the app ("Shortcut Ring in Notes, Top right"); an
         // app's own button with the app it runs in ("⌥ F5 in Notes").
-        let trigger = action.ringPlace.map { place -> String in
+        return action.ringPlace.map { place -> String in
             let name = text(ShortcutRingPlaceName.key(of: place))
             guard let path = action.applicationPath else {
                 return String(format: text("general-settings-import-ring-trigger"), name)
             }
-            return String(format: text("general-settings-import-ring-trigger-app"), names[path] ?? fileName(ofApplicationAt: path), name)
+            return String(format: text("general-settings-import-ring-trigger-app"), fileName(ofApplicationAt: path), name)
         } ?? {
             let button = ButtonTriggerNaming.title(for: action.trigger, logitech: logitech)
             guard let path = action.applicationPath else { return button }
             return String(format: text("general-settings-import-launch-trigger-app"), button, fileName(ofApplicationAt: path))
         }()
-        return String(format: text(key), trigger, target)
     }
 
     // MARK: Every button, key and gesture
@@ -909,6 +950,7 @@ final class SettingsImportSheetViewController: NSViewController {
         /// The rings that can come over from Logi Options+, and what their places open.
         var rings: [OptionsPlusRingOffer] = []
         var ringLaunches: [SettingsFile.LaunchAction] = []
+        var isFromOptionsPlus = false
         /// There is something to import whatever is chosen among the rings.
         var canImport = true
         /// Entries of `contents` that do not come in, values that were corrected, and entries
@@ -930,6 +972,7 @@ final class SettingsImportSheetViewController: NSViewController {
 
         init(_ preview: OptionsPlusPreview) {
             canImport = !preview.brought.groups.isEmpty
+            isFromOptionsPlus = true
             rings = preview.rings
             ringLaunches = preview.ringLaunches
             titleKey = preview.bringsSomething ? "general-options-plus-title" : "general-options-plus-problem-title"
@@ -970,9 +1013,11 @@ final class SettingsImportSheetViewController: NSViewController {
             add(SettingsImportBox(rows: confirmation.items.map(makeItemRow)), to: middle)
         }
         let launches = contents.launchActions + confirmation.ringLaunches
-        if !launches.isEmpty {
-            let names = Dictionary(confirmation.rings.compactMap { ring in ring.applicationName.map { (ring.id, $0) } }) { first, _ in first }
-            add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey), names: names), to: middle)
+        if !launches.isEmpty, !confirmation.isFromOptionsPlus {
+            add(makeLaunchBox(
+                title: SettingsFileText.launchTitle(of: launches), hint: text(confirmation.launchHintKey),
+                lines: launches.map { (SettingsFileText.launchLine(for: $0), true) }
+            ), to: middle)
         }
         if !confirmation.lines.isEmpty {
             let box = makeListBox(title: text("general-settings-import-actions-title"), lines: confirmation.lines)
@@ -982,6 +1027,13 @@ final class SettingsImportSheetViewController: NSViewController {
         }
         if !confirmation.rings.isEmpty {
             add(makeRingBox(confirmation.rings), to: middle)
+        }
+        if !launches.isEmpty, confirmation.isFromOptionsPlus {
+            let names = Dictionary(confirmation.rings.compactMap { ring in ring.applicationName.map { (ring.id, $0) } }) { first, _ in first }
+            add(makeLaunchBox(
+                title: SettingsFileText.openTitle(of: launches), hint: text(confirmation.launchHintKey),
+                lines: launches.map { SettingsFileText.openLine(for: $0, names: names) }
+            ), to: middle)
         }
         if !confirmation.leftOut.isEmpty {
             let box = makeListBox(title: text("general-options-plus-left-out"), lines: confirmation.leftOut)
@@ -1120,9 +1172,10 @@ final class SettingsImportSheetViewController: NSViewController {
     /// The box about actions that open an app, a file or an address, or run a script or a
     /// shortcut: how many, what that means, and every one of them with its whole path (the
     /// whole address, the shortcut's name).
-    private func makeLaunchBox(for actions: [SettingsFile.LaunchAction], hint hintText: String, names: [String: String]) -> NSView {
+    /// (A path is set in a typewriter's letters.)
+    private func makeLaunchBox(title titleText: String, hint hintText: String, lines: [(text: String, isPath: Bool)]) -> NSView {
         let inner = contentWidth - 2 * SettingsImportBox.inset
-        let title = makeBoxTitle(SettingsFileText.launchTitle(of: actions), width: inner - 28)
+        let title = makeBoxTitle(titleText, width: inner - 28)
         launchTitleLabel = title
         let heading = NSStackView(views: [makeSymbol("exclamationmark.triangle.fill", color: .systemOrange), title])
         heading.orientation = .horizontal
@@ -1133,13 +1186,15 @@ final class SettingsImportSheetViewController: NSViewController {
         launchHintLabel = hint
 
         let list = makeList(
-            actions.map { SettingsFileText.launchLine(for: $0, names: names) },
-            font: NSFont.monospacedSystemFont(ofSize: PreferencesForm.hintFontSize, weight: .regular),
+            lines.map(\.text), font: Self.listFont,
+            fonts: lines.map { $0.isPath ? NSFont.monospacedSystemFont(ofSize: PreferencesForm.hintFontSize, weight: .regular) : Self.listFont },
             width: inner, accessibilityLabel: title.stringValue
         )
         launchList = list
         return SettingsImportBox(rows: [heading, hint, list])
     }
+
+    private static let listFont = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize + 1)
 
     /// A box with a title and a line for each entry: every button and key of the file with
     /// what it will do and the directions of Gesture Navigation that are not the default; or
@@ -1148,7 +1203,7 @@ final class SettingsImportSheetViewController: NSViewController {
         let inner = contentWidth - 2 * SettingsImportBox.inset
         let title = makeBoxTitle(title, width: inner)
         let list = makeList(
-            lines, font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize + 1), width: inner, accessibilityLabel: title.stringValue
+            lines, font: Self.listFont, width: inner, accessibilityLabel: title.stringValue
         )
         return (SettingsImportBox(rows: [title, list]), title, list)
     }
@@ -1196,7 +1251,8 @@ final class SettingsImportSheetViewController: NSViewController {
     /// Lines of text, each a paragraph of its own (what does not fit goes on, indented, on
     /// the next line), as tall as the text: a list does not scroll by itself, the middle
     /// part of the sheet does. The text can be selected and copied.
-    private func makeList(_ lines: [String], font: NSFont, width: CGFloat, accessibilityLabel: String) -> NSTextView {
+    /// `fonts`: one for each line, where they are not all `font`.
+    private func makeList(_ lines: [String], font: NSFont, fonts: [NSFont] = [], width: CGFloat, accessibilityLabel: String) -> NSTextView {
         let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: width, height: 10))
         textView.isEditable = false
         textView.isSelectable = true
@@ -1217,6 +1273,12 @@ final class SettingsImportSheetViewController: NSViewController {
             .foregroundColor: NSColor.labelColor,
             .paragraphStyle: paragraph,
         ]))
+        var start = 0
+        for (line, own) in zip(lines, fonts) {
+            let length = (line as NSString).length
+            textView.textStorage?.addAttribute(.font, value: own, range: NSRange(location: start, length: length))
+            start += length + 1
+        }
         textView.setAccessibilityLabel(accessibilityLabel)
         var height: CGFloat = 0
         if let container = textView.textContainer, let layout = textView.layoutManager {

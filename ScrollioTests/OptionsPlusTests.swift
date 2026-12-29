@@ -915,7 +915,8 @@ final class OptionsPlusTranslationTests: XCTestCase {
         let translation = try translation(slots)
         XCTAssertEqual(names(try contents(translation).bindings), [1005: "scrollDrag", 1006: "custom::123:9437184", 2416: "shortcutRing"])
         XCTAssertEqual(translation.leftOut, [
-            "Forward button: Do Nothing", "Mode shift button: Sleep", "The contents of the Actions Ring: Scrollio did not find them on this Mac",
+            "Forward button: “Do Nothing” has no counterpart in Scrollio", "Mode shift button: “Sleep” has no counterpart in Scrollio",
+            "The contents of the Actions Ring: Scrollio did not find them on this Mac",
         ])
         XCTAssertEqual(translation.count, 3)
     }
@@ -926,16 +927,19 @@ final class OptionsPlusTranslationTests: XCTestCase {
         world.isKnownGesture = { $0 != "smartZoom" }
         let cards = Fixture.windowNavigation.merging(["click": Fixture.system("SMART_ZOOM"), "left": Fixture.key(nil, [225]), "right": Fixture.doNothing]) { $1 }
         let translation = try translation(["c83": Fixture.system("MAXIMIZE"), "c195": Fixture.gestures("custom_gesture", cards)])
-        XCTAssertEqual(translation.leftOut, ["Back button: Maximize", "Gesture Left: Keyboard Shortcut", "Gesture Click: Smart Zoom"])
+        XCTAssertEqual(translation.leftOut, [
+            "Back button: “Maximize” has no counterpart in Scrollio", "Gesture Left: “Keyboard Shortcut” has no counterpart in Scrollio",
+            "Gesture Click: “Smart Zoom” has no counterpart in Scrollio",
+        ])
         let gesture = try XCTUnwrap(contents(translation).gesture)
         XCTAssertEqual(gesture.actions.all.map(\.action), ["missionControl", "custom::125:8650752", "", "", ""])
     }
 
     func testAGestureButtonWithNothingToDo() throws {
         let nothing = JSON(uniqueKeysWithValues: ["up", "down", "left", "right", "click"].map { ($0, Fixture.doNothing) })
-        XCTAssertEqual(try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("custom_gesture", nothing)]).leftOut, ["Gesture button: Do Nothing"])
+        XCTAssertEqual(try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("custom_gesture", nothing)]).leftOut, ["Gesture button: “Do Nothing” has no counterpart in Scrollio"])
         let zoom = try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("zoom_rotate", nothing)])
-        XCTAssertEqual(zoom.leftOut, ["Gesture button: Zoom and Rotate"])
+        XCTAssertEqual(zoom.leftOut, ["Gesture button: “Zoom and Rotate” has no counterpart in Scrollio"])
         XCTAssertTrue(zoom.settings.isEmpty)
         let drag = try translation(["c83": Fixture.plainBack, "c195": Fixture.gestures("application_navigation", [
             "left": ["id": "inner_card_an_left_application"], "right": ["id": "inner_card_an_right_application"],
@@ -954,7 +958,7 @@ final class OptionsPlusTranslationTests: XCTestCase {
         }
         XCTAssertEqual(OptionsPlusCard.thumbWheel(["gestureInfo": ["implementation": "CUSTOM_VOLUME_CONTROL"]]), .function(.volume))
         let brightness = try translation(["c83": Fixture.plainBack, "thumb_wheel_adapter": Fixture.thumbWheel("osx_brightness_up_down", "BRIGHTNESS_UP_DOWN")])
-        XCTAssertEqual(brightness.leftOut, ["Thumb wheel: Brightness"])
+        XCTAssertEqual(brightness.leftOut, ["Thumb wheel: “Brightness” has no counterpart in Scrollio"])
         XCTAssertTrue(brightness.settings.isEmpty)
     }
 
@@ -979,7 +983,7 @@ final class OptionsPlusTranslationTests: XCTestCase {
         // A mouse whose range is not known: no guess.
         let vertical = try translation(["c83": Fixture.plainBack, "mouse_settings": Fixture.pointer(0.4)], prefix: "mx-vertical-eb020")
         XCTAssertTrue(vertical.settings.isEmpty)
-        XCTAssertEqual(vertical.leftOut, ["Pointer speed: set it under Mouse"])
+        XCTAssertEqual(vertical.leftOut, ["Pointer speed: Scrollio does not know the range of this mouse, so set it under Mouse"])
         XCTAssertTrue(try translation(["c83": Fixture.plainBack, "mouse_settings": Fixture.pointer(nil)], prefix: "mx-vertical-eb020").isEmpty)
     }
 
@@ -1074,11 +1078,12 @@ final class OptionsPlusTranslationTests: XCTestCase {
         ]) { $1 }
         let translation = try translation(slots, apps: [("/Applications/Notes.app", inNotes), ("/Applications/Same.app", slots)])
         XCTAssertEqual(translation.leftOut, [
-            "Gesture Click: Eject", "Gesture with Middle button, Up: Sleep", "Gesture with Middle button in Notes, Down: Eject",
+            "Gesture Click: “Eject” has no counterpart in Scrollio", "Gesture with Middle button, Up: “Sleep” has no counterpart in Scrollio",
+            "Gesture with Middle button in Notes, Down: “Eject” has no counterpart in Scrollio",
         ])
         // The same set on two buttons says it once.
         let twice = try self.translation(["c82": slots["c195"]!, "c195": slots["c195"]!])
-        XCTAssertEqual(twice.leftOut, ["Gesture Click: Eject"])
+        XCTAssertEqual(twice.leftOut, ["Gesture Click: “Eject” has no counterpart in Scrollio"])
     }
 
     // MARK: Apps
@@ -1113,7 +1118,7 @@ final class OptionsPlusTranslationTests: XCTestCase {
         XCTAssertNil(apps["Mail"]?.gestures)
         // Options+ sends its swipe there.
         XCTAssertEqual(names(apps["Preview"]?.buttons?.binding), [1006: "navigateBack"])
-        XCTAssertEqual(translation.leftOut, ["Middle button: Sleep", "Forward button in Mail: Do Nothing"])
+        XCTAssertEqual(translation.leftOut, ["Middle button: “Sleep” has no counterpart in Scrollio", "Forward button in Mail: “Do Nothing” has no counterpart in Scrollio"])
     }
 
     func testAnAppThatIsNotOnThisMacIsNamed() throws {
@@ -1620,7 +1625,7 @@ final class OptionsPlusMergeTests: XCTestCase {
         XCTAssertEqual(try problem([Fixture.master3: Fixture.untouched]), .nothingToBring, "both buttons have an action here")
         let said = try own.center.previewOptionsPlus(Fixture.document([Fixture.master3: ["c83": Fixture.doNothing]]), mouse: nil).get()
         XCTAssertFalse(said.bringsSomething)
-        XCTAssertEqual(said.leftOut, ["Back button: Do Nothing"])
+        XCTAssertEqual(said.leftOut, ["Back button: “Do Nothing” has no counterpart in Scrollio"])
     }
 
     func testTheLogNamesNoAppNoPathAndNoAddress() throws {
@@ -1771,7 +1776,7 @@ final class OptionsPlusPaneTests: XCTestCase {
         XCTAssertEqual(lines(sheet.actionList), [
             "Back button: ⌘←", "Gesture button: Gesture Navigation", "Back button in Music: Next Track", "Gesture Down: ⌃↓ (named “App Exposé”)",
         ])
-        XCTAssertEqual(lines(sheet.leftOutList), ["Forward button: Do Nothing"])
+        XCTAssertEqual(lines(sheet.leftOutList), ["Forward button: “Do Nothing” has no counterpart in Scrollio"])
         XCTAssertEqual(sheet.leftOutList?.accessibilityLabel(), "Not brought over")
         XCTAssertEqual(sheet.noteLabel?.stringValue, "Buttons, gestures and values set in Logi Options+ replace the ones here. "
             + "Everything else stays as it is. Your current settings are saved first, so you can go back.")
@@ -1984,7 +1989,7 @@ final class OptionsPlusPaneTests: XCTestCase {
         click(pane.importOptionsPlusButton)
         let sheet = try XCTUnwrap(world.presented.last)
         XCTAssertEqual(sheet.titleLabel.stringValue, "Nothing was brought over from Logi Options+")
-        XCTAssertEqual(lines(sheet.leftOutList), ["Back button: Do Nothing"])
+        XCTAssertEqual(lines(sheet.leftOutList), ["Back button: “Do Nothing” has no counterpart in Scrollio"])
         XCTAssertEqual(sheet.importButton?.isEnabled, false)
         XCTAssertEqual(sheet.closeButton.keyEquivalent, "\r")
         XCTAssertNil(sheet.noteLabel)
@@ -2378,7 +2383,7 @@ final class OptionsPlusRingsTests: XCTestCase {
     func testAListedActionIsTakenOnlyWhileItSendsTheseKeys() {
         defer { SystemShortcut.setTestingSystemShortcutState(nil) }
         let area = RingFixture.keys(21, [.maskCommand, .maskShift], "Cmd+Shift+4", name: "Cmd+Shift+4")
-        XCTAssertEqual(place(area), ShortcutRingPlace(SystemShortcut.screenshotSelection))
+        XCTAssertEqual(place(area), ShortcutRingPlace(action: "custom::21:1179648"), "macOS does not say that it is on")
         var state = SystemShortcut.SystemShortcutState()
         state.resolved["screenshotSelection"] = (21, 1_179_648)
         state.characters["screenshotSelection"] = "4"
@@ -2394,6 +2399,32 @@ final class OptionsPlusRingsTests: XCTestCase {
         XCTAssertEqual(OptionsPlusCard.action(of: Fixture.key(33, [225, 227]), on: 416), .action("custom::21:1179648", nil))
     }
 
+    /// Keys without a name are called by a listed action only when that is what they do in every
+    /// app: ⌘N in Mail is no "New Finder Window".
+    func testKeysWithoutANameAreNotGivenOneThatIsWrongInAnApp() {
+        let staying: [(code: Int, flags: CGEventFlags)] = [
+            (45, .maskCommand), (51, .maskCommand), (2, .maskCommand), (18, .maskCommand), (32, .maskCommand), (45, [.maskCommand, .maskShift]),
+            (13, .maskCommand), (46, .maskCommand), (4, .maskCommand), (48, .maskControl), (3, [.maskCommand, .maskControl]), (49, .maskCommand),
+        ]
+        for (code, flags) in staying {
+            let place = place(RingFixture.keys(code, flags, "keys", name: "keys"))
+            XCTAssertEqual(place, ShortcutRingPlace(action: "custom::\(code):\(flags.rawValue)"))
+            // And it is shown as its keys, where the lists of the sheet name an action.
+            let offer = OptionsPlusRingOffer(application: nil, places: [place ?? .empty], here: .nothingSet, isChosen: true)
+            let keys = ButtonTriggerNaming.shortcutText(type: .keyboard, code: UInt16(code), modifiers: flags.rawValue)
+            XCTAssertEqual(OptionsPlusRingText.places(of: offer), ["Top: " + keys])
+        }
+        for (code, flags, listed) in [
+            (6, .maskCommand, SystemShortcut.undo), (6, [.maskCommand, .maskShift], SystemShortcut.redo), (7, .maskCommand, SystemShortcut.cut),
+            (9, .maskCommand, SystemShortcut.paste), (0, .maskCommand, SystemShortcut.selectAll), (3, .maskCommand, SystemShortcut.find),
+            (12, [.maskCommand, .maskControl], SystemShortcut.lockScreen),
+        ] as [(Int, CGEventFlags, SystemShortcut.Shortcut)] {
+            XCTAssertEqual(place(RingFixture.keys(code, flags, "keys", name: "keys")), ShortcutRingPlace(listed), listed.identifier)
+        }
+        // Under its own name it is what somebody called it.
+        XCTAssertEqual(place(RingFixture.keys(2, .maskCommand, "Cmd+D", name: SystemShortcut.duplicateFile.localizedName)), ShortcutRingPlace(SystemShortcut.duplicateFile))
+    }
+
     func testAnEmptyNameIsNoName() {
         XCTAssertEqual(place(RingFixture.keys(14, .maskCommand, "Cmd+E", name: "")), ShortcutRingPlace(action: "custom::14:1048576"))
         let ring = offers([
@@ -2402,23 +2433,25 @@ final class OptionsPlusRingsTests: XCTestCase {
             5: .defined("$@Generic___@SomethingNew", [:], name: ""), 6: RingFixture.open("/Applications/Notes.app|--all|", name: ""),
         ])
         XCTAssertEqual(ring.leftOut, [
-            "Shortcut Ring, Top: a folder", "Shortcut Ring, Top right: an action with several steps", "Shortcut Ring, Right: an action of a Logitech plugin",
-            "Shortcut Ring, Bottom right: Insert", "Shortcut Ring, Bottom: Easy-Switch", "Shortcut Ring, Bottom left: an unknown action", "Shortcut Ring, Left: Notes",
+            "Shortcut Ring, Top: a folder, which a ring in Scrollio cannot hold", "Shortcut Ring, Top right: an action with several steps",
+            "Shortcut Ring, Right: an action of a Logitech plugin", "Shortcut Ring, Bottom right: “Insert” has no counterpart in Scrollio",
+            "Shortcut Ring, Bottom: “Easy-Switch” has no counterpart in Scrollio", "Shortcut Ring, Bottom left: an action Scrollio does not know",
+            "Shortcut Ring, Left: “Notes” has no counterpart in Scrollio",
         ])
     }
 
     /// Nothing of an identifier is printed as if it were a name.
     func testAnUnknownActionIsNotNamedByAPieceOfItsIdentifier() {
         for reference in ["$@Generic___@Something___https://example.com/reports", "$@Generic___@Macro___0A1B", "whatever.it/is", "$DefaultMac___NewInALaterVersion"] {
-            XCTAssertEqual(leftOut(.plain(reference)), ["Shortcut Ring, Top: an unknown action"], reference)
+            XCTAssertEqual(leftOut(.plain(reference)), ["Shortcut Ring, Top: an action Scrollio does not know"], reference)
         }
-        XCTAssertEqual(leftOut(.plain("$@Generic___@ExecuteApplication___https://example.com/reports|x|")), ["Shortcut Ring, Top: example.com/reports"])
+        XCTAssertEqual(leftOut(.plain("$@Generic___@ExecuteApplication___https://example.com/reports|x|")), ["Shortcut Ring, Top: “example.com/reports” has no counterpart in Scrollio"])
     }
 
     /// What a place opens has no name of its own here: said once, and only when one said more
     /// than what is opened.
     func testNamesOfWhatIsOpenedDoNotComeOver() {
-        let line = "Shortcut Ring: your names for apps, files and web addresses"
+        let line = "Shortcut Ring: your names for apps, files and web addresses, because Scrollio shows their own names"
         XCTAssertEqual(offers([
             0: RingFixture.open("/Applications/Notes.app||", name: "Diary"), 1: RingFixture.open("https://example.com/a", name: "Timesheet"),
         ]).leftOut, [line])
@@ -2452,7 +2485,7 @@ final class OptionsPlusRingsTests: XCTestCase {
             let profile: JSON = ["layout": ["layoutModes": modes] as JSON]
             return RingFixture.rings([.init(application: RingFixture.everyApp, info: nil, profile: Fixture.data(profile))]).offers(world: RingFixture.world)
         }
-        let line = "Shortcut Ring: what goes beyond its eight places"
+        let line = "Shortcut Ring: what goes beyond the eight places of a ring in Scrollio"
         XCTAssertEqual(leftOut([["workspaces": [["pressPages": [page([0]), page([])]]]]]).leftOut, [])
         for modes in [
             [["workspaces": [["pressPages": [page([0, 8, 9])]]]]], [["workspaces": [["pressPages": [page([0]), page([1]), page([2])]]]]],
@@ -2470,7 +2503,7 @@ final class OptionsPlusRingsTests: XCTestCase {
             "KeyA___1___A___mac-0", "KeyA___1___A___mac-0#¤%&+?x", "Cmd___1___Cmd___mac-55#¤%&+?1048576#¤%&+?",
         ]
         for text in texts {
-            XCTAssertEqual(leftOut(.defined("$@Generic___@KeyboardKey", ["keyboardKey": text], name: "Mine")), ["Shortcut Ring, Top: Mine"], text)
+            XCTAssertEqual(leftOut(.defined("$@Generic___@KeyboardKey", ["keyboardKey": text], name: "Mine")), ["Shortcut Ring, Top: “Mine” has no counterpart in Scrollio"], text)
         }
     }
 
@@ -2483,7 +2516,7 @@ final class OptionsPlusRingsTests: XCTestCase {
         XCTAssertEqual(place(RingFixture.file("/Users/someone/Plan.pdf", name: "open")), app("/Users/someone/Plan.pdf", .file))
         XCTAssertEqual(place(RingFixture.file("/Users/someone/sync.sh", name: "open")), app("/Users/someone/sync.sh", .file), "opened with its app, never run")
         for odd in ["/Applications/Notes.app|--all|", "notepad.exe", "file:///etc/passwd", "~/x"] {
-            XCTAssertEqual(leftOut(RingFixture.open(odd, name: "Odd")), ["Shortcut Ring, Top: Odd"], odd)
+            XCTAssertEqual(leftOut(RingFixture.open(odd, name: "Odd")), ["Shortcut Ring, Top: “Odd” has no counterpart in Scrollio"], odd)
         }
     }
 
@@ -2498,7 +2531,7 @@ final class OptionsPlusRingsTests: XCTestCase {
             XCTAssertTrue(FileManager.default.fileExists(atPath: app.path), app.path)
             XCTAssertEqual(Bundle(path: app.path)?.bundleIdentifier, app.bundleID)
         }
-        XCTAssertEqual(leftOut(.plain("$DefaultMac___ResetVolume")), ["Shortcut Ring, Top: Reset Volume"])
+        XCTAssertEqual(leftOut(.plain("$DefaultMac___ResetVolume")), ["Shortcut Ring, Top: “Reset Volume” has no counterpart in Scrollio"])
         XCTAssertEqual(leftOut(.defined("$DefaultMac___Loupedeck.DefaultMacPlugin.ExecuteAppleScript", ["file": "/a.scpt"], name: "My script")),
                        ["Shortcut Ring, Top: “My script”, an action of a Logitech plugin"])
     }
@@ -2513,9 +2546,10 @@ final class OptionsPlusRingsTests: XCTestCase {
             5: .plain("$@Generic___@ProfileAction___gone"), 6: .plain("$DefaultMac___VolumeUp"),
         ])
         XCTAssertEqual(ring.leftOut, [
-            "Shortcut Ring, Top: the folder “Explore AI”", "Shortcut Ring, Top right: “Reply”, which has several steps",
-            "Shortcut Ring, Right: Easy Switch", "Shortcut Ring, Bottom right: an action of a Logitech plugin",
-            "Shortcut Ring, Bottom: “Generative Fill”, an action of a Logitech plugin", "Shortcut Ring, Bottom left: an unknown action",
+            "Shortcut Ring, Top: the folder “Explore AI”, which a ring in Scrollio cannot hold",
+            "Shortcut Ring, Top right: “Reply”, which has several steps", "Shortcut Ring, Right: “Easy Switch” has no counterpart in Scrollio",
+            "Shortcut Ring, Bottom right: an action of a Logitech plugin", "Shortcut Ring, Bottom: “Generative Fill”, an action of a Logitech plugin",
+            "Shortcut Ring, Bottom left: an action Scrollio does not know",
         ])
         XCTAssertEqual(ring.offers.first?.places.map(\.isEmpty), [true, true, true, true, true, true, false, true])
     }
@@ -2530,8 +2564,9 @@ final class OptionsPlusRingsTests: XCTestCase {
         XCTAssertEqual(removed.offers.first?.places.map(\.action), ["", "", "", "custom::12:1310720", "openTarget", "custom::23:1179648", "custom::49:1310720", "openTarget"])
         XCTAssertEqual(removed.offers.first?.places[3].label?.name, "Lock Workstation")
         XCTAssertEqual(removed.leftOut, [
-            "Shortcut Ring, Top right: “New Note”, which has several steps", "Shortcut Ring, Right: the folder “Explore AI”",
-            "Shortcut Ring: your names for apps, files and web addresses",
+            "Shortcut Ring, Top right: “New Note”, which has several steps",
+            "Shortcut Ring, Right: the folder “Explore AI”, which a ring in Scrollio cannot hold",
+            "Shortcut Ring: your names for apps, files and web addresses, because Scrollio shows their own names",
         ])
         let changes: [Int: RingFixture.Place] = [
             3: RingFixture.keys(12, [.maskCommand, .maskControl], "Cmd+Ctrl+Q", name: "Lock"), 1: .macro("New Note", [.plain("a"), .plain("b")]),
@@ -2576,7 +2611,7 @@ final class OptionsPlusRingsTests: XCTestCase {
         }
         let (offers, leftOut) = rings.offers(world: RingFixture.world)
         XCTAssertEqual(offers.map(\.name), ["Voice Memos › Shortcut Ring"])
-        XCTAssertEqual(leftOut, ["Gone App: not on this Mac", "Shortcut Ring in Voice Memos, Top right: the folder “More”"])
+        XCTAssertEqual(leftOut, ["Gone App: not on this Mac", "Voice Memos › Shortcut Ring, Top right: the folder “More”, which a ring in Scrollio cannot hold"])
     }
 
     func testOddValuesArePassedOver() {
@@ -2816,6 +2851,26 @@ final class OptionsPlusRingImportTests: XCTestCase {
         XCTAssertEqual(try own.center.previewOptionsPlus(OptionsPlusSample.documentWithRings(), mouse: nil).get().rings.map(\.here), [.theSame, .theSame])
     }
 
+    /// The ring Scrollio starts with is somebody's too once a button opens it.
+    func testARingThatIsInUseIsNotReplacedUnasked() throws {
+        let button = #"{"id":"00000000-0000-0000-0000-000000000001","triggerEvent":{"type":"mouse","code":5,"modifiers":0},"systemShortcutName":"shortcutRing","isEnabled":true,"createdAt":1}"#
+        for settings in [#""buttonBindings":[\#(button)]"#, #""applications":[{"path":"/Applications/Notes.app","inherit":true,"buttons":{"binding":[\#(button)]}}]"#] {
+            let own = try OwnSettings(for: self)
+            try own.take(settings)
+            let rings = try own.center.previewOptionsPlus(OptionsPlusSample.documentWithRings(), mouse: nil).get().rings
+            XCTAssertEqual(rings.map(\.here), [.inUse, .nothingSet])
+            XCTAssertEqual(rings.map(\.isChosen), [false, true])
+            XCTAssertEqual(OptionsPlusRingText.note(for: rings[0]), "7 shortcuts. You already open a ring in Scrollio: select this one to replace it.")
+            try bring(own)
+            XCTAssertEqual(own.options.ring, .default)
+        }
+        // The button that comes with the import is no reason: nothing opens the ring yet.
+        let own = try OwnSettings(for: self)
+        var document = try Fixture.document([Fixture.master3S: ["c82": Fixture.middle, "c195": Fixture.ring]])
+        document.rings = OptionsPlusSample.rings()
+        XCTAssertEqual(try own.center.previewOptionsPlus(document, mouse: nil).get().rings.map(\.isChosen), [true, true])
+    }
+
     /// A ring an app keeps while it uses the general one was set up too.
     func testAKeptRingOfAnAppIsNotReplacedUnasked() throws {
         let own = try OwnSettings(for: self)
@@ -2856,7 +2911,13 @@ final class OptionsPlusRingImportTests: XCTestCase {
         let line = "The contents of the Actions Ring: Scrollio did not find them on this Mac"
         XCTAssertEqual(try own.center.previewOptionsPlus(document, mouse: nil).get().leftOut, [line])
         document.rings = RingFixture.rings([RingFixture.stored(RingFixture.everyApp, RingFixture.asInstalled())])
-        XCTAssertEqual(try own.center.previewOptionsPlus(document, mouse: nil).get().leftOut, [], "as it was installed: nothing was lost")
+        XCTAssertEqual(try own.center.previewOptionsPlus(document, mouse: nil).get().leftOut, [
+            "The contents of the Actions Ring: they are the ones Logi Options+ came with. Scrollio starts with a ring of its own, and you can change it under Shortcut Ring.",
+        ])
+        // Only with a button that opens it.
+        document = try Fixture.document([Fixture.master3S: ["c83": Fixture.system("COPY")]])
+        document.rings = RingFixture.rings([RingFixture.stored(RingFixture.everyApp, RingFixture.asInstalled())])
+        XCTAssertEqual(try own.center.previewOptionsPlus(document, mouse: nil).get().leftOut, [])
     }
 
     func testTheLogNamesNoAppAndNoAddress() throws {
@@ -2889,11 +2950,22 @@ final class OptionsPlusRingImportTests: XCTestCase {
         XCTAssertEqual(sheet.ringRows[1].picture.toolTip, "Top: Volume Up\nRight: Next Track\nBottom: Volume Down\nLeft: Previous Track")
         XCTAssertEqual(sheet.ringRows[0].checkBox.accessibilityLabel(), "Shortcut Ring, 7 shortcuts. Replaces the ring Scrollio starts with.")
         XCTAssertEqual(sheet.leftOutList?.string.components(separatedBy: "\n"), [
-            "Shortcut Ring, Right: the folder “Explore AI”", "The ring of Gone App: Scrollio could not tell which app on this Mac it belongs to",
+            "Shortcut Ring, Right: the folder “Explore AI”, which a ring in Scrollio cannot hold", "The ring of Gone App: Scrollio could not tell which app on this Mac it belongs to",
         ])
         XCTAssertEqual(sheet.launchHintLabel?.stringValue, "Each starts when its button is pressed or its place in a ring is chosen. Import them only if you know what they do.")
         XCTAssertTrue(sheet.furtherNoteLabels.map(\.stringValue).contains("Nothing opens the ring yet: choose a button or key under Shortcut Ring."))
-        XCTAssertEqual(sheet.launchList?.string.components(separatedBy: "\n").count, 2, "what the places open is said in full")
+        XCTAssertEqual(sheet.launchTitleLabel?.stringValue, "2 actions open an app, a file or a web address")
+        XCTAssertEqual(sheet.launchList?.string.components(separatedBy: "\n"), [
+            "Shortcut Ring, Bottom: opens the address https://example.com", "Shortcut Ring, Top left: opens the app Finder",
+        ])
+        let fonts = [0, 70].compactMap { sheet.launchList?.textStorage?.attribute(.font, at: $0, effectiveRange: nil) as? NSFont }
+        XCTAssertEqual(fonts.map(\.isFixedPitch), [true, false], "an address as it is written, an app by its name")
+        // What the buttons do, the rings, what opens something, what stays behind.
+        let boxes = [sheet.actionList, sheet.ringRows.first, sheet.launchList, sheet.leftOutList].compactMap { view in
+            view.map { $0.convert($0.bounds, to: sheet.middleScrollView?.documentView).minY }
+        }
+        XCTAssertEqual(boxes.count, 4)
+        XCTAssertEqual(boxes, sheet.middleScrollView?.documentView?.isFlipped == true ? boxes.sorted() : boxes.sorted(by: >))
         XCTAssertTrue(sheet.noteLabel?.stringValue.hasPrefix("Buttons, gestures, values and the rings you select replace the ones here.") == true)
         XCTAssertEqual(sheet.closeButton.keyEquivalent, "\r", "an import takes a click")
         XCTAssertFalse(sheet.view.hasAmbiguousLayout)
@@ -2906,6 +2978,53 @@ final class OptionsPlusRingImportTests: XCTestCase {
         XCTAssertEqual(sheet.importButton?.isEnabled, true)
         sheet.ringRows.forEach { $0.checkBox.performClick(nil) }
         XCTAssertEqual(sheet.importButton?.isEnabled, true, "the button's action is left")
+    }
+
+    /// The box speaks of a script or a shortcut only when one would run.
+    func testTheBoxAboutOpeningSaysWhatIsTrue() {
+        func title(_ targets: (String, OpenTargetKind)...) -> String {
+            let trigger = RecordedEvent(type: .mouse, code: 5, modifiers: 0, deviceFilter: nil)
+            return SettingsFileText.openTitle(of: targets.map { path, kind in
+                SettingsFile.LaunchAction(trigger: trigger, target: .init(path: path, bundleID: nil, arguments: "", kind: kind), applicationPath: nil)
+            })
+        }
+        XCTAssertEqual(title(("/Applications/Notes.app", .application)), "1 action opens an app or a file")
+        XCTAssertEqual(title(("/a/Plan.pdf", .file), ("https://example.com", .url)), "2 actions open an app, a file or a web address")
+        XCTAssertEqual(title(("/a/sync.command", .file)), "1 action opens an app or a file, or runs a script")
+        XCTAssertEqual(title(("shortcuts://run-shortcut?name=x", .url)), "1 action opens an app, a file or an address, or runs a script or a shortcut")
+        XCTAssertEqual(title(("/a/sync.sh", .file)), "1 action opens an app or a file", "it opens in an editor")
+    }
+
+    /// An app outside the Applications folders keeps its path: its name alone would hide it.
+    func testAnAppIsNamedAndAnythingElseShownInFull() {
+        func line(_ path: String, _ kind: OpenTargetKind, in application: String? = nil) -> (text: String, isPath: Bool) {
+            let trigger = RecordedEvent(type: .mouse, code: 5, modifiers: 0, deviceFilter: nil)
+            let action = SettingsFile.LaunchAction(trigger: trigger, target: .init(path: path, bundleID: nil, arguments: "", kind: kind), applicationPath: application, ringPlace: 0)
+            return SettingsFileText.openLine(for: action, names: ["/Applications/A.app": "Shown Name"])
+        }
+        XCTAssertTrue(line("/System/Applications/VoiceMemos.app", .application, in: "/Applications/A.app") == ("Shown Name › Shortcut Ring, Top: opens the app Voice Memos", false))
+        XCTAssertTrue(line("/Users/someone/Downloads/Notes.app", .application) == ("Shortcut Ring, Top: opens the app /Users/someone/Downloads/Notes.app", true))
+        XCTAssertTrue(line("/a/sync.command", .file) == ("Shortcut Ring, Top: opens the file /a/sync.command", true))
+    }
+
+    /// With the keyboard on a check box below the fold, its line comes into sight.
+    func testACheckBoxThatGetsTheKeyboardIsInSight() throws {
+        let own = try OwnSettings(for: self)
+        let sheet = SettingsImportSheetViewController(content: .optionsPlus(try own.center.previewOptionsPlus(OptionsPlusSample.documentWithRings(), mouse: nil).get()))
+        sheet.maximumHeight = 420
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 480, height: 420), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = sheet
+        window.layoutIfNeeded()
+        let scroll = try XCTUnwrap(sheet.middleScrollView)
+        func isInSight(_ row: NSView) -> Bool {
+            return scroll.documentVisibleRect.insetBy(dx: -1, dy: -1).contains(row.convert(row.bounds, to: scroll.documentView))
+        }
+        XCTAssertFalse(sheet.ringRows.allSatisfy(isInSight), "the sheet is too low for all of them")
+        for row in sheet.ringRows + sheet.ringRows.reversed() {
+            _ = row.checkBox.becomeFirstResponder()
+            XCTAssertTrue(isInSight(row), row.offer.name)
+        }
     }
 
     /// The note is there only while nothing opens the ring once the import is done.

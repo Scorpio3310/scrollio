@@ -35,9 +35,10 @@
 //  What comes over: a key combination (with the name it has there), an app, a file or a web
 //  address to open that is on this Mac, and the actions of macOS both have. A place never
 //  becomes another action than it was: keys become a listed action only when that sends the
-//  same keys here and is not called something else (`listedAction`). Nothing becomes a script:
-//  a file is opened with its app, and an AppleScript stays behind. Logitech's icons are not
-//  taken, and only a key combination can keep its name here.
+//  same keys here, is not called something else (`listedAction`) and means the same in every
+//  app (`meansTheSameEverywhere`). An AppleScript stays behind; a file is opened as Finder
+//  opens it, so a .command file runs, and the sheet says so. Logitech's icons are not taken,
+//  and only a key combination can keep its name here.
 //
 //  The ring a new installation of Options+ has is nobody's choice (`asInstalled`): while the
 //  one for every app is still exactly that, it is not offered.
@@ -131,6 +132,11 @@ struct OptionsPlusRings {
 
     /// The folder of the ring for every app, on every Mac.
     static let everyApp = "@_defaultmac"
+
+    /// The ring for every app is the one Options+ came with.
+    var ringForEveryAppIsAsInstalled: Bool {
+        return rings.contains { $0.owner == .everyApp && !$0.hasMore && $0.items == Self.asInstalled }
+    }
 
     /// There is a ring for every app, whatever it holds.
     var hasRingForEveryApp: Bool {
@@ -416,6 +422,8 @@ struct OptionsPlusRingOffer: Equatable {
     enum Here: Equatable {
         /// The ring Scrollio starts with, or an app that has none of its own.
         case nothingSet
+        /// The ring Scrollio starts with, which a button or key opens already: it is in use.
+        case inUse
         /// The same places.
         case theSame
         /// Another one that was set up here: the import would replace it.
@@ -454,6 +462,14 @@ struct OptionsPlusRingOffer: Equatable {
         let ring = NSLocalizedString("ring-tab-title", comment: "")
         guard let applicationName else { return ring }
         return String(format: NSLocalizedString("gestures-own-place-app", comment: ""), applicationName, ring)
+    }
+
+    /// "Shortcut Ring, Top", "Photoshop › Shortcut Ring, Top": a place in every line of the sheet.
+    static func name(ofPlace place: Int, inRingFor applicationName: String?) -> String {
+        return String(
+            format: NSLocalizedString("general-options-plus-ring-place", comment: ""),
+            name(ofRingFor: applicationName), ShortcutRingPlaceName.localized(place)
+        )
     }
 }
 
@@ -504,10 +520,7 @@ extension OptionsPlusRings {
                 let place = Self.place(item, world: world)
                 places.append(place ?? .empty)
                 guard place == nil else { continue }
-                let position = NSLocalizedString(ShortcutRingPlaceName.key(of: index), comment: "")
-                let trigger = application.map {
-                    Self.line("general-settings-import-ring-trigger-app", $0.shownName, position)
-                } ?? Self.line("general-settings-import-ring-trigger", position)
+                let trigger = OptionsPlusRingOffer.name(ofPlace: index, inRingFor: application?.shownName)
                 leftOut.append(Self.line("general-options-plus-item", trigger, Self.nameOfWhatIsLeftOut(item)))
             }
             if ring.hasMore { leftOut.append(Self.line("general-options-plus-left-out-ring-more", ringName)) }
@@ -534,7 +547,8 @@ extension OptionsPlusRings {
     ) -> OptionsPlusRingOffer.Here {
         guard let application else {
             let ring = contents.ring ?? .default
-            return ring.places == ShortcutRingSettings.default.places ? .nothingSet : ring.places == places ? .theSame : .another
+            guard ring.places == ShortcutRingSettings.default.places else { return ring.places == places ? .theSame : .another }
+            return contents.opensTheRing ? .inUse : .nothingSet
         }
         guard let ring = contents.application(path: application.path, bundleID: application.bundleID)?.ring else { return .nothingSet }
         return !ring.inherit && ring.places == places ? .theSame : .another
@@ -567,7 +581,8 @@ extension OptionsPlusRings {
         let action = ButtonBinding.normalizedCustomBindingName(code: keys.code, modifiers: modifiers)
         let name = ownName(of: keys)
         if let listed = world.listed(action), ShortcutRingPlace.shortcut(named: listed.identifier) != nil,
-           name.map({ name in [listed.localizedName, listed.englishName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame } }) ?? true {
+           name.map({ name in [listed.localizedName, listed.englishName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame } })
+               ?? meansTheSameEverywhere(listed) {
             return ShortcutRingPlace(listed)
         }
         return ShortcutRingPlace(action: action, label: ShortcutLabel(name: name, icon: nil))
@@ -580,6 +595,28 @@ extension OptionsPlusRings {
         guard let listed = SystemShortcut.displayShortcut(matchingBindingName: action), let sent = keysSent(by: listed),
               ButtonBinding.normalizedCustomBindingName(code: sent.code, modifiers: sent.modifiers) == action else { return nil }
         return listed
+    }
+
+    /// The listed actions whose keys do the same in every app, so that keys without a name can
+    /// be called by them. Not ⌘N ("New Finder Window"), ⌘D or ⌘U, which are other things in
+    /// other apps, and not ⌘W, ⌘M or ⌘H, which some apps use for something else.
+    private static let everywhere: Set<String> = Set([
+        SystemShortcut.copy, SystemShortcut.paste, SystemShortcut.cut, SystemShortcut.undo, SystemShortcut.redo, SystemShortcut.selectAll,
+        SystemShortcut.find, SystemShortcut.switchApp, SystemShortcut.switchAppReverse, SystemShortcut.quitApp, SystemShortcut.escapeKey,
+        SystemShortcut.characterViewer, SystemShortcut.forceQuit, SystemShortcut.lockScreen, SystemShortcut.logout,
+        SystemShortcut.notificationCenter, SystemShortcut.controlCenter,
+    ].map(\.identifier))
+
+    /// Those of macOS that somebody can switch off in System Settings, to have another app take
+    /// the keys (a launcher ⌘Space, a screenshot app ⇧⌘4): only while macOS says they are on.
+    private static let whileSwitchedOn: Set<String> = Set([
+        SystemShortcut.spotlight, SystemShortcut.screenshot, SystemShortcut.screenshotSelection, SystemShortcut.screenshotAndRecording,
+        SystemShortcut.nextWindow, SystemShortcut.windowFill, SystemShortcut.windowCenter, SystemShortcut.windowPreviousSize,
+    ].map(\.identifier))
+
+    static func meansTheSameEverywhere(_ shortcut: SystemShortcut.Shortcut) -> Bool {
+        return everywhere.contains(shortcut.identifier)
+            || (whileSwitchedOn.contains(shortcut.identifier) && SystemShortcut.resolveSystemShortcut(shortcut.identifier) != nil)
     }
 
     /// The keys `ShortcutExecutor` presses for a listed action. Nil for one that is done
@@ -633,21 +670,21 @@ extension OptionsPlusRings {
             return name.map { line(key, $0) } ?? line(plain)
         }
         let unknown = "general-options-plus-left-out-unknown"
+        let other = OptionsPlusTranslation.noCounterpart
         switch item {
         case .nothing: return ""
-        case .keys(let keys): return keys.name ?? keys.written
+        case .keys(let keys): return known(keys.name ?? keys.written, other, unknown)
         case .open(let text, let name):
-            let name = name ?? nameOfTarget(text)
-            // (It could be opened, so it is only not here.)
-            return target(text) == nil ? name ?? line(unknown) : known(name, "general-options-plus-left-out-target", unknown)
+            // (What could be opened is only not here.)
+            return known(name ?? nameOfTarget(text), target(text) == nil ? other : "general-options-plus-left-out-target", unknown)
         case .system(let identifier):
             // The rest of the plugin's own list.
-            if identifier == "ResetVolume" { return "Reset Volume" }
-            return identifier.contains("AppleScript") ? "AppleScript" : line(unknown)
+            let name = identifier == "ResetVolume" ? "Reset Volume" : identifier.contains("AppleScript") ? "AppleScript" : nil
+            return known(name, other, unknown)
         case .folder(let name, _): return known(name, "general-options-plus-left-out-folder", "general-options-plus-left-out-folder-plain")
         case .steps(let name, _): return known(name, "general-options-plus-left-out-steps", "general-options-plus-left-out-steps-plain")
         case .plugin(let name): return known(name, "general-options-plus-left-out-plugin", "general-options-plus-left-out-plugin-plain")
-        case .other(let name): return name ?? line(unknown)
+        case .other(let name): return known(name, other, unknown)
         }
     }
 

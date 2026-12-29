@@ -191,11 +191,15 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   database computes), and refuses a document with more than 100 levels in one another. It
   makes a settings file of what it knows in it: that goes through the checks above, and the
   same sheet shows it, with every path and address and with every action it replaces, before
-  anything changes. It can bring no script: a file is opened with its app, as Logi Options+
-  opens it. What its Actions Ring holds is in other files
+  anything changes (an app in the Applications folders by its name). Scrollio itself runs no
+  script from there: a file is opened as a double-click in Finder opens it, as Logi Options+
+  does it. So a `.command` file you had set there comes over and runs in Terminal when you
+  choose it, and so does a shortcut that an address starts (`shortcuts://…`); the sheet lists
+  them before the import and then speaks of a script or a shortcut in the box's title. What its
+  Actions Ring holds is in other files
   (`~/Library/Application Support/Logi/LogiPluginService/Applications/Loupedeck72`), which
   go the same way: only regular files, no link is followed, with a limit for each, for all
-  together and for the levels in one another; an AppleScript in a ring never comes over, and
+  together and for the levels in one another; an AppleScript of a ring's own never comes over, and
   the sheet lists what the places of every ring would open, chosen or not.
 - The settings from before an import are files in
   `~/Library/Application Support/com.nikklemenc.Scrollio/Settings Backups`. Like the

@@ -913,7 +913,9 @@ extension IntroductionViewController: SettingsImportOwner {
         optionsPlusStep.ringNeedsATrigger = !settingsFiles.somethingOpensTheRing
         optionsPlusStep.imported = contents.groups
         refreshSettingsWindow()
-        guard let done = optionsPlusStep.doneBox else { return }
-        announce(LocalizedText.joined([done.titleLabel.stringValue + LocalizedText.fullStop, done.detailLabel.stringValue]))
+        let step = optionsPlusStep
+        announce(LocalizedText.joined([
+            step.titleLabel.stringValue + LocalizedText.fullStop, step.textLabel.stringValue, step.doneBox.titleLabel.stringValue,
+        ]))
     }
 }

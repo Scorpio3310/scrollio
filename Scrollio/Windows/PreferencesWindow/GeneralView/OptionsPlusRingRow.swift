@@ -74,10 +74,17 @@ enum OptionsPlusRingText {
     static func places(of offer: OptionsPlusRingOffer) -> [String] {
         return offer.places.enumerated().compactMap { index, place in
             guard !place.isEmpty else { return nil }
-            return String(
-                format: text("general-options-plus-item"), ShortcutRingPlaceName.localized(index), SettingsFileText.actionName(of: place.asBinding())
-            )
+            return String(format: text("general-options-plus-item"), ShortcutRingPlaceName.localized(index), name(of: place))
         }
+    }
+
+    /// As the lists of the sheet name an action. Keys without a name are said as keys: ⌘N is
+    /// "New Finder Window" there, and something else in the app the ring is for.
+    private static func name(of place: ShortcutRingPlace) -> String {
+        if place.label == nil, case .keyCombination(let code, let modifiers) = place.content {
+            return ButtonTriggerNaming.shortcutText(type: .keyboard, code: code, modifiers: modifiers)
+        }
+        return SettingsFileText.actionName(of: place.asBinding())
     }
 
     /// "7 shortcuts", and what that does to the ring that is here.
@@ -87,10 +94,20 @@ enum OptionsPlusRingText {
         switch offer.here {
         case .nothingSet where offer.application != nil: return count
         case .nothingSet: more = "general-options-plus-ring-default"
+        case .inUse: more = "general-options-plus-ring-in-use"
         case .theSame: more = "general-options-plus-ring-same"
         case .another: more = "general-options-plus-ring-another"
         }
         return LocalizedText.joined([count + LocalizedText.fullStop, text(more)])
+    }
+}
+
+/// A check box in the scrolling part of the sheet: with the keyboard on it, its line is in sight.
+final class OptionsPlusRingCheckBox: NSButton {
+    override func becomeFirstResponder() -> Bool {
+        guard super.becomeFirstResponder() else { return false }
+        if let line = superview { line.scrollToVisible(line.bounds) }
+        return true
     }
 }
 
@@ -100,7 +117,7 @@ final class OptionsPlusRingRow: NSView {
     static let scale: CGFloat = 0.32
 
     let offer: OptionsPlusRingOffer
-    let checkBox = NSButton(checkboxWithTitle: "", target: nil, action: nil)
+    let checkBox = OptionsPlusRingCheckBox(checkboxWithTitle: "", target: nil, action: nil)
     let picture: OptionsPlusRingPicture
     let titleLabel: NSTextField
     let noteLabel: NSTextField

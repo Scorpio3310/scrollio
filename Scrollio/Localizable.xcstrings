@@ -94375,91 +94375,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zeigertempo: unter „Maus“ einstellen"
+            "value": "Zeigertempo: Scrollio kennt den Bereich dieser Maus nicht, stelle es daher unter „Maus“ ein"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pointer speed: set it under Mouse"
+            "value": "Pointer speed: Scrollio does not know the range of this mouse, so set it under Mouse"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidad del puntero: ajústala en Ratón"
+            "value": "Velocidad del puntero: Scrollio no conoce el rango de este ratón, así que ajústala en Ratón"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vitesse du pointeur : à régler dans Souris"
+            "value": "Vitesse du pointeur : Scrollio ne connaît pas la plage de cette souris, réglez-la donc dans Souris"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sensibilità mouse: impostala in Mouse"
+            "value": "Sensibilità mouse: Scrollio non conosce l’intervallo di questo mouse, quindi impostala in Mouse"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ポインタの速さ: “マウス”で設定してください"
+            "value": "ポインタの速さ: Scrollioがこのマウスの範囲を認識できないため、“マウス”で設定してください"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "포인터 속도: ‘마우스’에서 설정 가능"
+            "value": "포인터 속도: Scrollio가 이 마우스의 범위를 알 수 없으므로 ‘마우스’에서 설정하십시오"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aanwijzersnelheid: stel die in bij ‘Muis’"
+            "value": "Aanwijzersnelheid: Scrollio kent het bereik van deze muis niet, stel die daarom in bij ‘Muis’"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szybkość wskaźnika: ustaw ją w sekcji Mysz"
+            "value": "Szybkość wskaźnika: Scrollio nie zna zakresu tej myszy, więc ustaw ją w sekcji Mysz"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Velocidade do cursor: defina-a em Mouse"
+            "value": "Velocidade do cursor: o Scrollio não conhece o intervalo deste mouse, então defina-a em Mouse"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Скорость указателя: задайте ее в разделе «Мышь»"
+            "value": "Скорость указателя: Scrollio не знает диапазон этой мыши, поэтому задайте ее в разделе «Мышь»"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hitrost kazalnika: nastavite jo v razdelku Miška"
+            "value": "Hitrost kazalnika: Scrollio ne pozna razpona te miške, zato jo nastavite v razdelku Miška"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "İmleç hızı: Fare bölümünde ayarlayın"
+            "value": "İmleç hızı: Scrollio bu farenin aralığını bilmiyor, bu yüzden Fare bölümünde ayarlayın"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "指针速度：在“鼠标”中设置"
+            "value": "指针速度：Scrollio不知道此鼠标的范围，请在“鼠标”中设置"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "指標速度：請在「滑鼠」中設定"
+            "value": "指標速度：Scrollio不清楚此滑鼠的範圍，請在「滑鼠」中設定"
           }
         }
       }
@@ -95808,6 +95808,198 @@
         }
       }
     },
+    "general-options-plus-ring-in-use": {
+      "comment": "Sheet before an import from Logi Options+, after \"7 shortcuts.\": the user's own Scrollio opens the ring it starts with already; the check box starts off",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Scrollio öffnest du schon einen Ring: Wähle diesen aus, um ihn zu ersetzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You already open a ring in Scrollio: select this one to replace it."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya abres un anillo en Scrollio: selecciona este para sustituirlo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous ouvrez déjà un anneau dans Scrollio : sélectionnez celui-ci pour le remplacer."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Scrollio apri già un anello: seleziona questo per sostituirlo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollioですでにリングを使用しています。置き換えるにはこちらを選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio에서 이미 링을 사용 중입니다. 대치하려면 이 링을 선택하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je opent al een ring in Scrollio: selecteer deze om die te vervangen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W Scrollio otwierasz już pierścień: zaznacz ten, aby go zastąpić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você já abre um anel no Scrollio: selecione este para substituí-lo."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы уже открываете кольцо в Scrollio: выберите это, чтобы заменить его."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V aplikaciji Scrollio že odpirate obroč: izberite tega, če ga želite zamenjati."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio’da zaten bir halka açıyorsunuz: onun yerini alması için bunu seçin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已在Scrollio中使用圆环：选择此圆环即可替换它。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已在Scrollio中使用圓環：選取此圓環即可取代它。"
+          }
+        }
+      }
+    },
+    "general-options-plus-ring-place": {
+      "comment": "Sheet before an import from Logi Options+: a place of a ring; \"Shortcut Ring\" or \"Photoshop › Shortcut Ring\", then \"Top\"",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@、%2$@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@, %2$@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@，%2$@"
+          }
+        }
+      }
+    },
     "general-options-plus-left-out-folder": {
       "comment": "Sheet before an import from Logi Options+, \"Not brought over\", after \"Shortcut Ring, Right: \": a place that opens a folder with more actions, by its name",
       "extractionState": "manual",
@@ -95815,91 +96007,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "der Ordner „%@“"
+            "value": "der Ordner „%@“, den ein Ring in Scrollio nicht aufnehmen kann"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "the folder “%@”"
+            "value": "the folder “%@”, which a ring in Scrollio cannot hold"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "la carpeta “%@”"
+            "value": "la carpeta “%@”, que un anillo de Scrollio no puede contener"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "le dossier « %@ »"
+            "value": "le dossier « %@ », qu’un anneau de Scrollio ne peut pas contenir"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "la cartella “%@”"
+            "value": "la cartella “%@”, che un anello di Scrollio non può contenere"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フォルダ“%@”"
+            "value": "フォルダ“%@”（Scrollioのリングには入れられません）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "‘%@’ 폴더"
+            "value": "‘%@’ 폴더(Scrollio의 링에는 넣을 수 없음)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "de map ‘%@’"
+            "value": "de map ‘%@’, die niet in een ring van Scrollio past"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "folder „%@”"
+            "value": "folder „%@”, którego nie może zawierać pierścień Scrollio"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "a pasta “%@”"
+            "value": "a pasta “%@”, que um anel do Scrollio não pode conter"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "папка «%@»"
+            "value": "папка «%@» (кольцо Scrollio не может содержать папки)"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "mapa »%@«"
+            "value": "mapa »%@«, ki je obroč v aplikaciji Scrollio ne more vsebovati"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "“%@” klasörü"
+            "value": "“%@” klasörü (Scrollio’daki bir halka klasör içeremez)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件夹“%@”"
+            "value": "文件夹“%@”（Scrollio的圆环不能包含文件夹）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檔案夾「%@」"
+            "value": "檔案夾「%@」（Scrollio的圓環不能包含檔案夾）"
           }
         }
       }
@@ -96391,91 +96583,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: was über die acht Plätze hinausgeht"
+            "value": "%@: was über die acht Plätze eines Rings in Scrollio hinausgeht"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: what goes beyond its eight places"
+            "value": "%@: what goes beyond the eight places of a ring in Scrollio"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: lo que pasa de sus ocho posiciones"
+            "value": "%@: lo que pasa de las ocho posiciones de un anillo en Scrollio"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ : ce qui dépasse ses huit emplacements"
+            "value": "%@ : ce qui dépasse les huit emplacements d’un anneau dans Scrollio"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: ciò che supera le sue otto posizioni"
+            "value": "%@: ciò che supera le otto posizioni di un anello in Scrollio"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 8か所に収まらない内容"
+            "value": "%@: Scrollioのリングの8か所に収まらない内容"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 여덟 자리를 넘는 내용"
+            "value": "%@: Scrollio 링의 여덟 자리를 넘는 내용"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: wat niet in de acht plaatsen past"
+            "value": "%@: wat niet in de acht plaatsen van een ring in Scrollio past"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: to, co nie mieści się w ośmiu miejscach"
+            "value": "%@: to, co nie mieści się w ośmiu miejscach pierścienia Scrollio"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: o que passa das oito posições"
+            "value": "%@: o que passa das oito posições de um anel no Scrollio"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: то, что не помещается в восемь мест"
+            "value": "%@: то, что не помещается в восемь мест кольца Scrollio"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: kar presega osem mest"
+            "value": "%@: kar presega osem mest obroča v aplikaciji Scrollio"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: sekiz yere sığmayanlar"
+            "value": "%@: Scrollio’daki bir halkanın sekiz yerine sığmayanlar"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：超出八个位置的内容"
+            "value": "%@：超出Scrollio圆环八个位置的内容"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：超出八個位置的內容"
+            "value": "%@：超出Scrollio圓環八個位置的內容"
           }
         }
       }
@@ -96487,91 +96679,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: deine Namen für Apps, Dateien und Webadressen"
+            "value": "%@: deine Namen für Apps, Dateien und Webadressen, denn Scrollio zeigt ihre eigenen Namen"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: your names for apps, files and web addresses"
+            "value": "%@: your names for apps, files and web addresses, because Scrollio shows their own names"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: tus nombres para apps, archivos y direcciones web"
+            "value": "%@: tus nombres para apps, archivos y direcciones web, porque Scrollio muestra los suyos propios"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@ : les noms que vous avez donnés aux apps, fichiers et adresses web"
+            "value": "%@ : les noms que vous avez donnés aux apps, fichiers et adresses web, car Scrollio affiche leurs propres noms"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: i nomi che hai dato ad app, file e indirizzi web"
+            "value": "%@: i nomi che hai dato ad app, file e indirizzi web, perché Scrollio mostra i loro nomi"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: アプリ、ファイル、Webアドレスに付けた名前"
+            "value": "%@: アプリ、ファイル、Webアドレスに付けた名前（Scrollioは元の名前を表示します）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: 앱, 파일 및 웹 주소에 지정한 이름"
+            "value": "%@: 앱, 파일 및 웹 주소에 지정한 이름(Scrollio는 원래 이름을 표시함)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: je namen voor apps, bestanden en webadressen"
+            "value": "%@: je namen voor apps, bestanden en webadressen, want Scrollio toont hun eigen namen"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Twoje nazwy aplikacji, plików i adresów internetowych"
+            "value": "%@: Twoje nazwy aplikacji, plików i adresów internetowych, bo Scrollio pokazuje ich własne nazwy"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: seus nomes para apps, arquivos e endereços web"
+            "value": "%@: seus nomes para apps, arquivos e endereços web, porque o Scrollio mostra os nomes deles"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: Ваши имена для приложений, файлов и веб-адресов"
+            "value": "%@: Ваши имена для приложений, файлов и веб-адресов (Scrollio показывает их собственные имена)"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: vaša imena aplikacij, datotek in spletnih naslovov"
+            "value": "%@: vaša imena aplikacij, datotek in spletnih naslovov, ker Scrollio prikazuje njihova lastna imena"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@: uygulamalara, dosyalara ve web adreslerine verdiğiniz adlar"
+            "value": "%@: uygulamalara, dosyalara ve web adreslerine verdiğiniz adlar (Scrollio kendi adlarını gösterir)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：你为App、文件和网址设置的名称"
+            "value": "%@：你为App、文件和网址设置的名称（Scrollio显示它们自己的名称）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "%@：你為App、檔案和網址設定的名稱"
+            "value": "%@：你為App、檔案和網址設定的名稱（Scrollio顯示它們自己的名稱）"
           }
         }
       }
@@ -96679,91 +96871,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "ein Ordner"
+            "value": "ein Ordner, den ein Ring in Scrollio nicht aufnehmen kann"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "a folder"
+            "value": "a folder, which a ring in Scrollio cannot hold"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "una carpeta"
+            "value": "una carpeta, que un anillo de Scrollio no puede contener"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "un dossier"
+            "value": "un dossier, qu’un anneau de Scrollio ne peut pas contenir"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "una cartella"
+            "value": "una cartella, che un anello di Scrollio non può contenere"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "フォルダ"
+            "value": "フォルダ（Scrollioのリングには入れられません）"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "폴더"
+            "value": "폴더(Scrollio의 링에는 넣을 수 없음)"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "een map"
+            "value": "een map, die niet in een ring van Scrollio past"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "folder"
+            "value": "folder, którego nie może zawierać pierścień Scrollio"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "uma pasta"
+            "value": "uma pasta, que um anel do Scrollio não pode conter"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "папка"
+            "value": "папка (кольцо Scrollio не может содержать папки)"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "mapa"
+            "value": "mapa, ki je obroč v aplikaciji Scrollio ne more vsebovati"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "bir klasör"
+            "value": "bir klasör (Scrollio’daki bir halka klasör içeremez)"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "文件夹"
+            "value": "文件夹（Scrollio的圆环不能包含文件夹）"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "檔案夾"
+            "value": "檔案夾（Scrollio的圓環不能包含檔案夾）"
           }
         }
       }
@@ -96967,91 +97159,283 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "eine unbekannte Aktion"
+            "value": "eine Aktion, die Scrollio nicht kennt"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "an unknown action"
+            "value": "an action Scrollio does not know"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "una acción desconocida"
+            "value": "una acción que Scrollio no conoce"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "une action inconnue"
+            "value": "une action que Scrollio ne connaît pas"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "un’azione sconosciuta"
+            "value": "un’azione che Scrollio non conosce"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "不明なアクション"
+            "value": "Scrollioが認識できないアクション"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "알 수 없는 동작"
+            "value": "Scrollio가 알지 못하는 동작"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "een onbekende actie"
+            "value": "een actie die Scrollio niet kent"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "nieznana czynność"
+            "value": "czynność, której Scrollio nie zna"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "uma ação desconhecida"
+            "value": "uma ação que o Scrollio não conhece"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "неизвестное действие"
+            "value": "действие, неизвестное Scrollio"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "neznano dejanje"
+            "value": "dejanje, ki ga Scrollio ne pozna"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "bilinmeyen bir eylem"
+            "value": "Scrollio’nun bilmediği bir eylem"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "未知操作"
+            "value": "Scrollio不认识的操作"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "未知的動作"
+            "value": "Scrollio無法辨識的動作"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-no-counterpart": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\", after \"Back button: \" or \"Shortcut Ring, Top: \": an action Logi Options+ has and Scrollio does not, by its name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ hat in Scrollio keine Entsprechung"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” has no counterpart in Scrollio"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” no tiene equivalente en Scrollio"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ » n’a pas d’équivalent dans Scrollio"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” non ha un equivalente in Scrollio"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（Scrollioに対応するアクションがありません）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’(Scrollio에 해당 동작 없음)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ heeft geen tegenhanger in Scrollio"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” nie ma odpowiednika w Scrollio"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” não tem equivalente no Scrollio"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» (в Scrollio нет аналога)"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "»%@« nima ustreznice v aplikaciji Scrollio"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” (Scrollio’da karşılığı yok)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（Scrollio中没有对应的操作）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」（Scrollio中沒有對應的動作）"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-ring-stock": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\": a button that opens the ring comes over, and the ring in Logi Options+ is still the one it came with; \"Shortcut Ring\" is the sidebar's name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Inhalt des Actions Ring: Es ist der, mit dem Logi Options+ geliefert wurde. Scrollio beginnt mit einem eigenen Ring, den du unter „Kurzbefehlring“ ändern kannst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The contents of the Actions Ring: they are the ones Logi Options+ came with. Scrollio starts with a ring of its own, and you can change it under Shortcut Ring."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El contenido del Actions Ring: es el que traía Logi Options+. Scrollio empieza con un anillo propio, que puedes cambiar en Anillo de atajos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le contenu de l’Actions Ring : c’est celui fourni avec Logi Options+. Scrollio démarre avec son propre anneau, que vous pouvez modifier dans Anneau de raccourcis."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Il contenuto di Actions Ring: è quello fornito con Logi Options+. Scrollio parte con un anello proprio, che puoi modificare in “Anello scorciatoie”."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions Ringの内容: Logi Options+に最初から入っていたものです。Scrollioには独自のリングがあり、“ショートカットリング”で変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions Ring의 내용: Logi Options+의 기본 링입니다. Scrollio는 자체 링으로 시작하며 ‘단축키 링’에서 변경할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De inhoud van de Actions Ring: die is nog zoals Logi Options+ hem leverde. Scrollio begint met een eigen ring, die je bij ‘Snelring’ kunt wijzigen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zawartość Actions Ring: to ta, z którą dostarczono Logi Options+. Scrollio zaczyna z własnym pierścieniem, który możesz zmienić w sekcji Pierścień skrótów."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O conteúdo do Actions Ring: é o que veio com o Logi Options+. O Scrollio começa com um anel próprio, que você pode alterar em Anel de Atalhos."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Содержимое Actions Ring: это исходное содержимое из Logi Options+. В Scrollio есть собственное кольцо, изменить его можно в разделе «Кольцо команд»."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vsebina obroča Actions Ring: takšna je, kot jo je imela aplikacija Logi Options+ na začetku. Scrollio začne s svojim obročem, ki ga lahko spremenite v razdelku Obroč bližnjic."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions Ring içeriği: Logi Options+ ile birlikte gelen içerik. Scrollio kendi halkasıyla başlar; bunu Kestirme Halkası bölümünde değiştirebilirsiniz."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions Ring的内容：仍是Logi Options+自带的内容。Scrollio有自己的初始圆环，你可以在“快捷圆环”中更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Actions Ring的內容：仍是Logi Options+內附的內容。Scrollio有自己的初始圓環，你可以在「快速鍵圓環」中更改。"
           }
         }
       }
@@ -104832,6 +105216,294 @@
         }
       }
     },
+    "intro-options-plus-picture-more": {
+      "comment": "Welcome Guide, step \"Coming from Logi Options+?\": the last item of the list of rings VoiceOver reads (\"Your rings from Logi Options+: Shortcut Ring, Music, Notes and 2 more\"); %d rings",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d weiterer"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d weitere"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d more"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d más"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d más"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d autre"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d autres"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d altro"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "altri %d"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "ほか%d個"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "다른 링 %d개"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "nog %d"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "nog %d"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d inny"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d inne"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d innych"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d innego"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "mais %d"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "mais %d"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "еще %d"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "еще %d"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "еще %d"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "еще %d"
+                }
+              }
+            }
+          }
+        },
+        "sl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "še %d"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "še %d"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "še %d"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "še %d"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d halka daha"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d halka daha"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "另外%d个"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "其他%d個"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "intro-feel-no-display-frames": {
       "comment": "Welcome Guide, feel step: the line over the sample page while Scrollio's display links send no frames, so the page is not smoothed",
       "extractionState": "manual",
@@ -111818,6 +112490,582 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%d個動作會打開App、檔案或網址，或執行工序指令或捷徑"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-open": {
+      "comment": "Sheet before an import from Logi Options+: title of the box about actions that open something, when none runs a script; apps and files",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Aktion öffnet eine App oder Datei"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Aktionen öffnen eine App oder Datei"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action opens an app or a file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions open an app or a file"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acción abre una app o un archivo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acciones abren una app o un archivo"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action ouvre une app ou un fichier"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions ouvrent une app ou un fichier"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d azione apre un’app o un file"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d azioni aprono un’app o un file"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個のアクションが、アプリやファイルを開きます"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "앱이나 파일을 여는 동작 %d개"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actie opent een app of bestand"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acties openen een app of bestand"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynność otwiera aplikację lub plik"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwierają aplikację lub plik"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwiera aplikację lub plik"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwierają aplikację lub plik"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d ação abre um app ou arquivo"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d ações abrem um app ou arquivo"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действие открывает приложение или файл"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действия открывают приложение или файл"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действий открывают приложение или файл"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действия открывают приложение или файл"
+                }
+              }
+            }
+          }
+        },
+        "sl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanje odpre aplikacijo ali datoteko"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanji odpreta aplikacijo ali datoteko"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanja odprejo aplikacijo ali datoteko"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanj odpre aplikacijo ali datoteko"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d eylem bir uygulama veya dosya açıyor"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d eylem bir uygulama veya dosya açıyor"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d个操作会打开App或文件"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個動作會打開App或檔案"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "general-settings-import-launch-open-any": {
+      "comment": "Sheet before an import from Logi Options+: title of the box about actions that open something, when none runs a script and a web address is among them",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Aktion öffnet eine App, Datei oder Webadresse"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Aktionen öffnen eine App, Datei oder Webadresse"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action opens an app, a file or a web address"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions open an app, a file or a web address"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acción abre una app, un archivo o una dirección web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acciones abren una app, un archivo o una dirección web"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d action ouvre une app, un fichier ou une adresse web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actions ouvrent une app, un fichier ou une adresse web"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d azione apre un’app, un file o un indirizzo web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d azioni aprono un’app, un file o un indirizzo web"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個のアクションが、アプリ、ファイル、Webアドレスを開きます"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "앱, 파일 또는 웹 주소를 여는 동작 %d개"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actie opent een app, bestand of webadres"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acties openen een app, bestand of webadres"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynność otwiera aplikację, plik lub adres internetowy"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwierają aplikację, plik lub adres internetowy"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwiera aplikację, plik lub adres internetowy"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d czynności otwierają aplikację, plik lub adres internetowy"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d ação abre um app, arquivo ou endereço web"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d ações abrem um app, arquivo ou endereço web"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действие открывает приложение, файл или веб-адрес"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действия открывают приложение, файл или веб-адрес"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действий открывают приложение, файл или веб-адрес"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d действия открывают приложение, файл или веб-адрес"
+                }
+              }
+            }
+          }
+        },
+        "sl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanje odpre aplikacijo, datoteko ali spletni naslov"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanji odpreta aplikacijo, datoteko ali spletni naslov"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanja odprejo aplikacijo, datoteko ali spletni naslov"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d dejanj odpre aplikacijo, datoteko ali spletni naslov"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d eylem bir uygulama, dosya veya web adresi açıyor"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d eylem bir uygulama, dosya veya web adresi açıyor"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d个操作会打开App、文件或网址"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個動作會打開App、檔案或網址"
                 }
               }
             }

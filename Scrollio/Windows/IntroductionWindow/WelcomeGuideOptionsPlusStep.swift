@@ -64,7 +64,6 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
     var importedRings: Set<String> = [] {
         didSet {
             guard importedRings != oldValue else { return }
-            ringArtwork.imported = importedRings
             showState()
         }
     }
@@ -100,9 +99,8 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
         )
         let box = PreferencesGroupBox(width: WelcomeGuideLayout.rowBoxWidth, rows: [row])
         let done = WelcomeGuideStatusBox()
-        done.show(.done, texts: (
-            WelcomeGuideText.localized("intro-options-plus-done"), WelcomeGuideText.localized("intro-options-plus-done-detail")
-        ))
+        // (That the settings are imported is the step's heading then.)
+        done.show(.done, texts: (WelcomeGuideText.localized("intro-options-plus-done-detail"), ""))
         let (view, stack) = WelcomeGuideText.makeContent([title, text, box, done])
         stack.setCustomSpacing(WelcomeGuideLayout.titleToText, after: title)
         stack.setCustomSpacing(WelcomeGuideLayout.textToControl, after: text)
@@ -125,6 +123,8 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
         textLabel.stringValue = LocalizedText.joined(
             ([key] + (saysHowToOpenIt ? ["general-options-plus-no-trigger"] : [])).map(WelcomeGuideText.localized)
         )
+        titleLabel.stringValue = WelcomeGuideText.localized(isImported ? "intro-options-plus-done" : "intro-options-plus-title")
+        ringArtwork.imported = isImported ? importedRings : nil
         artwork.isHidden = !rings.isEmpty
         ringArtwork.isHidden = rings.isEmpty
         importBox.isHidden = isImported
@@ -151,14 +151,21 @@ final class WelcomeGuideOptionsPlusRings: NSView {
 
     static let maximumCount = 3
     static let scale: CGFloat = 0.62
-    static let nameWidth: CGFloat = 156
+    /// A ring with its name. The name leaves room for the check mark from the start: one that
+    /// fits before the import fits after it.
+    static let columnWidth: CGFloat = 174
+    static let markWidth: CGFloat = 22
+    static let nameWidth: CGFloat = columnWidth - markWidth
 
     var rings: [OptionsPlusRingOffer] = [] {
         didSet { rebuild() }
     }
-    /// The `id`s of those that came over.
-    var imported: Set<String> = [] {
-        didSet { rebuild() }
+    /// The `id`s of those that came over; nil before an import.
+    var imported: Set<String>? {
+        didSet {
+            guard imported != oldValue else { return }
+            rebuild()
+        }
     }
     private(set) var nameLabels: [NSTextField] = []
     private(set) var checkMarks: [NSImageView] = []
@@ -177,7 +184,7 @@ final class WelcomeGuideOptionsPlusRings: NSView {
         let row = NSStackView(views: shown.map(makeRing))
         row.orientation = .horizontal
         row.alignment = .top
-        row.spacing = 14
+        row.spacing = 4
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         NSLayoutConstraint.activate([
@@ -185,9 +192,10 @@ final class WelcomeGuideOptionsPlusRings: NSView {
         ])
         self.row = row
         var names = shown.map(Self.name)
-        let more = rings.count - shown.count
+        // After an import only what came over counts.
+        let more = rings.dropFirst(shown.count).filter { imported?.contains($0.id) ?? true }.count
         if more > 0 {
-            names.append(String(format: WelcomeGuideText.localized("apps-different-more"), more))
+            names.append(String(format: WelcomeGuideText.localized("intro-options-plus-picture-more"), more))
             let label = NSTextField(labelWithString: String(format: WelcomeGuideText.localized("intro-options-plus-rings-more"), more))
             label.font = PreferencesGroupedForm.explanationFont
             label.textColor = .secondaryLabelColor
@@ -225,7 +233,7 @@ final class WelcomeGuideOptionsPlusRings: NSView {
         // As wide as the name: it stands under the middle of its ring.
         line.setHuggingPriority(.required, for: .horizontal)
         name.setContentHuggingPriority(.required, for: .horizontal)
-        if imported.contains(ring.id) {
+        if imported?.contains(ring.id) == true {
             let mark = NSImageView()
             mark.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
             mark.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
@@ -234,12 +242,12 @@ final class WelcomeGuideOptionsPlusRings: NSView {
             checkMarks.append(mark)
             line.insertArrangedSubview(mark, at: 0)
         }
-        line.widthAnchor.constraint(lessThanOrEqualToConstant: Self.nameWidth).isActive = true
+        name.widthAnchor.constraint(lessThanOrEqualToConstant: Self.nameWidth).isActive = true
         let column = NSStackView(views: [picture, line])
         column.orientation = .vertical
         column.alignment = .centerX
         column.spacing = 8
-        column.widthAnchor.constraint(equalToConstant: Self.nameWidth).isActive = true
+        column.widthAnchor.constraint(equalToConstant: Self.columnWidth).isActive = true
         return column
     }
 

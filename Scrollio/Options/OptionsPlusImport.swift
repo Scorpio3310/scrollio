@@ -28,8 +28,9 @@
 //  Options+ comes with take the place of gestures that were set up here (`Translator`).
 //
 //  What was chosen and has no counterpart is named (`leftOut`), and the sheet lists it.
-//  Nothing here can become a script: a file to open is opened with its app, as Options+ does
-//  it.
+//  No script is run by Scrollio itself: a file to open is opened as Finder opens it, as
+//  Options+ does it. That runs a .command file, and an address can run a shortcut
+//  ("shortcuts://…"): the sheet says so before the import.
 //
 
 import Cocoa
@@ -561,6 +562,10 @@ struct OptionsPlusTranslation {
         if translator.opensTheRing, !document.rings.hasRingForEveryApp {
             translation.leftOut.append(translator.text("general-options-plus-left-out-ring"))
         }
+        // It opens with what Scrollio starts with: nothing was forgotten.
+        if translator.opensTheRing, document.rings.ringForEveryAppIsAsInstalled {
+            translation.leftOut.append(translator.text("general-options-plus-left-out-ring-stock"))
+        }
         return translation
     }
 
@@ -660,7 +665,7 @@ private struct Translator {
         switch generalThumbWheel {
         case .function(.scroll)?, nil: break
         case .function(let function)?: settings[OptionItem.ThumbWheel.Settings] = ["function": function.rawValue]
-        case .leftOut(let name)?: leftOut.append(line("general-options-plus-item", ThumbWheelPresentation.title, name))
+        case .leftOut(let name)?: leftOut.append(line("general-options-plus-item", ThumbWheelPresentation.title, noCounterpart(name)))
         }
         takePointer(profile.pointer, model: model)
         takeWheel(profile.wheel, model: model)
@@ -785,7 +790,7 @@ private struct Translator {
         if let thumbWheel, thumbWheel != generalThumbWheel {
             switch thumbWheel {
             case .leftOut(let wheel):
-                lines.append(line("general-options-plus-left-out-app", ThumbWheelPresentation.title, name, wheel))
+                lines.append(line("general-options-plus-left-out-app", ThumbWheelPresentation.title, name, noCounterpart(wheel)))
             case .function(let function):
                 // Scrolling is said only where the wheel would do something else.
                 if function != .scroll || settings[OptionItem.ThumbWheel.Settings] != nil {
@@ -914,11 +919,15 @@ private struct Translator {
 
     // MARK: Lines
 
-    /// Nil for what comes over and for what nobody set.
+    private func noCounterpart(_ name: String) -> String {
+        return line(OptionsPlusTranslation.noCounterpart, name)
+    }
+
+    /// Its name and why it stays behind; nil for what comes over and for what nobody set.
     private func nameOfWhatIsLeftOut(_ action: OptionsPlusAction) -> String? {
         switch action {
-        case .leftOut(let name): return name
-        case .doNothing: return OptionsPlusCard.name(of: ["name": "ASSIGNMENT_NAME_DONOTHING"])
+        case .leftOut(let name): return noCounterpart(name)
+        case .doNothing: return noCounterpart(OptionsPlusCard.name(of: ["name": "ASSIGNMENT_NAME_DONOTHING"]))
         case .nothingSet, .action, .open, .gestures: return nil
         }
     }
@@ -929,14 +938,14 @@ private struct Translator {
 
     private func line(ofDirection direction: Gestures.LeftOut, in application: String? = nil) -> String {
         guard let application else {
-            return line("general-options-plus-left-out-gesture", text(direction.slot.labelKey), direction.name)
+            return line("general-options-plus-left-out-gesture", text(direction.slot.labelKey), noCounterpart(direction.name))
         }
-        return line("general-settings-import-gesture-line-app", application, text(direction.slot.labelKey), direction.name)
+        return line("general-settings-import-gesture-line-app", application, text(direction.slot.labelKey), noCounterpart(direction.name))
     }
 
     /// The same of a button's own gestures.
     private func line(ofDirection direction: Gestures.LeftOut, with button: String) -> String {
-        return line("general-settings-import-gesture-line-button", button, text(direction.slot.labelKey), direction.name)
+        return line("general-settings-import-gesture-line-button", button, text(direction.slot.labelKey), noCounterpart(direction.name))
     }
 }
 
@@ -945,6 +954,9 @@ private struct Translator {
 extension OptionsPlusTranslation {
 
     typealias JSON = [String: Any]
+
+    /// "“Sleep” has no counterpart in Scrollio": why something stays behind that has a name.
+    static let noCounterpart = "general-options-plus-left-out-no-counterpart"
 
     /// What of `current` ("settings" of an export) belongs to a group Options+ can bring
     /// something of.
@@ -1126,6 +1138,11 @@ extension OptionsPlusTranslation {
 }
 
 extension SettingsFile.Contents {
+
+    /// A button or key opens the Shortcut Ring, in every app or in one.
+    var opensTheRing: Bool {
+        return SettingsFileCenter.opensTheRing(bindings ?? [], applications ?? [])
+    }
 
     /// The entry of the app at `path` on the list, found as an import finds it.
     func application(path: String, bundleID: String?) -> Application? {
