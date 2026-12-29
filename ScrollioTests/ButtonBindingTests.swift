@@ -499,7 +499,6 @@ final class ButtonBindingTests: XCTestCase {
         XCTAssertEqual(width(["Default"], actions: ["Уменьшить скорость указателя"]), 260, accuracy: 3, "the symbol before it has its room")
         XCTAssertEqual(width(["Default"], actions: [String(repeating: "Wort ", count: 20)]), 240, "cut in any case")
         XCTAssertEqual(ButtonActionPullDown.gestureWidth, 264)
-        XCTAssertEqual(ButtonActionPullDown.width, RingPreferencesViewController.popUpWidth)
         XCTAssertEqual(GesturesPreferencesViewController.popUpWidth, ButtonActionPullDown.gestureWidth)
         XCTAssertGreaterThan(ButtonActionPullDown.gestureWidth, ButtonActionPullDown.width)
         XCTAssertEqual(shownTitle(pullDown), "Scroll Faster")

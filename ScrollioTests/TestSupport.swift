@@ -676,3 +676,22 @@ final class TestIsolationTests: XCTestCase {
         XCTAssertFalse(ToastManager.shared.testingToasts.contains { $0.message.contains(name) }, "the executor went on to open the file")
     }
 }
+
+// MARK: - The Shortcut Ring's card
+
+extension RingPreferencesViewController {
+
+    /// The pull-down of `place`: the place is opened beside the ring for it, at once.
+    func pullDown(ofPlace place: Int) -> ButtonActionPullDown {
+        if editedPlace != place { open(place, animated: false) }
+        return editor.pullDown
+    }
+
+    /// The face the card shows.
+    var face: ShortcutRingFace { return cardView.content.face }
+
+    /// The place that is open, or whose drop has the keyboard.
+    var shownPlace: Int? {
+        return editedPlace ?? (view.window?.firstResponder as? RingDropView)?.place
+    }
+}

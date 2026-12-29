@@ -287,8 +287,8 @@ final class TriggerChoiceTests: XCTestCase {
             let ringController = rule == .shortcutRing ? ringPane(undo: undo) : nil
             let pullDown: TriggerChoicePullDown = try XCTUnwrap(gesturesController?.gestureButtonButton ?? ringController?.triggerButton)
             let explanation = { gesturesController?.gestureButtonRow.explanation ?? ringController?.triggerRow.explanation }
-            let folded = { gesturesController?.foldingSections.allSatisfy(\.isCollapsible) ?? ringController?.placesSection?.isCollapsible }
-            let picture = { gesturesController?.previewView.picture ?? ringController?.triggerCard?.source }
+            let folded = { gesturesController?.foldingSections.allSatisfy(\.isCollapsible) ?? true }
+            let picture = { gesturesController?.previewView.picture ?? ringController?.bindingSummary().picture }
             XCTAssertEqual(pullDown.shownTitle, "Choose", "\(rule)")
             XCTAssertEqual(folded(), true)
 

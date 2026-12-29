@@ -282,9 +282,7 @@ ROOM = [
         intro-feel-caption-glide intro-feel-caption-float"""),                 # under a feel, in its card
     (22, "intro-feature-scrolling intro-feature-buttons intro-feature-gestures"),
     (40, "intro-finish-next-buttons intro-finish-next-gestures intro-finish-next-ring"),
-    (48, "key-recorder-label-note key-recorder-label-note-settings"),
     (34, "key-recorder-name-placeholder"),
-    (24, "key-recorder-record-again"),
     (14, "buttons-default"),
     (20, "scrolling-key-none"),
     (18, "gesture-follow-action-value"),                                       # after an action's name
@@ -337,8 +335,7 @@ def place_pattern(name):
 
 # English texts that use a place's word for something else (a kind of action, macOS's Apps),
 # and texts that name a place in another way than the pattern finds.
-NOT_A_PLACE = {"key-recorder-label-note",   # the ring itself: a language may inflect it
-               "categoryMouseScroll", "appExposeApps", "apps-list-header", "general-options-plus-mouse", "mouse-header-any-mouse"}
+NOT_A_PLACE = {               "categoryMouseScroll", "appExposeApps", "apps-list-header", "general-options-plus-mouse", "mouse-header-any-mouse"}
 ALSO_NAMES = {
     "general-input-monitoring-off-line": ["general-tab-title"],
     "intro-options-plus-picture": ["gestures-tab-title", "mouse-tab-title"],

@@ -1276,12 +1276,12 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertEqual(page.title, "Numbers")
         XCTAssertEqual(titles.last, "Numbers", "the window's title follows")
         choose(3, on: page)
-        XCTAssertNotNil(page.ringController)
+        XCTAssertEqual(page.ringController?.isEditable, true)
         XCTAssertEqual(pane.view.frame.height, page.view.fittingSize.height, accuracy: 0.5)
 
         undo.redo()
         XCTAssertTrue(again.usesGeneralRing)
-        XCTAssertNil(page.ringController)
+        XCTAssertEqual(page.ringController?.isEditable, false)
         XCTAssertEqual(pane.view.frame.height, page.view.fittingSize.height, accuracy: 0.5)
         XCTAssertEqual(page.headerRow.title, "Calculator")
         XCTAssertEqual(titles.last, "Calculator")
@@ -3295,9 +3295,6 @@ final class ApplicationPageTests: XCTestCase {
         calculator.setUsesGeneralRing(false, general: Options.shared.ring)
         let ring = RingPreferencesViewController()
         _ = ring.view
-        let places = try XCTUnwrap(ring.placesSection)
-        XCTAssertTrue(places.isCollapsible, "nothing opens the general ring")
-        XCTAssertFalse(places.showsBody)
         XCTAssertEqual(ring.triggerRow.explanation, "Only in Calculator, with its own ring: \(panel). A key combination works too.")
         XCTAssertEqual(ring.triggerButton.shownTitle, "Choose")
         var shown: [ApplicationTriggers] = []
@@ -3308,7 +3305,6 @@ final class ApplicationPageTests: XCTestCase {
         // With the general ring on again, it is the one that opens there.
         calculator.setUsesGeneralRing(true, general: Options.shared.ring)
         ring.reload()
-        XCTAssertFalse(places.isCollapsible)
         XCTAssertEqual(ring.triggerRow.explanation, "Only in Calculator: \(panel). A key combination works too.")
 
         calculator.setUsesGeneralGestures(false, general: Options.shared.gesture)
@@ -3328,11 +3324,9 @@ final class ApplicationPageTests: XCTestCase {
         let textEdit = addApp(Self.textEdit)
         textEdit.setOwnButtonBindings([binding(thumbPanel, ringAction)])
         ring.reload()
-        XCTAssertFalse(places.isCollapsible)
         XCTAssertNil(ring.bindingSummary().onlyInApps?.ownOnly)
         textEdit.setUsesGeneralRing(false, general: Options.shared.ring)
         ring.reload()
-        XCTAssertTrue(places.isCollapsible)
         XCTAssertEqual(ring.triggerRow.explanation, "Only in Calculator and TextEdit, each with its own ring: \(panel). A key combination works too.")
     }
 
@@ -3407,128 +3401,66 @@ final class ApplicationPageTests: XCTestCase {
 
     // MARK: - Folded while nothing runs them here
 
-    /// The app's own ring while nothing opens the ring with the app in front: its eight rows
-    /// under a "Shortcuts" title that folds them, folded; the drawing, the freeze switch and
-    /// "Reset to Defaults" in sight, as in the Shortcut Ring pane (F23). A click opens the
-    /// rows and all of it can be used; the page measures again each time. Once a button
-    /// opens the ring there, "Shortcuts" is a plain title; without one again the rows fold
-    /// again. The switch alone (the general ring) has nothing to fold.
-    func testTheRingPartFoldsTheOwnRingWhileNothingOpensTheRingHere() throws {
+    /// The ring part has the same card in both states and keeps its height: the general ring
+    /// to look at, with "Show in Shortcut Ring" and the freeze switch dimmed, or the app's
+    /// own, edited there. Nothing folds, whatever opens the ring.
+    func testTheRingPartKeepsItsHeightWhicheverRingItShows() throws {
         let calculator = addApp(Self.calculator)
         let pane = makePane()
         _ = makeWindow(for: pane)
         pane.openApplication(withID: Self.calculator, part: .ring)
         let page = try XCTUnwrap(pane.detailController)
         let part = try XCTUnwrap(page.ringPart)
-        XCTAssertNil(part.ownRingFold, "the general ring: nothing below the switch")
+        let ring = try XCTUnwrap(part.ringController as RingPreferencesViewController?)
+        func height() -> CGFloat {
+            pane.view.layoutSubtreeIfNeeded()
+            XCTAssertFalse(part.view.hasAmbiguousLayout)
+            return page.view.fittingSize.height
+        }
+        let whole = height()
+        XCTAssertFalse(ring.isEditable)
+        XCTAssertEqual(ring.cardView.content.names[0], "Mission Control")
+        XCTAssertFalse(ring.cardView.sharedButton.isHidden)
+        XCTAssertTrue(ring.cardView.colorRow.isHidden)
+        XCTAssertFalse(ring.freezeToggle.isEnabled)
+        XCTAssertNil(ring.contextMenu(forPlace: 0))
+        ring.placePressed(0)
+        XCTAssertNil(ring.editedPlace, "not to be edited")
+        XCTAssertFalse(part.resetToDefaultsButton.isEnabled, "Copy from Shortcut Ring: nothing to copy")
+        var opened = 0
+        ring.openRingPane = { opened += 1 }
+        ring.cardView.sharedButton.performClick(nil)
+        XCTAssertEqual(opened, 1)
 
-        var heightChanges = 0
-        page.onHeightChange = { heightChanges += 1 }
         page.generalRingSwitch.state = .off
         send(page.generalRingSwitch)
         XCTAssertFalse(calculator.usesGeneralRing)
-        let fold = try XCTUnwrap(part.ownRingFold)
-        let body = try XCTUnwrap(part.ownRingBody)
-        let ring = try XCTUnwrap(part.ringController)
-        XCTAssertTrue(fold === ring.placesSection)
-        XCTAssertTrue(fold.isDescendant(of: body))
-        XCTAssertEqual(fold.title, "Shortcuts")
-        XCTAssertTrue(fold.isCollapsible)
-        XCTAssertFalse(fold.isExpanded, "folded when it comes")
-        XCTAssertTrue(fold.body.isHidden)
-        XCTAssertTrue(ring.placeRows[0].isHiddenOrHasHiddenAncestor)
-        XCTAssertTrue(ring.view.isDescendant(of: body))
-        XCTAssertTrue(part.resetToDefaultsButton.isDescendant(of: body))
-        // What the pane keeps outside its fold stays in sight here too.
-        XCTAssertFalse(body.isHidden)
-        XCTAssertFalse(ring.previewView.isHiddenOrHasHiddenAncestor)
-        XCTAssertFalse(try XCTUnwrap(ring.freezeToggle).isHiddenOrHasHiddenAncestor)
-        XCTAssertFalse(part.resetToDefaultsButton.isHiddenOrHasHiddenAncestor)
-        XCTAssertEqual(fold.disclosure.accessibilityRole(), .disclosureTriangle)
-        XCTAssertEqual(fold.disclosure.accessibilityLabel(), "Shortcuts")
-        pane.view.layoutSubtreeIfNeeded()
-        XCTAssertFalse(part.view.hasAmbiguousLayout)
-        let folded = page.view.fittingSize.height
-
-        heightChanges = 0
-        XCTAssertTrue(fold.disclosure.accessibilityPerformPress())
-        XCTAssertTrue(fold.isExpanded)
-        XCTAssertFalse(fold.body.isHidden)
-        XCTAssertEqual(heightChanges, 1, "the page measures again")
-        XCTAssertGreaterThan(page.view.fittingSize.height, folded)
-        // Everything in it can be used.
-        try XCTUnwrap(part.ringController).placePopUps[0].onShortcutSelected?(SystemShortcut.paste)
+        XCTAssertTrue(ring === part.ringController, "the same card")
+        XCTAssertTrue(ring.isEditable)
+        XCTAssertTrue(ring.cardView.sharedButton.isHidden)
+        XCTAssertTrue(ring.freezeToggle.isEnabled)
+        XCTAssertEqual(height(), whole, accuracy: 0.5)
+        ring.pullDown(ofPlace: 0).onShortcutSelected?(SystemShortcut.paste)
         XCTAssertEqual(calculator.ownRingPlaces?[0].action, "paste")
+        XCTAssertEqual(Options.shared.ring[0].action, "missionControl")
         XCTAssertTrue(part.resetToDefaultsButton.isEnabled)
+        XCTAssertEqual(height(), whole, accuracy: 0.5, "a place is open")
 
-        // A button opens the ring: a plain title, the ring right under the switch's box.
+        // What opens the ring changes nothing below.
         Options.shared.buttons.binding = [binding(5, SystemShortcut.shortcutRing.identifier)]
         part.syncViewWithOptions()
-        XCTAssertNil(part.ownRingFold)
-        XCTAssertFalse(fold.isCollapsible)
-        XCTAssertFalse(fold.titleLabel.isHidden, "Shortcuts")
-        XCTAssertFalse(fold.body.isHidden)
-        XCTAssertTrue(body.superview === part.view)
-        pane.view.layoutSubtreeIfNeeded()
-        let ringView = try XCTUnwrap(part.ringController).view
-        XCTAssertEqual(ringView.convert(ringView.bounds, to: part.view).maxY, part.ringSection.frame.minY, accuracy: 0.5)
-        XCTAssertFalse(part.view.hasAmbiguousLayout)
+        XCTAssertFalse(ring.cardView.isHiddenOrHasHiddenAncestor)
 
-        // The app's own buttons take it here: folded again.
-        calculator.setOwnButtonBindings([binding(5, "copy")])
-        part.syncViewWithOptions()
-        XCTAssertEqual(part.ownRingFold?.isExpanded, false)
-        XCTAssertTrue(fold.body.isHidden)
-        XCTAssertTrue(part.ownRingFold === fold)
-        XCTAssertFalse(part.resetToDefaultsButton.isHiddenOrHasHiddenAncestor)
-
-        // Back to the general ring: nothing is left below the switch.
         page.generalRingSwitch.state = .on
         send(page.generalRingSwitch)
-        XCTAssertNil(part.ownRingFold)
-        XCTAssertNil(part.ownRingBody)
-        XCTAssertNil(part.ringController)
-    }
-
-    /// The own ring folded under "Shortcuts", never opened, and then something starts to
-    /// open the ring with the app in front (a binding added in Buttons, or in the app's
-    /// Buttons part): the ring and "Reset to Defaults" stand right under the switch's box,
-    /// in sight and reachable, not a blank of their height (R3-1 F1).
-    func testTheFoldedOwnRingShowsWhenSomethingStartsToOpenTheRing() throws {
-        let calculator = addApp(Self.calculator)
-        calculator.setUsesGeneralRing(false, general: .default)
-        let pane = makePane()
-        _ = makeWindow(for: pane)
-        pane.openApplication(withID: Self.calculator, part: .ring)
-        let part = try XCTUnwrap(pane.detailController?.ringPart)
-        let fold = try XCTUnwrap(part.ownRingFold)
-        XCTAssertFalse(fold.isExpanded, "folded, and left so")
-        XCTAssertTrue(try XCTUnwrap(part.ringController).placeRows[0].isHiddenOrHasHiddenAncestor)
-        // An Undo that shows a place opens the rows, and the page measures again.
-        var heightChanges = 0
-        pane.detailController?.onHeightChange = { heightChanges += 1 }
-        try XCTUnwrap(part.ringController).selectPlace(2)
-        XCTAssertTrue(fold.isExpanded)
-        XCTAssertEqual(heightChanges, 1)
-        fold.setExpanded(false)
-
-        Options.shared.buttons.binding = [binding(5, SystemShortcut.shortcutRing.identifier)]
-        part.syncViewWithOptions()
-        XCTAssertNil(part.ownRingFold)
-        let body = try XCTUnwrap(part.ownRingBody)
-        XCTAssertFalse(body.isHidden)
-        XCTAssertEqual(body.alphaValue, 1)
-        XCTAssertFalse(try XCTUnwrap(part.ringController).view.isHiddenOrHasHiddenAncestor)
-        XCTAssertFalse(part.resetToDefaultsButton.isHiddenOrHasHiddenAncestor)
-        pane.view.layoutSubtreeIfNeeded()
-        let ringView = try XCTUnwrap(part.ringController).view
-        XCTAssertEqual(ringView.convert(ringView.bounds, to: part.view).maxY, part.ringSection.frame.minY, accuracy: 0.5)
-        XCTAssertFalse(part.view.hasAmbiguousLayout)
+        XCTAssertNil(ring.editedPlace)
+        XCTAssertEqual(height(), whole, accuracy: 0.5)
+        XCTAssertEqual(calculator.ring?[0].action, "paste", "kept for later")
     }
 
     /// "Reset to Defaults" under an app's own ring keeps room for its focus ring (Full
     /// Keyboard Access, Tab to it): no view between it and the part cuts what is drawn
-    /// around it, in the open fold or under the switch's box (R3-1 F2).
+    /// around it (R3-1 F2).
     func testTheRingPartsResetButtonKeepsRoomForItsFocusRing() throws {
         let calculator = addApp(Self.calculator)
         calculator.setUsesGeneralRing(false, general: .default)
@@ -3550,19 +3482,9 @@ final class ApplicationPageTests: XCTestCase {
                 view = current.superview
             }
         }
-        try XCTUnwrap(part.ownRingFold).setExpanded(true)
-        checkRoom("in the open fold")
         Options.shared.buttons.binding = [binding(5, SystemShortcut.shortcutRing.identifier)]
         part.syncViewWithOptions()
-        XCTAssertNil(part.ownRingFold)
         checkRoom("under the switch's box")
-        // The ring's view still reaches no further than the body: a title above it stays
-        // uncovered.
-        let body = try XCTUnwrap(part.ownRingBody)
-        let ringView = try XCTUnwrap(part.ringController).view
-        let shown = try XCTUnwrap(ringView.superview).convert(ringView.superview!.bounds, to: body)
-        XCTAssertGreaterThanOrEqual(shown.minY, body.bounds.minY - 0.5)
-        XCTAssertLessThanOrEqual(shown.maxY, body.bounds.maxY + 0.5)
     }
 
     /// Buttons with gestures of their own keep them in the app: "Button to hold" says so where

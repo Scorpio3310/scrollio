@@ -63,50 +63,21 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(RingPreferencesViewController.tabIdentifier, "ring")
         XCTAssertEqual(controller.view.frame.width, 520)
         XCTAssertFalse(controller.view.hasAmbiguousLayout)
-        XCTAssertEqual(controller.sections.count, 4, "the two cards, what opens the ring, the places, the footer")
-    }
-
-    /// Eight rows, clockwise from the top, each showing what the stored ring holds there.
-    func testEightPlacesClockwiseFromTheTopShowTheStoredRing() {
-        var ring = ShortcutRingSettings.default
-        ring[3] = .empty
-        ring[4] = ShortcutRingPlace(action: "somethingNewer")
-        Options.shared.ring = ring
-        let controller = makeController()
-        XCTAssertEqual(controller.placeRows.map { $0.title }, [
-            "Top", "Top right", "Right", "Bottom right", "Bottom", "Bottom left", "Left", "Top left",
-        ])
-        let shown = controller.placePopUps.map { $0.menu?.items.first?.title }
-        XCTAssertEqual(shown[0], "Mission Control")
-        XCTAssertEqual(shown[2], SystemShortcut.moveSpaceRight.localizedName)
-        XCTAssertEqual(shown[3], "No Action")
-        XCTAssertEqual(shown[4], "No Action", "an action this version does not run shows as none")
-        XCTAssertEqual(shown[5], "Copy")
-        controller.view.layoutSubtreeIfNeeded()
-        for (place, popUp) in controller.placePopUps.enumerated() {
-            XCTAssertTrue(popUp.pullsDown)
-            XCTAssertEqual(popUp.frame.width, 240, "they line up")
-            XCTAssertEqual(popUp.accessibilityLabel(), controller.placeRows[place].title)
-            XCTAssertTrue(controller.placeRows[place].accessory === popUp)
-        }
-        XCTAssertNotNil(controller.placePopUps[0].menu?.items.first?.image, "the action's symbol")
-        XCTAssertNil(controller.placePopUps[3].menu?.items.first?.image)
-        // The pull-down is the one of a row of the Buttons pane.
-        XCTAssertTrue(controller.placePopUps.allSatisfy { $0.isForRingPlace })
+        XCTAssertEqual(controller.sections.count, 4, "what opens the ring, the card, the freeze switch, the footer")
     }
 
     func testChoosingAnActionStoresItAndNoActionEmptiesThePlace() throws {
         let controller = makeController()
-        let popUp = controller.placePopUps[1]
+        let popUp = controller.pullDown(ofPlace: 1)
         popUp.shortcutSelected(try XCTUnwrap(item("undo", in: popUp)))
         XCTAssertEqual(Options.shared.ring[1].action, "undo")
         XCTAssertEqual(popUp.menu?.items.first?.title, "Undo")
-        XCTAssertEqual(controller.previewView.face.places[1].title, "Undo", "the drawing follows")
+        XCTAssertEqual(controller.face.places[1].title, "Undo", "the drawing follows")
 
         popUp.shortcutSelected(try XCTUnwrap(popUp.noActionItem))
         XCTAssertTrue(Options.shared.ring[1].isEmpty)
         XCTAssertEqual(popUp.menu?.items.first?.title, "No Action")
-        XCTAssertTrue(controller.previewView.face.places[1].isEmpty)
+        XCTAssertTrue(controller.face.places[1].isEmpty)
         // The other places stay.
         XCTAssertEqual(Options.shared.ring[0].action, "missionControl")
         XCTAssertEqual(Options.shared.ring[2].action, "moveSpaceRight")
@@ -116,11 +87,11 @@ final class PreferencesRingTests: XCTestCase {
     /// keyboard shortcuts by category, Back and Forward of the mouse buttons, "Open App or
     /// File…" and "Keyboard Shortcut…". Not: the left, right and middle click, what is
     /// only held, the Logitech actions, Gesture Navigation, the ring itself. ("Swap With",
-    /// which ends the menu, is the pane's own: `testEveryPlacesOwnMenuEndsWithSwapWith`.)
+    /// which ends the menu, is the pane's own: `RingPlaceMenu.swapItem`.)
     func testAPullDownOffersWhatAPlaceCanHoldAndNothingElse() throws {
         let controller = makeController()
-        let menu = try XCTUnwrap(controller.placePopUps[0].menu)
-        let top = menu.items.dropFirst().filter { !$0.isSeparatorItem && $0 !== controller.placePopUps[0].trailingItem }
+        let menu = try XCTUnwrap(controller.pullDown(ofPlace: 0).menu)
+        let top = menu.items.dropFirst().filter { !$0.isSeparatorItem && $0 !== controller.pullDown(ofPlace: 0).trailingItem }
         XCTAssertEqual(top.first?.title, "No Action")
         // "Run Shortcut" holds the shortcuts of the Shortcuts app, no category.
         let run = try XCTUnwrap(top.first { $0.representedObject as? String == ShortcutManager.MenuMarker.runShortcut })
@@ -150,7 +121,7 @@ final class PreferencesRingTests: XCTestCase {
     func testKeyboardShortcutRecordsACombinationIntoThePlace() throws {
         let controller = makeController()
         controller.startShortcutRecorder = { _ in }
-        let popUp = controller.placePopUps[7]
+        let popUp = controller.pullDown(ofPlace: 7)
         XCTAssertNotNil(popUp.startShortcutRecorder, "the pane's recorder seam reaches every pull-down")
         popUp.shortcutSelected(try XCTUnwrap(item(marked: ShortcutManager.MenuMarker.keyboardShortcut, in: popUp)))
         XCTAssertEqual(popUp.actionState, .recordingPrompt)
@@ -164,12 +135,13 @@ final class PreferencesRingTests: XCTestCase {
         popUp.onEventRecorded(KeyRecorder(), didRecordEvent: pressed, isDuplicate: false)
         RunLoop.main.run(until: Date().addingTimeInterval(KeyRecorder.recordingFeedbackDelay(isDuplicate: false) + 0.2))
         XCTAssertEqual(Options.shared.ring[7], ShortcutRingPlace(action: name))
-        XCTAssertEqual(controller.selectedPlace, 7)
-        let face = controller.previewView.face.places[7]
+        XCTAssertEqual(controller.shownPlace, 7)
+        let face = controller.face.places[7]
         XCTAssertFalse(face.isEmpty)
         XCTAssertEqual(face.glyphs.joined(), face.title)
         XCTAssertTrue(face.title.hasPrefix("⇧⌘"))
-        XCTAssertEqual(popUp.menu?.items.first?.title, face.title, "the pull-down shows the keys")
+        XCTAssertEqual(popUp.menu?.items.first?.title, "Keyboard Shortcut", "the pull-down says what it is")
+        XCTAssertEqual(controller.editor.labelEditor.keysField.content, .keys(face.title), "and the field under it the keys")
 
         // A recorded combination that is a listed action is stored as that action.
         let command = InputEvent(type: .keyboard, code: 8, modifiers: .maskCommand, phase: .down, source: .hidPP, device: nil)
@@ -182,7 +154,7 @@ final class PreferencesRingTests: XCTestCase {
     /// (It used to invite "a mouse button", show it as recorded and then drop it.)
     func testTheRecorderOfAPlaceSaysWhatItTakesAndRefusesTheRest() {
         let controller = makeController()
-        let popUp = controller.placePopUps[2]
+        let popUp = controller.pullDown(ofPlace: 2)
         let recorder = KeyRecorder()
         XCTAssertEqual(popUp.waitingHint(recorder, mode: .adaptive), "Press a shortcut or a key")
         func event(_ type: EventType, _ code: UInt16, _ modifiers: CGEventFlags = []) -> InputEvent {
@@ -209,7 +181,7 @@ final class PreferencesRingTests: XCTestCase {
     /// button (a click) and a modifier key by itself. The place keeps what it had.
     func testARecordedMouseButtonOrModifierIsNotStored() {
         let controller = makeController()
-        let popUp = controller.placePopUps[2]
+        let popUp = controller.pullDown(ofPlace: 2)
         for name in ["custom::mouse:5:0", "modifierShift", "mouseLeftClick", "custom::56:0"] {
             popUp.onCustomShortcutRecorded?(name, nil)
             XCTAssertEqual(Options.shared.ring[2].action, "moveSpaceRight", name)
@@ -224,7 +196,7 @@ final class PreferencesRingTests: XCTestCase {
         let controller = makeController()
         var shown: [(anchor: NSView, existing: OpenTargetPayload?)] = []
         controller.presentOpenTarget = { _, anchor, existing in shown.append((anchor, existing)) }
-        let popUp = controller.placePopUps[4]
+        let popUp = controller.pullDown(ofPlace: 4)
         popUp.shortcutSelected(try XCTUnwrap(item(marked: ShortcutManager.MenuMarker.openTarget, in: popUp)))
         XCTAssertEqual(shown.count, 1)
         XCTAssertTrue(shown.first?.anchor === popUp)
@@ -239,7 +211,7 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(Options.shared.ring[4], ShortcutRingPlace(openTarget: calculator))
         XCTAssertEqual(Options.shared.ring[4].action, "openTarget")
         // (The app's name is the system's, in the language of whoever runs the tests.)
-        let face = controller.previewView.face.places[4]
+        let face = controller.face.places[4]
         XCTAssertFalse(face.title.isEmpty)
         XCTAssertFalse(face.title.contains("/"), "its name, not its path")
         XCTAssertNotNil(face.image, "the app's icon")
@@ -293,94 +265,6 @@ final class PreferencesRingTests: XCTestCase {
         return controller.view.convert(view.alignmentRect(forFrame: view.frame), from: view.superview)
     }
 
-    /// Nothing opens the ring: the places are folded under "Shortcuts ›"; the cards, what
-    /// opens the ring with the freeze switch, and "Reset to Defaults" stay.
-    func testWithNothingThatOpensTheRingThePlacesAreFoldedUnderTheirTitle() throws {
-        let controller = makeController()
-        controller.view.layoutSubtreeIfNeeded()
-        let places = try XCTUnwrap(controller.placesSection)
-        XCTAssertTrue(controller.sections[2] === places)
-        XCTAssertTrue(places.isCollapsible)
-        XCTAssertFalse(places.showsBody)
-        XCTAssertFalse(places.disclosure.isHidden)
-        XCTAssertEqual(places.disclosure.label.stringValue, "Shortcuts")
-        XCTAssertEqual(places.disclosure.accessibilityRole(), .disclosureTriangle)
-        XCTAssertEqual(places.disclosure.accessibilityValue() as? NSNumber, 0, "collapsed")
-        for row in controller.placeRows {
-            XCTAssertTrue(row.isHiddenOrHasHiddenAncestor)
-        }
-        XCTAssertTrue(controller.placesHintLabel.isHiddenOrHasHiddenAncestor)
-        for view in [controller.headerView!, controller.triggerRow!, controller.freezeRow!, controller.resetToDefaultsButton] as [NSView] {
-            XCTAssertFalse(view.isHiddenOrHasHiddenAncestor)
-        }
-        // The title line alone, a section's room above it and the footer's under it.
-        XCTAssertEqual(rect(places, in: controller).height, places.disclosure.label.fittingSize.height, accuracy: 0.5)
-        let trigger = controller.sections[1]
-        XCTAssertEqual(rect(trigger, in: controller).minY - rect(places, in: controller).maxY, PreferencesGroupedForm.sectionSpacing, accuracy: 0.5)
-        let footer = try XCTUnwrap(controller.sections.last)
-        XCTAssertEqual(rect(places, in: controller).minY - rect(footer, in: controller).maxY, PreferencesGroupedForm.sectionSpacing, accuracy: 0.5)
-        XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
-        XCTAssertFalse(controller.view.hasAmbiguousLayout)
-    }
-
-    /// A click on the title opens the places, the pane grows to them, and they are edited
-    /// as ever; another folds them again.
-    func testAClickOpensThePlacesAndTheyCanBeEdited() throws {
-        let controller = makeController()
-        let places = try XCTUnwrap(controller.placesSection)
-        places.prefersReducedMotion = { true }
-        let folded = controller.view.frame.height
-
-        XCTAssertTrue(places.disclosure.accessibilityPerformPress())
-        controller.view.layoutSubtreeIfNeeded()
-        XCTAssertTrue(places.showsBody)
-        XCTAssertFalse(places.disclosure.isHidden, "still a disclosure: nothing opens the ring")
-        XCTAssertEqual(places.disclosure.chevron.turn, 1)
-        for row in controller.placeRows {
-            XCTAssertFalse(row.isHiddenOrHasHiddenAncestor)
-        }
-        XCTAssertGreaterThan(controller.view.frame.height, folded + 300, "the pane fits the rows")
-        XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
-
-        let popUp = controller.placePopUps[1]
-        popUp.shortcutSelected(try XCTUnwrap(item("undo", in: popUp)))
-        XCTAssertEqual(Options.shared.ring[1].action, "undo")
-        XCTAssertTrue(places.showsBody, "editing keeps them open")
-
-        XCTAssertTrue(places.disclosure.accessibilityPerformPress())
-        XCTAssertFalse(places.showsBody)
-        XCTAssertEqual(controller.view.frame.height, folded, accuracy: 0.5)
-    }
-
-    /// Once a binding of Buttons opens the ring, or only an app's own one, the places show
-    /// by themselves under a plain title; without one again they are folded.
-    func testOnceSomethingOpensTheRingThePlacesShowUnderAPlainTitle() throws {
-        let controller = makeController()
-        let places = try XCTUnwrap(controller.placesSection)
-        let folded = controller.view.frame.height
-        let notes = ApplicationTriggers(applicationNames: ["Notes"], triggerTitles: ["Back button"], path: "/System/Applications/Notes.app")
-        for opens in [
-            ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"]),
-            ShortcutRingBindingSummary(triggerTitles: [], onlyInApps: notes),
-        ] {
-            summary = opens
-            controller.reload()
-            XCTAssertFalse(places.isCollapsible)
-            XCTAssertTrue(places.showsBody)
-            XCTAssertFalse(places.titleLabel.isHidden)
-            XCTAssertEqual(places.titleLabel.stringValue, "Shortcuts")
-            XCTAssertTrue(places.disclosure.isHidden, "no chevron")
-            XCTAssertFalse(controller.placeRows[0].isHiddenOrHasHiddenAncestor)
-            XCTAssertEqual(controller.view.frame.size, controller.view.fittingSize)
-        }
-
-        summary = ShortcutRingBindingSummary(triggerTitles: [])
-        controller.reload()
-        XCTAssertTrue(places.isCollapsible)
-        XCTAssertFalse(places.showsBody)
-        XCTAssertEqual(controller.view.frame.height, folded, accuracy: 0.5)
-    }
-
     /// Edit › Undo or Redo of a change made elsewhere (an app's Buttons part, the Buttons
     /// pane) can change what opens the ring while the pane shows: the pane shows it at
     /// once, and its button does what it says.
@@ -391,9 +275,7 @@ final class PreferencesRingTests: XCTestCase {
         window.isReleasedWhenClosed = false
         window.contentViewController = controller
         addTeardownBlock { window.close() }
-        let places = try XCTUnwrap(controller.placesSection)
         XCTAssertEqual(controller.triggerButton.shownTitle, "Choose")
-        XCTAssertTrue(places.isCollapsible)
 
         let notes = ApplicationTriggers(applicationNames: ["Notes"], triggerTitles: ["Back button"], path: "/System/Applications/Notes.app")
         let opens = ShortcutRingBindingSummary(triggerTitles: [], onlyInApps: notes)
@@ -407,11 +289,10 @@ final class PreferencesRingTests: XCTestCase {
         }
         undo.endUndoGrouping()
         undo.undo()
-        XCTAssertFalse(places.isCollapsible, "shown at once")
         XCTAssertEqual(controller.triggerRow.explanation, "Only in Notes: Back button. A key combination works too.")
         XCTAssertEqual(controller.triggerButton.shownTitle, "Choose", "nothing of Buttons opens it")
         undo.redo()
-        XCTAssertTrue(places.isCollapsible)
+        XCTAssertTrue(controller.triggerRow.explanation?.hasPrefix("Nothing opens the ring yet.") == true)
 
         // "Show in Buttons" goes where the row says, also when the bindings changed unseen.
         var opened = 0
@@ -420,64 +301,6 @@ final class PreferencesRingTests: XCTestCase {
         summary = opens
         XCTAssertTrue(controller.triggerButton.chooseItemForTests(TriggerChooser.Identifier.showInButtons))
         XCTAssertEqual(opened, 1)
-    }
-
-    /// A click on a place of the drawing while the places are folded opens that place's
-    /// menu at its drop and leaves them folded: the tick is what the place holds, and a
-    /// listed action chosen there changes the store, the (hidden) row and the drawing, with
-    /// one "Undo Change Action".
-    func testAClickOnADropLeavesFoldedPlacesFolded() throws {
-        let controller = makeController()
-        _ = show(controller)
-        let places = try XCTUnwrap(controller.placesSection)
-        XCTAssertFalse(places.showsBody, "nothing opens the ring: folded")
-        let size = controller.view.frame.size
-        let undo = UndoManager()
-        undo.groupsByEvent = false
-        controller.paneUndoManager = undo
-        let popUp = controller.placePopUps[4]
-        let chosen = try XCTUnwrap(item("undo", in: popUp))
-        var ticked: [String?] = []
-        controller.presentPlaceMenu = { menu, _, _ in
-            // As AppKit runs a menu: it opens, an item is chosen, it closes.
-            popUp.menuWillOpen(menu)
-            ticked = [popUp.shownActionItem?.item, popUp.shownActionItem?.category].map { item in
-                item.flatMap { $0.state == .off ? nil : ($0.representedObject as? SystemShortcut.Shortcut)?.identifier ?? $0.title }
-            }
-            undo.beginUndoGrouping()
-            popUp.shortcutSelected(chosen)
-            undo.endUndoGrouping()
-            popUp.menuDidClose(menu)
-        }
-        controller.previewView.onPlaceClicked?(4)
-        XCTAssertEqual(ticked.first, "appExpose", "the tick is what the place holds")
-        XCTAssertNotNil(ticked.last ?? nil, "and the dash its category")
-        XCTAssertFalse(places.showsBody, "still folded")
-        XCTAssertEqual(controller.view.frame.size, size)
-        XCTAssertTrue(popUp.isHiddenOrHasHiddenAncestor)
-        XCTAssertEqual(controller.selectedPlace, 4)
-        XCTAssertEqual(Options.shared.ring[4].action, "undo")
-        XCTAssertEqual(popUp.menu?.items.first?.title, "Undo", "the row follows, unseen")
-        XCTAssertEqual(controller.previewView.face.places[4].title, "Undo", "the drawing follows")
-        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Action")
-        undo.undo()
-        XCTAssertEqual(Options.shared.ring, .default)
-        XCTAssertFalse(undo.canUndo, "one step")
-    }
-
-    /// An app's page decides itself when its rows fold (`ApplicationRingPartViewController`):
-    /// the rows of an app's own ring stand under "Shortcuts", without the pane's line on how
-    /// to choose, and do not fold by what opens the general ring.
-    func testAnAppsRingHasNoFoldingOfItsOwn() throws {
-        let application = Application(path: "/System/Applications/Notes.app")
-        let page = RingPreferencesViewController(application: application)
-        page.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
-        _ = page.view
-        let places = try XCTUnwrap(page.placesSection)
-        XCTAssertEqual(places.title, "Shortcuts")
-        XCTAssertFalse(places.isCollapsible)
-        XCTAssertNil(page.placesHintLabel)
-        XCTAssertFalse(page.placeRows[0].isHiddenOrHasHiddenAncestor)
     }
 
     /// The drawing of an app's own ring shows the app's icon in its middle, as the ring on
@@ -511,21 +334,16 @@ final class PreferencesRingTests: XCTestCase {
             return page
         }
         let own = page(notes)
-        let icon = try XCTUnwrap(own.previewView.appIcon, "the app's own ring")
+        let icon = try XCTUnwrap(own.cardView.stage.appIcon, "the app's own ring")
         XCTAssertEqual(made, [path])
         XCTAssertNil(ShortcutRingController.preparedAppMark(forPath: path), "nothing opens its ring: not handed on")
         own.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 0)
-        XCTAssertTrue(own.previewView.appIcon === icon)
+        XCTAssertTrue(own.cardView.stage.appIcon === icon)
         XCTAssertEqual(made, [path], "made once")
 
-        // A place lit: its name stands in the middle instead (the artwork draws one or the other).
-        own.placePointedAt(2)
-        XCTAssertEqual(own.previewView.lit, 2)
-        own.placePointedAt(nil)
-
-        XCTAssertNil(page(nil).previewView.appIcon, "the pane's general ring")
+        XCTAssertNil(page(nil).cardView.stage.appIcon, "the pane's general ring")
         let usesGeneral = Application(path: "/System/Applications/Maps.app")
-        XCTAssertNil(page(usesGeneral).previewView.appIcon, "an app that uses the general ring")
+        XCTAssertNil(page(usesGeneral).cardView.stage.appIcon, "an app that uses the general ring")
         XCTAssertEqual(made, [path])
 
         // Something opens the ring: the page hands the mark on to the ring on screen, and a
@@ -537,54 +355,9 @@ final class PreferencesRingTests: XCTestCase {
         let second = page(notes)
         XCTAssertEqual(made, [path, path])
         let handedOn = try XCTUnwrap(ShortcutRingController.preparedAppMark(forPath: path))
-        XCTAssertTrue(second.previewView.appIcon === handedOn.icon)
-        XCTAssertTrue(page(notes).previewView.appIcon === handedOn.icon)
+        XCTAssertTrue(second.cardView.stage.appIcon === handedOn.icon)
+        XCTAssertTrue(page(notes).cardView.stage.appIcon === handedOn.icon)
         XCTAssertEqual(made, [path, path], "the ring's mark is taken, not made again")
-    }
-
-    /// The icon in the drawing is half faint, and whole under Increase Contrast or Reduce
-    /// Transparency, as on screen.
-    func testTheIconInTheDrawingIsFaintUnlessContrastOrNoTransparency() throws {
-        let preview = ShortcutRingPreviewView(frame: NSRect(x: 0, y: 0, width: 460, height: ShortcutRingPreviewView.preferredHeight))
-        preview.face = ShortcutRingFace(.default)
-        let icon = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
-            NSColor.black.setFill()
-            rect.fill()
-            return true
-        }
-        var reduces = false
-        preview.reducesTransparency = { reduces }
-        /// How bright the drawing's middle is (the icon, black over the light hub), drawn
-        /// now into a bitmap of its own.
-        func middle(appearance name: NSAppearance.Name) throws -> CGFloat {
-            let appearance = try XCTUnwrap(NSAppearance(named: name))
-            preview.appearance = appearance
-            let rep = try XCTUnwrap(NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: Int(preview.bounds.width), pixelsHigh: Int(preview.bounds.height),
-                bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-                colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
-            ))
-            NSGraphicsContext.saveGraphicsState()
-            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-            appearance.performAsCurrentDrawingAppearance { preview.draw(preview.bounds) }
-            NSGraphicsContext.restoreGraphicsState()
-            let colour = try XCTUnwrap(rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB))
-            return colour.brightnessComponent
-        }
-        let empty = try middle(appearance: .aqua)
-        preview.appIcon = icon
-        let faint = try middle(appearance: .aqua)
-        reduces = true
-        let whole = try middle(appearance: .aqua)
-        reduces = false
-        XCTAssertGreaterThan(empty, 0.9, "the light hub")
-        XCTAssertGreaterThan(faint, 0.35, "the icon is faint: the hub shows through")
-        XCTAssertLessThan(faint, empty - 0.3, "the icon is there")
-        XCTAssertLessThan(whole, 0.05, "Reduce Transparency: the whole icon")
-        // (Some systems hand out the plain appearance while Increase Contrast is off.)
-        if NSAppearance(named: .accessibilityHighContrastAqua)?.name.rawValue.contains("Accessibility") == true {
-            XCTAssertLessThan(try middle(appearance: .accessibilityHighContrastAqua), 0.05, "Increase Contrast: the whole icon")
-        }
     }
 
     /// The row answers "can a key open it?" whether or not something opens the ring yet:
@@ -854,94 +627,9 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(ownFreeze.stringValue, freeze.stringValue)
         XCTAssertGreaterThan(ownFreeze.frame.width, 200)
         XCTAssertLessThanOrEqual(height(ownFreeze.stringValue, width: ownFreeze.frame.width), twoLines, "on an app's page")
-        let hint = controller.placesHintLabel.stringValue
-        // Two sentences, each on its own line (wrapped as one text, the second line was two words).
-        // ("the button or key": the row above is titled so, and a key may be what opens the ring.)
-        XCTAssertEqual(hint, "Hold the button or key and move towards a shortcut, then let go.\nOr press and let go, then click one.")
-        for line in hint.split(separator: "\n") {
-            XCTAssertLessThanOrEqual(height(String(line), width: RingPreferencesViewController.boxWidth - 2 * PreferencesGroupedForm.rowHorizontalInset),
-                                     twoLines / 2 + 1, String(line))
-        }
-        let width = RingPreferencesViewController.boxWidth - 2 * PreferencesGroupedForm.rowHorizontalInset
-        XCTAssertLessThanOrEqual(height(hint, width: width), twoLines, hint)
-        // The rows of the places have a title and no explanation.
-        XCTAssertTrue(controller.placeRows.allSatisfy { $0.explanation == nil })
     }
 
-    // MARK: The drawing
-
-    func testTheDrawingShowsTheRingAndLightsThePlaceOfTheRowPointedAt() {
-        let controller = makeController()
-        let preview = controller.previewView!
-        XCTAssertEqual(preview.face.places.map { $0.title }.first, "Mission Control")
-        XCTAssertEqual(preview.face.filled, Array(repeating: true, count: 8))
-        XCTAssertNil(preview.lit)
-        XCTAssertEqual(preview.accessibilityLabel(), "The ring as it opens at the pointer")
-
-        controller.placeHoverChanged(5, inside: true)
-        XCTAssertEqual(preview.lit, 5)
-        // The row whose place is lit says so: its title is tinted, the others are not.
-        XCTAssertEqual(controller.placeRows[5].titleLabel.textColor, NSColor.controlAccentColor)
-        XCTAssertEqual(controller.placeRows[4].titleLabel.textColor, NSColor.labelColor)
-        controller.placeHoverChanged(6, inside: true)
-        controller.placeHoverChanged(5, inside: false)
-        XCTAssertEqual(preview.lit, 6, "leaving the old row after entering the new one keeps the new one")
-        controller.placeHoverChanged(6, inside: false)
-        XCTAssertNil(preview.lit)
-        XCTAssertTrue(controller.placeRows.allSatisfy { $0.titleLabel.textColor == NSColor.labelColor })
-        // Each row tells when the pointer is over it.
-        for row in controller.placeRows {
-            XCTAssertEqual(row.trackingAreas.filter { $0.owner === controller }.count, 1)
-        }
-    }
-
-    /// The other way round: a place of the drawing under the pointer is lit, and a click
-    /// on it opens its menu there and selects its row (the place stays lit; the keyboard
-    /// stays where it was).
-    func testAPlaceOfTheDrawingCanBePointedAtAndClicked() throws {
-        let controller = makeController()
-        let window = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        XCTAssertEqual(preview.bounds.size, NSSize(width: 234, height: 206), "the right card of the two")
-
-        // Where the drawing has its places: by the screen's geometry, drawn smaller.
-        func point(ofPlace place: Int) -> NSPoint {
-            let offset = ShortcutRingGeometry.offset(ofPlace: place)
-            let scale = ShortcutRingPreviewView.ringScale
-            return NSPoint(x: preview.bounds.midX + offset.x * scale, y: preview.bounds.midY - offset.y * scale)
-        }
-        for place in 0..<8 {
-            XCTAssertEqual(preview.place(at: point(ofPlace: place)), place)
-        }
-        XCTAssertNil(preview.place(at: NSPoint(x: preview.bounds.midX, y: preview.bounds.midY)), "the middle is no place")
-        XCTAssertNil(preview.place(at: NSPoint(x: 12, y: 12)), "nor is the card beside the ring")
-
-        preview.onPlaceHovered?(2)
-        XCTAssertEqual(preview.lit, 2)
-        preview.onPlaceHovered?(nil)
-        XCTAssertNil(preview.lit)
-
-        var menus: [NSMenu] = []
-        controller.presentPlaceMenu = { menu, _, _ in menus.append(menu) }
-        preview.onPlaceClicked?(6)
-        XCTAssertEqual(controller.selectedPlace, 6)
-        XCTAssertEqual(preview.lit, 6, "the selected row's place stays lit")
-        XCTAssertEqual(menus.count, 1)
-        XCTAssertTrue(menus.first === controller.placePopUps[6].menu, "its menu opened")
-        XCTAssertFalse(window.firstResponder === controller.placePopUps[6], "the keyboard stays where it was")
-        // Pointing elsewhere shows that place, and then the selected one again.
-        controller.placeHoverChanged(1, inside: true)
-        XCTAssertEqual(preview.lit, 1)
-        controller.placeHoverChanged(1, inside: false)
-        XCTAssertEqual(preview.lit, 6)
-        // Using another row's pull-down selects that row.
-        let other = controller.placePopUps[3]
-        other.shortcutSelected(try XCTUnwrap(item("undo", in: other)))
-        XCTAssertEqual(controller.selectedPlace, 3)
-        XCTAssertEqual(preview.lit, 3)
-    }
-
-    // MARK: The drawing as an editor
+    // MARK: The secondary click
 
     /// The pane in a window that is never shown, laid out.
     private func show(_ controller: NSViewController) -> NSWindow {
@@ -953,7 +641,7 @@ final class PreferencesRingTests: XCTestCase {
         return window
     }
 
-    private func middle(ofPlace place: Int, in preview: ShortcutRingPreviewView) -> NSPoint {
+    private func middle(ofPlace place: Int, in preview: RingEditorStageView) -> NSPoint {
         let drop = preview.dropRect(ofPlace: place)
         return NSPoint(x: drop.midX, y: drop.midY)
     }
@@ -1025,169 +713,6 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(RingPlaceMenuModel.shownName(of: named), "Save All")
     }
 
-    /// A click on a drop opens that place's own menu under the drop's circle at rest: the
-    /// row's menu object, without its title item while it is open. The place is selected
-    /// and lit; nothing takes the keyboard.
-    func testAClickOnAPlaceOfTheDrawingOpensItsRowsMenuAtTheDrop() throws {
-        summary = ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"])
-        let controller = makeController()
-        let window = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        var opened: [(menu: NSMenu, point: NSPoint, view: NSView, titleHidden: Bool?)] = []
-        controller.presentPlaceMenu = { menu, point, view in
-            opened.append((menu, point, view, menu.items.first?.isHidden))
-        }
-        XCTAssertTrue(window.makeFirstResponder(controller.placePopUps[2]))
-
-        let drop = preview.dropRect(ofPlace: 6)
-        let offset = ShortcutRingGeometry.offset(ofPlace: 6)
-        let scale = ShortcutRingPreviewView.ringScale
-        XCTAssertEqual(drop.midX, preview.bounds.midX + offset.x * scale, accuracy: 0.01)
-        XCTAssertEqual(drop.midY, preview.bounds.midY - offset.y * scale, accuracy: 0.01)
-        XCTAssertEqual(drop.size, NSSize(width: 37, height: 37), "the drop at rest, drawn smaller")
-        XCTAssertTrue(preview.bounds.contains(drop))
-
-        preview.mouseDown(with: try mouse(.leftMouseDown, at: middle(ofPlace: 6, in: preview), in: preview))
-        XCTAssertEqual(opened.count, 1)
-        let menu = try XCTUnwrap(controller.placePopUps[6].menu)
-        XCTAssertTrue(opened.first?.menu === menu, "the row's own menu, not a copy")
-        XCTAssertTrue(opened.first?.view === preview)
-        XCTAssertEqual(opened.first?.point, NSPoint(x: drop.minX, y: drop.minY - 4), "under the drop")
-        XCTAssertEqual(opened.first?.titleHidden, true, "a menu lists no title")
-        XCTAssertEqual(menu.items.first?.isHidden, false, "the pull-down has it back")
-        XCTAssertEqual(controller.selectedPlace, 6)
-        XCTAssertEqual(preview.lit, 6)
-        XCTAssertEqual(controller.placeRows[6].titleLabel.textColor, NSColor.controlAccentColor)
-        XCTAssertTrue(window.firstResponder === controller.placePopUps[2], "the keyboard stays where it was")
-
-        // An empty place and a lit one have their menu in the same spot.
-        controller.setPlace(.empty, at: 6)
-        controller.placePointedAt(6)
-        XCTAssertEqual(preview.dropRect(ofPlace: 6), drop)
-    }
-
-    /// While a place's menu is open at its drop the title item is hidden: the row's
-    /// pull-down goes on showing its action, also when it is drawn again meanwhile and
-    /// when the action changes under the open menu.
-    func testTheRowKeepsItsTitleWhileItsMenuIsOpenAtADrop() throws {
-        summary = ShortcutRingBindingSummary(triggerTitles: ["Thumb panel"])
-        let controller = makeController()
-        _ = show(controller)
-        let popUp = controller.placePopUps[0]
-        let other = controller.placePopUps[3]
-        controller.setPlace(.empty, at: 3)
-        let before = try picture(of: popUp)
-        XCTAssertNotEqual(before, try picture(of: other), "the pictures show the titles")
-        let chosen = try XCTUnwrap(item("paste", in: popUp))
-
-        var whileOpen: Data?
-        var afterChoice: Data?
-        var shownTitles: [String] = []
-        controller.presentPlaceMenu = { menu, _, _ in
-            popUp.menuWillOpen(menu)
-            XCTAssertEqual(menu.items.first?.isHidden, true)
-            popUp.needsDisplay = true
-            whileOpen = try? self.picture(of: popUp)
-            shownTitles.append(popUp.title)
-            popUp.shortcutSelected(chosen)
-            popUp.needsDisplay = true
-            afterChoice = try? self.picture(of: popUp)
-            shownTitles.append(popUp.title)
-            popUp.menuDidClose(menu)
-        }
-        controller.previewView.onPlaceClicked?(0)
-        XCTAssertEqual(whileOpen, before, "drawn as before while its menu is open at the drop")
-        XCTAssertEqual(shownTitles, ["Mission Control", "Paste"])
-        XCTAssertEqual(Options.shared.ring[0].action, "paste")
-        XCTAssertEqual(afterChoice, try picture(of: popUp), "and the new action at once, as after the menu closed")
-        XCTAssertNotEqual(afterChoice, before)
-    }
-
-    /// What a menu opened at a drop opens stands at that drop: "Open App or File…", the
-    /// recorder of "Keyboard Shortcut…" and the name and icon of recorded keys. From the
-    /// row's own menu afterwards they stand at the pull-down again. The rows stay folded
-    /// through it all: a hidden pull-down still has its window.
-    func testWhatAMenuAtADropOpensStandsAtTheDrop() throws {
-        Options.shared.ring[5] = ShortcutRingPlace(
-            action: "custom::1:1048576", label: try XCTUnwrap(ShortcutLabel(name: "Save All", icon: .symbol("square.and.arrow.down")))
-        )
-        let controller = makeController()
-        _ = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        let places = try XCTUnwrap(controller.placesSection)
-        var targets: [NSView] = []
-        controller.presentOpenTarget = { _, anchor, _ in targets.append(anchor) }
-        var recorders: [NSView] = []
-        var recorderStarted: XCTestExpectation?
-        controller.startShortcutRecorder = { pullDown in
-            recorders.append(pullDown.popoverAnchor)
-            recorderStarted?.fulfill()
-        }
-        var details: [(anchor: NSView, popover: KeyPopover)] = []
-        controller.placePopUps[5].presentShortcutDetails = { popover, anchor, _, _ in details.append((anchor, popover)) }
-
-        /// A click on the drop of `place`, and `marker`'s item chosen in the menu that opens.
-        func chooseAtDrop(_ marker: String, place: Int) throws {
-            let popUp = controller.placePopUps[place]
-            let chosen = try XCTUnwrap(item(marked: marker, in: popUp))
-            controller.presentPlaceMenu = { menu, _, _ in
-                popUp.menuWillOpen(menu)
-                popUp.shortcutSelected(chosen)
-                popUp.menuDidClose(menu)
-            }
-            preview.mouseDown(with: try mouse(.leftMouseDown, at: middle(ofPlace: place, in: preview), in: preview))
-        }
-        /// The same item from the row's own menu, as the pull-down opens it.
-        func chooseAtRow(_ marker: String, place: Int) throws {
-            let popUp = controller.placePopUps[place]
-            popUp.menuWillOpen(try XCTUnwrap(popUp.menu))
-            popUp.shortcutSelected(try XCTUnwrap(item(marked: marker, in: popUp)))
-            popUp.menuDidClose(try XCTUnwrap(popUp.menu))
-        }
-        func waitForRecorder(_ body: () throws -> Void) rethrows {
-            let started = expectation(description: "the recorder starts a moment after the menu")
-            recorderStarted = started
-            try body()
-            wait(for: [started], timeout: 5)
-            recorderStarted = nil
-        }
-
-        // "Open App or File…"
-        try chooseAtDrop(ShortcutManager.MenuMarker.openTarget, place: 3)
-        let anchor = try XCTUnwrap(targets.first)
-        XCTAssertTrue(anchor.superview === preview)
-        XCTAssertEqual(anchor.frame, preview.dropRect(ofPlace: 3), "the drop's circle at rest")
-        XCTAssertTrue(anchor.isFlipped, "a popover that asks for .maxY stands under it, as under a pull-down")
-        XCTAssertTrue(controller.placePopUps[3].isFlipped)
-        try XCTUnwrap(controller.openTargetPopover).onCancel?()
-        try chooseAtRow(ShortcutManager.MenuMarker.openTarget, place: 3)
-        XCTAssertTrue(targets.last === controller.placePopUps[3], "from the row: at the row")
-        try XCTUnwrap(controller.openTargetPopover).onCancel?()
-
-        // The recorder of "Keyboard Shortcut…", which starts a moment after the menu closed.
-        XCTAssertNotNil(controller.placePopUps[3].window, "the folded pull-down has its window: the recorder starts")
-        try waitForRecorder { try chooseAtDrop(ShortcutManager.MenuMarker.keyboardShortcut, place: 3) }
-        XCTAssertTrue(recorders.last === anchor)
-        controller.placePopUps[3].cancelShortcutRecording()
-        try waitForRecorder { try chooseAtRow(ShortcutManager.MenuMarker.keyboardShortcut, place: 3) }
-        XCTAssertTrue(recorders.last === controller.placePopUps[3])
-        controller.placePopUps[3].cancelShortcutRecording()
-
-        // The name and icon of keys that are there, at another place's drop.
-        try chooseAtDrop(ShortcutManager.MenuMarker.keyboardShortcut, place: 5)
-        XCTAssertEqual(details.count, 1)
-        XCTAssertFalse(details[0].anchor === anchor, "each place has its own")
-        XCTAssertEqual(details[0].anchor.frame, preview.dropRect(ofPlace: 5))
-        XCTAssertEqual(anchor.frame, preview.dropRect(ofPlace: 3), "the other place's stays where it is")
-        details[0].popover.onClose?()
-        try chooseAtRow(ShortcutManager.MenuMarker.keyboardShortcut, place: 5)
-        XCTAssertTrue(details.last?.anchor === controller.placePopUps[5])
-        details.last?.popover.onClose?()
-
-        XCTAssertFalse(places.showsBody, "folded all the while")
-        XCTAssertEqual(Options.shared.ring[3], ShortcutRingSettings.default[3], "nothing was stored")
-    }
-
     /// A secondary click on a drop offers "Swap With" (the seven other places clockwise
     /// from the top, each with what its row shows) and "Clear". A swap that would show
     /// nothing new is disabled, and so is Clear on a place that holds nothing. A
@@ -1203,16 +728,14 @@ final class PreferencesRingTests: XCTestCase {
         Options.shared.ring = ring
         let controller = makeController()
         _ = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        controller.presentPlaceMenu = { _, _, _ in XCTFail("the place's own menu is the primary click's") }
+        let preview = controller.cardView.stage
         func menu(ofPlace place: Int) throws -> NSMenu {
             return try XCTUnwrap(preview.menu(for: try mouse(.rightMouseDown, at: middle(ofPlace: place, in: preview), in: preview)))
         }
 
         let top = try menu(ofPlace: 0)
         XCTAssertEqual(top.items.map(\.title), ["Swap With", "Clear"])
-        XCTAssertEqual(controller.selectedPlace, 0, "the place is the selected one: it stays lit under the menu")
-        XCTAssertEqual(preview.lit, 0)
+        XCTAssertNil(controller.editedPlace, "nothing opens for a secondary click")
         let offered = try swaps(of: top.items.first)
         XCTAssertEqual(offered.map(\.title), [
             "Top Right (Screenshot Selection)", "Right (No Action)", "Bottom Right (Paste)", "Bottom (No Action)",
@@ -1243,185 +766,14 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(shown.count, 1)
         XCTAssertEqual(shown.first?.items.map(\.title), ["Swap With", "Clear"])
         XCTAssertEqual(try swaps(of: shown.first?.items.first).first?.title, "Top (Mission Control)")
-        XCTAssertEqual(controller.selectedPlace, 3)
+        XCTAssertNil(controller.editedPlace)
 
         // The items do what they say.
         try choose(offered[0])
         XCTAssertEqual(Options.shared.ring[0], ring[1])
         XCTAssertEqual(Options.shared.ring[1], ring[0])
-        XCTAssertEqual(controller.selectedPlace, 0, "the place whose menu was used")
         try choose(try XCTUnwrap(shown.first?.items.last))
         XCTAssertTrue(Options.shared.ring[3].isEmpty, "Clear")
-    }
-
-    /// How a Control-click reaches a view when it comes through its window, as a real one
-    /// does, and that the drawing answers it as the secondary click whichever way AppKit
-    /// takes (`menu(for:)`, or the click itself with Control held): it is asked for the
-    /// secondary menu of that place and never opens the place's own menu.
-    func testAControlClickThroughTheWindowAsksForTheSecondaryMenu() throws {
-        // What AppKit does with a Control-click on a view: a probe that hands out no menu
-        // (AppKit would show it and wait for a choice) writes down what it is sent. A window
-        // hands a click on only once it exists for the system: this one does, out of sight.
-        let probe = ControlClickProbe(frame: NSRect(x: 0, y: 0, width: 80, height: 80))
-        let probeWindow = OutOfSightWindow(contentRect: probe.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        probeWindow.isReleasedWhenClosed = false
-        probeWindow.contentView = probe
-        probeWindow.putOutOfSight()
-        addTeardownBlock {
-            probeWindow.orderOut(nil)
-            probeWindow.close()
-        }
-        let onProbe = NSPoint(x: 40, y: 40)
-        probeWindow.sendEvent(try mouse(.leftMouseDown, at: onProbe, in: probe))
-        XCTAssertEqual(probe.calls, ["down"], "a plain click arrives as a click")
-        probe.calls = []
-        probeWindow.sendEvent(try mouse(.leftMouseDown, at: onProbe, in: probe, flags: .control))
-        // (On macOS 27.2: `menu(for:)` first, and the click itself when no menu came.)
-        let route = probe.calls
-        XCTAssertFalse(route.isEmpty, "the Control-click arrived")
-        XCTAssertTrue(Set(route).isSubset(of: ["menu", "down", "right down"]))
-
-        // The drawing, sent the same: no menu is handed out here either.
-        let controller = makeController()
-        _ = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        var asked: [Int] = []
-        var other: [String] = []
-        preview.menuForPlace = { place in
-            asked.append(place)
-            return nil
-        }
-        preview.onPlaceClicked = { _ in other.append("the place's own menu") }
-        preview.presentContextMenu = { _, _, _ in other.append("a menu shown by the click") }
-        let click = try mouse(.leftMouseDown, at: middle(ofPlace: 1, in: preview), in: preview, flags: .control)
-        for step in route {
-            switch step {
-            case "menu": XCTAssertNil(preview.menu(for: click))
-            case "right down": preview.rightMouseDown(with: click)
-            default: preview.mouseDown(with: click)
-            }
-        }
-        XCTAssertFalse(asked.isEmpty, "asked for the secondary menu")
-        XCTAssertEqual(Set(asked), [1], "of the place under the pointer")
-        XCTAssertEqual(other, [], "never the place's own menu")
-    }
-
-    /// The ring's middle is no target, with an app's icon drawn there or not, and neither
-    /// is the card beside the ring: no click gives a menu or selects a place.
-    func testTheMiddleOfAnAppsOwnRingIsNoClickTarget() throws {
-        let notes = Application(path: "/System/Applications/Notes.app")
-        notes.setUsesGeneralRing(false, general: .default)
-        let page = RingPreferencesViewController(application: notes)
-        page.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
-        page.makeAppMark = { _ in RingHarness.mark(named: "Notes") }
-        _ = page.view
-        _ = show(page)
-        let preview = try XCTUnwrap(page.previewView)
-        XCTAssertNotNil(preview.appIcon, "the app's icon is drawn in the middle")
-        page.presentPlaceMenu = { _, _, _ in XCTFail("no menu") }
-        preview.presentContextMenu = { _, _, _ in XCTFail("no menu") }
-        var asked = 0
-        let menuForPlace = preview.menuForPlace
-        preview.menuForPlace = { place in
-            asked += 1
-            return menuForPlace?(place)
-        }
-        let hub = NSPoint(x: preview.bounds.midX, y: preview.bounds.midY)
-        let hubEdge = NSPoint(x: hub.x + (ShortcutRingGeometry.hubRadius - 2) * ShortcutRingPreviewView.ringScale, y: hub.y)
-        for point in [hub, hubEdge, NSPoint(x: 12, y: 12), NSPoint(x: preview.bounds.maxX - 6, y: hub.y)] {
-            XCTAssertNil(preview.place(at: point))
-            preview.mouseDown(with: try mouse(.leftMouseDown, at: point, in: preview))
-            preview.mouseDown(with: try mouse(.leftMouseDown, at: point, in: preview, flags: .control))
-            XCTAssertNil(preview.menu(for: try mouse(.rightMouseDown, at: point, in: preview)))
-        }
-        XCTAssertEqual(asked, 0)
-        XCTAssertNil(page.selectedPlace)
-        XCTAssertNil(preview.lit)
-
-        // A place of the app's ring is one: its own menu, for the app's ring alone.
-        var opened: [NSMenu] = []
-        page.presentPlaceMenu = { menu, _, _ in opened.append(menu) }
-        preview.mouseDown(with: try mouse(.leftMouseDown, at: middle(ofPlace: 2, in: preview), in: preview))
-        XCTAssertTrue(opened.first === page.placePopUps[2].menu)
-        XCTAssertEqual(page.selectedPlace, 2)
-        var changes = 0
-        page.onPlaceChange = { changes += 1 }
-        let menu = try XCTUnwrap(preview.menu(for: try mouse(.rightMouseDown, at: middle(ofPlace: 2, in: preview), in: preview)))
-        try choose(try XCTUnwrap(try swaps(of: menu.items.first).first))
-        XCTAssertEqual(notes.ownRingPlaces?[2], ShortcutRingSettings.default[0])
-        XCTAssertEqual(notes.ownRingPlaces?[0], ShortcutRingSettings.default[2])
-        XCTAssertEqual(changes, 1, "the page hears of it: its line and its reset follow")
-        XCTAssertEqual(Options.shared.ring, .default, "the general ring stays")
-    }
-
-    /// Every place's own menu ends with "Swap With", after a separator: the keyboard's and
-    /// VoiceOver's way to it. Before it the menu is what a place's menu always was, and
-    /// "Swap With" is never the ticked item. The pull-downs of Buttons and Gestures have none.
-    func testEveryPlacesOwnMenuEndsWithSwapWith() throws {
-        var ring = ShortcutRingSettings.default
-        ring[2] = .empty
-        ring[3] = ShortcutRingPlace(action: "custom::1:1048576")
-        ring[4] = ShortcutRingPlace(openTarget: OpenTargetPayload(
-            path: "/System/Applications/Calculator.app", bundleID: "com.apple.calculator", arguments: "", kind: .application
-        ))
-        Options.shared.ring = ring
-        let controller = makeController()
-        let reference = NSMenu()
-        ShortcutManager.buildShortcutMenu(
-            into: reference, target: self, action: #selector(ButtonActionPullDown.shortcutSelected(_:)),
-            showsGestureSettings: true, forRingPlace: true
-        )
-        for (place, popUp) in controller.placePopUps.enumerated() {
-            let menu = try XCTUnwrap(popUp.menu)
-            let last = try XCTUnwrap(menu.items.last)
-            XCTAssertEqual(last.title, "Swap With", "\(place)")
-            XCTAssertTrue(last === popUp.trailingItem)
-            XCTAssertTrue(menu.items[menu.items.count - 2].isSeparatorItem)
-            XCTAssertEqual(
-                menu.items.dropFirst().dropLast(2).map(\.title), reference.items.dropFirst().map(\.title),
-                "the menu's own items and their order stay"
-            )
-            popUp.menuWillOpen(menu)
-            XCTAssertEqual(last.state, .off, "never ticked")
-            let shown = try XCTUnwrap(popUp.shownActionItem)
-            XCTAssertFalse(shown.item === last)
-            XCTAssertFalse(shown.category === last)
-            XCTAssertEqual(shown.item.state, .on)
-            let offered = try swaps(of: last)
-            XCTAssertEqual(offered.count, 7)
-            XCTAssertEqual(offered.compactMap { ($0.representedObject as? RingPlaceSwap)?.place }, Array(repeating: place, count: 7))
-            XCTAssertEqual(
-                offered.compactMap { ($0.representedObject as? RingPlaceSwap)?.other }, (0..<8).filter { $0 != place },
-                "clockwise from the top, without the place itself"
-            )
-            popUp.menuDidClose(menu)
-        }
-        // A key press in the window never fills the submenu: it has no key equivalents.
-        let submenu = try XCTUnwrap(controller.placePopUps[0].trailingItem?.submenu)
-        let key = try XCTUnwrap(NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: 0, context: nil,
-            characters: "c", charactersIgnoringModifiers: "c", isARepeat: false, keyCode: 8
-        ))
-        var target: AnyObject?
-        var action: Selector?
-        XCTAssertEqual(submenu.delegate?.menuHasKeyEquivalent?(submenu, for: key, target: &target, action: &action), false)
-
-        // From the row's menu, as the keyboard reaches it: the two places change over.
-        let fromRow = try swaps(of: controller.placePopUps[1].trailingItem)
-        XCTAssertEqual(fromRow.first?.title, "Top (Mission Control)")
-        try choose(try XCTUnwrap(fromRow.first))
-        XCTAssertEqual(Options.shared.ring[1], ring[0])
-        XCTAssertEqual(Options.shared.ring[0], ring[1])
-        XCTAssertEqual(controller.selectedPlace, 1)
-        XCTAssertEqual(controller.placePopUps[0].menu?.items.first?.title, "Screenshot Selection", "the rows follow")
-        XCTAssertEqual(try swaps(of: controller.placePopUps[1].trailingItem).first?.title, "Top (Screenshot Selection)", "made anew each time")
-
-        let trigger = RecordedEvent(type: .mouse, code: 4, modifiers: 0, deviceFilter: nil)
-        let binding = ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy")
-        for pullDown in [ButtonActionPullDown(binding: binding), ButtonActionPullDown(binding: binding, use: .gesture(showsLogiActions: false))] {
-            XCTAssertNil(pullDown.trailingItem)
-            XCTAssertEqual(pullDown.menu?.items.contains { $0.title == "Swap With" }, false)
-        }
     }
 
     /// "Clear" empties the place as "No Action" of its menu does, with the same Undo; on a
@@ -1430,7 +782,7 @@ final class PreferencesRingTests: XCTestCase {
         Options.shared.ring[2] = .empty
         let controller = makeController()
         _ = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
+        let preview = controller.cardView.stage
         let undo = UndoManager()
         undo.groupsByEvent = false
         controller.paneUndoManager = undo
@@ -1456,39 +808,13 @@ final class PreferencesRingTests: XCTestCase {
         undo.endUndoGrouping()
         XCTAssertEqual(writes, 1)
         XCTAssertEqual(Options.shared.ring[3], .empty)
-        XCTAssertEqual(controller.placePopUps[3].menu?.items.first?.title, "No Action")
-        XCTAssertTrue(controller.previewView.face.places[3].isEmpty)
-        XCTAssertEqual(controller.selectedPlace, 3)
+        XCTAssertEqual(controller.pullDown(ofPlace: 3).menu?.items.first?.title, "No Action")
+        XCTAssertTrue(controller.face.places[3].isEmpty)
+        XCTAssertEqual(controller.shownPlace, 3)
         XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Action", "as No Action of its menu")
         undo.undo()
         XCTAssertEqual(Options.shared.ring[3], ShortcutRingSettings.default[3])
         XCTAssertFalse(undo.canUndo)
-    }
-
-    /// To VoiceOver the drawing stays one image, outside the key loop: the rows hold what
-    /// the drops open, so the drops are no buttons (each place would be read twice). What
-    /// stands over a drop for a popover is nothing to VoiceOver and takes no click.
-    func testTheDrawingStaysOneImageToVoiceOver() throws {
-        let controller = makeController()
-        _ = show(controller)
-        let preview = try XCTUnwrap(controller.previewView)
-        controller.presentPlaceMenu = { _, _, _ in }
-        for place in 0..<8 {
-            preview.onPlaceClicked?(place)
-        }
-        XCTAssertEqual(preview.subviews.count, 8, "one view per drop, for the popovers")
-        XCTAssertTrue(preview.isAccessibilityElement())
-        XCTAssertEqual(preview.accessibilityRole(), .image)
-        XCTAssertEqual(preview.accessibilityLabel(), "The ring as it opens at the pointer")
-        XCTAssertTrue(NSAccessibility.unignoredChildren(from: preview.accessibilityChildren() ?? []).isEmpty, "no children")
-        XCTAssertTrue(preview.subviews.allSatisfy { !$0.isAccessibilityElement() })
-        XCTAssertFalse(preview.acceptsFirstResponder)
-        XCTAssertFalse(preview.canBecomeKeyView)
-        // (`hitTest` takes a point of the superview.)
-        let onDrop = preview.convert(middle(ofPlace: 2, in: preview), to: preview.superview)
-        XCTAssertTrue(preview.hitTest(onDrop) === preview, "a click on a drop goes to the drawing")
-        // The eight rows are the way of the keyboard and of VoiceOver, with the same menu.
-        XCTAssertEqual(controller.placePopUps.map { $0.accessibilityLabel() }, controller.placeRows.map { $0.title })
     }
 
     // MARK: The picture of what opens it
@@ -1503,174 +829,26 @@ final class PreferencesRingTests: XCTestCase {
         return ButtonBinding(triggerEvent: event, systemShortcutName: action, isEnabled: true)
     }
 
-    /// A pane whose picture shows `event` (nil: nothing opens the ring) on `mouse`.
-    private func makeController(
-        showing event: RecordedEvent?, on mouse: MouseArtworkModel, onlyIn app: String? = nil
-    ) throws -> (RingPreferencesViewController, ShortcutRingTriggerCard) {
-        summary = ShortcutRingBindingSummary(
-            triggerTitles: event == nil || app != nil ? [] : ["The trigger"],
-            onlyInApps: app.map { ApplicationTriggers(applicationNames: ["Notes"], triggerTitles: ["The trigger"], path: $0, trigger: event) },
-            picture: TriggerPictureSource(event: event, onlyInAppPath: app)
-        )
-        let controller = makeController()
-        let card = try XCTUnwrap(controller.triggerCard)
-        card.mouseSource = { mouse }
-        card.reloadMouse()
-        return (controller, card)
-    }
-
-    /// The faces of the card's keys, in the card.
-    private func faces(_ card: ShortcutRingTriggerCard) -> [NSRect] {
-        return card.caps.map { $0.faceRect.offsetBy(dx: $0.frame.minX, dy: $0.frame.minY) }
-    }
-
-    /// On top two cards as in Gestures: what opens the ring on the left, the ring on the
-    /// right (its own card, which keeps its identifier). The left one is a picture only.
-    /// An app's page keeps the ring across the width.
-    func testTheHeaderIsTwoCardsAsInGestures() throws {
-        let controller = makeController()
-        controller.view.layoutSubtreeIfNeeded()
-        let header = try XCTUnwrap(controller.sections.first as? ShortcutRingHeaderView)
-        XCTAssertTrue(header === controller.headerView)
-        XCTAssertTrue(header.ringCard === controller.previewView)
-        XCTAssertEqual(controller.previewView.identifier, RingPreferencesViewController.Identifier.preview)
-        XCTAssertEqual(header.frame.size, NSSize(width: 480, height: 206))
-        XCTAssertEqual(header.triggerCard.frame, NSRect(x: 0, y: 0, width: 234, height: 206))
-        XCTAssertEqual(header.ringCard.frame, NSRect(x: 246, y: 0, width: 234, height: 206), "12 pt apart")
-
-        let card = header.triggerCard
-        XCTAssertNil(card.hitTest(NSPoint(x: 117, y: 103)), "it takes no click")
-        XCTAssertFalse(card.isAccessibilityElement())
-        for view in [card.artwork, card.chip, card.partBadge] as [NSView] {
-            XCTAssertFalse(view.isAccessibilityElement())
+    /// The row has the small mouse a row of Buttons has, before its words; a key shows a
+    /// keyboard, and nothing the mouse with nothing lit.
+    func testTheRowShowsTheMouseWithWhatOpensTheRing() throws {
+        func picture(_ event: RecordedEvent?) throws -> Data? {
+            summary = ShortcutRingBindingSummary(
+                triggerTitles: event == nil ? [] : ["The trigger"], picture: TriggerPictureSource(event: event)
+            )
+            let controller = RingPreferencesViewController()
+            controller.bindingSummary = { [unowned self] in self.summary }
+            controller.mouseSource = { .mxMaster3 }
+            controller.view.layoutSubtreeIfNeeded()
+            let view = try XCTUnwrap(controller.triggerPicture)
+            XCTAssertLessThan(view.frame.maxX, controller.triggerRow.titleLabel.frame.minX)
+            XCTAssertEqual(view.frame.size, ButtonsMouseMiniature.size)
+            return view.image?.tiffRepresentation
         }
-        XCTAssertEqual(controller.previewView.accessibilityLabel(), "The ring as it opens at the pointer")
-
-        let page = RingPreferencesViewController(application: Application(path: Self.notes))
-        page.view.layoutSubtreeIfNeeded()
-        XCTAssertNil(page.headerView)
-        XCTAssertNil(page.triggerCard)
-        XCTAssertTrue(page.sections.first === page.previewView)
-        XCTAssertEqual(page.previewView.frame.width, 480, "the ring across the width")
-    }
-
-    /// The owner's case: an MX Master 4 whose thumb panel opens the ring shows the thumb
-    /// panel lit, from the side, turned at once as the pane loads; the mouse in the middle.
-    /// A numbered button is the Buttons card's badge, a part this drawing lacks the badge of
-    /// a button.
-    func testTheThumbPanelOfAMasterFourLightsFromTheSide() throws {
-        let (_, card) = try makeController(showing: logitech(.thumbPanel), on: .mxMaster4)
-        XCTAssertEqual(card.picture, TriggerPicture(hold: .part(.thumbPanel)))
-        XCTAssertEqual(card.artwork.emphasis, .thumbPanel)
-        XCTAssertEqual(card.artwork.base.viewpoint, .thumbSide)
-        XCTAssertFalse(card.artwork.base.isTurning, "turned without a turn")
-        XCTAssertFalse(card.artwork.isHidden)
-        XCTAssertTrue(card.caps.isEmpty)
-        XCTAssertEqual(card.artwork.frame.midX, card.bounds.midX, accuracy: 1)
-        XCTAssertEqual(card.artwork.frame.midY, card.bounds.midY, accuracy: 1)
-        XCTAssertEqual(card.artwork.badge.alphaValue, 0)
-        XCTAssertEqual(card.partBadge.alphaValue, 0)
-        XCTAssertTrue(card.chip.isHidden)
-
-        let (_, six) = try makeController(showing: RecordedEvent(type: .mouse, code: 6, modifiers: 0, deviceFilter: nil), on: .mxMaster4)
-        XCTAssertNil(six.artwork.emphasis)
-        XCTAssertEqual(six.artwork.badge.number, 6)
-        XCTAssertEqual(six.artwork.badge.alphaValue, 1)
-
-        let (_, panelOnThree) = try makeController(showing: logitech(.thumbPanel), on: .mxMaster3)
-        XCTAssertEqual(panelOnThree.picture.hold, .notDrawn(.thumbPanel))
-        XCTAssertNil(panelOnThree.artwork.emphasis)
-        XCTAssertEqual(panelOnThree.partBadge.alphaValue, 1)
-        XCTAssertEqual(panelOnThree.partBadge.frame.size, NSSize(width: 20, height: 20))
-        let centre = panelOnThree.artwork.badgeCentre
-        XCTAssertEqual(panelOnThree.partBadge.frame.midX, panelOnThree.artwork.frame.minX + centre.x, accuracy: 0.5)
-        XCTAssertEqual(panelOnThree.partBadge.frame.midY, panelOnThree.artwork.frame.minY + centre.y, accuracy: 0.5)
-        XCTAssertEqual(panelOnThree.artwork.badge.alphaValue, 0)
-
-        // With a modifier: the button lit, and its key pressed 8 pt under the mouse's body,
-        // the two in the middle together.
-        let (_, optionBack) = try makeController(
-            showing: RecordedEvent(type: .mouse, code: 3, modifiers: UInt(CGEventFlags.maskAlternate.rawValue), deviceFilter: nil),
-            on: .mxMaster4
-        )
-        XCTAssertEqual(optionBack.artwork.emphasis, .back)
-        XCTAssertEqual(optionBack.caps.map(\.label), ["⌥"])
-        XCTAssertEqual(optionBack.caps.first?.depth, 1)
-        XCTAssertEqual(optionBack.caps.first?.faceHeight, 24)
-        // (From the side the drawing lies across: the body is lower than from above.)
-        let extent = optionBack.bodyExtent
-        XCTAssertLessThan(extent.height, 100)
-        let body = optionBack.artwork.frame.minY + extent.minY
-        let face = try XCTUnwrap(faces(optionBack).first)
-        XCTAssertEqual(face.minY - (body + extent.height), 8, accuracy: 0.5)
-        XCTAssertEqual(face.midX, optionBack.bounds.midX, accuracy: 1)
-        let bottom = face.maxY + TriggerKeyCap.travel(faceHeight: 24)
-        XCTAssertEqual((body + bottom) / 2, optionBack.bounds.midY, accuracy: 1)
-    }
-
-    /// A key opens the ring: its keys alone, pressed, 34 pt and 6 pt apart, in the middle;
-    /// a long combination smaller, so that it fits 202 pt.
-    func testAKeyCombinationIsItsKeysAlone() throws {
-        let control = UInt(CGEventFlags.maskControl.rawValue)
-        let option = UInt(CGEventFlags.maskAlternate.rawValue)
-        let (_, card) = try makeController(
-            showing: RecordedEvent(type: .keyboard, code: 49, modifiers: control | option, deviceFilter: nil), on: .mxMaster4
-        )
-        XCTAssertEqual(card.caps.map(\.label), ["⌃", "⌥", "⎵"])
-        XCTAssertTrue(card.artwork.isHidden, "no mouse")
-        XCTAssertNil(card.artwork.emphasis)
-        XCTAssertTrue(card.caps.allSatisfy { $0.depth == 1 && !$0.isPlaceholder && $0.faceHeight == 34 })
-        let rects = faces(card)
-        for (left, right) in zip(rects, rects.dropFirst()) {
-            XCTAssertEqual(right.minX - left.maxX, 6, accuracy: 0.5)
-        }
-        let first = try XCTUnwrap(rects.first), last = try XCTUnwrap(rects.last)
-        XCTAssertEqual((first.minX + last.maxX) / 2, card.bounds.midX, accuracy: 1)
-        XCTAssertEqual(first.minY + (34 + TriggerKeyCap.travel(faceHeight: 34)) / 2, card.bounds.midY, accuracy: 1)
-
-        let shift = UInt(CGEventFlags.maskShift.rawValue), command = UInt(CGEventFlags.maskCommand.rawValue)
-        let (_, long) = try makeController(
-            showing: RecordedEvent(type: .keyboard, code: 121, modifiers: control | option | shift | command, deviceFilter: nil),
-            on: .generic
-        )
-        XCTAssertEqual(long.caps.count, 5)
-        let height = try XCTUnwrap(long.caps.first?.faceHeight)
-        XCTAssertLessThan(height, 34, "drawn smaller")
-        let row = faces(long)
-        let start = try XCTUnwrap(row.first), end = try XCTUnwrap(row.last)
-        XCTAssertLessThanOrEqual(end.maxX - start.minX, 202)
-        XCTAssertGreaterThanOrEqual(start.minX, 16)
-    }
-
-    /// Nothing opens the ring: the mouse at rest, nothing lit, and one dashed blank key under
-    /// it; nothing in the accent colour. An app's own trigger shows with the app's icon.
-    func testNothingShowsTheMouseAtRestAndABlankKey() throws {
-        let (_, card) = try makeController(showing: nil, on: .mxMaster4)
-        XCTAssertEqual(card.picture, .none)
-        XCTAssertNil(card.artwork.emphasis)
-        XCTAssertEqual(card.artwork.base.viewpoint, .above)
-        XCTAssertFalse(card.artwork.isHidden)
-        XCTAssertEqual(card.caps.count, 1)
-        XCTAssertEqual(card.caps.first?.isPlaceholder, true)
-        XCTAssertEqual(card.caps.first?.depth, 0)
-        XCTAssertEqual(card.caps.first?.faceHeight, 24)
-        XCTAssertEqual(card.artwork.badge.alphaValue, 0)
-        XCTAssertEqual(card.partBadge.alphaValue, 0)
-        XCTAssertNil(card.pressTarget(), "nothing to press")
-        // The mouse, 8 pt and the blank key, in the middle together.
-        let extent = card.bodyExtent
-        let body = card.artwork.frame.minY + extent.minY
-        let face = try XCTUnwrap(faces(card).first)
-        XCTAssertEqual(face.minY - (body + extent.height), 8, accuracy: 0.5)
-        XCTAssertEqual((body + face.maxY + TriggerKeyCap.travel(faceHeight: 24)) / 2, card.bounds.midY, accuracy: 1)
-
-        let (_, notes) = try makeController(showing: logitech(.thumbPanel), on: .mxMaster4, onlyIn: Self.notes)
-        XCTAssertEqual(notes.picture.appPath, Self.notes)
-        XCTAssertEqual(notes.chip.path, Self.notes)
-        XCTAssertFalse(notes.chip.isHidden)
-        XCTAssertNotNil(notes.chip.image)
-        XCTAssertEqual(notes.chip.frame, NSRect(x: 8, y: 8, width: 18, height: 18))
-        XCTAssertEqual(notes.artwork.emphasis, .thumbPanel)
+        let pictures = try [
+            nil, logitech(.gesture), logitech(.back), RecordedEvent(type: .keyboard, code: 49, modifiers: 0, deviceFilter: nil),
+        ].map { try picture($0) }
+        XCTAssertEqual(Set(pictures).count, 4)
     }
 
     /// The summary's picture is of the first trigger that can run, or of the first app's own
@@ -1693,80 +871,6 @@ final class PreferencesRingTests: XCTestCase {
                        TriggerPictureSource(event: panel.triggerEvent, onlyInAppPath: Self.notes))
         XCTAssertEqual(ShortcutRingBindingSummary(bindings: [panel], applications: [notes]).picture,
                        TriggerPictureSource(event: panel.triggerEvent), "Buttons' own: no app")
-    }
-
-    /// The picture presses once when the pointer enters the "Button or key" row: a ring on
-    /// the lit part's outline, then no other for 1.5 s; never under Reduce Motion, never off
-    /// screen. A trigger that changes while shown presses after the drawing has turned.
-    /// The pointer enters as AppKit says so: an enter event of the row's tracking area,
-    /// handed to the controller that owns it.
-    func testThePicturePressesWhenTheRowIsPointedAtAtMostEveryOneAndAHalfSeconds() throws {
-        let (controller, card) = try makeController(showing: logitech(.middle), on: .mxMaster4)
-        let areas = controller.triggerRow.trackingAreas.filter { $0.owner === controller }
-        XCTAssertEqual(areas.count, 1)
-        let area = try XCTUnwrap(areas.first)
-        var windowNumber = 0
-        func pointAtTheRow() throws {
-            // (An event of a tracking area carries the area as its tracking number.)
-            let entered = try XCTUnwrap(NSEvent.enterExitEvent(
-                with: .mouseEntered, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: windowNumber, context: nil,
-                eventNumber: 0, trackingNumber: Int(bitPattern: Unmanaged.passUnretained(area).toOpaque()), userData: nil
-            ))
-            XCTAssertTrue(entered.trackingArea === area)
-            controller.mouseEntered(with: entered)
-        }
-        card.prefersReducedMotion = { false }
-        try pointAtTheRow()
-        XCTAssertNil(card.pressLayer, "none off screen")
-
-        var now: TimeInterval = 100
-        card.clock = { now }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 900), styleMask: [.titled], backing: .buffered, defer: true)
-        window.isReleasedWhenClosed = false
-        window.contentViewController = controller
-        addTeardownBlock { window.close() }
-        windowNumber = window.windowNumber
-
-        now += 2
-        try pointAtTheRow()
-        let first = try XCTUnwrap(card.pressLayer)
-        XCTAssertTrue(first.superlayer === card.layer)
-        let wheel = try XCTUnwrap(MouseArtworkView.shape(of: .wheel, model: .mxMaster4))
-        wheel.transform(using: AffineTransform(translationByX: card.artwork.frame.minX, byY: card.artwork.frame.minY))
-        let ringed = try XCTUnwrap(first.path?.boundingBoxOfPath)
-        XCTAssertEqual(ringed.minX, wheel.bounds.minX, accuracy: 0.5)
-        XCTAssertEqual(ringed.minY, wheel.bounds.minY, accuracy: 0.5)
-        XCTAssertEqual(ringed.width, wheel.bounds.width, accuracy: 0.5)
-        XCTAssertEqual(first.animation(forKey: "press")?.duration, 0.4)
-        XCTAssertEqual(first.lineWidth, 15)
-
-        now += 1
-        try pointAtTheRow()
-        XCTAssertTrue(card.pressLayer === first, "not again within 1.5 s")
-        now += 0.6
-        try pointAtTheRow()
-        let second = try XCTUnwrap(card.pressLayer)
-        XCTAssertFalse(second === first)
-        XCTAssertNil(first.superlayer)
-
-        now += 2
-        card.prefersReducedMotion = { true }
-        try pointAtTheRow()
-        XCTAssertTrue(card.pressLayer === second, "none under Reduce Motion")
-
-        // Another trigger while shown: the drawing turns to the thumb panel, the press waits.
-        now += 2
-        card.prefersReducedMotion = { false }
-        card.source = TriggerPictureSource(event: logitech(.thumbPanel))
-        XCTAssertTrue(card.artwork.base.isTurning)
-        XCTAssertTrue(card.pressLayer === second || card.pressLayer == nil, "it waits for the turn")
-        let deadline = Date().addingTimeInterval(3)
-        while (card.pressLayer == nil || card.pressLayer === second) && Date() < deadline {
-            RunLoop.current.run(until: Date().addingTimeInterval(0.02))
-        }
-        let third = try XCTUnwrap(card.pressLayer)
-        XCTAssertFalse(third === second)
-        XCTAssertEqual(card.artwork.base.viewpoint, .thumbSide)
     }
 
     /// The drawing's face was made again at every reload (twice when the pane opened, then
@@ -1800,7 +904,7 @@ final class PreferencesRingTests: XCTestCase {
         }
         let pane = makePane()
         XCTAssertEqual(made, Options.shared.ring.places, "nobody has made this ring's face yet")
-        let icon = try XCTUnwrap(pane.previewView.face.places[4].image)
+        let icon = try XCTUnwrap(pane.face.places[4].image)
 
         made = []
         pane.viewWillAppear()
@@ -1809,26 +913,26 @@ final class PreferencesRingTests: XCTestCase {
         toggle.state = .on
         pane.freezeToggled(toggle)
         XCTAssertEqual(made, [], "the pane appears, a reload, the freeze switch: nothing to look up")
-        XCTAssertTrue(pane.previewView.face.places[4].image === icon)
+        XCTAssertTrue(pane.face.places[4].image === icon)
         XCTAssertTrue(ShortcutRingController.preparedFace?.ring == Options.shared.ring, "handed on for the ring as it is stored now")
 
         pane.setPlace(ShortcutRingPlace(action: "undo"), at: 0)
         XCTAssertEqual(made, [ShortcutRingPlace(action: "undo")], "the place that changed, and no other")
-        XCTAssertEqual(pane.previewView.face.places[0].title, "Undo")
+        XCTAssertEqual(pane.face.places[0].title, "Undo")
 
         // The app is updated: the pane shows what it is now.
         made = []
         try Data("2".utf8).write(to: info, options: .atomic)
         pane.viewWillAppear()
         XCTAssertEqual(made, [ShortcutRingPlace(openTarget: sample)])
-        XCTAssertFalse(pane.previewView.face.places[4].image === icon)
+        XCTAssertFalse(pane.face.places[4].image === icon)
 
         // A pane made later takes the face that is there.
         made = []
         let later = makePane()
         XCTAssertEqual(made, [])
-        XCTAssertTrue(later.previewView.face.places[4].image === pane.previewView.face.places[4].image)
-        XCTAssertEqual(later.previewView.face.places.map(\.title), pane.previewView.face.places.map(\.title))
+        XCTAssertTrue(later.face.places[4].image === pane.face.places[4].image)
+        XCTAssertEqual(later.face.places.map(\.title), pane.face.places.map(\.title))
     }
 
     /// On another keyboard layout the keys have other names: the drawing is made again.
@@ -1850,31 +954,6 @@ final class PreferencesRingTests: XCTestCase {
         ShortcutRingSuggestions.layoutID = { "another" }
         pane.reload()
         XCTAssertEqual(made, ShortcutRingSettings.placeCount)
-    }
-
-    /// A mouse that comes or goes changes the picture alone: the pane is not reloaded (that
-    /// would make the ring's face again).
-    func testAMouseChangeRedrawsThePictureAlone() throws {
-        let (controller, card) = try makeController(showing: logitech(.thumbPanel), on: .generic)
-        XCTAssertEqual(card.picture.hold, .notDrawn(.thumbPanel), "no mouse: the plain drawing")
-        var mouse = MouseArtworkModel.mxMaster4
-        card.mouseSource = { mouse }
-        var reloads = 0
-        controller.bindingSummary = { [unowned self] in
-            reloads += 1
-            return self.summary
-        }
-        ShortcutRingController.forgetPreparedFaces()
-
-        NotificationCenter.default.post(name: LogiCenter.sessionChanged, object: nil)
-        XCTAssertEqual(card.artwork.model, .mxMaster4)
-        XCTAssertEqual(card.artwork.emphasis, .thumbPanel)
-        mouse = .mxMaster3
-        NotificationCenter.default.post(name: LogiCenter.mouseStateChanged, object: nil)
-        XCTAssertEqual(card.artwork.model, .mxMaster3)
-        XCTAssertEqual(card.picture.hold, .notDrawn(.thumbPanel))
-        XCTAssertEqual(reloads, 0, "the pane is not reloaded")
-        XCTAssertNil(ShortcutRingController.preparedFace, "nor the ring's face made again")
     }
 
     // MARK: Reset to Defaults
@@ -1899,7 +978,7 @@ final class PreferencesRingTests: XCTestCase {
 
     /// What the pull-downs show, top and clockwise.
     private func shownActions(_ controller: RingPreferencesViewController) -> [String?] {
-        return controller.placePopUps.map { $0.menu?.items.first?.title }
+        return controller.cardView.content.names.map { $0 ?? "No Action" }
     }
 
     /// A pane whose reset has an Undo to register. The offer lasts until the test ends it.
@@ -1967,7 +1046,7 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertFalse(controller.resetToDefaults.hasSettingsToReset)
         XCTAssertFalse(button.isEnabled, "a new ring has nothing to reset")
 
-        let popUp = controller.placePopUps[1]
+        let popUp = controller.pullDown(ofPlace: 1)
         popUp.shortcutSelected(try XCTUnwrap(item("undo", in: popUp)))
         XCTAssertTrue(controller.resetToDefaults.hasSettingsToReset)
         XCTAssertTrue(button.isEnabled)
@@ -2043,9 +1122,9 @@ final class PreferencesRingTests: XCTestCase {
             SystemShortcut.moveSpaceLeft, SystemShortcut.showDesktop,
         ].map(\.localizedName))
         XCTAssertEqual((controller.freezeToggle as? NSSwitch)?.state, .off)
-        XCTAssertEqual(controller.previewView.face.places.map(\.title), ShortcutRingFace(.default).places.map(\.title))
-        XCTAssertEqual(controller.previewView.face.filled, Array(repeating: true, count: 8))
-        XCTAssertNil(controller.previewView.face.places[4].image, "the app's icon is gone from the drawing")
+        XCTAssertEqual(controller.face.places.map(\.title), ShortcutRingFace(.default).places.map(\.title))
+        XCTAssertEqual(controller.face.filled, Array(repeating: true, count: 8))
+        XCTAssertNil(controller.face.places[4].image, "the app's icon is gone from the drawing")
         XCTAssertNil(ShortcutRingController.preparedFace(for: .default),
                      "the new ring opens nothing: no face is kept, at a press it is whole without a look on disk")
 
@@ -2085,8 +1164,8 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertTrue(Options.shared.ring.freezePointer)
         XCTAssertEqual(shownActions(controller), shownBefore)
         XCTAssertEqual((controller.freezeToggle as? NSSwitch)?.state, .on)
-        XCTAssertEqual(controller.previewView.face.places[0].title, "Undo")
-        XCTAssertTrue(controller.previewView.face.places[3].isEmpty)
+        XCTAssertEqual(controller.face.places[0].title, "Undo")
+        XCTAssertTrue(controller.face.places[3].isEmpty)
         XCTAssertFalse(controller.resetToDefaults.offersUndo)
         XCTAssertEqual(button.title, "Reset to Defaults")
         XCTAssertTrue(button.isEnabled)
@@ -2105,7 +1184,7 @@ final class PreferencesRingTests: XCTestCase {
         // A change after a reset ends the offer: the next click resets, it does not undo.
         click(button, undo)
         XCTAssertTrue(controller.resetToDefaults.offersUndo)
-        let popUp = controller.placePopUps[2]
+        let popUp = controller.pullDown(ofPlace: 2)
         popUp.shortcutSelected(try XCTUnwrap(item("undo", in: popUp)))
         XCTAssertFalse(controller.resetToDefaults.offersUndo)
         XCTAssertEqual(button.title, "Reset to Defaults")
@@ -2198,31 +1277,6 @@ final class PreferencesRingTests: XCTestCase {
     }
 }
 
-/// Writes down how a click reaches a view: `menu(for:)`, `mouseDown` and `rightMouseDown`,
-/// in order. It hands out no menu, so nothing opens. It takes a click in a window that is
-/// not the key one (the test's never is).
-private final class ControlClickProbe: NSView {
-    var calls: [String] = []
-
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
-        return true
-    }
-
-    override func menu(for event: NSEvent) -> NSMenu? {
-        calls.append("menu")
-        return nil
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        calls.append("down")
-    }
-
-    override func rightMouseDown(with event: NSEvent) {
-        calls.append("right down")
-        super.rightMouseDown(with: event)
-    }
-}
-
 /// A window that exists for the system and is never seen: clear, far off every screen,
 /// behind everything, taking no click of the user's and never the key or main window (as
 /// the Welcome Guide's tests have one for their real clicks).
@@ -2271,7 +1325,6 @@ final class ShortcutRingButtonsTests: XCTestCase {
         pane.stopRecording = {}
         pane.presentOpenTarget = { _, _, _ in }
         pane.openActionMenu = { _ in }
-        pane.presentPlaceMenu = { _, _ in }
         pane.showPane = { _ in }
         pane.paneUndoManager = UndoManager()
         _ = pane.view
@@ -2454,7 +1507,7 @@ final class RingPlaceUndoTests: XCTestCase {
         Options.shared.ring[2] = saved
         let w = try makeWindow()
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
-        let popUp = w.ring.placePopUps[2]
+        let popUp = w.ring.pullDown(ofPlace: 2)
         XCTAssertEqual(popUp.binding.label, saved.label)
 
         try step(w.undo) { popUp.onShortcutSelected?(SystemShortcut.paste) }
@@ -2466,8 +1519,7 @@ final class RingPlaceUndoTests: XCTestCase {
         w.undo.undo()
         XCTAssertEqual(Options.shared.ring[2], saved, "the keys with their name and icon")
         XCTAssertEqual(popUp.binding.label, saved.label, "the row shows them")
-        XCTAssertEqual(w.ring.selectedPlace, 2, "the row is selected")
-        XCTAssertTrue(w.window.firstResponder === popUp, "its pull-down has the keyboard")
+        XCTAssertEqual(w.ring.shownPlace, 2, "the row is selected")
         XCTAssertEqual(w.undo.redoMenuItemTitle, "Redo Change Action")
 
         w.undo.redo()
@@ -2491,22 +1543,16 @@ final class RingPlaceUndoTests: XCTestCase {
     func testUndoFromAnotherPaneShowsTheRingPaneWithTheRowSelected() throws {
         let w = try makeWindow()
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
-        let places = try XCTUnwrap(w.ring.placesSection)
-        XCTAssertTrue(places.isCollapsible, "nothing opens the ring: the places fold")
-        places.setExpanded(true)
-        try step(w.undo) { w.ring.placePopUps[6].onShortcutSelected?(nil) }
+        try step(w.undo) { w.ring.pullDown(ofPlace: 6).onShortcutSelected?(nil) }
         XCTAssertEqual(Options.shared.ring[6], .empty)
-        places.setExpanded(false)
 
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.general))
         XCTAssertNil(w.ring.view.window, "the pane is out of the window")
         w.undo.undo()
         XCTAssertEqual(Options.shared.ring[6], ShortcutRingSettings.default[6])
         XCTAssertEqual(w.preferences.selectedPaneIdentifier, RingPreferencesViewController.tabIdentifier)
-        XCTAssertTrue(places.showsBody, "the places open")
-        XCTAssertEqual(w.ring.selectedPlace, 6)
-        XCTAssertTrue(w.window.firstResponder === w.ring.placePopUps[6])
-        XCTAssertEqual(w.ring.placePopUps[6].binding.systemShortcutName, ShortcutRingSettings.default[6].action)
+        XCTAssertEqual(w.ring.shownPlace, 6)
+        XCTAssertEqual(w.ring.pullDown(ofPlace: 6).binding.systemShortcutName, ShortcutRingSettings.default[6].action)
     }
 
     /// An app's own ring, after its page closed and while General shows: Apps comes forward
@@ -2521,7 +1567,7 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.application))
         w.apps.openApplication(withID: try XCTUnwrap(w.apps.rowID(for: calculator)), part: .ring)
         let ring = try XCTUnwrap(w.apps.detailController?.ringPart.ringController)
-        try step(w.undo) { ring.placePopUps[5].onShortcutSelected?(SystemShortcut.paste) }
+        try step(w.undo) { ring.pullDown(ofPlace: 5).onShortcutSelected?(SystemShortcut.paste) }
         XCTAssertEqual(calculator.ownRingPlaces?[5], ShortcutRingPlace(SystemShortcut.paste))
         XCTAssertEqual(w.undo.undoMenuItemTitle, "Undo Change Action")
 
@@ -2536,14 +1582,12 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertTrue(page.application === calculator)
         XCTAssertEqual(page.shownPart, .ring)
         let shown = try XCTUnwrap(page.ringPart.ringController)
-        XCTAssertEqual(shown.placePopUps[5].binding.systemShortcutName, before.action)
-        XCTAssertEqual(shown.placesSection?.showsBody, true, "its folded rows open")
-        XCTAssertEqual(shown.selectedPlace, 5)
-        XCTAssertTrue(w.window.firstResponder === shown.placePopUps[5])
+        XCTAssertEqual(shown.pullDown(ofPlace: 5).binding.systemShortcutName, before.action)
+        XCTAssertEqual(shown.shownPlace, 5)
 
         w.undo.redo()
         XCTAssertEqual(calculator.ownRingPlaces?[5], ShortcutRingPlace(SystemShortcut.paste))
-        XCTAssertEqual(shown.placePopUps[5].binding.systemShortcutName, SystemShortcut.paste.identifier, "the page on show follows")
+        XCTAssertEqual(shown.pullDown(ofPlace: 5).binding.systemShortcutName, SystemShortcut.paste.identifier, "the page on show follows")
         XCTAssertEqual(Options.shared.ring, .default)
     }
 
@@ -2562,10 +1606,10 @@ final class RingPlaceUndoTests: XCTestCase {
         w.apps.openApplication(withID: try XCTUnwrap(w.apps.rowID(for: calculator)), part: .ring)
         let page = try XCTUnwrap(w.apps.detailController)
         let ring = try XCTUnwrap(page.ringPart.ringController)
-        try step(w.undo) { ring.placePopUps[0].onShortcutSelected?(SystemShortcut.paste) }
+        try step(w.undo) { ring.pullDown(ofPlace: 0).onShortcutSelected?(SystemShortcut.paste) }
         calculator.setUsesGeneralRing(true, general: Options.shared.ring)
         page.ringPart.syncViewWithOptions()
-        XCTAssertNil(page.ringPart.ringController, "the part shows the switch alone")
+        XCTAssertFalse(page.ringPart.ringController.isEditable, "the part shows the general ring")
 
         // On the app's page, another part on show: it stays.
         page.show(.scrolling)
@@ -2599,7 +1643,7 @@ final class RingPlaceUndoTests: XCTestCase {
         try step(w.undo) { row.pullDown.onShortcutSelected?(SystemShortcut.paste) }
         XCTAssertEqual(Options.shared.buttons.binding.first?.systemShortcutName, SystemShortcut.paste.identifier)
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
-        try step(w.undo) { w.ring.placePopUps[1].onShortcutSelected?(SystemShortcut.copy) }
+        try step(w.undo) { w.ring.pullDown(ofPlace: 1).onShortcutSelected?(SystemShortcut.copy) }
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.general))
 
         w.undo.undo()
@@ -2737,7 +1781,7 @@ final class RingPlaceUndoTests: XCTestCase {
         w.undo.undo()
         XCTAssertEqual(Options.shared.ring, edited)
         XCTAssertEqual(w.preferences.selectedPaneIdentifier, RingPreferencesViewController.tabIdentifier, "the pane comes forward")
-        XCTAssertEqual(w.ring.placePopUps[2].binding.systemShortcutName, SystemShortcut.paste.identifier, "and shows the ring")
+        XCTAssertEqual(w.ring.pullDown(ofPlace: 2).binding.systemShortcutName, SystemShortcut.paste.identifier, "and shows the ring")
 
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.general))
         w.undo.redo()
@@ -2803,7 +1847,7 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertTrue(page.application === calculator)
         XCTAssertEqual(page.shownPart, .ring)
         XCTAssertEqual(
-            page.ringPart.ringController?.placePopUps[5].binding.systemShortcutName, SystemShortcut.paste.identifier,
+            page.ringPart.ringController?.pullDown(ofPlace: 5).binding.systemShortcutName, SystemShortcut.paste.identifier,
             "the page shows the ring that is back"
         )
 
@@ -2865,17 +1909,17 @@ final class RingPlaceUndoTests: XCTestCase {
         expected[5] = saved
         XCTAssertEqual(Options.shared.ring, expected, "the other six places and the freeze switch stay")
         XCTAssertTrue(Options.shared.ring.freezePointer)
-        XCTAssertEqual(controller.placePopUps[5].binding.label, saved.label, "the row shows them")
-        XCTAssertEqual(controller.placePopUps[1].binding.openTarget, opens.openTarget)
-        XCTAssertEqual(controller.previewView.face.places[5].title, "Save All", "and so does the drawing")
-        XCTAssertEqual(controller.selectedPlace, 1)
+        XCTAssertEqual(controller.pullDown(ofPlace: 5).binding.label, saved.label, "the row shows them")
+        XCTAssertEqual(controller.pullDown(ofPlace: 1).binding.openTarget, opens.openTarget)
+        XCTAssertEqual(controller.face.places[5].title, "Save All", "and so does the drawing")
+        XCTAssertEqual(controller.shownPlace, 1)
         XCTAssertEqual(undo.undoMenuItemTitle, "Undo Swap")
 
         // What this version does not run moves as stored, and shows as empty where it lands.
         step(undo) { controller.swapPlace(3, with: 0) }
         XCTAssertEqual(Options.shared.ring[0], newer)
         XCTAssertEqual(Options.shared.ring[3], ShortcutRingPlace(SystemShortcut.missionControl))
-        XCTAssertEqual(controller.placePopUps[0].menu?.items.first?.title, "No Action")
+        XCTAssertEqual(controller.pullDown(ofPlace: 0).menu?.items.first?.title, "No Action")
         XCTAssertEqual(writes, 2)
 
         // Nothing to see: two places that show as empty, a place with itself, the same twice.
@@ -2906,7 +1950,7 @@ final class RingPlaceUndoTests: XCTestCase {
         let w = try makeWindow()
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
         // From the row's own menu, as the keyboard reaches it.
-        let submenu = try XCTUnwrap(w.ring.placePopUps[1].trailingItem?.submenu)
+        let submenu = try XCTUnwrap(w.ring.pullDown(ofPlace: 1).trailingItem?.submenu)
         submenu.delegate?.menuNeedsUpdate?(submenu)
         let item = try XCTUnwrap(submenu.items.first { ($0.representedObject as? RingPlaceSwap)?.other == 4 })
         XCTAssertEqual(item.title, "Bottom (\(SystemShortcut.appExpose.localizedName))")
@@ -2921,9 +1965,8 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertEqual(Options.shared.ring, before, "both places back")
         XCTAssertFalse(w.undo.canUndo, "one step")
         XCTAssertEqual(w.undo.redoMenuItemTitle, "Redo Swap")
-        XCTAssertEqual(w.ring.placePopUps[1].binding.label, saved.label, "the rows show it")
-        XCTAssertEqual(w.ring.selectedPlace, 1, "the row of the place whose menu was used")
-        XCTAssertTrue(w.window.firstResponder === w.ring.placePopUps[1])
+        XCTAssertEqual(w.ring.pullDown(ofPlace: 1).binding.label, saved.label, "the rows show it")
+        XCTAssertEqual(w.ring.shownPlace, 1, "the row of the place whose menu was used")
 
         w.undo.redo()
         XCTAssertEqual(Options.shared.ring[4], saved)
@@ -2949,27 +1992,22 @@ final class RingPlaceUndoTests: XCTestCase {
     func testUndoSwapFromAnotherPaneShowsTheRingPaneWithTheRowSelected() throws {
         let w = try makeWindow()
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
-        let places = try XCTUnwrap(w.ring.placesSection)
-        XCTAssertFalse(places.showsBody, "nothing opens the ring: the places are folded")
         try step(w.undo) { w.ring.swapPlace(6, with: 2) }
         XCTAssertEqual(Options.shared.ring[6], ShortcutRingSettings.default[2])
-        XCTAssertFalse(places.showsBody, "a swap at the drawing leaves them folded")
 
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.general))
         XCTAssertNil(w.ring.view.window, "the pane is out of the window")
         w.undo.undo()
         XCTAssertEqual(Options.shared.ring, .default)
         XCTAssertEqual(w.preferences.selectedPaneIdentifier, RingPreferencesViewController.tabIdentifier)
-        XCTAssertTrue(places.showsBody, "the places open")
-        XCTAssertEqual(w.ring.selectedPlace, 6)
-        XCTAssertTrue(w.window.firstResponder === w.ring.placePopUps[6])
-        XCTAssertEqual(w.ring.placePopUps[2].binding.systemShortcutName, ShortcutRingSettings.default[2].action)
+        XCTAssertEqual(w.ring.shownPlace, 6)
+        XCTAssertEqual(w.ring.pullDown(ofPlace: 2).binding.systemShortcutName, ShortcutRingSettings.default[2].action)
 
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.general))
         w.undo.redo()
         XCTAssertEqual(Options.shared.ring[6], ShortcutRingSettings.default[2])
         XCTAssertEqual(w.preferences.selectedPaneIdentifier, RingPreferencesViewController.tabIdentifier)
-        XCTAssertEqual(w.ring.selectedPlace, 6)
+        XCTAssertEqual(w.ring.shownPlace, 6)
     }
 
     /// A swap in an app's own ring changes that ring alone. Its Undo works after the page
@@ -2986,7 +2024,7 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.application))
         w.apps.openApplication(withID: try XCTUnwrap(w.apps.rowID(for: calculator)), part: .ring)
         let ring = try XCTUnwrap(w.apps.detailController?.ringPart.ringController)
-        let preview = try XCTUnwrap(ring.previewView)
+        let preview = ring.cardView.stage
         // The secondary click on the drop of "Bottom left", then "Swap With ▸ Top (…)".
         let drop = preview.dropRect(ofPlace: 5)
         let click = try XCTUnwrap(NSEvent.mouseEvent(
@@ -3003,7 +2041,7 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertEqual(calculator.ownRingPlaces?[5], before[0])
         XCTAssertEqual(Options.shared.ring, .default, "the general ring is untouched")
         XCTAssertEqual(w.undo.undoMenuItemTitle, "Undo Swap")
-        XCTAssertEqual(ring.placePopUps[0].binding.label, saved.label)
+        XCTAssertEqual(ring.pullDown(ofPlace: 0).binding.label, saved.label)
 
         w.apps.showList(focusList: false)
         XCTAssertNil(w.apps.detailController, "the page closed")
@@ -3016,13 +2054,12 @@ final class RingPlaceUndoTests: XCTestCase {
         XCTAssertTrue(page.application === calculator)
         XCTAssertEqual(page.shownPart, .ring)
         let shown = try XCTUnwrap(page.ringPart.ringController)
-        XCTAssertEqual(shown.placePopUps[5].binding.label, saved.label)
-        XCTAssertEqual(shown.selectedPlace, 5, "the row of the place whose menu was used")
-        XCTAssertTrue(w.window.firstResponder === shown.placePopUps[5])
+        XCTAssertEqual(shown.pullDown(ofPlace: 5).binding.label, saved.label)
+        XCTAssertEqual(shown.shownPlace, 5, "the row of the place whose menu was used")
 
         w.undo.redo()
         XCTAssertEqual(calculator.ownRingPlaces?[0], saved)
-        XCTAssertEqual(shown.placePopUps[0].binding.label, saved.label, "the page on show follows")
+        XCTAssertEqual(shown.pullDown(ofPlace: 0).binding.label, saved.label, "the page on show follows")
         XCTAssertEqual(Options.shared.ring, .default)
 
         // The app was removed: nothing happens, and nothing of another ring is touched.
@@ -3037,47 +2074,6 @@ final class RingPlaceUndoTests: XCTestCase {
 
     // MARK: - The drops in the window
 
-    /// Where a popover of a drop stands, in the window as the app makes it (720 × 500): the
-    /// view over each drop is the drop's circle at rest, wholly inside the card and wholly
-    /// in sight (an app's page cuts the ring's view at its margins, not the card), in the
-    /// pane and on an app's Shortcut Ring part. (A popover is a window of its own: under the
-    /// pane's right-hand drops, 58 pt from the window's edge, it stands past that edge.)
-    func testEveryDropsAnchorIsItsCircleInSightInThePaneAndOnAnAppsPage() throws {
-        let calculator = Application(path: Self.calculator)
-        Options.shared.application.applications.append(calculator)
-        calculator.setUsesGeneralRing(false, general: Options.shared.ring)
-        let w = try makeWindow()
-        func check(_ ring: RingPreferencesViewController, _ name: String) throws {
-            let preview = try XCTUnwrap(ring.previewView)
-            w.window.contentView?.layoutSubtreeIfNeeded()
-            XCTAssertFalse(preview.isHiddenOrHasHiddenAncestor, name)
-            for place in 0..<8 {
-                let anchor = preview.anchor(forPlace: place)
-                XCTAssertEqual(anchor.frame, preview.dropRect(ofPlace: place), "\(name) \(place)")
-                XCTAssertTrue(preview.bounds.contains(anchor.frame), "\(name) \(place): inside the card")
-                // Nothing cuts it: it lies inside every view above it that clips, and the window.
-                var above = anchor.superview
-                while let view = above {
-                    let isContent = view === w.window.contentView
-                    if view.clipsToBounds || view is NSClipView || isContent {
-                        XCTAssertTrue(
-                            view.bounds.contains(anchor.convert(anchor.bounds, to: view)),
-                            "\(name) \(place): cut by \(type(of: view)) \(view.identifier?.rawValue ?? "")"
-                        )
-                    }
-                    above = isContent ? nil : view.superview
-                }
-                XCTAssertEqual(anchor.frame.size, NSSize(width: 37, height: 37))
-            }
-            XCTAssertEqual(preview.subviews.count, 8)
-        }
-        XCTAssertTrue(w.preferences.selectPane(withIdentifier: RingPreferencesViewController.tabIdentifier))
-        try check(w.ring, "pane")
-        XCTAssertTrue(w.preferences.selectPane(withIdentifier: PANEL_IDENTIFIER.application))
-        w.apps.openApplication(withID: try XCTUnwrap(w.apps.rowID(for: calculator)), part: .ring)
-        try check(try XCTUnwrap(w.apps.detailController?.ringPart.ringController), "app's page")
-    }
-
     /// The pane on its own (no window's panes): Undo and Redo go to the pane's undo manager
     /// and show on the pane.
     func testThePaneOnItsOwnTakesUndoAndShowsIt() {
@@ -3087,13 +2083,13 @@ final class RingPlaceUndoTests: XCTestCase {
         let undo = UndoManager()
         undo.groupsByEvent = false
         controller.paneUndoManager = undo
-        step(undo) { controller.placePopUps[0].onShortcutSelected?(SystemShortcut.paste) }
+        step(undo) { controller.pullDown(ofPlace: 0).onShortcutSelected?(SystemShortcut.paste) }
         XCTAssertEqual(Options.shared.ring[0], ShortcutRingPlace(SystemShortcut.paste))
         controller.selectPlace(4)
         undo.undo()
         XCTAssertEqual(Options.shared.ring, .default)
-        XCTAssertEqual(controller.placePopUps[0].binding.systemShortcutName, ShortcutRingSettings.default[0].action)
-        XCTAssertEqual(controller.selectedPlace, 0)
+        XCTAssertEqual(controller.pullDown(ofPlace: 0).binding.systemShortcutName, ShortcutRingSettings.default[0].action)
+        XCTAssertEqual(controller.shownPlace, 0)
         XCTAssertFalse(undo.canUndo)
         undo.redo()
         XCTAssertEqual(Options.shared.ring[0], ShortcutRingPlace(SystemShortcut.paste))

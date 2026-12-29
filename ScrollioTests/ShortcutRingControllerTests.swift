@@ -2659,8 +2659,8 @@ final class ShortcutRingPanelTests: XCTestCase {
     }
 
     /// The name in the hub: one or two lines as it is; a name that needs a third gets it
-    /// a little smaller instead of being cut. No offered shortcut needs more, on screen
-    /// (the hub is 88 points wide) or in the Settings pane's smaller drawing.
+    /// a little smaller instead of being cut. No offered shortcut needs more on screen
+    /// (the hub is 88 points wide).
     func testALongNameInTheHubGetsAThirdLineInsteadOfBeingCut() {
         let width = ShortcutRingArtwork.titleWidth
         let size = ShortcutRingArtwork.titleFont.pointSize
@@ -2677,10 +2677,8 @@ final class ShortcutRingPanelTests: XCTestCase {
         XCTAssertLessThan(long.pointSize, size)
         XCTAssertGreaterThanOrEqual(long.pointSize, 10)
 
-        let paneScale = ShortcutRingPreviewView.ringScale
         for (what, width, size, diameter) in [
             ("on screen", width, size, ShortcutRingDrops.hubDiameter),
-            ("in the pane", width * paneScale, size * paneScale, ShortcutRingDrops.hubDiameter * paneScale),
         ] {
             for category in SystemShortcut.shortcutsByCategory {
                 for shortcut in category.shortcuts where ShortcutRingPlace(shortcut).runs {

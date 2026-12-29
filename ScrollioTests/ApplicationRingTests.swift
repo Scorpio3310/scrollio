@@ -649,13 +649,13 @@ final class ApplicationRingSuggestedRowTests: XCTestCase {
         let (outlook, part) = try outlookPart()
         XCTAssertEqual(outlook.ownRingPlaces?[2], .empty)
         XCTAssertEqual(outlook.ownRingPlaces?[6], .empty)
-        let ring = try XCTUnwrap(part.ringController)
-        XCTAssertTrue(try XCTUnwrap(part.suggestionNote.text).hasPrefix("2 places stay empty"))
+        let ring = try XCTUnwrap(part.ringController as RingPreferencesViewController?)
+        XCTAssertTrue(try XCTUnwrap(part.ringController.note).hasPrefix("2 places stay empty"))
 
         ring.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 2)
-        XCTAssertTrue(try XCTUnwrap(part.suggestionNote.text).hasPrefix("1 place stays empty"))
+        XCTAssertTrue(try XCTUnwrap(part.ringController.note).hasPrefix("1 place stays empty"))
         ring.setPlace(ShortcutRingPlace(SystemShortcut.paste), at: 6)
-        XCTAssertNil(part.suggestionNote.text, "nothing left empty by the layout: no line")
+        XCTAssertNil(part.ringController.note, "nothing left empty by the layout: no line")
 
         // A ring that did not start from them says what the reset would leave empty.
         let read = try JSONDecoder().decode(Application.self, from: JSONEncoder().encode(outlook))
@@ -663,7 +663,7 @@ final class ApplicationRingSuggestedRowTests: XCTestCase {
         Options.shared.application.applications = list([read])
         let again = ApplicationRingPartViewController(application: read)
         _ = again.view
-        XCTAssertTrue(try XCTUnwrap(again.suggestionNote.text).hasPrefix("Use Suggested Shortcuts leaves 2 places empty"))
+        XCTAssertTrue(try XCTUnwrap(again.ringController.note).hasPrefix("Use Suggested Shortcuts leaves 2 places empty"))
     }
 
     /// Where the layout leaves places empty, the row also says how many more the suggestion
@@ -673,18 +673,18 @@ final class ApplicationRingSuggestedRowTests: XCTestCase {
         let (outlook, part) = try outlookPart()
         XCTAssertEqual(outlook.ownRingPlaces?.filter { $0 == .empty }.count, 3)
         XCTAssertEqual(
-            part.suggestionNote.text,
+            part.ringController.note,
             "2 places stay empty: their keys can't be typed on this keyboard layout. 1 more is left empty on purpose."
         )
-        try XCTUnwrap(part.ringController).setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 4)
-        XCTAssertEqual(part.suggestionNote.text, "2 places stay empty: their keys can't be typed on this keyboard layout.")
+        part.ringController.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 4)
+        XCTAssertEqual(part.ringController.note, "2 places stay empty: their keys can't be typed on this keyboard layout.")
 
         let read = try JSONDecoder().decode(Application.self, from: JSONEncoder().encode(outlook))
         Options.shared.application.applications = list([read])
         let again = ApplicationRingPartViewController(application: read)
         _ = again.view
         XCTAssertEqual(
-            again.suggestionNote.text,
+            again.ringController.note,
             "Use Suggested Shortcuts leaves 2 places empty: their keys can't be typed on this keyboard layout. "
                 + "1 more is left empty on purpose."
         )

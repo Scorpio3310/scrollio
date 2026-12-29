@@ -1,0 +1,427 @@
+//
+//  ShortcutRingCardTests.swift
+//  ScrollioTests
+//
+//  The ring's card in Settings (`ShortcutRingCardView`): the one place where the ring is
+//  edited. A place opens beside the ring and closes again, by pointer, keyboard and
+//  VoiceOver; dragging swaps; the colors paint one place or all of them; nothing ever
+//  changes its height. Its pictures, light and dark.
+//
+
+import XCTest
+@testable import Scrollio_Debug
+
+final class ShortcutRingCardTests: XCTestCase {
+
+    private var savedRing = ShortcutRingSettings.default
+    private static let keys = "custom::4:1179648"
+    private static let blue = ShortcutRingColor(red: 0x2F, green: 0x7B, blue: 0xFF)
+
+    override func setUp() {
+        super.setUp()
+        savedRing = Options.shared.ring
+        Options.shared.ring = .default
+    }
+
+    override func tearDown() {
+        Options.shared.ring = savedRing
+        super.tearDown()
+    }
+
+    private func makePane() -> (RingPreferencesViewController, UndoManager, NSWindow) {
+        let pane = RingPreferencesViewController()
+        pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Gesture button"]) }
+        pane.mouseSource = { .mxMaster3 }
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        pane.paneUndoManager = undo
+        _ = pane.view
+        pane.cardView.prefersReducedMotion = { true }
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 700), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentViewController = pane
+        window.contentView?.layoutSubtreeIfNeeded()
+        addTeardownBlock { window.close() }
+        return (pane, undo, window)
+    }
+
+    private func step(_ undo: UndoManager, _ body: () throws -> Void) rethrows {
+        undo.beginUndoGrouping()
+        try body()
+        undo.endUndoGrouping()
+    }
+
+    private func mouse(_ type: NSEvent.EventType, at point: NSPoint, in view: NSView) throws -> NSEvent {
+        return try XCTUnwrap(NSEvent.mouseEvent(
+            with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: view.window?.windowNumber ?? 0, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+    }
+
+    private func key(_ code: UInt16, in window: NSWindow) throws -> NSEvent {
+        return try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code
+        ))
+    }
+
+    private func middle(_ place: Int) -> NSPoint {
+        return RingEditorStageView.middle(ofPlace: place)
+    }
+
+    private func click(_ place: Int, on stage: RingEditorStageView) throws {
+        stage.mouseDown(with: try mouse(.leftMouseDown, at: middle(place), in: stage))
+        stage.mouseUp(with: try mouse(.leftMouseUp, at: middle(place), in: stage))
+    }
+
+    // MARK: Opening and closing
+
+    /// A click on a drop opens its place, one on another switches, the same drop, "Done" and
+    /// Esc close; the middle and beside the ring is no place.
+    func testAClickOpensAPlaceAndClosesIt() throws {
+        let (pane, _, _) = makePane()
+        let stage = pane.cardView.stage
+        XCTAssertTrue(pane.cardView.editor.isHiddenOrHasHiddenAncestor)
+        try click(1, on: stage)
+        XCTAssertEqual(pane.editedPlace, 1)
+        XCTAssertEqual(pane.editor.titleLabel.stringValue, "Top right")
+        XCTAssertFalse(pane.editor.isHiddenOrHasHiddenAncestor)
+        XCTAssertEqual(stage.litPlaces, [1])
+        try click(5, on: stage)
+        XCTAssertEqual(pane.editedPlace, 5)
+        XCTAssertEqual(pane.editor.titleLabel.stringValue, "Bottom left")
+        try click(5, on: stage)
+        XCTAssertNil(pane.editedPlace)
+        XCTAssertTrue(pane.editor.isHiddenOrHasHiddenAncestor)
+
+        try click(2, on: stage)
+        pane.editor.doneButton.performClick(nil)
+        XCTAssertNil(pane.editedPlace)
+        try click(2, on: stage)
+        pane.cancelOperation(nil)
+        XCTAssertNil(pane.editedPlace)
+
+        XCTAssertNil(stage.place(at: NSPoint(x: RingEditorStageView.side / 2, y: RingEditorStageView.side / 2)))
+        XCTAssertNil(stage.place(at: NSPoint(x: 1, y: 1)))
+        pane.cardView.labels[7].onPress?()
+        XCTAssertEqual(pane.editedPlace, 7, "its name is the drop's too")
+    }
+
+    /// Every drop is an element: its place, what it holds, and a press; the arrows go round,
+    /// Return and Space open, and while a place is open an arrow opens the next one.
+    func testTheDropsAreElementsForTheKeyboardAndVoiceOver() throws {
+        Options.shared.ring[3] = .empty
+        let (pane, _, window) = makePane()
+        let drops = pane.cardView.stage.drops
+        XCTAssertEqual(drops.map { $0.accessibilityLabel() }, [
+            "Top", "Top right", "Right", "Bottom right", "Bottom", "Bottom left", "Left", "Top left",
+        ])
+        XCTAssertTrue(drops.allSatisfy { $0.isAccessibilityElement() && $0.accessibilityRole() == .button })
+        XCTAssertEqual(drops[0].accessibilityValue() as? String, "Mission Control")
+        XCTAssertEqual(drops[3].accessibilityValue() as? String, "No Action")
+        XCTAssertEqual(pane.cardView.labels[3].stringValue, "Add…")
+        XCTAssertTrue(drops[4].accessibilityPerformPress())
+        XCTAssertEqual(pane.editedPlace, 4)
+        pane.close(animated: false)
+
+        XCTAssertEqual(drops.filter(\.isTabStop).map(\.place), [4], "Tab stops at the ring once")
+        pane.cardView.stage.focus(7)
+        window.firstResponder?.keyDown(with: try key(124, in: window))
+        XCTAssertTrue(window.firstResponder === drops[0], "round, clockwise")
+        window.firstResponder?.keyDown(with: try key(123, in: window))
+        XCTAssertTrue(window.firstResponder === drops[7])
+        window.firstResponder?.keyDown(with: try key(36, in: window))
+        XCTAssertEqual(pane.editedPlace, 7)
+        window.firstResponder?.keyDown(with: try key(126, in: window))
+        XCTAssertEqual(pane.editedPlace, 6)
+        XCTAssertTrue(window.firstResponder === drops[6])
+    }
+
+    /// Dragging a drop onto another swaps the two, their colors too; let go anywhere else,
+    /// everything stays. A short movement is a click.
+    func testDraggingADropOntoAnotherSwapsThem() throws {
+        Options.shared.ring[1] = Options.shared.ring[1].colored(Self.blue)
+        let (pane, undo, _) = makePane()
+        let stage = pane.cardView.stage
+        let before = Options.shared.ring
+        func drag(_ from: Int, to point: NSPoint) throws {
+            stage.mouseDown(with: try mouse(.leftMouseDown, at: middle(from), in: stage))
+            stage.mouseDragged(with: try mouse(.leftMouseDragged, at: NSPoint(x: middle(from).x + 8, y: middle(from).y), in: stage))
+            stage.mouseDragged(with: try mouse(.leftMouseDragged, at: point, in: stage))
+        }
+        try drag(1, to: middle(4))
+        XCTAssertEqual(stage.dragged, 1)
+        XCTAssertEqual(stage.target, 4)
+        XCTAssertTrue(stage.drops[4].isDropTarget)
+        try step(undo) { stage.mouseUp(with: try mouse(.leftMouseUp, at: middle(4), in: stage)) }
+        XCTAssertNil(stage.dragged)
+        XCTAssertEqual(Options.shared.ring[4], before[1])
+        XCTAssertEqual(Options.shared.ring[1], before[4])
+        XCTAssertNil(pane.editedPlace, "a drag opens nothing")
+        undo.undo()
+        XCTAssertEqual(Options.shared.ring, before)
+
+        try drag(1, to: NSPoint(x: RingEditorStageView.side / 2, y: RingEditorStageView.side / 2))
+        XCTAssertNil(stage.target)
+        stage.mouseUp(with: try mouse(.leftMouseUp, at: NSPoint(x: 108, y: 108), in: stage))
+        XCTAssertEqual(Options.shared.ring, before)
+
+        // The open place stays open where it went.
+        pane.open(1, animated: false)
+        try step(undo) { pane.swapPlace(1, with: 2) }
+        XCTAssertEqual(pane.editedPlace, 2)
+        XCTAssertEqual(pane.editor.color, Self.blue)
+    }
+
+    // MARK: The fields
+
+    /// Only what the action needs: nothing under a listed action but its color, the keys, the
+    /// name and the icons of a key combination, the file, the address, the shortcut; and the
+    /// pull-down says the kind where a field says the rest.
+    func testTheFieldsAreWhatTheActionNeeds() throws {
+        let label = try XCTUnwrap(ShortcutLabel(name: "Lasso", icon: .symbol("lasso")))
+        var ring = ShortcutRingSettings.default
+        ring[1] = ShortcutRingPlace(action: Self.keys, label: label)
+        ring[2] = .empty
+        ring[3] = ShortcutRingPlace(openTarget: OpenTargetPayload(
+            path: "/System/Applications/Calculator.app", bundleID: "com.apple.calculator", arguments: "", kind: .application
+        ))
+        ring[4] = ShortcutRingPlace(openTarget: .address(try XCTUnwrap(URL(string: "https://example.com"))))
+        ring[5] = ShortcutRingPlace(openTarget: .shortcut(named: "Resize Images"))
+        Options.shared.ring = ring
+        let (pane, _, _) = makePane()
+        let editor = pane.editor
+        func shown(_ place: Int) -> (RingPlaceEditorView.Fields, String?) {
+            pane.open(place, animated: false)
+            return (editor.fields, editor.pullDown.menu?.items.first?.title)
+        }
+        XCTAssertTrue(shown(0) == (.listed, "Mission Control"))
+        XCTAssertNotNil(editor.pullDown.menu?.items.first?.image)
+        XCTAssertFalse(editor.plainColorRow.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(shown(1) == (.keys, "Keyboard Shortcut"))
+        XCTAssertEqual(editor.labelEditor.keysField.content, .keys("⇧⌘H"))
+        XCTAssertEqual(editor.labelEditor.nameField.stringValue, "Lasso")
+        XCTAssertEqual(editor.labelEditor.iconChooser.icon, .symbol("lasso"))
+        XCTAssertFalse(editor.labelEditor.iconChooser.isHiddenOrHasHiddenAncestor, "always in sight")
+        XCTAssertFalse(editor.keysColorRow.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(editor.plainColorRow.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(shown(2) == (.empty, "No Action"))
+        XCTAssertTrue(editor.plainColorRow.isHiddenOrHasHiddenAncestor)
+        XCTAssertFalse(editor.emptyNote.isHiddenOrHasHiddenAncestor)
+        XCTAssertTrue(shown(3) == (.file, "Open App or File"))
+        XCTAssertEqual(editor.opensField.content, .keys("Calculator"))
+        XCTAssertTrue(shown(4) == (.address, "Open Web Address"))
+        XCTAssertEqual(editor.addressField.stringValue, "https://example.com")
+        XCTAssertTrue(shown(5) == (.shortcut, "Run Shortcut"))
+        XCTAssertEqual(editor.runsField.content, .keys("Resize Images"))
+
+        // Another action keeps the place's color.
+        pane.open(1, animated: false)
+        pane.paintPlace(Self.blue)
+        editor.pullDown.onShortcutSelected?(SystemShortcut.copy)
+        XCTAssertEqual(Options.shared.ring[1], ShortcutRingPlace(SystemShortcut.copy).colored(Self.blue))
+        XCTAssertEqual(editor.fields, .listed)
+    }
+
+    /// A name is stored when its field is left or the place closes, an icon at once; each is
+    /// one step to undo. What is typed goes to the place it was typed for.
+    func testTheNameAndTheIconAreStoredAndUndone() throws {
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys)
+        let (pane, undo, _) = makePane()
+        pane.open(1, animated: false)
+        let fields = pane.editor.labelEditor
+        step(undo) {
+            fields.iconChooser.search("lasso")
+            fields.iconChooser.chooseSelected()
+        }
+        XCTAssertEqual(Options.shared.ring[1].label, ShortcutLabel(name: nil, icon: .symbol("lasso")))
+        fields.nameField.stringValue = "Lasso"
+        step(undo) { pane.open(2, animated: false) }
+        XCTAssertEqual(Options.shared.ring[1].label, ShortcutLabel(name: "Lasso", icon: .symbol("lasso")))
+        XCTAssertEqual(Options.shared.ring[2], ShortcutRingSettings.default[2])
+        XCTAssertEqual(pane.cardView.labels[1].stringValue, "Lasso")
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Rename")
+        undo.undo()
+        XCTAssertEqual(Options.shared.ring[1].label, ShortcutLabel(name: nil, icon: .symbol("lasso")))
+        XCTAssertEqual(pane.editedPlace, 1, "the place that changed is the open one")
+        undo.undo()
+        XCTAssertNil(Options.shared.ring[1].label)
+    }
+
+    /// While keys are recorded beside the ring the recording ends as soon as the window loses
+    /// the keyboard: it swallows every key of the Mac, and these fields do not close.
+    func testARecordingInTheFieldsEndsWithTheWindowsKeyboard() throws {
+        let (pane, _, window) = makePane()
+        pane.open(1, animated: false)
+        let inline = try XCTUnwrap(pane.editor.pullDown.inlineKeys as? InlineKeyPopover)
+        inline.announce = { _ in }
+        var ended = 0
+        inline.onOutOfSight = { ended += 1 }
+        inline.show(at: pane.editor.pullDown, waitingHint: "")
+        XCTAssertEqual(pane.editor.fields, .keys)
+        XCTAssertTrue(pane.editor.labelEditor.isRecording)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: NSWindow())
+        XCTAssertEqual(ended, 0, "another window's")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        XCTAssertEqual(ended, 1)
+        inline.hide()
+        XCTAssertEqual(pane.editor.fields, .listed, "nothing was caught: the place is as it was")
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        XCTAssertEqual(ended, 1, "nothing listens any more")
+    }
+
+    // MARK: Colors
+
+    /// The row under the ring paints every place in one step, and Undo brings back each
+    /// place's own color; the row beside a place paints that one. The row shows what all
+    /// places agree on.
+    func testTheRowsOfColorsPaintTheRingOrOnePlace() throws {
+        let (pane, undo, _) = makePane()
+        let row = pane.cardView.colorRow
+        func dot(_ kind: ShortcutRingColorDot.Kind, _ row: ShortcutRingColorRow) throws -> ShortcutRingColorDot {
+            return try XCTUnwrap(row.dots.first { $0.kind == kind })
+        }
+        XCTAssertEqual(row.dots.count, 11)
+        XCTAssertTrue(try dot(.none, row).isChosen)
+        pane.open(5, animated: false)
+        XCTAssertEqual(pane.editor.plainColorRow.dots.count, 10, "no color for each beside one place")
+        try step(undo) { try dot(.color(Self.blue), pane.editor.plainColorRow).performClick(nil) }
+        XCTAssertEqual(Options.shared.ring.places.map(\.color), [nil, nil, nil, nil, nil, Self.blue, nil, nil])
+        XCTAssertTrue(try dot(.color(Self.blue), pane.editor.plainColorRow).isChosen)
+        XCTAssertTrue(row.dots.allSatisfy { !$0.isChosen }, "the places do not agree")
+        XCTAssertEqual(pane.face.places[5].color, Self.blue.nsColor)
+
+        let purple = ShortcutRingColor.offered[1].color
+        try step(undo) { try dot(.color(purple), row).performClick(nil) }
+        XCTAssertTrue(Options.shared.ring.places.allSatisfy { $0.color == purple })
+        XCTAssertTrue(try dot(.color(purple), row).isChosen)
+        XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Color")
+        undo.undo()
+        XCTAssertEqual(Options.shared.ring.places.map(\.color), [nil, nil, nil, nil, nil, Self.blue, nil, nil])
+        try step(undo) { try dot(.each, row).performClick(nil) }
+        XCTAssertEqual(Options.shared.ring.places.map(\.color), ShortcutRingColor.offered.map(\.color))
+        XCTAssertTrue(try dot(.each, row).isChosen)
+        try step(undo) { try dot(.none, row).performClick(nil) }
+        XCTAssertEqual(Options.shared.ring, .default)
+        XCTAssertFalse(pane.resetToDefaultsButton.isEnabled)
+    }
+
+    /// "Other Color…": all the colors the panel goes through are one step, and end with the
+    /// place that is open.
+    func testOtherColorIsOneStep() throws {
+        let (pane, undo, _) = makePane()
+        var opened: [NSColor?] = []
+        pane.colorPanel.open = { color, _ in opened.append(color) }
+        pane.open(0, animated: false)
+        try XCTUnwrap(pane.editor.plainColorRow.dots.last).performClick(nil)
+        XCTAssertEqual(opened.count, 1)
+        step(undo) { pane.colorPanel.take(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)) }
+        pane.colorPanel.take(NSColor(srgbRed: 0, green: 0.2, blue: 0, alpha: 0.5))
+        let last = ShortcutRingColor(red: 0, green: 51, blue: 0)
+        XCTAssertEqual(Options.shared.ring[0].color, last)
+        XCTAssertEqual(pane.editor.plainColorRow.dots.last?.otherColor, last)
+        XCTAssertEqual(pane.editor.plainColorRow.dots.last?.isChosen, true)
+        undo.undo()
+        XCTAssertNil(Options.shared.ring[0].color)
+        XCTAssertFalse(undo.canUndo)
+        pane.close(animated: false)
+        pane.colorPanel.take(.red)
+        XCTAssertNil(Options.shared.ring[0].color, "the panel changes nothing once the place is closed")
+    }
+
+    // MARK: One height
+
+    /// The pane and the card are as high in every state: closed, with each kind of place
+    /// open, while keys are recorded, and with nothing that opens the ring.
+    func testNothingChangesItsHeight() throws {
+        let label = try XCTUnwrap(ShortcutLabel(name: "Lasso", icon: .symbol("lasso")))
+        var ring = ShortcutRingSettings.default
+        ring[1] = ShortcutRingPlace(action: Self.keys, label: label)
+        ring[2] = .empty
+        ring[4] = ShortcutRingPlace(openTarget: .address(try XCTUnwrap(URL(string: "https://example.com"))))
+        Options.shared.ring = ring
+        let (pane, _, _) = makePane()
+        pane.view.layoutSubtreeIfNeeded()
+        let height = pane.view.fittingSize.height
+        func check(_ state: String) {
+            pane.view.layoutSubtreeIfNeeded()
+            XCTAssertEqual(pane.view.fittingSize.height, height, accuracy: 0.5, state)
+            XCTAssertEqual(pane.cardView.frame.height, ShortcutRingCardView.height, state)
+            XCTAssertFalse(pane.view.hasAmbiguousLayout, state)
+            for view in [pane.editor.labelEditor, pane.editor.doneButton, pane.editor.pullDown] as [NSView] where pane.editedPlace != nil && !view.isHidden {
+                XCTAssertTrue(pane.editor.bounds.insetBy(dx: -1, dy: -1).contains(view.convert(view.bounds, to: pane.editor)), "\(state): \(view)")
+            }
+        }
+        for place in 0..<8 {
+            pane.open(place, animated: false)
+            check("place \(place)")
+        }
+        pane.open(1, animated: false)
+        XCTAssertGreaterThan(pane.editor.labelEditor.iconChooser.scrollView.frame.height, 90, "three rows of icons and more")
+        let inline = try XCTUnwrap(pane.editor.pullDown.inlineKeys)
+        inline.announce = { _ in }
+        inline.show(at: pane.editor.pullDown, waitingHint: "")
+        check("recording")
+        inline.showRefusalHint("A place takes a shortcut or a key")
+        check("refused")
+        inline.hide()
+        pane.close(animated: false)
+        check("closed")
+        pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
+        pane.reload()
+        check("nothing opens the ring")
+    }
+
+    // MARK: Pictures
+
+    /// The pane in its states, light and dark: at rest, a key combination open, one color,
+    /// one place's color, a color for each with a place pointed at, and an app's own ring.
+    func testRenderTheCard() throws {
+        guard let folder = ProcessInfo.processInfo.environment["SCROLLIO_SHOTS_DIR"] else {
+            throw XCTSkip("Set TEST_RUNNER_SCROLLIO_SHOTS_DIR to draw the pictures")
+        }
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        let purple = ShortcutRingColor.offered[1].color, green = ShortcutRingColor.offered[6].color
+        let named = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: "Lasso", icon: .symbol("lasso")))
+        let states: [(String, (RingPreferencesViewController) -> Void)] = [
+            ("1-rest", { _ in }),
+            ("2-keys", { Options.shared.ring[1] = named; $0.reload(); $0.open(1, animated: false) }),
+            ("2b-listed", { $0.open(5, animated: false) }),
+            ("2c-empty", { Options.shared.ring[2] = .empty; $0.reload(); $0.open(2, animated: false) }),
+            ("2d-gap", { Options.shared.ring[2] = .empty; $0.reload() }),
+            ("2e-address", {
+                Options.shared.ring[4] = ShortcutRingPlace(openTarget: .address(URL(string: "https://figma.com")!))
+                $0.reload(); $0.open(4, animated: false)
+            }),
+            ("2f-recording", { pane in
+                Options.shared.ring[1] = named; pane.reload(); pane.open(1, animated: false)
+                pane.editor.pullDown.inlineKeys?.announce = { _ in }
+                pane.editor.pullDown.inlineKeys?.show(at: pane.editor.pullDown, waitingHint: "")
+            }),
+            ("3-one-color", { $0.paint(.one(purple)) }),
+            ("4-place-color", { $0.open(5, animated: false); $0.paintPlace(green) }),
+            ("6-each", { $0.paint(.each); $0.cardView.stage.point(at: 1) }),
+        ]
+        for (name, appearance) in [("light", NSAppearance.Name.aqua), ("dark", .darkAqua)] {
+            for (state, prepare) in states {
+                Options.shared.ring = .default
+                let (pane, _, window) = makePane()
+                window.appearance = NSAppearance(named: appearance)
+                prepare(pane)
+                pane.view.layoutSubtreeIfNeeded()
+                pane.view.displayIfNeeded()
+                let bitmap = try XCTUnwrap(pane.view.bitmapImageRepForCachingDisplay(in: pane.view.bounds))
+                window.effectiveAppearance.performAsCurrentDrawingAppearance {
+                    NSGraphicsContext.saveGraphicsState()
+                    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+                    NSColor.windowBackgroundColor.setFill()
+                    pane.view.bounds.fill()
+                    NSGraphicsContext.restoreGraphicsState()
+                    pane.view.cacheDisplay(in: pane.view.bounds, to: bitmap)
+                }
+                try XCTUnwrap(bitmap.representation(using: .png, properties: [:]))
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent("card-\(state)-\(name).png"))
+            }
+        }
+    }
+}

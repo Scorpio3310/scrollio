@@ -444,7 +444,7 @@ final class GestureKeysPaneTests: XCTestCase {
         _ = controller.view
         controller.controls.startShortcutRecorder = { _ in }
         for popUp in controller.controls.actionPopUps {
-            popUp.makeDetailsPopover = { StillPopover() }
+            popUp.makeDetailsPopover = { StillPopover(forShortcut: true) }
             popUp.presentShortcutDetails = { popover, anchor, keys, label in
                 popover.showDetails(at: anchor, keys: keys, label: label)
             }
@@ -476,6 +476,12 @@ final class GestureKeysPaneTests: XCTestCase {
         editor.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
     }
 
+    /// A name typed beside the ring for its top place, and not confirmed.
+    private func type(_ text: String, intoPlaceOf ring: RingPreferencesViewController) {
+        ring.open(0, animated: false)
+        type(text, into: ring.editor.labelEditor.nameField, of: ring.editor.labelEditor)
+    }
+
     /// Every direction and the click offer "Keyboard Shortcut…" after the pane's own
     /// actions, which are all still there and nothing more: no "Open App or File…", no
     /// Gesture Navigation, no Shortcut Ring, no modifier keys or scroll holds.
@@ -503,7 +509,7 @@ final class GestureKeysPaneTests: XCTestCase {
     func testARowRecordsStoresAndShowsANamedCombination() throws {
         let controller = makeController()
         let up = controller.controls.actionPopUp(for: .up)
-        let popover = StillPopover()
+        let popover = StillPopover(forShortcut: true)
         popover.show(at: up, waitingHint: "")
         XCTAssertTrue(record(shiftCommandRPressed, into: up, popover: popover))
         XCTAssertEqual(Options.shared.gesture.actions.up, GestureAction(action: shiftCommandR), "the keys are stored at once")
@@ -512,7 +518,7 @@ final class GestureKeysPaneTests: XCTestCase {
         let editor = try XCTUnwrap(popover.labelEditor)
         type("Reload", into: editor.nameField, of: editor)
         editor.chooseSymbol("arrow.clockwise")
-        editor.doneButton.performClick(nil)
+        editor.doneButton?.performClick(nil)
         let reload = label("Reload", symbol: "arrow.clockwise")
         XCTAssertEqual(Options.shared.gesture.actions.up, GestureAction(action: shiftCommandR, label: reload))
 
@@ -551,7 +557,7 @@ final class GestureKeysPaneTests: XCTestCase {
     /// "Keyboard Shortcut…" on a row that holds keys: the popover with their name, typed
     /// and not confirmed with Done.
     private func typeName(_ name: String, into pullDown: ButtonActionPullDown) throws -> KeyPopover {
-        pullDown.makeDetailsPopover = { StillPopover() }
+        pullDown.makeDetailsPopover = { StillPopover(forShortcut: true) }
         pullDown.presentShortcutDetails = { popover, anchor, keys, label in
             popover.showDetails(at: anchor, keys: keys, label: label)
         }
@@ -648,11 +654,10 @@ final class GestureKeysPaneTests: XCTestCase {
         let undo = UndoManager()
         undo.groupsByEvent = false
         pane.paneUndoManager = undo
-        let details = try typeName("Reload", into: pane.placePopUps[0])
+        type("Reload", intoPlaceOf: pane)
         undo.beginUndoGrouping()
         pane.resetToDefaultsButton.performClick(nil)
         undo.endUndoGrouping()
-        details.hide()
         XCTAssertEqual(Options.shared.ring, .default)
         undo.undo()
         XCTAssertEqual(Options.shared.ring[0], ShortcutRingPlace(action: shiftCommandR, label: label("Reload")))
@@ -661,10 +666,9 @@ final class GestureKeysPaneTests: XCTestCase {
         notes.setUsesGeneralRing(false, general: ring)
         let part = ApplicationRingPartViewController(application: notes)
         _ = part.view
-        let own = try typeName("Reload", into: try XCTUnwrap(part.ringController).placePopUps[0])
+        type("Reload", intoPlaceOf: part.ringController)
         part.generalRingRow.toggle.state = .on
         XCTAssertTrue(part.generalRingRow.toggle.sendAction(part.generalRingRow.toggle.action, to: part.generalRingRow.toggle.target))
-        own.hide()
         XCTAssertTrue(notes.usesGeneralRing)
         XCTAssertEqual(notes.ring?[0], ShortcutRingPlace(action: shiftCommandR, label: label("Reload")), "kept for later with its name")
     }
@@ -674,7 +678,7 @@ final class GestureKeysPaneTests: XCTestCase {
     func testWhatARowTakesAndRefuses() throws {
         let controller = makeController()
         let click = controller.controls.actionPopUp(for: .click)
-        let popover = StillPopover()
+        let popover = StillPopover(forShortcut: true)
         popover.show(at: click, waitingHint: "")
         XCTAssertTrue(record(shiftCommandRPressed, into: click, popover: popover))
         popover.hide()
@@ -682,7 +686,7 @@ final class GestureKeysPaneTests: XCTestCase {
         XCTAssertEqual(click.menu?.items.first?.title, keys)
         XCTAssertNil(click.menu?.items.first?.attributedTitle)
 
-        XCTAssertFalse(record(pressed(8, .maskCommand), into: click, popover: StillPopover()), "⌘C is Copy")
+        XCTAssertFalse(record(pressed(8, .maskCommand), into: click, popover: StillPopover(forShortcut: true)), "⌘C is Copy")
         XCTAssertEqual(Options.shared.gesture.actions.click, GestureAction(SystemShortcut.copy))
 
         let recorder = KeyRecorder()
