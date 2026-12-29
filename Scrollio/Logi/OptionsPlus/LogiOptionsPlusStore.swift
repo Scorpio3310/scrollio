@@ -3,9 +3,10 @@
 //  Scrollio
 //
 //  Reads the settings Logi Options+ keeps on this Mac, for General › Settings from Logi
-//  Options+ and the Welcome Guide's step for them. The only file that knows where they are and
-//  the only one that opens them; what they mean is in
-//  `Scrollio/Options/OptionsPlusDocument.swift` and `OptionsPlusImport.swift`.
+//  Options+ and the Welcome Guide's step for them. With `LogiOptionsPlusRingStore.swift`, which
+//  reads what the Actions Ring holds, the only files that know where they are and that open
+//  them; what they mean is in `Scrollio/Options/OptionsPlusDocument.swift`,
+//  `OptionsPlusImport.swift` and `OptionsPlusRings.swift`.
 //
 //  What is there: `settings.db` in ~/Library/Application Support/LogiOptionsPlus, an SQLite
 //  database. Its table `data` has one row, and the row's `file` is one JSON document with
@@ -118,7 +119,7 @@ struct LogiOptionsPlusStore {
     /// What says that a file is still the one that was read: its size and date, and its first
     /// 32 bytes, which hold SQLite's change counter in the database and the salts in the
     /// `-wal`.
-    private struct Stamp: Equatable {
+    struct Stamp: Equatable {
         let size: off_t
         let seconds: Int
         let nanoseconds: Int
@@ -146,8 +147,10 @@ struct LogiOptionsPlusStore {
 
     /// The file at `url` (`headOnly`: its first 32 bytes) with its stamp; nil when nothing is
     /// there. It is opened without following a link and without waiting, and then asked what
-    /// it is.
-    private static func read(_ url: URL, headOnly: Bool = false) throws -> (data: Data, stamp: Stamp)? {
+    /// it is. One with more than `maximumSize` bytes is not read. (The ring's files too.)
+    static func read(
+        _ url: URL, maximumSize: Int = maximumDatabaseSize, headOnly: Bool = false
+    ) throws -> (data: Data, stamp: Stamp)? {
         func failed() -> OptionsPlusProblem {
             return .cannotRead(NSError(domain: NSPOSIXErrorDomain, code: Int(errno)).localizedDescription)
         }
@@ -159,12 +162,12 @@ struct LogiOptionsPlusStore {
         let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
         var info = stat()
         guard fstat(descriptor, &info) == 0 else { throw failed() }
-        guard info.st_mode & S_IFMT == S_IFREG, info.st_size <= off_t(maximumDatabaseSize) else {
+        guard info.st_mode & S_IFMT == S_IFREG, info.st_size <= off_t(maximumSize) else {
             throw OptionsPlusProblem.cannotRead("")
         }
-        let limit = headOnly ? 32 : maximumDatabaseSize + 1
+        let limit = headOnly ? 32 : maximumSize + 1
         let data = try handle.read(upToCount: limit) ?? Data()
-        guard data.count <= maximumDatabaseSize else { throw OptionsPlusProblem.cannotRead("") }
+        guard data.count <= maximumSize else { throw OptionsPlusProblem.cannotRead("") }
         let stamp = Stamp(
             size: info.st_size, seconds: info.st_mtimespec.tv_sec, nanoseconds: info.st_mtimespec.tv_nsec,
             head: Data(data.prefix(32))
@@ -250,10 +253,10 @@ struct LogiOptionsPlusStore {
 
 extension LogiCenter {
 
-    /// Logi Options+ keeps settings on this Mac (whether it is still installed or not). One
-    /// look at one file.
+    /// Logi Options+ keeps settings on this Mac (whether it is still installed or not), or what
+    /// its Actions Ring holds. One look at one file, and at one folder.
     static var hasOptionsPlusSettings: Bool {
-        return LogiOptionsPlusStore.live.isThere
+        return LogiOptionsPlusStore.live.isThere || LogiOptionsPlusRingStore.live.isThere
     }
 
     /// The JSON document with the settings of Logi Options+. Never on the main thread, which
@@ -261,6 +264,13 @@ extension LogiCenter {
     static func optionsPlusDocument() -> Result<Data, OptionsPlusProblem> {
         dispatchPrecondition(condition: .notOnQueue(.main))
         return LogiOptionsPlusStore.live.document()
+    }
+
+    /// The files with what the Actions Ring of Logi Options+ holds, the ring for every app and
+    /// those of single apps; none when there are none. Never on the main thread.
+    static func optionsPlusRings() -> [OptionsPlusRings.Stored] {
+        dispatchPrecondition(condition: .notOnQueue(.main))
+        return LogiOptionsPlusRingStore.live.rings()
     }
 
     /// The code Scrollio stores a button under that Logi Options+ calls by its control id

@@ -35,6 +35,7 @@ protocol SettingsImportOwner: NSViewController {
 final class SettingsImportFlow {
 
     typealias OptionsPlusReader = (@escaping (Result<OptionsPlusDocument, OptionsPlusProblem>) -> Void) -> Void
+    typealias RingReader = (@escaping (OptionsPlusRings) -> Void) -> Void
 
     private weak var owner: SettingsImportOwner?
     /// The sheet that is up.
@@ -60,14 +61,28 @@ final class SettingsImportFlow {
         ? { $0(.failure(.notFound)) }
         : { completion in
             DispatchQueue.global(qos: .userInitiated).async {
-                let document = LogiCenter.optionsPlusDocument().flatMap { data in
+                let read = LogiCenter.optionsPlusDocument().flatMap { data in
                     Result { try OptionsPlusDocument(data) }.mapError { $0 as? OptionsPlusProblem ?? .notUnderstood }
                 }
+                let document = OptionsPlusDocument.joined(read, with: rings())
                 DispatchQueue.main.async {
                     _ = CommonModesTimer.scheduled(withTimeInterval: 0, repeats: false) { _ in completion(document) }
                 }
             }
         }
+    /// Only the rings, for the Welcome Guide's picture of them. Nothing under XCTest.
+    static let readRings: RingReader = AppRuntime.isRunningXCTest
+        ? { $0(OptionsPlusRings()) }
+        : { completion in
+            DispatchQueue.global(qos: .userInitiated).async {
+                let read = rings()
+                DispatchQueue.main.async { completion(read) }
+            }
+        }
+    /// The rings with the apps of this Mac they belong to. Not on the main thread.
+    private static func rings() -> OptionsPlusRings {
+        return OptionsPlusApplicationFinder().rings(LogiCenter.optionsPlusRings())
+    }
     static let present: (SettingsImportSheetViewController, NSViewController) -> Void = { sheet, owner in
         guard owner.view.window != nil else { return }
         owner.presentAsSheet(sheet)
@@ -145,7 +160,9 @@ final class SettingsImportFlow {
         var selected = preview.selected
         let sheet = show(.optionsPlus(preview))
         sheet.onChooseMouse = { [weak self, weak sheet] index in
-            guard case .success(let other)? = self?.owner?.settingsFiles.previewOptionsPlus(document, mouse: index) else { return }
+            guard case .success(let other)? = self?.owner?.settingsFiles.previewOptionsPlus(
+                document, mouse: index, rings: sheet?.chosenRings
+            ) else { return }
             selected = other.selected
             sheet?.show(.optionsPlus(other))
         }
@@ -153,7 +170,7 @@ final class SettingsImportFlow {
             guard let self, let owner = self.owner else { return }
             // Merged again with the settings as they are at the click: the menu bar can have
             // changed one while the sheet was open.
-            switch owner.settingsFiles.previewOptionsPlus(document, mouse: selected) {
+            switch owner.settingsFiles.previewOptionsPlus(document, mouse: selected, rings: self.sheet?.chosenRings) {
             case .success(let now): self.importConfirmed(now.merged)
             case .failure(let problem): self.show(problem)
             }

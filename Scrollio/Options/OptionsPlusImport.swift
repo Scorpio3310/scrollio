@@ -16,6 +16,9 @@
 //     everything else of an app or a group that is touched, also what a newer version of
 //     Scrollio stored there.
 //
+//  What the Actions Ring holds is another store of Options+'s and belongs to no mouse:
+//  `OptionsPlusRings.swift` translates it, and what comes of it is merged here with the rest.
+//
 //  What the mouse does by itself is not brought over (a middle click, the plain buttons 4 and
 //  5, a thumb wheel that scrolls, SmartShift as it was set at the factory): it does that
 //  without Scrollio. What Options+ does by itself is nobody's choice either, but it ends with
@@ -316,7 +319,7 @@ enum OptionsPlusCard {
     }
 
     /// Keys macOS reports with Fn held; a recorded shortcut stores it for them.
-    private static let keysWithFn: Set<UInt16> = KeyCode.functionKeys.union(KeyCode.arrowKeys).union([115, 116, 117, 119, 121])
+    static let keysWithFn: Set<UInt16> = KeyCode.functionKeys.union(KeyCode.arrowKeys).union([115, 116, 117, 119, 121])
 
     private static func keystroke(_ keystroke: JSON) -> OptionsPlusAction? {
         var held: Set<Int> = []
@@ -373,7 +376,7 @@ enum OptionsPlusCard {
     }
 
     /// An app, or a file or folder that is opened with its app; never a script to run.
-    private static func file(_ path: String?) -> OpenTargetPayload? {
+    static func file(_ path: String?) -> OpenTargetPayload? {
         guard var path, path.hasPrefix("/"), StoredPathLinks.canBeAPath(path) else { return nil }
         while path.count > 1, path.hasSuffix("/") { path.removeLast() }
         return OpenTargetPayload(path: path, bundleID: nil, arguments: "", kind: path.hasSuffix(".app") ? .application : .file)
@@ -505,6 +508,8 @@ struct OptionsPlusTranslation {
         var sensitivity: (Int) -> Int?
         /// What Buttons calls a button.
         var triggerName: (RecordedEvent) -> String
+        /// The listed action a recorded key combination is on the keyboard layout in use.
+        var listed: (String) -> SystemShortcut.Shortcut? = { SystemShortcut.displayShortcut(matchingBindingName: $0) }
         /// The settings this Mac has.
         var here = SettingsFile.Contents()
 
@@ -550,7 +555,8 @@ struct OptionsPlusTranslation {
         translation.settings = translator.settings
         translation.leftOut = translator.leftOut
         translation.factoryCount = translator.factoryCount
-        if translator.opensTheRing {
+        // The Shortcut Ring opens, and nobody knows what the one in Options+ held.
+        if translator.opensTheRing, !document.rings.hasRingForEveryApp {
             translation.leftOut.append(translator.text("general-options-plus-left-out-ring"))
         }
         return translation
@@ -576,7 +582,7 @@ private struct Translator {
     let world: OptionsPlusTranslation.World
     var settings: JSON = [:]
     var leftOut: [String] = []
-    /// A button opens the Shortcut Ring. (Options+ keeps what is in its own ring elsewhere.)
+    /// A button opens the Shortcut Ring. (What is in it comes from elsewhere, `OptionsPlusRings`.)
     var opensTheRing = false
     /// How much of `settings` Options+ does by itself.
     var factoryCount = 0
@@ -941,17 +947,28 @@ extension OptionsPlusTranslation {
     /// What of `current` ("settings" of an export) belongs to a group Options+ can bring
     /// something of.
     static func touchable(_ current: JSON) -> JSON {
-        let groups: Set<OptionsGroup> = [.buttons, .gesture, .thumbWheel, .application, .logiWheel, .logiMouse]
+        let groups: Set<OptionsGroup> = [.buttons, .gesture, .thumbWheel, .application, .logiWheel, .logiMouse, .ring]
         let names = SettingsFile.exportedKeys.filter { groups.contains($0.group) }.map(\.name)
         return current.filter { names.contains($0.key) }
+    }
+
+    /// What comes over with a mouse (`settings`) and the rings `rings` bring, together: names
+    /// and values of a settings file.
+    static func joined(_ settings: JSON, _ rings: JSON) -> JSON {
+        return settings.merging(rings) { ofTheMouse, ofTheRings in
+            // (Only the list of apps can be in both. An app that is in it twice becomes one
+            // entry in `merged`.)
+            return (ofTheMouse as? [Any] ?? []) + (ofTheRings as? [Any] ?? [])
+        }
     }
 
     /// The settings of this Mac (`current`: "settings" of an export) with what Options+
     /// brings in them: every name of the groups an import would replace.
     ///
     /// A button's Click gets the new action, its Double Click and Hold stay; the gestures get
-    /// the new actions; an app that is on the list keeps its scrolling, its ring and its
-    /// other buttons. Everything Options+ says nothing about stays as it is, also how an app
+    /// the new actions; an app that is on the list keeps its scrolling and its other buttons,
+    /// and its ring unless one comes over for it. A ring that comes over has all eight places of
+    /// its own; its "Freeze pointer …" stays as it is. Everything Options+ says nothing about stays as it is, also how an app
     /// scrolls that is new on the list (`scrollingLeftToMacOS`).
     static func merged(_ brought: JSON, into current: JSON) -> JSON {
         let groups = Set(SettingsFile.exportedKeys.filter { brought[$0.name] != nil }.map(\.group))
@@ -1099,6 +1116,7 @@ extension OptionsPlusTranslation {
                 .merging(["inherit": false]) { $1 }
         }
         if let thumbWheel = brought["thumbWheel"] { entry["thumbWheel"] = thumbWheel }
+        if let ring = brought["ring"] as? JSON { entry["ring"] = (entry["ring"] as? JSON ?? [:]).merging(ring) { $1 } }
         guard let index else { return list + [entry] }
         list[index] = entry
         return list
