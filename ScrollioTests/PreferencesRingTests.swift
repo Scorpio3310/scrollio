@@ -456,8 +456,6 @@ final class PreferencesRingTests: XCTestCase {
 
     // MARK: Texts
 
-    /// Every explanation of the pane is plain sentences that fit two lines where it
-    /// stands: the row's beside its button, the hint across the box.
     /// "Freeze pointer while the ring is held open": a switch under what opens the ring, off for
     /// a new ring, that shows and stores the ring's own setting (Gestures keeps its own).
     func testTheFreezeSwitchShowsAndStoresTheRingsOwnSetting() throws {
@@ -487,9 +485,9 @@ final class PreferencesRingTests: XCTestCase {
 
     /// The lines "Only in …" of both panes name up to three apps and count the rest of four
     /// or more ("Figma, Safari and 2 more"), as "Different in" does; in the room of the
-    /// row (350 pt beside "Choose") long names are cut short so that the line keeps to two
-    /// lines. Regression: every app was named whole, and two long names took three lines.
-    func testTheOnlyInLinesCountTheAppsAndCutLongNamesToTwoLines() {
+    /// row (350 pt beside "Choose"; 274 beside the ring's large mouse) long names are cut short so that the line keeps to two
+    /// lines, in Shortcut Ring to three. Regression: every app was named whole, and two long names took three lines.
+    func testTheOnlyInLinesCountTheAppsAndCutLongNamesToTheirLines() {
         let one = ApplicationTriggers(applicationNames: ["Figma", "Safari", "Notes"], triggerTitles: ["Thumb panel"])
         XCTAssertEqual(one.text, InterfaceList.joined(["Only in Figma", "Safari", "Notes: Thumb panel"]), "three: all named")
         let four = ApplicationTriggers(applicationNames: ["Figma", "Safari", "Notes", "Xcode"], triggerTitles: ["Thumb panel"])
@@ -505,12 +503,13 @@ final class PreferencesRingTests: XCTestCase {
             "each with its own, the rest counted"
         )
 
-        // In the row's room: two lines, whatever the names.
+        // In the row's room, whatever the names.
         let lines = ApplicationPagePart.LineCount(width: 350, font: PreferencesGroupedForm.explanationFont)
+        let ringLines = ApplicationPagePart.LineCount(width: 274, font: PreferencesGroupedForm.explanationFont)
         let long = ["DaVinci Resolve Studio", "Adobe Premiere Pro 2026", "Microsoft Visual Studio Code Insiders", "Final Cut Pro Trial"]
         let cases: [(String, ApplicationTriggers)] = [
             ("two long names, each with its own ring",
-             ApplicationTriggers(applicationNames: Array(long.prefix(2)), triggerTitles: ["Thumb panel"], ownOnly: .shortcutRing)),
+             ApplicationTriggers(applicationNames: ["DaVinci Resolve Studio Project Server", long[2]], triggerTitles: ["Thumb panel"], ownOnly: .shortcutRing)),
             ("three long names",
              ApplicationTriggers(applicationNames: Array(long.prefix(3)), triggerTitles: ["Thumb panel", "Back button"])),
             ("four apps with different buttons", ApplicationTriggers(
@@ -521,9 +520,9 @@ final class PreferencesRingTests: XCTestCase {
         ]
         for (label, apps) in cases {
             let ring = ShortcutRingBindingSummary(triggerTitles: [], onlyInApps: apps)
-            XCTAssertGreaterThan(lines.of(ring.explanation), 2, "\(label): whole, it does not fit (the case is one)")
-            let ringLine = ring.explanation(fittingTwoLinesOf: 350)
-            XCTAssertLessThanOrEqual(lines.of(ringLine), 2, "\(label): \(ringLine)")
+            XCTAssertGreaterThan(ringLines.of(ring.explanation), 3, "\(label): whole, it does not fit (the case is one)")
+            let ringLine = ring.explanation(fittingRowOf: 274)
+            XCTAssertLessThanOrEqual(ringLines.of(ringLine), 3, "\(label): \(ringLine)")
             XCTAssertTrue(ringLine.hasPrefix("Only in DaVinci") && ringLine.contains("…"), "\(label): cut, not dropped: \(ringLine)")
             XCTAssertTrue(ringLine.hasSuffix(". A key combination works too."), ringLine)
             let gestures = MouseGestureBindingSummary(hasGestureButton: false, hasLogitechGestureButton: false, onlyInApps: apps)
@@ -533,10 +532,10 @@ final class PreferencesRingTests: XCTestCase {
         }
         // Names that fit stay whole, and a width that is not known cuts nothing.
         let short = ShortcutRingBindingSummary(triggerTitles: [], onlyInApps: one)
-        XCTAssertEqual(short.explanation(fittingTwoLinesOf: 350), short.explanation)
+        XCTAssertEqual(short.explanation(fittingRowOf: 350), short.explanation)
         XCTAssertFalse(short.explanation.contains("…"))
 
-        // In the pane, as it lays the row out: two lines, and the row as tall as ever.
+        // In the pane, as it lays the row out: three lines, and the row as tall as ever.
         let reference = makeController()
         reference.view.layoutSubtreeIfNeeded()
         summary = ShortcutRingBindingSummary(triggerTitles: [], onlyInApps: cases[0].1)
@@ -545,7 +544,7 @@ final class PreferencesRingTests: XCTestCase {
         let label = controller.triggerRow.explanationLabel
         XCTAssertTrue(label.stringValue.contains("…"), label.stringValue)
         XCTAssertLessThanOrEqual(
-            ApplicationPagePart.LineCount(width: label.frame.width, font: PreferencesGroupedForm.explanationFont).of(label.stringValue), 2,
+            ApplicationPagePart.LineCount(width: label.frame.width, font: PreferencesGroupedForm.explanationFont).of(label.stringValue), 3,
             "\(label.stringValue) in \(label.frame.width) pt"
         )
         XCTAssertEqual(controller.triggerRow.frame.height, reference.triggerRow.frame.height, accuracy: 0.5)
@@ -591,9 +590,12 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertEqual(summary.explanation, "Hold it, move towards a shortcut and let go. Or press and let go, then click one.")
     }
 
-    func testEveryExplanationFitsTwoLines() throws {
+    /// Every explanation of the pane is plain sentences that fit where it stands: the row's
+    /// beside its button in three lines, the hint across the box in two.
+    func testEveryExplanationFitsItsLines() throws {
         let font = PreferencesGroupedForm.explanationFont
-        let twoLines = 2 * ceil(font.ascender - font.descender + font.leading) + 2
+        let line = ceil(font.ascender - font.descender + font.leading)
+        let twoLines = 2 * line + 2, threeLines = 3 * line + 3
         func height(_ text: String, width: CGFloat) -> CGFloat {
             return (text as NSString).boundingRect(
                 with: NSSize(width: width, height: 1000), options: [.usesLineFragmentOrigin], attributes: [.font: font]
@@ -613,7 +615,8 @@ final class PreferencesRingTests: XCTestCase {
             let text = label.stringValue
             XCTAssertTrue(text.hasSuffix("."), text)
             XCTAssertGreaterThan(label.frame.width, 200)
-            XCTAssertLessThanOrEqual(height(text, width: label.frame.width), twoLines, "\(text) in \(label.frame.width) pt")
+            XCTAssertLessThanOrEqual(height(text, width: label.frame.width), threeLines, "\(text) in \(label.frame.width) pt")
+            XCTAssertEqual(controller.triggerRow.frame.height, RingPreferencesViewController.triggerRowHeight, accuracy: 0.5, text)
         }
         let controller = makeController()
         controller.view.layoutSubtreeIfNeeded()
@@ -831,7 +834,7 @@ final class PreferencesRingTests: XCTestCase {
         return ButtonBinding(triggerEvent: event, systemShortcutName: action, isEnabled: true)
     }
 
-    /// The row has the small mouse a row of Buttons has, before its words; a key shows a
+    /// The row has the mouse a row of Buttons has, larger, before its words; a key shows a
     /// keyboard, and nothing the mouse with nothing lit.
     func testTheRowShowsTheMouseWithWhatOpensTheRing() throws {
         func picture(_ event: RecordedEvent?) throws -> Data? {
@@ -844,13 +847,52 @@ final class PreferencesRingTests: XCTestCase {
             controller.view.layoutSubtreeIfNeeded()
             let view = try XCTUnwrap(controller.triggerPicture)
             XCTAssertLessThan(view.frame.maxX, controller.triggerRow.titleLabel.frame.minX)
-            XCTAssertEqual(view.frame.size, ButtonsMouseMiniature.size)
+            XCTAssertEqual(view.frame.size, ButtonsMouseMiniature.largeSize)
+            // The mouse, the texts together and the pull-down stand on one line, in the row's
+            // middle: as much room over the texts as under them.
+            let row = try XCTUnwrap(controller.triggerRow), title = row.titleLabel.frame, line = row.explanationLabel.frame
+            let menu = try XCTUnwrap(row.accessory).frame
+            XCTAssertEqual(row.frame.height, RingPreferencesViewController.triggerRowHeight, accuracy: 0.5)
+            XCTAssertEqual(view.frame.midY, row.bounds.midY, accuracy: 0.5)
+            XCTAssertEqual(title.union(line).midY, row.bounds.midY, accuracy: 0.6)
+            XCTAssertEqual(menu.midY, row.bounds.midY, accuracy: 1)
             return view.image?.tiffRepresentation
         }
         let pictures = try [
             nil, logitech(.gesture), logitech(.back), RecordedEvent(type: .keyboard, code: 49, modifiers: 0, deviceFilter: nil),
         ].map { try picture($0) }
         XCTAssertEqual(Set(pictures).count, 4)
+    }
+
+    /// The mouse before "Button or key" was 22 points long and hard to see (issue 23): in
+    /// either view it is whole and as large as its picture.
+    func testTheMouseFillsItsPicture() {
+        let picture = NSRect(origin: .zero, size: ButtonsMouseMiniature.largeSize)
+        for mouse in MouseArtworkModel.allCases {
+            for part in [nil] + MouseArtworkPart.allCases.map(Optional.some) where part.map(mouse.has) ?? true {
+                let drawn = ButtonsMouseMiniature.largeBounds(of: mouse, lighting: part, in: picture)
+                let what = "\(mouse), \(part.map { "\($0)" } ?? "nothing") lit: \(drawn)"
+                XCTAssertTrue(picture.contains(drawn), what)
+                XCTAssertTrue(drawn.width > picture.width - 3 || drawn.height > picture.height - 3, what)
+            }
+        }
+    }
+
+    /// With the large mouse the pane still fits the window at its first height: nothing
+    /// scrolls. The row is as tall with a key, with nothing and with a long name.
+    func testThePaneFitsTheWindowAtItsFirstHeight() {
+        let titleBar: CGFloat = 52
+        let events: [(String?, RecordedEvent?)] = [
+            (nil, nil), ("Gesture button (button 6)", logitech(.gesture)),
+            ("⌃⌥ Space", RecordedEvent(type: .keyboard, code: 49, modifiers: 0, deviceFilter: nil)),
+        ]
+        for (title, event) in events {
+            summary = ShortcutRingBindingSummary(triggerTitles: title.map { [$0] } ?? [], picture: TriggerPictureSource(event: event))
+            let controller = makeController()
+            controller.view.layoutSubtreeIfNeeded()
+            XCTAssertLessThanOrEqual(controller.view.fittingSize.height, PreferencesWindowLayout.defaultContentHeight - titleBar)
+            XCTAssertEqual(controller.triggerRow.frame.height, RingPreferencesViewController.triggerRowHeight, accuracy: 0.5)
+        }
     }
 
     /// The summary's picture is of the first trigger that can run, or of the first app's own

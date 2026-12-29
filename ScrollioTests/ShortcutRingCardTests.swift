@@ -933,10 +933,10 @@ final class ShortcutRingCardTests: XCTestCase {
     func testBothWaysToUseTheRingAreSaid() {
         let summary = ShortcutRingBindingSummary(triggerTitles: ["Gesture button"])
         XCTAssertEqual(
-            summary.explanation(fittingTwoLinesOf: 300),
+            summary.explanation(fittingRowOf: 237),
             "Hold it, move towards a shortcut and let go. Or press and let go, then click one."
         )
-        XCTAssertEqual(summary.explanation(fittingTwoLinesOf: 130), "Hold it, move towards a shortcut and let go.")
+        XCTAssertEqual(summary.explanation(fittingRowOf: 100), "Hold it, move towards a shortcut and let go.")
         let (pane, _, _) = makePane()
         XCTAssertTrue(pane.triggerRow.explanation?.hasSuffix("then click one.") ?? false, pane.triggerRow.explanation ?? "")
     }

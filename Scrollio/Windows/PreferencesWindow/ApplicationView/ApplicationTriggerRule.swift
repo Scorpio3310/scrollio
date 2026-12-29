@@ -173,17 +173,17 @@ struct ApplicationTriggers: Equatable {
         return text(naming: namedApplications)
     }
 
-    /// The same for a pane's line `width` wide, which takes two lines at most: long app
+    /// The same for a pane's line `width` wide, which takes `most` lines at most: long app
     /// names are cut short at their end ("DaVinci Resolve St…"), all to the same length,
     /// the longest with which `sentence` (the pane's line around this text) fits. The
     /// whole names are a click away, in Apps ("Show in <app> › Buttons").
-    func text(fittingTwoLinesOf width: CGFloat, in sentence: (String) -> String = { $0 }) -> String {
+    func text(fitting most: Int, linesOf width: CGFloat, in sentence: (String) -> String = { $0 }) -> String {
         let names = namedApplications
         let whole = text(naming: names)
         guard width > 0 else { return whole }
         let lines = ApplicationPagePart.LineCount(width: width, font: PreferencesGroupedForm.explanationFont)
         func fits(_ text: String) -> Bool {
-            return lines.of(sentence(text)) <= 2
+            return lines.of(sentence(text)) <= most
         }
         guard !fits(whole) else { return whole }
         func cut(to length: Int) -> String {

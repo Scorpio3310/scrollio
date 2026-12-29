@@ -12,6 +12,8 @@
 //  A mouse drawn in two views (the MX Master 4) is shown in the view the row's part lights
 //  in: from above for the buttons and the wheel, from the thumb side, lying across the
 //  picture, for the thumb wheel, the side buttons and the thumb panel.
+//  "Button or key" of Shortcut Ring shows the same drawing larger (`largeSize`), where the
+//  mouse fills the picture in either view.
 //
 
 import Cocoa
@@ -28,12 +30,31 @@ enum ButtonsMouseMiniature {
         return NSFont.systemFont(ofSize: 8.5, weight: .bold)
     }
 
+    /// The picture before "Button or key" of Shortcut Ring, where one button matters and
+    /// nothing else shows the mouse: large enough that the lit button is seen at a glance.
+    static let largeSize = NSSize(width: 68, height: 58)
+    private static let largeOutlineWidth: CGFloat = 1.3
+    private static let largeBadgeHeight: CGFloat = 17
+    private static var largeBadgeFont: NSFont {
+        return NSFont.systemFont(ofSize: 12, weight: .bold)
+    }
+
     /// The picture of `picture` on `mouse`'s drawing; `highlighted`: on the accent-coloured
     /// selection, drawn in white. It is drawn each time it shows, in the appearance and
     /// accent colour of then.
     static func image(for picture: ButtonTriggerPicture, mouse: MouseArtworkModel, highlighted: Bool) -> NSImage {
         let image = NSImage(size: size, flipped: true) { rect in
             draw(picture, mouse: mouse, in: rect, highlighted: highlighted)
+            return true
+        }
+        image.cacheMode = .never
+        return image
+    }
+
+    /// The picture of `picture` on `mouse`'s drawing in `largeSize`.
+    static func largeImage(for picture: ButtonTriggerPicture, mouse: MouseArtworkModel) -> NSImage {
+        let image = NSImage(size: largeSize, flipped: true) { rect in
+            drawLarge(picture, mouse: mouse, in: rect)
             return true
         }
         image.cacheMode = .never
@@ -70,7 +91,55 @@ enum ButtonsMouseMiniature {
         }
     }
 
+    private static func drawLarge(_ picture: ButtonTriggerPicture, mouse: MouseArtworkModel, in rect: NSRect) {
+        switch picture {
+        case .key:
+            drawKeyboard(in: rect, pointSize: 32, highlighted: false)
+        case .mouse(let part, let number, _):
+            let (transform, unit) = largeTransform(of: mouse, lighting: part?.artworkPart, in: rect)
+            var ink = ink(highlighted: false)
+            ink.outlineWidth = largeOutlineWidth
+            ink.seamWidth = 0.9
+            ink.partEdgeWidth = 0.9
+            drawMouse(mouse, lit: part?.artworkPart, ink: ink, transform: transform, unit: unit)
+            if let number {
+                let size = badgeSize(for: number, font: largeBadgeFont, height: largeBadgeHeight)
+                let badge = NSRect(x: rect.maxX - size.width, y: rect.maxY - size.height, width: size.width, height: size.height)
+                drawBadge(number, in: badge, font: largeBadgeFont, fill: MiniaturePalette.badge, text: MiniaturePalette.badgeText)
+            }
+        }
+    }
+
     // MARK: - Geometry
+
+    /// Where the mouse stands in the large picture drawn in `rect` (flipped), with its
+    /// outline and everything on it: as large as fits, in the middle.
+    static func largeBounds(of mouse: MouseArtworkModel, lighting part: MouseArtworkPart?, in rect: NSRect) -> NSRect {
+        let path = NSBezierPath(rect: drawnBounds(of: mouse, lighting: part))
+        path.transform(using: largeTransform(of: mouse, lighting: part, in: rect).transform)
+        return path.bounds
+    }
+
+    private static func largeTransform(
+        of mouse: MouseArtworkModel, lighting part: MouseArtworkPart?, in rect: NSRect
+    ) -> (transform: AffineTransform, unit: CGFloat) {
+        let drawn = drawnBounds(of: mouse, lighting: part)
+        let room = rect.insetBy(dx: largeOutlineWidth / 2, dy: largeOutlineWidth / 2)
+        let unit = min(room.width / drawn.width, room.height / drawn.height)
+        var transform = AffineTransform(translationByX: rect.midX - drawn.midX * unit, byY: rect.midY - drawn.midY * unit)
+        transform.scale(unit)
+        return (transform, unit)
+    }
+
+    /// The mouse in the drawing's grid, in the view that lights `part`, with what stands out
+    /// of its outline (the wheel from the side).
+    private static func drawnBounds(of mouse: MouseArtworkModel, lighting part: MouseArtworkPart?) -> NSRect {
+        let shapes = MouseArtworkShapes(model: mouse, schematic: true, lighting: part)
+        return MouseArtworkPart.allCases.reduce(shapes.outline().bounds) { bounds, part in
+            guard shapes.lights(part), let shape = shapes.shape(of: part) else { return bounds }
+            return bounds.union(shape.bounds)
+        }
+    }
 
     /// The shape of `part` in the picture of `mouse` that lights it, drawn in `rect`
     /// (flipped); nil when the mouse does not have it.
@@ -108,26 +177,44 @@ enum ButtonsMouseMiniature {
 
     // MARK: - Drawing
 
-    private static func drawMouse(_ mouse: MouseArtworkModel, in rect: NSRect, lit: MouseArtworkPart?, highlighted: Bool) {
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        (transform(in: rect) as NSAffineTransform).concat()
-        MouseArtworkPainter.draw(
-            MouseArtworkShapes(model: mouse, schematic: true, lighting: lit),
-            ink: ink(highlighted: highlighted), lit: lit, unit: unit
+    /// What a lit part is filled with: the accent colour, brighter in dark mode, where a deep
+    /// one (purple, blue) is lost on the dark body.
+    static let litColor = NSColor(name: nil) { appearance in
+        let accent = NSColor.controlAccentColor
+        guard appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua,
+              let color = accent.usingColorSpace(.sRGB) else { return accent }
+        return NSColor(
+            hue: color.hueComponent, saturation: color.saturationComponent * 0.85,
+            brightness: min(1, color.brightnessComponent * 1.32), alpha: 1
         )
     }
 
-    /// The card's colours with finer lines; on the selection everything in white, the parts
-    /// that are not lit faint, so the lit one stands out.
+    private static func drawMouse(_ mouse: MouseArtworkModel, in rect: NSRect, lit: MouseArtworkPart?, highlighted: Bool) {
+        drawMouse(mouse, lit: lit, ink: ink(highlighted: highlighted), transform: transform(in: rect), unit: unit)
+    }
+
+    private static func drawMouse(
+        _ mouse: MouseArtworkModel, lit: MouseArtworkPart?, ink: MouseArtworkInk, transform: AffineTransform, unit: CGFloat
+    ) {
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        (transform as NSAffineTransform).concat()
+        MouseArtworkPainter.draw(
+            MouseArtworkShapes(model: mouse, schematic: true, lighting: lit), ink: ink, lit: lit, unit: unit
+        )
+    }
+
+    /// The card's drawing with finer lines and clearer colours: at this size the card's grey
+    /// outline and the accent colour are lost on a dark row. On the selection everything in
+    /// white, the parts that are not lit faint, so the lit one stands out.
     private static func ink(highlighted: Bool) -> MouseArtworkInk {
         let white = NSColor.white
         var ink = MouseArtworkInk.card
-        ink.bodyFill = highlighted ? white.withAlphaComponent(0.14) : ScrollPreviewPalette.mouseFill
-        ink.outline = highlighted ? white : ScrollPreviewPalette.mouseLine
-        ink.seam = highlighted ? white.withAlphaComponent(0.5) : ScrollPreviewPalette.mouseSeam
+        ink.bodyFill = highlighted ? white.withAlphaComponent(0.14) : MiniaturePalette.body
+        ink.outline = highlighted ? white : MiniaturePalette.outline
+        ink.seam = highlighted ? white.withAlphaComponent(0.5) : MiniaturePalette.seam
         ink.partEdge = highlighted ? white.withAlphaComponent(0.4) : MiniaturePalette.partEdge
-        ink.lit = highlighted ? white : .controlAccentColor
+        ink.lit = highlighted ? white : litColor
         ink.outlineWidth = 1
         ink.seamWidth = 0.6
         ink.partEdgeWidth = 0.6
@@ -138,9 +225,9 @@ enum ButtonsMouseMiniature {
         return ink
     }
 
-    private static func drawKeyboard(in rect: NSRect, highlighted: Bool) {
-        let color = highlighted ? NSColor.white : ScrollPreviewPalette.mouseLine
-        let configuration = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
+    private static func drawKeyboard(in rect: NSRect, pointSize: CGFloat = 15, highlighted: Bool) {
+        let color = highlighted ? NSColor.white : MiniaturePalette.outline
+        let configuration = NSImage.SymbolConfiguration(pointSize: pointSize, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [color]))
         guard let symbol = NSImage(systemSymbolName: "keyboard", accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration) else { return }
@@ -171,10 +258,15 @@ enum ButtonsMouseMiniature {
 }
 
 private enum MiniaturePalette {
+    /// In dark mode the body is darker than the row it stands on and the outline nearly
+    /// white: the mouse stands out from the row, and the lit button from the mouse.
+    static let body = ScrollPreviewPalette.adaptive(light: .white, dark: NSColor(white: 0.20, alpha: 1))
+    static let outline = ScrollPreviewPalette.adaptive(light: NSColor(white: 0, alpha: 0.72), dark: NSColor(white: 1, alpha: 0.92))
+    static let seam = ScrollPreviewPalette.adaptive(light: NSColor(white: 0, alpha: 0.30), dark: NSColor(white: 1, alpha: 0.38))
     /// The edge of a part inside the body: finer than the outline, clearer than the seam.
     static let partEdge = ScrollPreviewPalette.adaptive(
-        light: NSColor(white: 0, alpha: 0.36),
-        dark: NSColor(white: 1, alpha: 0.42)
+        light: NSColor(white: 0, alpha: 0.50),
+        dark: NSColor(white: 1, alpha: 0.60)
     )
     /// The badge of a button the drawing cannot show: grey, as nothing is lit.
     static let badge = ScrollPreviewPalette.adaptive(

@@ -1737,13 +1737,13 @@ final class PreferencesButtonsTests: XCTestCase {
         XCTAssertEqual(MouseArtworkModel.mxMaster4.viewpoint(lighting: .thumbWheel), .thumbSide, "the thumb wheel's row too")
     }
 
-    /// The picture fills the row's part in the accent colour, in light and in dark, and
+    /// The picture fills the row's part in the accent colour (brighter in dark), and
     /// lights nothing for a button it cannot show.
     func testThePictureFillsTheRowsPartInTheAccentColour() throws {
         let frame = NSRect(origin: .zero, size: ButtonsMouseMiniature.size)
         for name in [NSAppearance.Name.aqua, .darkAqua] {
             let appearance = try XCTUnwrap(NSAppearance(named: name))
-            // The accent colour as the same drawing gives it back.
+            // A lit part's colour as the same drawing gives it back.
             let accent = try pixels(of: nil, appearance: appearance)(NSPoint(x: 12, y: 12))
             let unlit = try pixels(of: .mouse(part: nil, number: nil), appearance: appearance)
             for part in ButtonsMousePart.allCases where MouseArtworkModel.mxMaster4.has(part.artworkPart) {
@@ -1763,7 +1763,7 @@ final class PreferencesButtonsTests: XCTestCase {
         }
     }
 
-    /// The picture drawn at four times its size in sRGB (nil: the accent colour all over);
+    /// The picture drawn at four times its size in sRGB (nil: a lit part's colour all over);
     /// the colour at a point of the picture (top-left origin, in points).
     private func pixels(of picture: ButtonTriggerPicture?, appearance: NSAppearance) throws -> (NSPoint) -> NSColor {
         let scale = 4
@@ -1782,7 +1782,7 @@ final class PreferencesButtonsTests: XCTestCase {
             if let picture {
                 ButtonsMouseMiniature.image(for: picture, mouse: .mxMaster4, highlighted: false).draw(in: NSRect(origin: .zero, size: size))
             } else {
-                NSColor.controlAccentColor.setFill()
+                ButtonsMouseMiniature.litColor.setFill()
                 NSRect(origin: .zero, size: size).fill()
             }
         }

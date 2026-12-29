@@ -102,16 +102,16 @@ struct ShortcutRingBindingSummary: Equatable {
     /// that Logi Options+ sends for a button), except while a key is among what the line
     /// names: then a key combination already opens the ring.
     var explanation: String {
-        return explanation(fittingTwoLinesOf: nil)
+        return explanation(fittingRowOf: nil)
     }
 
     /// The same for a line `width` wide (the row's, beside its pull-down as it is titled),
-    /// which takes two lines at most: beside a long name ("Gesture button (button 6)",
+    /// which takes two lines, or three where it has more to say: beside a long name ("Gesture button (button 6)",
     /// "Pointer speed button") the line says what to do and leaves out that a key
     /// combination works too, and long names of apps are cut short
-    /// (`ApplicationTriggers.text(fittingTwoLinesOf:in:)`). nil: the width is not known,
+    /// (`ApplicationTriggers.text(fitting:linesOf:in:)`). nil: the width is not known,
     /// nothing is left out or cut.
-    func explanation(fittingTwoLinesOf width: CGFloat?) -> String {
+    func explanation(fittingRowOf width: CGFloat?) -> String {
         if triggerTitles.count == 1 {
             let isKey = namesAKey || (picture.onlyInAppPath == nil && picture.event?.type == .keyboard)
             let whatToDo = NSLocalizedString("ring-trigger-one-key", comment: "")
@@ -120,29 +120,33 @@ struct ShortcutRingBindingSummary: Equatable {
             // the second.
             let bothWays = LocalizedText.joined([whatToDo, NSLocalizedString("ring-trigger-click-way", comment: "")])
             if Self.fitsTwoLines(bothWays, width: width) { return bothWays }
-            return isKey || !Self.fitsTwoLines(withKeys, width: width) ? whatToDo : withKeys
+            return isKey || !Self.fits(withKeys, lines: 3, width: width) ? whatToDo : withKeys
         }
         if hasTrigger {
             let triggers = InterfaceList.joined(triggerTitles)
             let named = String(format: NSLocalizedString("ring-trigger-named", comment: ""), triggers)
             let withKeys = String(format: NSLocalizedString("ring-trigger-bound", comment: ""), triggers)
-            return namesAKey || !Self.fitsTwoLines(withKeys, width: width) ? named : withKeys
+            return namesAKey || !Self.fits(withKeys, lines: 3, width: width) ? named : withKeys
         }
         if let onlyInApps {
             // (Shorter after it: the apps and their buttons take room of their own.)
             let format = NSLocalizedString(onlyInApps.namesAKey ? "ring-trigger-named" : "ring-trigger-apps", comment: "")
-            let apps = width.map { onlyInApps.text(fittingTwoLinesOf: $0) { String(format: format, $0) } } ?? onlyInApps.text
+            let apps = width.map { onlyInApps.text(fitting: 3, linesOf: $0) { String(format: format, $0) } } ?? onlyInApps.text
             return String(format: format, apps)
         }
         let none = NSLocalizedString("ring-trigger-none", comment: "")
-        return Self.fitsTwoLines(none, width: width) ? none : NSLocalizedString("ring-trigger-none-short", comment: "")
+        return Self.fits(none, lines: 3, width: width) ? none : NSLocalizedString("ring-trigger-none-short", comment: "")
     }
 
-    /// Whether `text` takes two lines at most `width` wide in the explanations' font, as
+    /// Whether `text` takes `lines` lines at most `width` wide in the explanations' font, as
     /// the row lays it out (true while the width is not known).
-    static func fitsTwoLines(_ text: String, width: CGFloat?) -> Bool {
+    static func fits(_ text: String, lines: Int, width: CGFloat?) -> Bool {
         guard let width, width > 0 else { return true }
-        return ApplicationPagePart.LineCount(width: width, font: PreferencesGroupedForm.explanationFont).of(text) <= 2
+        return ApplicationPagePart.LineCount(width: width, font: PreferencesGroupedForm.explanationFont).of(text) <= lines
+    }
+
+    static func fitsTwoLines(_ text: String, width: CGFloat?) -> Bool {
+        return fits(text, lines: 2, width: width)
     }
 
     static var current: ShortcutRingBindingSummary {
@@ -398,7 +402,7 @@ final class RingPreferencesViewController: NSViewController {
                 showsInApplication: summary.hasTrigger ? nil : summary.onlyInApps?.applicationNames.first
             )
             // (After the pull-down has its title: the line is as wide as that leaves it.)
-            triggerRow.explanation = summary.explanation(fittingTwoLinesOf: triggerLineWidth)
+            triggerRow.explanation = summary.explanation(fittingRowOf: triggerLineWidth)
         }
         (freezeToggle as? NSSwitch)?.state = ring.freezePointer ? .on : .off
         freezeRow.isEnabled = isEditable
@@ -454,9 +458,6 @@ final class RingPreferencesViewController: NSViewController {
         })
     }
 
-    /// A text of two lines at any width, for the room a row keeps (`reservedExplanations`).
-    private static let twoLines = "A\nA"
-
     /// The room of the first row's line: the box's width without the row's margins and the
     /// picture, the pull-down as it is titled now and the space before it
     /// (`PreferencesGroupRow.titleColumnWidth`, which follows only at the next layout).
@@ -495,9 +496,7 @@ final class RingPreferencesViewController: NSViewController {
         guard let triggerPicture else { return }
         let mouse = mouseSource()
         let picture = shownSummary?.picture.event.map { ButtonTriggerPicture.make(for: $0, mouse: mouse) }
-        triggerPicture.image = ButtonsMouseMiniature.image(
-            for: picture ?? .mouse(part: nil, number: nil), mouse: mouse, highlighted: false
-        )
+        triggerPicture.image = ButtonsMouseMiniature.largeImage(for: picture ?? .mouse(part: nil, number: nil), mouse: mouse)
     }
 
     // MARK: - The open place
@@ -1022,9 +1021,13 @@ final class RingPreferencesViewController: NSViewController {
         return NSLocalizedString(key, comment: "")
     }
 
-    /// The row's words begin after the mouse, as those of a row of Buttons do.
+    /// The row's words begin after the mouse.
     private static let triggerTextInset = PreferencesGroupedForm.rowHorizontalInset
-        + PreferencesListRow.imageIconSize + PreferencesListRow.iconSpacing
+        + ButtonsMouseMiniature.largeSize.width + 12
+    /// The first row's, for the mouse with some room around it; three lines of text fit too: the
+    /// same whatever the row says, so naming a button does not move the rows. No more than
+    /// this, and the pane fits the window at its first height.
+    static let triggerRowHeight: CGFloat = 72
 
     /// "Button or key": the mouse with what opens the ring lit, what opens it, or nothing
     /// yet, and the pull-down that chooses it (`TriggerChooser`): a choice shows at once in
@@ -1041,12 +1044,9 @@ final class RingPreferencesViewController: NSViewController {
             title: text("ring-trigger"),
             explanation: text("ring-trigger-none"),
             accessory: chooser.pullDown,
+            centersInRow: true,
             leadingInset: Self.triggerTextInset
         )
-        // Room for two lines whatever the row says, so naming a button does not move the rows.
-        // (Two lines as such, not the longest of the row's lines: beside a long name in the
-        // pull-down that one would be measured at three, and the row grew with the name.)
-        row.reservedExplanations = [Self.twoLines]
         let picture = NSImageView()
         picture.identifier = Identifier.triggerPicture
         picture.translatesAutoresizingMaskIntoConstraints = false
@@ -1056,8 +1056,9 @@ final class RingPreferencesViewController: NSViewController {
         NSLayoutConstraint.activate([
             picture.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: PreferencesGroupedForm.rowHorizontalInset),
             picture.centerYAnchor.constraint(equalTo: row.centerYAnchor),
-            picture.widthAnchor.constraint(equalToConstant: PreferencesListRow.imageIconSize),
-            picture.heightAnchor.constraint(equalToConstant: PreferencesListRow.imageIconSize),
+            picture.widthAnchor.constraint(equalToConstant: ButtonsMouseMiniature.largeSize.width),
+            picture.heightAnchor.constraint(equalToConstant: ButtonsMouseMiniature.largeSize.height),
+            row.heightAnchor.constraint(greaterThanOrEqualToConstant: Self.triggerRowHeight),
         ])
         triggerPicture = picture
         triggerRow = row

@@ -160,7 +160,7 @@ struct MouseGestureBindingSummary: Equatable {
 
     /// The same for a line `width` wide (the row's, beside its pull-down), which takes two
     /// lines at most: long names of apps are cut short
-    /// (`ApplicationTriggers.text(fittingTwoLinesOf:in:)`). nil: the width is not known,
+    /// (`ApplicationTriggers.text(fitting:linesOf:in:)`). nil: the width is not known,
     /// nothing is cut.
     func gestureButtonExplanation(fittingTwoLinesOf width: CGFloat?) -> String {
         let format = NSLocalizedString("gestures-gesture-button-bound", comment: "")
@@ -168,7 +168,7 @@ struct MouseGestureBindingSummary: Equatable {
             return String(format: format, InterfaceList.joined(buttonTitles))
         }
         if let onlyInApps {
-            let apps = width.map { onlyInApps.text(fittingTwoLinesOf: $0) { String(format: format, $0) } } ?? onlyInApps.text
+            let apps = width.map { onlyInApps.text(fitting: 2, linesOf: $0) { String(format: format, $0) } } ?? onlyInApps.text
             return String(format: format, apps)
         }
         return NSLocalizedString("gestures-gesture-button-none", comment: "")

@@ -502,6 +502,10 @@ class PreferencesGroupRow: NSView {
     ///   - accessory: the control, or a view holding the controls.
     ///   - centeredOn: the view inside `accessory` whose middle sits on the title line
     ///     (a slider rather than the words under it). The accessory itself by default.
+    ///   - centersInRow: the texts together, and the control, stand in the row's middle
+    ///     instead of at its top: for a row that is taller than its texts because of the
+    ///     picture before them. A long explanation then fills the row nearly to its edges
+    ///     before it makes the row taller.
     ///   - controls: what the row names and enables; the accessory when it is a control.
     ///   - leadingInset, trailingInset: room before the texts and after the control, for
     ///     subclasses that put something there (PreferencesListRow).
@@ -511,6 +515,7 @@ class PreferencesGroupRow: NSView {
         accessory: NSView? = nil,
         placement: Placement = .trailing,
         centeredOn anchor: NSView? = nil,
+        centersInRow: Bool = false,
         controls: [NSControl]? = nil,
         leadingInset: CGFloat = PreferencesGroupedForm.rowHorizontalInset,
         trailingInset: CGFloat = PreferencesGroupedForm.rowHorizontalInset
@@ -538,7 +543,7 @@ class PreferencesGroupRow: NSView {
         explanationLabel.translatesAutoresizingMaskIntoConstraints = false
         addSubview(explanationLabel)
 
-        let vertical = PreferencesGroupedForm.rowVerticalInset
+        let vertical = centersInRow ? PreferencesGroupedForm.controlMinimumInset : PreferencesGroupedForm.rowVerticalInset
         var constraints = [
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: leadingInset),
             titleLabel.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: vertical),
@@ -556,6 +561,15 @@ class PreferencesGroupRow: NSView {
         let hug = heightAnchor.constraint(equalToConstant: 0)
         hug.priority = .fittingSizeCompression
         constraints += [titleTop, hug]
+        if centersInRow {
+            let texts = NSLayoutGuide()
+            addLayoutGuide(texts)
+            constraints += [
+                texts.topAnchor.constraint(equalTo: titleLabel.topAnchor),
+                texts.bottomAnchor.constraint(equalTo: explanationLabel.bottomAnchor),
+                texts.centerYAnchor.constraint(equalTo: centerYAnchor),
+            ]
+        }
         // Only an explanation that shows holds the bottom of the row.
         explanationShownConstraints = [
             explanationLabel.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -vertical),
@@ -580,7 +594,7 @@ class PreferencesGroupRow: NSView {
                 applyControlReserve()
                 constraints += [
                     accessory.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -trailingInset),
-                    anchorView.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),
+                    anchorView.centerYAnchor.constraint(equalTo: centersInRow ? centerYAnchor : titleLabel.centerYAnchor),
                     accessory.topAnchor.constraint(greaterThanOrEqualTo: topAnchor, constant: PreferencesGroupedForm.controlMinimumInset),
                     accessory.bottomAnchor.constraint(lessThanOrEqualTo: bottomAnchor, constant: -PreferencesGroupedForm.controlMinimumInset),
                     titleEnd, explanationEnd,

@@ -506,11 +506,10 @@ final class TriggerChoiceTests: XCTestCase {
 
     /// A long name in "Button or key" (the MX Vertical's "Pointer speed button", a button
     /// told where it is, one with modifier keys) stays whole, and the line beside it keeps
-    /// to two lines: where both ways to use the ring have no room it says the first, and
-    /// leaves out that a key combination works too where that has none either. The row is as tall as with a short name, so
-    /// nothing under it moves. Regression: three lines beside every pull-down wider than
-    /// 160 pt, and the room the row keeps for two lines was measured at three there.
-    func testALongNameInTheRingsPullDownKeepsItsLineToTwoLines() throws {
+    /// to the row: where both ways to use the ring have no room in two lines it says the
+    /// first, and that a key combination works too where that has room in three. The row is
+    /// as tall as with a short name, so nothing under it moves.
+    func testALongNameInTheRingsPullDownKeepsItsLineInTheRow() throws {
         let short = ringPane(naming: "Back button")
         XCTAssertEqual(short.triggerRow.explanation, Self.ringBothWays, "beside a short name, all of it")
         XCTAssertEqual(explanationLines(of: short.triggerRow), 2)
@@ -531,10 +530,11 @@ final class TriggerChoiceTests: XCTestCase {
             let room = pane.triggerRow.explanationLabel.preferredMaxLayoutWidth
             XCTAssertGreaterThan(room, 150, name)
             // Both ways where they have room in two lines, else what to do, with the word on
-            // keys where that has.
-            let line = [Self.ringBothWays, Self.ringOneButton].first { lines($0, room) <= 2 } ?? Self.ringOneKey
+            // keys where that has room in three.
+            let line = lines(Self.ringBothWays, room) <= 2 ? Self.ringBothWays
+                : lines(Self.ringOneButton, room) <= 3 ? Self.ringOneButton : Self.ringOneKey
             XCTAssertEqual(pane.triggerRow.explanation, line, "\(name), \(room) pt")
-            XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 2, name)
+            XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 3, name)
             XCTAssertEqual(pane.triggerRow.frame.height, height, accuracy: 0.5, "\(name): the row is as tall as ever")
         }
 
@@ -545,7 +545,7 @@ final class TriggerChoiceTests: XCTestCase {
         XCTAssertEqual(pane.triggerButton.frame.width, TriggerChoicePullDown.maxWidth, accuracy: 0.5)
         XCTAssertEqual(pane.triggerButton.toolTip, endless)
         XCTAssertEqual(pane.triggerRow.explanation, Self.ringOneKey)
-        XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 2)
+        XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 3)
         XCTAssertEqual(pane.triggerRow.frame.height, height, accuracy: 0.5)
         // Named anew, short: no tooltip stays behind.
         pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Back button"]) }
