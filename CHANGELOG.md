@@ -18,6 +18,9 @@ pictures, and bring your rings over from Logi Options+.
 - **Edit on the ring:** click a shortcut and its settings open beside it, or drag it to another
   place. The names stand around the ring. It is the same under Shortcut Ring and for an app
   under Apps.
+
+  ![The Shortcut Ring in Settings, with the names around it and the row of colors](assets/releases/1.4.0/ring.png)
+
 - **Colors:** one for the whole ring, a different one for each shortcut, or any color you like.
   An app's own ring can have its own.
 - **About 100 more icons** for your shortcuts, many for design, photo and video, and a search
@@ -27,6 +30,9 @@ pictures, and bring your rings over from Logi Options+.
 - **Rings from Logi Options+:** the import in General and in the Welcome Guide now brings your
   Actions Rings too, also those of single apps. You see each ring first and choose which ones come
   over. A ring you set up in Scrollio stays, unless you select the other one.
+
+  ![Welcome Guide, "Coming from Logi Options+?", with three rings it found](assets/releases/1.4.0/logi-options.png)
+
 - **Keys, name and icon in one window** in Buttons and Gestures. Click the pencil to change them.
 - **An app that uses the settings from Shortcut Ring** shows that ring on its page too.
 - **A settings file** can be up to 16 MB, with room for pictures. Older versions take up to 2 MB.
