@@ -8,10 +8,12 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## 1.4.0
+## 1.4.1
 
 **The Shortcut Ring, made your own:** edit it right on the ring, give it colors and your own
 pictures, and bring your rings over from Logi Options+.
+
+You have 1.4.0 already? New here is the larger mouse, under Fixed.
 
 ### New
 
@@ -40,8 +42,16 @@ pictures, and bring your rings over from Logi Options+.
 
 ### Fixed
 
+- **The mouse beside "Button or key"** in Shortcut Ring is three times as large, so you see at a
+  glance which button opens the ring. In dark mode the small mice in Buttons are easier to see
+  too.
 - **The shortcut you point at** grows and turns gray, as it did on macOS 26 before 1.3.0,
   instead of taking the accent color. For a colored ring, choose a color.
+
+## 1.4.0
+
+**The Shortcut Ring, made your own.** Everything new in this version is listed under 1.4.1, which
+followed a few hours later with a larger mouse in Shortcut Ring.
 
 ## 1.3.2
 
