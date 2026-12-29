@@ -213,9 +213,9 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     emoji of macOS) is offered first.
   - "Your Picture…" takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
     icons. Scrollio keeps a small copy (at most 96 × 96 pixels), not the file: the icon
-    stays when the file is gone, and goes with a settings file you export. A picture in one
-    color on a transparent ground (a black SVG icon) is shown in the color of the text or on
-    a colored place in white or dark, as a symbol is; any other keeps its colors. A file of
+    stays when the file is gone, and goes with a settings file you export. A black, white
+    or gray picture on a transparent ground (the usual SVG icon) is shown in the color of the
+    text, or on a colored place in white or dark, as a symbol is; any other keeps its colors. A file of
     more than 64 MB or 64 million pixels is not taken. A picture in a settings file is checked before it is opened, and left out if it is not a small PNG.
 
   A listed shortcut, an app to open and a mouse button have
