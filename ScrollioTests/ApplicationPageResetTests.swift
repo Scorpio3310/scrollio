@@ -247,14 +247,14 @@ final class ApplicationPageResetTests: XCTestCase {
 
     /// An app without suggested shortcuts: its own ring goes back to a copy of the general
     /// ring as it is now; the switch stays off, the general ring is untouched. The button
-    /// is there with the own ring only, on only while the ring differs from where it
+    /// is on only while the ring differs from where it
     /// starts, reads "Undo" for a moment and takes the copy back.
     func testTheRingsResetGoesBackToACopyOfTheGeneralRingAndKeepsTheSwitch() throws {
         let calculator = addCalculator()
         let pane = makePane()
         let undo = undoManager()
         let part = try XCTUnwrap(try open(.ring, in: pane, undo: undo).ringPart)
-        XCTAssertNil(part.resetFooter.superview, "no own ring, no button")
+        XCTAssertFalse(part.resetToDefaultsButton.isEnabled, "no own ring, nothing to copy into")
 
         part.generalRingRow.toggle.state = .off
         part.generalRingClick(part.generalRingRow.toggle)
@@ -288,10 +288,10 @@ final class ApplicationPageResetTests: XCTestCase {
         XCTAssertEqual(calculator.ownRingPlaces, general.places)
         XCTAssertFalse(part.resetToDefaultsButton.isEnabled)
 
-        // Back to the general ring: the button goes with the own ring.
+        // Back to the general ring: the button has nothing to do.
         part.generalRingRow.toggle.state = .on
         part.generalRingClick(part.generalRingRow.toggle)
-        XCTAssertNil(part.resetFooter.superview)
+        XCTAssertFalse(part.resetToDefaultsButton.isEnabled)
         XCTAssertFalse(part.hasSettingsToReset)
     }
 

@@ -28,7 +28,7 @@ final class TriggerChoiceTests: XCTestCase {
     private let gestures = SystemShortcut.mouseGestureNavigation.identifier
     /// The line under the pull-down while one button or key does it: what to do with it.
     private static let gesturesOne = "Hold it and move the mouse."
-    private static let ringOneButton = "Hold it, move towards a shortcut and let go. A key combination works too, even one from Logi Options+."
+    private static let ringOneButton = "Hold it, move towards a shortcut and let go. A key combination works too."
     private static let ringOneKey = "Hold it, move towards a shortcut and let go."
     private let ring = SystemShortcut.shortcutRing.identifier
     private var savedBindings: [ButtonBinding] = []
@@ -287,17 +287,17 @@ final class TriggerChoiceTests: XCTestCase {
             let ringController = rule == .shortcutRing ? ringPane(undo: undo) : nil
             let pullDown: TriggerChoicePullDown = try XCTUnwrap(gesturesController?.gestureButtonButton ?? ringController?.triggerButton)
             let explanation = { gesturesController?.gestureButtonRow.explanation ?? ringController?.triggerRow.explanation }
-            let folded = { gesturesController?.foldingSections.allSatisfy(\.isCollapsible) ?? true }
+            let folded = { gesturesController?.foldingSections.allSatisfy(\.isCollapsible) }
             let picture = { gesturesController?.previewView.picture ?? ringController?.bindingSummary().picture }
             XCTAssertEqual(pullDown.shownTitle, "Choose", "\(rule)")
-            XCTAssertEqual(folded(), true)
+            XCTAssertNotEqual(folded(), false)
 
             choose(TriggerChooser.Identifier.item(.back), in: pullDown, undo)
             XCTAssertEqual(Options.shared.buttons.binding.map(\.id), [back.id], "the Back button's binding")
             XCTAssertEqual(Options.shared.buttons.binding.first?.systemShortcutName, rule.action.identifier)
             XCTAssertEqual(pullDown.shownTitle, "Back button")
             XCTAssertEqual(explanation(), rule == .shortcutRing ? Self.ringOneButton : Self.gesturesOne, "what to do, not the name again")
-            XCTAssertEqual(folded(), false, "the sections open")
+            XCTAssertNotEqual(folded(), true, "the sections open")
             XCTAssertEqual(picture(), TriggerPictureSource(event: event(3)), "the picture lights it at once")
             XCTAssertEqual(pullDown.menu?.item(withIdentifierForTests: TriggerChooser.Identifier.item(.back))?.state, .on)
             XCTAssertEqual(undo.undoActionName, rule == .shortcutRing ? "Change What Opens the Ring" : "Change Button to Hold")
@@ -315,7 +315,7 @@ final class TriggerChoiceTests: XCTestCase {
             undo.undo()
             XCTAssertEqual(Options.shared.buttons.binding, [back], "as it was")
             XCTAssertEqual(pullDown.shownTitle, "Choose")
-            XCTAssertEqual(folded(), true)
+            XCTAssertNotEqual(folded(), false)
             undo.redo()
             XCTAssertEqual(Options.shared.buttons.binding.first?.systemShortcutName, rule.action.identifier)
             undo.redo()

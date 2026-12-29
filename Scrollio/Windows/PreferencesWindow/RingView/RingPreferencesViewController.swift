@@ -494,6 +494,7 @@ final class RingPreferencesViewController: NSViewController {
     func open(_ place: Int, animated: Bool = true) {
         guard isEditable, ShortcutRingPlaceName.keys.indices.contains(place) else { return }
         if editedPlace != nil { leaveFields() }
+        colorPanel.end()
         editedPlace = place
         showFields(afresh: true)
         cardView.edit(place, animated: animated)
@@ -1064,8 +1065,10 @@ final class RingPreferencesViewController: NSViewController {
             }
         }
         self.recording = recording
-        fields.onChangeKeys = { [weak recording, weak editor] in
+        fields.onChangeKeys = { [weak self, weak recording, weak editor] in
             guard let recording, let editor, !recording.isRecording else { return }
+            // (A name that is still typed: the recording dims its field.)
+            self?.storeLabel()
             editor.pullDown.beginCustomShortcutSelection()
         }
         connect(editor.pullDown, to: recording)

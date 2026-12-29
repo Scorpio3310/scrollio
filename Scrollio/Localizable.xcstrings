@@ -90439,91 +90439,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Halte sie gedrückt, bewege die Maus zu einem Kurzbefehl und lass los. Auch eine Tastenkombination funktioniert, sogar eine aus Logi Options+."
+            "value": "Halte sie gedrückt, bewege die Maus zu einem Kurzbefehl und lass los. Auch eine Tastenkombination funktioniert."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Hold it, move towards a shortcut and let go. A key combination works too, even one from Logi Options+."
+            "value": "Hold it, move towards a shortcut and let go. A key combination works too."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantén pulsado, mueve el ratón hacia un atajo y suelta. También sirve una combinación de teclas, incluso una de Logi Options+."
+            "value": "Mantén pulsado, mueve el ratón hacia un atajo y suelta. También sirve una combinación de teclas."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Maintenez-le enfoncé, bougez vers un raccourci et relâchez. Une combinaison de touches convient aussi, même envoyée par Logi Options+."
+            "value": "Maintenez-le enfoncé, bougez vers un raccourci et relâchez. Une combinaison de touches convient aussi."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tienilo premuto, spostati verso una scorciatoia e rilascia. Funziona anche una combinazione di tasti, inclusa una di Logi Options+."
+            "value": "Tienilo premuto, spostati verso una scorciatoia e rilascia. Funziona anche una combinazione di tasti."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "押したままマウスをショートカットの方向に動かしてから放します。キーの組み合わせも使えます。Logi Options+から送る組み合わせでもかまいません。"
+            "value": "押したままマウスをショートカットの方向に動かしてから放します。キーの組み合わせも使えます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "누른 상태에서 마우스를 단축키 쪽으로 움직인 다음 놓으십시오. 키 조합도 사용할 수 있습니다. Logi Options+의 키 조합도 가능합니다."
+            "value": "누른 상태에서 마우스를 단축키 쪽으로 움직인 다음 놓으십시오. 키 조합도 사용할 수 있습니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Houd ingedrukt, beweeg naar een actie en laat los. Een toetscombinatie werkt ook, zelfs een van Logi Options+."
+            "value": "Houd ingedrukt, beweeg naar een actie en laat los. Een toetscombinatie werkt ook."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przytrzymaj go, przesuń w stronę skrótu i puść. Działa też kombinacja klawiszy, nawet z Logi Options+."
+            "value": "Przytrzymaj go, przesuń w stronę skrótu i puść. Działa też kombinacja klawiszy."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mantenha-o pressionado, mova em direção a um atalho e solte. Uma combinação de teclas também funciona, até mesmo uma do Logi Options+."
+            "value": "Mantenha-o pressionado, mova em direção a um atalho e solte. Uma combinação de teclas também funciona."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Удерживая ее, ведите мышь к команде и отпустите. Подойдет и сочетание клавиш, даже из Logi Options+."
+            "value": "Удерживая ее, ведите мышь к команде и отпустите. Подойдет и сочетание клавиш."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Pridržite ga, premaknite miško proti bližnjici in ga spustite. Deluje tudi kombinacija tipk, celo iz aplikacije Logi Options+."
+            "value": "Pridržite ga, premaknite miško proti bližnjici in ga spustite. Deluje tudi kombinacija tipk."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Basılı tutup fareyi bir kestirmeye doğru hareket ettirin ve bırakın. Tuş birleşimi de kullanabilirsiniz; Logi Options+ uygulamasından gelen de olur."
+            "value": "Basılı tutup fareyi bir kestirmeye doğru hareket ettirin ve bırakın. Tuş birleşimi de kullanabilirsiniz."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "按住它，朝某个快捷操作移动，然后松开。也可以使用组合键，包括来自Logi Options+的组合键。"
+            "value": "按住它，朝某个快捷操作移动，然后松开。也可以使用组合键。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "按住後往快速鍵的方向移動，然後放開。也可以使用按鍵組合，包括Logi Options+送出的組合。"
+            "value": "按住後往快速鍵的方向移動，然後放開。也可以使用按鍵組合。"
           }
         }
       }

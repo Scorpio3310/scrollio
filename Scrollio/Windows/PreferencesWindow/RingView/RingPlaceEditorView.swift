@@ -116,7 +116,6 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
         if fields != .address { sayAddress(nil) }
         colorRow.isHidden = fields == .empty
         emptyNote.isHidden = fields != .empty
-        joinTabs()
     }
 
     var color: ShortcutRingColor? {
@@ -260,31 +259,5 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
         pullDown.setAccessibilityLabel(text("ring-editor-action"))
-    }
-
-    /// Tab goes through what shows, from Action down, and on to "Done".
-    private func joinTabs() {
-        let middle: [NSView]
-        switch fields {
-        case .empty: middle = []
-        case .listed: middle = [plainColorRow.dots[0]]
-        case .file: middle = [opensField, plainColorRow.dots[0]]
-        case .shortcut: middle = [runsField, plainColorRow.dots[0]]
-        case .address: middle = [addressField, plainColorRow.dots[0]]
-        case .keys: middle = [labelEditor.keysField, labelEditor.nameField]
-        }
-        for row in [plainColorRow, keysColorRow] {
-            for (dot, next) in zip(row.dots, row.dots.dropFirst()) { dot.nextKeyView = next }
-        }
-        var chain: [NSView] = [pullDown] + middle
-        if fields == .keys {
-            labelEditor.nameField.nextKeyView = keysColorRow.dots[0]
-            keysColorRow.dots.last?.nextKeyView = labelEditor.iconChooser.searchField
-            labelEditor.iconChooser.grid.nextKeyView = doneButton
-        } else {
-            plainColorRow.dots.last?.nextKeyView = doneButton
-        }
-        if chain.count == 1 { chain.append(doneButton) }
-        for (view, next) in zip(chain, chain.dropFirst()) { view.nextKeyView = next }
     }
 }
