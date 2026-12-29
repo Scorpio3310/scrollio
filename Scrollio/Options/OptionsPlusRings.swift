@@ -4,8 +4,8 @@
 //
 //  The Actions Ring of Logi Options+ in Scrollio's own terms: the ring for every app and those
 //  of single apps, each with eight places, for the import of `OptionsPlusImport.swift`. Where
-//  the files are is in `Scrollio/Logi/OptionsPlus/LogiOptionsPlusRingStore.swift`; which app of
-//  this Mac a ring belongs to is found by `OptionsPlusApplicationFinder`. Pure.
+//  the files are is known in `Scrollio/Logi/OptionsPlus/`; which app of this Mac a ring belongs
+//  to is found by `OptionsPlusApplicationFinder`. Pure.
 //
 //  1. `init` reads each file into eight `Item`s, away from the main thread.
 //  2. `offers` says what each ring becomes here: its places, whether there is a ring already,

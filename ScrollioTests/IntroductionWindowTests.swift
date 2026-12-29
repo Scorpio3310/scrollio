@@ -1197,7 +1197,7 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
         XCTAssertEqual(step.textLabel.stringValue, "Scrollio found the settings of Logi Options+ on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
         XCTAssertEqual(step.importRow.title, "Settings from Logi Options+", "General's row")
-        XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
+        XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, rings, thumb wheel, apps, pointer speed and SmartShift.")
         XCTAssertEqual(step.importButton.title, "Import…")
         XCTAssertEqual(step.importButton.accessibilityLabel(), "Import…, Settings from Logi Options+")
         XCTAssertEqual(step.importButton.keyEquivalent, "", "Return is Continue")

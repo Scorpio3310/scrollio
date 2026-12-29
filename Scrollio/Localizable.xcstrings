@@ -95557,13 +95557,13 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ringの内容: このMacで見つかりませんでした"
+            "value": "Actions Ringの内容: ScrollioはこのMacで見つけられませんでした"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring의 내용: 이 Mac에서 찾을 수 없음"
+            "value": "Actions Ring의 내용: Scrollio가 이 Mac에서 찾을 수 없음"
           }
         },
         "nl": {
@@ -95587,7 +95587,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Содержимое Actions Ring: не найдено на этом Mac"
+            "value": "Содержимое Actions Ring: Scrollio не находит его на этом Mac"
           }
         },
         "sl": {
@@ -95605,13 +95605,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring的内容：未在此Mac上找到"
+            "value": "Actions Ring的内容：Scrollio未在此Mac上找到"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring的內容：在此Mac上找不到"
+            "value": "Actions Ring的內容：Scrollio在此Mac上找不到"
           }
         }
       }
@@ -96529,12 +96529,6 @@
                   "value": "%d atajo"
                 }
               },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%d atajos"
-                }
-              },
               "other": {
                 "stringUnit": {
                   "state": "translated",
@@ -96553,12 +96547,6 @@
                   "value": "%d raccourci"
                 }
               },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%d raccourcis"
-                }
-              },
               "other": {
                 "stringUnit": {
                   "state": "translated",
@@ -96575,12 +96563,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%d scorciatoia"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%d scorciatoie"
                 }
               },
               "other": {
@@ -96671,12 +96653,6 @@
                 "stringUnit": {
                   "state": "translated",
                   "value": "%d atalho"
-                }
-              },
-              "many": {
-                "stringUnit": {
-                  "state": "translated",
-                  "value": "%d atalhos"
                 }
               },
               "other": {
