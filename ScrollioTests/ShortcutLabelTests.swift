@@ -1077,21 +1077,23 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     // MARK: The set of symbols
 
     /// About two hundred symbols in seven groups, "Common" first, each group whole rows of the
-    /// chooser's eight columns. (The Mac that runs this is newer than macOS 14: that 14
+    /// chooser's eight columns ("Common" with "No Icon" before it). (The Mac that runs this is newer than macOS 14: that 14
     /// has every name is not asked here.)
     func testEverySymbolOfTheSetIsThereOnceAndCanBeStored() {
         let names = ShortcutIconSet.all.map { $0.name }
         XCTAssertEqual(Set(names).count, names.count, "no symbol twice")
-        XCTAssertEqual(names.count, 208)
+        XCTAssertEqual(names.count, 207)
         XCTAssertEqual(ShortcutIconSet.groups.count, 7)
         XCTAssertEqual(ShortcutIconSet.groups.first?.titleKey, "key-recorder-icon-group-common")
-        XCTAssertEqual(ShortcutIconSet.groups.first?.symbols.count, 16)
+        XCTAssertEqual(ShortcutIconSet.groups.first?.symbols.count, 15)
         for name in ["arrow.clockwise", "arrow.uturn.backward", "square.and.arrow.up", "magnifyingglass", "xmark",
-                     "playpause", "speaker.slash", "lock", "star", "trash", "doc.on.doc", "gearshape"] {
+                     "playpause", "lock", "star", "trash", "doc.on.doc", "gearshape"] {
             XCTAssertTrue(ShortcutIconSet.groups[0].symbols.contains { $0.name == name }, name)
         }
-        for group in ShortcutIconSet.groups {
-            XCTAssertEqual(group.symbols.count % ShortcutIconChooserLayout.columns, 0, "\(group.titleKey) ends on a full row")
+        for (index, group) in ShortcutIconSet.groups.enumerated() {
+            XCTAssertEqual(
+                (group.symbols.count + (index == 0 ? 1 : 0)) % ShortcutIconChooserLayout.columns, 0, "\(group.titleKey) ends on a full row"
+            )
         }
         for symbol in ShortcutIconSet.all {
             XCTAssertNotNil(NSImage(systemSymbolName: symbol.name, accessibilityDescription: nil), symbol.name)

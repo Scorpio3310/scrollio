@@ -205,14 +205,18 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   - "No Icon" comes first, then about 200 symbols in seven groups, the common ones first,
     then those for design, photo and video (lasso, crop, layers, align, eyedropper, text
     size, keyframe …).
-  - The search finds them by their names, in your language too, and by what they are for;
-    under "More Icons" it also finds about 2,000 other symbols of macOS by the English
-    words of their names. One character or emoji typed into the search (⌃⌘Space opens the
+  - The search finds them by their names in the language of the app, and by what they are
+    for in English words ("upload", "gradient"). Under "More Icons" it also finds about
+    2,000 other symbols of macOS, by the English words of their names. An icon that one of
+    Scrollio's own actions shows is found by that action's name too, in the language of the
+    app ("Copy", "Kopieren"). One character or emoji typed into the search (⌃⌘Space opens the
     emoji of macOS) is offered first.
   - "Your Picture…" takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
     icons. Scrollio keeps a small copy (at most 96 × 96 pixels), not the file: the icon
-    stays when the file is gone, and goes with a settings file you export. A picture in a
-    settings file is checked before it is opened, and left out if it is not a small PNG.
+    stays when the file is gone, and goes with a settings file you export. A picture in one
+    color on a transparent ground (a black SVG icon) is shown in the color of the text or on
+    a colored place in white or dark, as a symbol is; any other keeps its colors. A file of
+    more than 64 MB or 64 million pixels is not taken. A picture in a settings file is checked before it is opened, and left out if it is not a small PNG.
 
   A listed shortcut, an app to open and a mouse button have
   their own names and take none. The name and icon belong to that one button (or that
@@ -651,7 +655,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
 - Colors: the ring has none until you give it some. "Color" under the ring paints all of
   it: no color, one of eight, another for each place, or any color of macOS ("Other
   Color…"); the same colors beside an open place paint that one alone. A place with a
-  color is filled with it, its symbol white or dark, whichever can be read. The color stays
+  color is filled with it, its symbol white, or dark where white could not be read. The color stays
   with the place when you give it another action, and goes along in a swap. Painting the
   whole ring over single colors can be undone ("Undo Change Color").
 - A place holds what a button can: one of the listed keyboard shortcuts (Mission Control

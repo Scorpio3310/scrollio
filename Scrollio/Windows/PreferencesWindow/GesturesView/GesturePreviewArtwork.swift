@@ -1383,7 +1383,8 @@ final class GesturePreviewScreenCard: GesturePreviewArtworkView {
             guard let image = ShortcutPictureMaker.image(of: picture) else { return }
             let shown = side * 0.6
             ShortcutPictureMaker.draw(
-                image, in: NSRect(x: centre.x - shown / 2, y: centre.y - shown / 2, width: shown, height: shown)
+                image, in: NSRect(x: centre.x - shown / 2, y: centre.y - shown / 2, width: shown, height: shown),
+                ink: GesturePreviewPalette.hudSymbol
             )
         }
     }

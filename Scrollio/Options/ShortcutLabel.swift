@@ -17,10 +17,12 @@
 //      {"action": "custom::15:1179648", "label": {"name": "Reload", "symbol": "arrow.clockwise"}}
 //      {"action": "custom::15:1179648", "label": {"character": "R"}}
 //      {"action": "custom::15:1179648", "label": {"name": "Lasso", "picture": "iVBORw0…"}}
+//      {"action": "custom::15:1179648", "label": {"picture": "iVBORw0…", "oneColor": true}}
 //
 //  "picture" is a small PNG of the user's own, in Base64 (`ShortcutPicture`: what comes in
 //  is checked before it is decoded, and is no icon when it is not fine). A version from
-//  before pictures ignores it and shows the keys.
+//  before pictures ignores it and shows the keys. "oneColor" stands beside a picture that is
+//  drawn in the color of a symbol, and only then; anything but true is no.
 //
 //  An entry from before has no "label" and reads as before; an entry without a label is
 //  written as before; an older version ignores "label" and still reads the keys. Read
@@ -180,7 +182,7 @@ struct ShortcutLabel: Codable, Equatable {
     // MARK: Codable
 
     private enum CodingKeys: String, CodingKey {
-        case name, symbol, character, picture
+        case name, symbol, character, picture, oneColor
     }
 
     /// Throws when nothing of a label can be read; whoever holds the label reads it with
@@ -191,8 +193,9 @@ struct ShortcutLabel: Codable, Equatable {
         let symbol = (try? c.decodeIfPresent(String.self, forKey: .symbol)) ?? nil
         let character = (try? c.decodeIfPresent(String.self, forKey: .character)) ?? nil
         let picture = (try? c.decodeIfPresent(String.self, forKey: .picture)) ?? nil
+        let isOneColored = (try? c.decodeIfPresent(Bool.self, forKey: .oneColor)) ?? nil
         let icon = symbol.flatMap { Self.cleaned(.symbol($0)) } ?? character.flatMap { Self.cleaned(.character($0)) }
-            ?? picture.flatMap { ShortcutPicture(stored: $0) }.map { .picture($0) }
+            ?? picture.flatMap { ShortcutPicture(stored: $0, isOneColored: isOneColored == true) }.map { .picture($0) }
         guard let label = ShortcutLabel(name: name, icon: icon) else {
             throw DecodingError.dataCorrupted(DecodingError.Context(
                 codingPath: decoder.codingPath, debugDescription: "A label with neither a name nor an icon"
@@ -211,6 +214,7 @@ struct ShortcutLabel: Codable, Equatable {
             try c.encode(text, forKey: .character)
         case .picture(let picture)?:
             try c.encode(picture.stored, forKey: .picture)
+            if picture.isOneColored { try c.encode(true, forKey: .oneColor) }
         case nil:
             break
         }

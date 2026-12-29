@@ -11,12 +11,14 @@
 //  in it is an SF Symbol that macOS 14 has (a test asks the Mac it runs on for each; that
 //  Mac runs a newer macOS, so 14 itself is not asked).
 //  The search also finds the other SF Symbols by the words of their names
-//  (`more(matching:)`): `SymbolNames.txt` is a plain list of names, about 2,200, one to a
+//  (`more(matching:)`), and every symbol by the name of the action of Scrollio's own list
+//  that shows it, in the language of the app ("Kopieren"): the extra words here are English.
+//  `SymbolNames.txt` is a plain list of names, about 2,200, one to a
 //  line. macOS draws them; nothing of Apple's is in the app. The list holds what macOS 14.0
-//  has and leaves out every symbol Apple restricts to its own products and features
-//  (`ShortcutIconChooserTests` asks this Mac's own list of them), the filled and enclosed
-//  variants, older names of a symbol that has a newer one, other scripts, and signs that only name a letter, a number or a key of a game
-//  controller.
+//  has and leaves out every symbol Apple restricts to its own products and features, under
+//  the name it has now or the newest one (`ShortcutIconChooserTests` asks this Mac's own
+//  lists), the filled and enclosed variants, older names of a symbol that has a newer one,
+//  other scripts, and signs that only name a letter, a number or a key of a game controller.
 //  Anything else is the one character the user types instead, or a picture of the user's
 //  own. A stored symbol does not have to be in the set: a file may name another, and it is
 //  shown if this Mac has it.
@@ -44,13 +46,13 @@ enum ShortcutIconSet {
         }
 
         /// Whether every word of `query` begins a word of the symbol's name, of its readable
-        /// name or of its extra words. An empty query matches everything. Accents do not
+        /// name, of its extra words or of the listed actions that show it. An empty query matches everything. Accents do not
         /// count ("fleche" finds "Flèche"), and a word in Japanese or Chinese, which has no
         /// spaces, is found inside another ("矢印" in "右矢印").
         func matches(_ query: String) -> Bool {
             let wanted = Self.words(of: query)
             guard !wanted.isEmpty else { return true }
-            let own = Self.words(of: spokenName + " " + readableName + " " + words)
+            let own = Self.words(of: [spokenName, readableName, words, ShortcutIconSet.actionNames[name] ?? ""].joined(separator: " "))
             return wanted.allSatisfy { word in
                 let isInside = word.unicodeScalars.contains(where: \.isIdeographOrKana)
                 return own.contains { isInside ? $0.contains(word) : $0.hasPrefix(word) }
@@ -77,17 +79,17 @@ enum ShortcutIconSet {
         return Group(titleKey: titleKey, symbols: symbols.map { Symbol(name: $0.0, words: $0.1) })
     }
 
-    /// Seven groups, each a whole number of rows of eight, "Common" first: what a shortcut
-    /// most often does; then what the apps for pictures, drawing and film do. No symbol
+    /// Seven groups, each a whole number of rows of eight, "Common" first (with "No Icon"
+    /// before it): what a shortcut most often does; then what the apps for pictures, drawing and film do. No symbol
     /// stands in two groups.
     static let groups: [Group] = [
         group("key-recorder-icon-group-common", [
             ("arrow.clockwise", "reload refresh redo"), ("arrow.uturn.backward", "undo back"),
-            ("arrow.uturn.forward", "redo"), ("square.and.arrow.up", "share export"),
+            ("arrow.uturn.forward", "redo"), ("square.and.arrow.up", "share export upload"),
             ("magnifyingglass", "search find"), ("sidebar.left", "panel navigator"),
             ("plus.rectangle.on.rectangle", "new tab window"), ("xmark", "close cancel"),
             ("square.and.arrow.down", "save import download"), ("playpause", "play pause toggle"),
-            ("speaker.slash", "mute silence"), ("lock", "private secure"), ("star", "favourite favorite rate"),
+            ("lock", "private secure"), ("star", "favourite favorite rate"),
             ("trash", "delete remove bin"), ("doc.on.doc", "copy duplicate"), ("gearshape", "settings preferences"),
         ]),
         group("key-recorder-icon-group-design", [
@@ -96,18 +98,18 @@ enum ShortcutIconSet {
             ("arrow.up.and.down.righttriangle.up.righttriangle.down", "mirror reflect"),
             ("rotate.left", "turn counterclockwise"), ("rotate.right", "turn clockwise"),
             ("skew", "distort transform slant perspective"), ("square.3.layers.3d", "stack merge new layer"),
-            ("square.2.layers.3d", "stack merge layer"), ("square.stack.3d.up", "pile bring front assets"),
+            ("square.2.layers.3d", "stack merge layer"), ("square.stack.3d.up", "pile bring to front send to back forward assets"),
             ("rectangle.3.group", "objects ungroup combine"), ("align.horizontal.left", "arrange edge"),
             ("align.horizontal.center", "arrange middle"), ("align.horizontal.right", "arrange edge"),
             ("align.vertical.top", "arrange edge"), ("align.vertical.center", "arrange middle"),
             ("align.vertical.bottom", "arrange edge"), ("distribute.horizontal.center", "space evenly arrange"),
-            ("distribute.vertical.center", "space evenly arrange"), ("eyedropper", "color pick sample"),
+            ("distribute.vertical.center", "space evenly arrange"), ("eyedropper", "color picker sample"),
             ("paintbrush", "paint style format"), ("paintbrush.pointed", "paint draw fine"),
             ("paintpalette", "colors palette art"), ("swatchpalette", "colors library styles"),
             ("pencil.and.outline", "draw sketch annotate"), ("scribble.variable", "draw freehand pen"),
-            ("eraser", "rubber delete clean"), ("bandage", "heal patch retouch repair"),
+            ("eraser", "rubber delete clean"), ("bandage", "heal patch retouch repair clone stamp"),
             ("circle.dashed", "ellipse marquee mask select"), ("drop", "blur water ink saturation"),
-            ("circle.lefthalf.filled", "contrast invert appearance"), ("sun.max", "brightness light exposure day"),
+            ("circle.lefthalf.filled", "contrast invert appearance gradient opacity transparency"), ("sun.max", "brightness light exposure day"),
             ("camera.filters", "effect look preset"), ("camera.aperture", "lens depth of field iris"),
             ("slider.vertical.3", "levels mixer equalizer adjust"), ("dial.low", "knob value hardness"),
             ("photo.stack", "images album gallery"), ("person.crop.rectangle", "portrait face id mask subject"),
@@ -166,12 +168,12 @@ enum ShortcutIconSet {
         group("key-recorder-icon-group-media", [
             ("play", "start run"), ("pause", ""), ("stop", ""), ("backward", "rewind previous"),
             ("forward", "next skip"), ("record.circle", "record"), ("speaker.wave.2", "volume sound audio"),
-            ("music.note", "song"), ("mic", "microphone"), ("mic.slash", "mute microphone"),
-            ("video", "camera call"), ("video.slash", "camera off"), ("camera", "photo screenshot capture"),
+            ("speaker.slash", "mute silence"), ("music.note", "song"), ("mic", "microphone"), ("mic.slash", "mute microphone"),
+            ("web.camera", "webcam video camera call"), ("person.slash", "video camera off hide"), ("camera", "photo screenshot capture"),
             ("photo", "image picture"), ("envelope", "mail email"), ("paperplane", "send"),
             ("bubble.left", "message chat comment"), ("phone", "call"), ("bell", "notification alert"),
             ("bell.slash", "mute silence do not disturb"), ("person", "user account contact"),
-            ("person.2", "people team share"), ("at", "mention"), ("hand.raised", "stop raise"),
+            ("person.2", "people team share"), ("hand.raised", "stop raise"),
             ("phone.down", "end call leave"), ("headphones", "audio listen music"),
             ("backward.end", "previous beginning skip"), ("forward.end", "skip last"), ("heart", "love like favorite"),
             ("hand.thumbsup", "like approve good yes"), ("person.badge.plus", "invite add contact user"),
@@ -203,6 +205,16 @@ enum ShortcutIconSet {
         let readable = NSLocalizedString(key, comment: "")
         return readable == key ? name.replacingOccurrences(of: ".", with: " ") : readable
     }
+
+    /// What the listed actions that show a symbol are called in the language of the app, by
+    /// the symbol: "Copy" under "doc.on.doc".
+    static let actionNames: [String: String] = {
+        var names: [String: [String]] = [:]
+        for shortcut in SystemShortcut.allShortcuts.values {
+            names[shortcut.symbolName, default: []].append(shortcut.localizedName)
+        }
+        return names.mapValues { $0.sorted().joined(separator: " ") }
+    }()
 
     /// Every symbol of the set, in the order of the groups.
     static var all: [Symbol] {
@@ -240,7 +252,8 @@ enum ShortcutIconSet {
 
     /// `icon` as a picture `side` points high, for a row's pull-down or a button: the
     /// symbol, the typed character in `ink` (the label colour; an emoji in its own colours),
-    /// or the user's picture. Nil for a symbol this Mac does not have.
+    /// or the user's picture (in `ink` too when it is in one color). Nil for a symbol this Mac
+    /// does not have.
     static func image(of icon: ShortcutLabel.Icon, side: CGFloat = 16, ink: NSColor = .labelColor) -> NSImage? {
         switch icon {
         case .symbol(let name):
@@ -266,10 +279,13 @@ enum ShortcutIconSet {
             return image
         case .picture(let picture):
             guard let shown = ShortcutPictureMaker.image(of: picture) else { return nil }
-            return NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
-                ShortcutPictureMaker.draw(shown, in: rect)
+            let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
+                ShortcutPictureMaker.draw(shown, in: rect, ink: ink)
                 return true
             }
+            // (One in one color is tinted by the control it stands in, as a symbol is.)
+            image.isTemplate = shown.isTemplate
+            return image
         }
     }
 }

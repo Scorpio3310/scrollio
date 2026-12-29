@@ -248,6 +248,9 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// The help VoiceOver has is `note` (and is taken away again with it).
     private var givesNoteAsHelp = false
     private var isCustomRecordingActive = false
+    /// Counts the starts of the recorder that were asked for and those that were cancelled:
+    /// one that waits runs only while it is the last.
+    private var recorderStart = 0
     /// The recorder of "Keyboard Shortcut…" caught a key; it is stored after the recorder's
     /// moment of feedback.
     private var isShortcutCaught = false
@@ -711,11 +714,14 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         isCustomRecordingActive = true
         refreshActionDisplay()
         guard startRecorder else { return }
-        // (After a menu the recorder waits a moment for it to close.)
+        // (After a menu the recorder waits a moment for it to close. What cancels the
+        // recording meanwhile, or asks for another one, takes this start with it.)
+        recorderStart += 1
+        let start = recorderStart
         DispatchQueue.main.asyncAfter(deadline: .now() + (openPopover == nil || openPopover === inlineKeys ? 0.15 : 0)) { [weak self] in
-            guard let self, self.window != nil else { return }
-            if let start = self.startShortcutRecorder {
-                start(self)
+            guard let self, self.window != nil, self.isCustomRecordingActive, self.recorderStart == start else { return }
+            if let startRecorder = self.startShortcutRecorder {
+                startRecorder(self)
             } else {
                 let recorder = self.customRecorder ?? KeyRecorder()
                 recorder.delegate = self
@@ -731,6 +737,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     /// kept, and so are a name and an icon that were being set. "Open Web Address" closes
     /// as Cancel.
     func cancelShortcutRecording() {
+        recorderStart += 1
         customRecorder?.stopRecording()
         detailsPopover?.hide()
         // ("Open Web Address" goes too, as Cancel.)

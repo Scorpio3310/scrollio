@@ -130,6 +130,38 @@ final class ShortcutRingColorTests: XCTestCase {
         XCTAssertEqual(ShortcutRingColor(blue.nsColor), blue)
     }
 
+    /// White stands on a color only where it has 3:1 to it; else near black, which has 5:1
+    /// there at least. On the colors that are offered white has some room, but on yellow.
+    func testTheInkOnAColorCanBeRead() throws {
+        func luminance(_ color: NSColor) throws -> CGFloat {
+            let color = try XCTUnwrap(color.usingColorSpace(.sRGB))
+            func linear(_ value: CGFloat) -> CGFloat { return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(color.redComponent) + 0.7152 * linear(color.greenComponent) + 0.0722 * linear(color.blueComponent)
+        }
+        func contrast(_ one: NSColor, _ other: NSColor) throws -> CGFloat {
+            let values = [try luminance(one), try luminance(other)].sorted()
+            return (values[1] + 0.05) / (values[0] + 0.05)
+        }
+        let steps = stride(from: 0, through: 255, by: 51).map { UInt8($0) }
+        for red in steps {
+            for green in steps {
+                for blue in steps {
+                    let color = ShortcutRingColor(red: red, green: green, blue: blue)
+                    let fill = color.nsColor, white = try contrast(fill, .white)
+                    let ink = ShortcutRingArtwork.litInk(on: fill)
+                    XCTAssertEqual(ink == .white, white >= 3, color.hex)
+                    guard ink != .white else { continue }
+                    let shown = try XCTUnwrap(fill.blended(withFraction: ink.alphaComponent, of: .black))
+                    XCTAssertGreaterThan(try contrast(fill, shown), 5, color.hex)
+                }
+            }
+        }
+        for offered in ShortcutRingColor.offered where offered.nameKey != "ring-color-yellow" {
+            XCTAssertGreaterThanOrEqual(try contrast(offered.color.nsColor, .white), 3.3, offered.nameKey)
+            XCTAssertEqual(ShortcutRingArtwork.litInk(on: offered.color.nsColor), .white)
+        }
+    }
+
     /// The color of the drop of `place`, near its lower edge, where nothing stands on it.
     private func color(of face: ShortcutRingFace, lit: Int?, atPlace place: Int, appearance: NSAppearance.Name) throws -> NSColor {
         let side: CGFloat = 260
@@ -334,6 +366,94 @@ final class ShortcutPictureTests: XCTestCase {
         XCTAssertNil(try made(Data("hello".utf8), "text.png"))
         XCTAssertNil(try made(Self.png(), "picture.txt"), "not by its name")
         XCTAssertFalse(ShortcutPictureMaker.takes(URL(string: "https://example.com/a.png")!))
+    }
+
+    /// A file or a picture too large for an icon is not read, whatever it holds.
+    func testAFileThatIsTooLargeIsRefused() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picture-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let long = folder.appendingPathComponent("long.png")
+        try Self.png().write(to: long)
+        XCTAssertNotNil(ShortcutPictureMaker.picture(contentsOf: long))
+        let handle = try FileHandle(forWritingTo: long)
+        try handle.truncate(atOffset: UInt64(ShortcutPictureMaker.maximumFileSize) + 1)
+        try handle.close()
+        XCTAssertNil(ShortcutPictureMaker.picture(contentsOf: long))
+
+        // One bit for each pixel: many of them in a small file.
+        func plain(_ side: Int) throws -> URL {
+            let row = (side + 7) / 8
+            let provider = try XCTUnwrap(CGDataProvider(data: Data(count: row * side) as CFData))
+            let image = try XCTUnwrap(CGImage(
+                width: side, height: side, bitsPerComponent: 1, bitsPerPixel: 1, bytesPerRow: row, space: CGColorSpaceCreateDeviceGray(),
+                bitmapInfo: [], provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent
+            ))
+            let url = folder.appendingPathComponent("plain-\(side).png")
+            let file = try XCTUnwrap(CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil))
+            CGImageDestinationAddImage(file, image, nil)
+            XCTAssertTrue(CGImageDestinationFinalize(file))
+            return url
+        }
+        XCTAssertNotNil(ShortcutPictureMaker.picture(contentsOf: try plain(1_000)))
+        XCTAssertNil(ShortcutPictureMaker.picture(contentsOf: try plain(8_200)))
+    }
+
+    /// A picture in one color on clear ground is drawn in the ink of its place; the label
+    /// says so, and only then. One with two colors, or without clear ground, keeps its own.
+    func testAPictureInOneColorIsDrawnInTheInkOfItsPlace() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("picture-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        func made(_ body: String) throws -> ShortcutPicture {
+            let url = folder.appendingPathComponent("\(UUID().uuidString).svg")
+            try Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\">\(body)</svg>".utf8).write(to: url)
+            return try XCTUnwrap(ShortcutPictureMaker.picture(contentsOf: url))
+        }
+        let disc = try made("<circle cx=\"12\" cy=\"12\" r=\"9\"/>")
+        XCTAssertTrue(disc.isOneColored)
+        XCTAssertTrue(try made("<path d=\"M4 4 L20 20 M20 4 L4 20\" stroke=\"#123456\" stroke-width=\"1.5\"/>").isOneColored, "thin and slanted, a blue that is nearly black")
+        XCTAssertTrue(try made("<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"#fff\"/>").isOneColored, "white")
+        XCTAssertFalse(try made("<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"#e01e1e\"/>").isOneColored, "a red logo stays red")
+        XCTAssertFalse(try made("<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"#f00\"/>").isOneColored)
+        XCTAssertFalse(try made("<rect width=\"24\" height=\"24\"/>").isOneColored, "no clear ground: it would be a blot")
+
+        // Stored beside the picture; what is no yes is a no, and never fails the label.
+        let place = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: nil, icon: .picture(disc)))
+        let data = try JSONEncoder().encode(place)
+        XCTAssertEqual(try JSONDecoder().decode(ShortcutRingPlace.self, from: data), place)
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual((object["label"] as? [String: Any])?["oneColor"] as? Bool, true)
+        for (value, isOneColored) in [("true", true), ("false", false), ("1", false), ("\"yes\"", false), ("null", false), ("[]", false)] {
+            let json = "{\"picture\": \"\(disc.stored)\", \"oneColor\": \(value)}"
+            let label = try JSONDecoder().decode(ShortcutLabel.self, from: Data(json.utf8))
+            guard case .picture(let read)? = label.icon else { return XCTFail(value) }
+            XCTAssertEqual(read.isOneColored, isOneColored, value)
+            XCTAssertEqual(read.png, disc.png)
+        }
+
+        // Drawn: the middle of the disc in the ink given, the corner clear; as it was when it
+        // is not one of these.
+        func middle(_ picture: ShortcutPicture, ink: NSColor) throws -> NSColor {
+            let bitmap = try XCTUnwrap(NSBitmapImageRep(
+                bitmapDataPlanes: nil, pixelsWide: 48, pixelsHigh: 48, bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true,
+                isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+            ))
+            let image = try XCTUnwrap(ShortcutPictureMaker.image(of: picture))
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+            ShortcutPictureMaker.draw(image, in: NSRect(x: 0, y: 0, width: 48, height: 48), ink: ink)
+            NSGraphicsContext.restoreGraphicsState()
+            XCTAssertLessThan(bitmap.colorAt(x: 1, y: 1)?.alphaComponent ?? 1, 0.05)
+            return try XCTUnwrap(bitmap.colorAt(x: 24, y: 24)?.usingColorSpace(.deviceRGB))
+        }
+        XCTAssertGreaterThan(try middle(disc, ink: .white).brightnessComponent, 0.95)
+        XCTAssertLessThan(try middle(disc, ink: .black).brightnessComponent, 0.05)
+        let own = try XCTUnwrap(ShortcutPicture(png: disc.png))
+        XCTAssertNotEqual(own, disc)
+        XCTAssertLessThan(try middle(own, ink: .white).brightnessComponent, 0.05, "its own black")
+        XCTAssertEqual(ShortcutIconSet.image(of: .picture(disc))?.isTemplate, true, "a row tints it as a symbol")
+        XCTAssertEqual(ShortcutIconSet.image(of: .picture(own))?.isTemplate, false)
     }
 
     /// The picture stands in the place of the ring, in a row's pull-down and in the gesture

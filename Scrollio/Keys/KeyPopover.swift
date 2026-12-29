@@ -195,6 +195,7 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     }
 
     fileprivate func tellClosed() {
+        labelEditor?.iconChooser.forgetFile()
         let handler = onClose
         onClose = nil
         handler?()

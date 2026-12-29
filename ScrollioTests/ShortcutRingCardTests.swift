@@ -371,6 +371,153 @@ final class ShortcutRingCardTests: XCTestCase {
         XCTAssertNil(Options.shared.ring[0].color, "the panel changes nothing once the place is closed")
     }
 
+    /// "Other Color…" of the whole ring, for which no place is open, ends when the pane is
+    /// left or reset, as one place's does: nothing goes on painting unseen.
+    func testOtherColorOfTheWholeRingEndsWithThePane() throws {
+        let (pane, undo, _) = makePane()
+        pane.colorPanel.open = { _, _ in }
+        let other = try XCTUnwrap(pane.cardView.colorRow.dots.last)
+        let leaves: [(String, () -> Void)] = [
+            ("left", { pane.viewDidDisappear() }), ("ended", { pane.endEditing() }),
+            ("reset", { self.step(undo) { pane.resetToDefaultsButton.performClick(nil) } }),
+            ("another place opened", { pane.open(2, animated: false) }),
+        ]
+        for (name, leave) in leaves {
+            other.performClick(nil)
+            step(undo) { pane.colorPanel.take(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)) }
+            XCTAssertEqual(Options.shared.ring[7].color, ShortcutRingColor(red: 255, green: 0, blue: 0), name)
+            leave()
+            XCTAssertNil(pane.colorPanel.onColor, name)
+            let left = Options.shared.ring
+            pane.colorPanel.take(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1))
+            XCTAssertEqual(Options.shared.ring, left, name)
+        }
+    }
+
+    /// A place that is dragged while the colors of macOS are open for it is painted where it
+    /// went, and "Open App or File" follows it too.
+    func testOtherColorFollowsTheOpenPlace() throws {
+        let (pane, undo, _) = makePane()
+        pane.colorPanel.open = { _, _ in }
+        var popover: OpenTargetConfigPopover?
+        pane.presentOpenTarget = { shown, _, _ in popover = shown }
+        pane.open(0, animated: false)
+        try XCTUnwrap(pane.editor.plainColorRow.dots.last).performClick(nil)
+        step(undo) { pane.colorPanel.take(NSColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)) }
+        step(undo) { pane.swapPlace(0, with: 3) }
+        XCTAssertEqual(pane.editedPlace, 3)
+        step(undo) { pane.colorPanel.take(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)) }
+        XCTAssertNil(Options.shared.ring[0].color, "what stands in the old place now keeps its look")
+        XCTAssertEqual(Options.shared.ring[3].color, ShortcutRingColor(red: 0, green: 0, blue: 255))
+        undo.undo()
+        XCTAssertEqual(Options.shared.ring[3].color, ShortcutRingColor(red: 255, green: 0, blue: 0), "a step of its own after the swap")
+
+        pane.editor.pullDown.onOpenTargetSelectionRequested?()
+        step(undo) { pane.swapPlace(3, with: 5) }
+        step(undo) { popover?.onCommit?(OpenTargetPayload.address(URL(string: "https://example.com")!)) }
+        XCTAssertNotNil(Options.shared.ring[5].openTarget)
+        XCTAssertNil(Options.shared.ring[3].openTarget)
+    }
+
+    /// Edit › Undo and Redo reach a change of color from a drop, from a color's button and
+    /// from the colors of macOS, a window of their own.
+    func testUndoAndRedoReachTheColorsFromEverywhere() throws {
+        let (pane, _, window) = makePane()
+        pane.colorPanel.open = { _, _ in }
+        // (The window's own manager, as in the app.)
+        pane.paneUndoManager = nil
+        let undo = try XCTUnwrap(window.undoManager)
+        undo.groupsByEvent = false
+        let row = pane.cardView.colorRow
+        let undoes = Selector(("undo:")), redoes = Selector(("redo:"))
+        for start in [pane.cardView.stage.drops[2], row.dots[1], pane.cardView.stage] as [NSResponder] {
+            step(undo) { row.dots[1].performClick(nil) }
+            XCTAssertEqual(Options.shared.ring[2].color, Self.blue)
+            XCTAssertEqual(undo.undoMenuItemTitle, "Undo Change Color")
+            XCTAssertTrue(start.tryToPerform(undoes, with: nil))
+            XCTAssertNil(Options.shared.ring[2].color, "\(start)")
+            XCTAssertTrue(start.tryToPerform(redoes, with: nil))
+            XCTAssertEqual(Options.shared.ring[2].color, Self.blue, "\(start)")
+            XCTAssertTrue(start.tryToPerform(undoes, with: nil))
+        }
+        try XCTUnwrap(row.dots.last).performClick(nil)
+        XCTAssertTrue(pane.colorPanel.windowWillReturnUndoManager(NSWindow()) === undo)
+        let items = try XCTUnwrap(NSApp.mainMenu?.items.compactMap(\.submenu).flatMap(\.items).filter { [undoes, redoes].contains($0.action) })
+        XCTAssertEqual(items.map(\.keyEquivalent), ["z", "z"])
+        XCTAssertEqual(items.map(\.keyEquivalentModifierMask), [.command, [.command, .shift]])
+        XCTAssertTrue(items.allSatisfy { $0.target == nil }, "whoever has the keyboard")
+    }
+
+    /// VoiceOver goes round the ring in the same order whatever is grown over its neighbours.
+    func testVoiceOverGoesRoundInOneOrder() throws {
+        let (pane, _, _) = makePane()
+        let stage = pane.cardView.stage
+        let places: ([Any]?) -> [Int] = { ($0 ?? []).compactMap { ($0 as? RingDropView)?.place } }
+        for lit in [nil, 2, 5, 0] as [Int?] {
+            stage.point(at: lit)
+            if let lit { XCTAssertTrue(stage.subviews.last === stage.drops[lit], "it lies over the others") }
+            XCTAssertEqual(places(stage.accessibilityChildren()), Array(0..<8))
+            XCTAssertEqual(places(stage.accessibilityChildrenInNavigationOrder()), Array(0..<8))
+        }
+    }
+
+    /// "Keyboard Shortcut…" starts the recorder a moment after its menu: not any more when
+    /// the place was closed or another one opened meanwhile.
+    func testACancelledRecordingDoesNotStart() throws {
+        let (pane, _, _) = makePane()
+        var starts = 0
+        pane.startShortcutRecorder = { _ in starts += 1 }
+        let wait = {
+            let done = self.expectation(description: "the recorder's moment is over")
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { done.fulfill() }
+            self.wait(for: [done], timeout: 5)
+        }
+        pane.open(1, animated: false)
+        pane.editor.pullDown.beginCustomShortcutSelection()
+        pane.close(animated: false)
+        wait()
+        XCTAssertEqual(starts, 0, "closed")
+        pane.open(1, animated: false)
+        pane.editor.pullDown.beginCustomShortcutSelection()
+        pane.open(4, animated: false)
+        wait()
+        XCTAssertEqual(starts, 0, "another place")
+        pane.editor.pullDown.beginCustomShortcutSelection()
+        pane.editor.pullDown.beginCustomShortcutSelection()
+        wait()
+        XCTAssertEqual(starts, 1, "once, for the last")
+        pane.close(animated: false)
+    }
+
+    /// A picture that is still read when its place is closed, or another one opened, goes
+    /// nowhere.
+    func testAPictureThatIsReadTooLongIsNotStored() throws {
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys)
+        Options.shared.ring[2] = ShortcutRingPlace(action: Self.keys)
+        let (pane, _, _) = makePane()
+        let icons = pane.editor.labelEditor.iconChooser
+        var answers: [(ShortcutPicture?) -> Void] = []
+        icons.makePicture = { _, done in answers.append(done) }
+        let picture = try XCTUnwrap(ShortcutPictureTests.picture())
+        let before = Options.shared.ring
+        let leaves: [(String, () -> Void)] = [
+            ("closed", { pane.close(animated: false) }), ("another place", { pane.open(2, animated: false) }),
+            ("the pane left", { pane.endEditing() }),
+        ]
+        for (name, leave) in leaves {
+            pane.open(1, animated: false)
+            icons.take(URL(fileURLWithPath: "/nowhere/logo.png"))
+            leave()
+            answers.last?(picture)
+            XCTAssertEqual(Options.shared.ring, before, name)
+        }
+        pane.open(1, animated: false)
+        icons.take(URL(fileURLWithPath: "/nowhere/logo.png"))
+        answers.last?(picture)
+        XCTAssertEqual(Options.shared.ring[1].label?.icon, .picture(picture))
+        pane.close(animated: false)
+    }
+
     // MARK: One height
 
     /// The pane and the card are as high in every state: closed, with each kind of place
