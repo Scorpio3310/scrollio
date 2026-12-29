@@ -347,7 +347,10 @@ final class SettingsFileCenter {
         let preview = OptionsPlusPreview(
             mice: offered.map(\.0), selected: selected, here: here, brought: brought, merged: merged, leftOut: leftOut,
             mouseIsManaged: options.logiMouseManaged, optionsPlusRuns: optionsPlusRuns(),
-            rings: rings.offers, ringLaunches: allRings.launchActions
+            rings: rings.offers, ringLaunches: allRings.launchActions,
+            opensTheRing: Self.opensTheRing(
+                merged.bindings ?? here.bindings ?? [], merged.applications ?? here.applications ?? []
+            )
         )
         if mouse == nil, chosen == nil {
             log("Logi Options+: read (\(offered.count) mice, \(brought.applications?.count ?? 0) apps, \(rings.offers.count) rings; "
@@ -361,6 +364,19 @@ final class SettingsFileCenter {
     func offeredRings(of rings: OptionsPlusRings) -> [OptionsPlusRingOffer] {
         let document = OptionsPlusDocument(rings: rings, without: .notFound)
         return (try? previewOptionsPlus(document, mouse: nil, rings: []).get().rings) ?? []
+    }
+
+    /// A button or key opens the Shortcut Ring now, in every app or in one.
+    var somethingOpensTheRing: Bool {
+        let options = self.options()
+        let list = options.application.applications
+        return Self.opensTheRing(options.buttons.binding, (0..<list.count).compactMap { list.get(by: $0) })
+    }
+
+    private static func opensTheRing(_ bindings: [ButtonBinding], _ applications: [Application]) -> Bool {
+        return (bindings + applications.flatMap { $0.buttons?.binding ?? [] }).contains {
+            $0.isEnabled && $0.systemShortcutName == SystemShortcut.shortcutRing.identifier
+        }
     }
 
     /// Why nothing could be brought over, for the log. Never a path.
@@ -404,6 +420,8 @@ struct OptionsPlusPreview {
     var rings: [OptionsPlusRingOffer] = []
     /// What a place of any of them would open.
     var ringLaunches: [SettingsFile.LaunchAction] = []
+    /// After the import a button or key opens the Shortcut Ring, in every app or in one.
+    var opensTheRing = true
 
     /// There is something to import, or a ring that can be chosen.
     var bringsSomething: Bool {

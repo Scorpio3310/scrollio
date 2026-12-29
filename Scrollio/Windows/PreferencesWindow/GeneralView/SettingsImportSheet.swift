@@ -241,7 +241,10 @@ enum SettingsFileText {
     /// its path, and when nothing is there, as the app macOS knows by the stored
     /// identifier (`ShortcutExecutor.applicationURL`): the identifier is part of what a
     /// press can open, so it is written out too.
-    static func launchLine(for action: SettingsFile.LaunchAction, logitech: ButtonTriggerNaming.Logitech = .live) -> String {
+    /// `names`: what the rings' box calls the apps of the rings, by their paths.
+    static func launchLine(
+        for action: SettingsFile.LaunchAction, names: [String: String] = [:], logitech: ButtonTriggerNaming.Logitech = .live
+    ) -> String {
         var target = visible(action.target.path)
         if action.target.kind == .application, let identifier = action.target.bundleID, !identifier.isEmpty {
             target = String(format: text("general-settings-import-launch-identifier"), target, visible(identifier))
@@ -266,7 +269,7 @@ enum SettingsFileText {
             guard let path = action.applicationPath else {
                 return String(format: text("general-settings-import-ring-trigger"), name)
             }
-            return String(format: text("general-settings-import-ring-trigger-app"), fileName(ofApplicationAt: path), name)
+            return String(format: text("general-settings-import-ring-trigger-app"), names[path] ?? fileName(ofApplicationAt: path), name)
         } ?? {
             let button = ButtonTriggerNaming.title(for: action.trigger, logitech: logitech)
             guard let path = action.applicationPath else { return button }
@@ -940,9 +943,10 @@ final class SettingsImportSheetViewController: NSViewController {
             items = SettingsFileText.items(of: preview.brought, into: preview.here)
             contents = preview.brought
             lines = OptionsPlusChanges(preview).lines
-            launchHintKey = "general-options-plus-launch-hint"
+            launchHintKey = ringLaunches.isEmpty ? "general-options-plus-launch-hint" : "general-options-plus-launch-hint-rings"
             leftOut = preview.leftOut.map(SettingsFileText.visible)
             noteKey = !preview.bringsSomething ? nil : rings.isEmpty ? "general-options-plus-note" : "general-options-plus-note-rings"
+            if !rings.isEmpty, !preview.opensTheRing { furtherNoteKeys.append("general-options-plus-no-trigger") }
             if !preview.mouseIsManaged, preview.brought.holdsLogitechValues { furtherNoteKeys.append("general-options-plus-not-managed") }
             if preview.optionsPlusRuns, preview.bringsSomething { furtherNoteKeys.append("general-options-plus-running") }
         }
@@ -967,7 +971,8 @@ final class SettingsImportSheetViewController: NSViewController {
         }
         let launches = contents.launchActions + confirmation.ringLaunches
         if !launches.isEmpty {
-            add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey)), to: middle)
+            let names = Dictionary(confirmation.rings.compactMap { ring in ring.applicationName.map { (ring.id, $0) } }) { first, _ in first }
+            add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey), names: names), to: middle)
         }
         if !confirmation.lines.isEmpty {
             let box = makeListBox(title: text("general-settings-import-actions-title"), lines: confirmation.lines)
@@ -1115,7 +1120,7 @@ final class SettingsImportSheetViewController: NSViewController {
     /// The box about actions that open an app, a file or an address, or run a script or a
     /// shortcut: how many, what that means, and every one of them with its whole path (the
     /// whole address, the shortcut's name).
-    private func makeLaunchBox(for actions: [SettingsFile.LaunchAction], hint hintText: String) -> NSView {
+    private func makeLaunchBox(for actions: [SettingsFile.LaunchAction], hint hintText: String, names: [String: String]) -> NSView {
         let inner = contentWidth - 2 * SettingsImportBox.inset
         let title = makeBoxTitle(SettingsFileText.launchTitle(of: actions), width: inner - 28)
         launchTitleLabel = title
@@ -1128,7 +1133,7 @@ final class SettingsImportSheetViewController: NSViewController {
         launchHintLabel = hint
 
         let list = makeList(
-            actions.map { SettingsFileText.launchLine(for: $0) },
+            actions.map { SettingsFileText.launchLine(for: $0, names: names) },
             font: NSFont.monospacedSystemFont(ofSize: PreferencesForm.hintFontSize, weight: .regular),
             width: inner, accessibilityLabel: title.stringValue
         )
