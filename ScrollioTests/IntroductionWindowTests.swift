@@ -1313,6 +1313,26 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
     }
 
+    /// "Import…" is off while the settings are read. AppKit then gave the keyboard to "Back",
+    /// and Tab went on behind the sheet.
+    func testImportKeepsTheKeyboardWhileTheSettingsAreRead() throws {
+        let (controller, _, _) = try makeOptionsPlusController()
+        let window = NSWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.contentViewController = nil }
+        let button = try XCTUnwrap(controller.optionsPlusStep.importButton)
+        world.answersAtOnce = false
+        for hadKeyboard in [true, false] {
+            XCTAssertTrue(window.makeFirstResponder(hadKeyboard ? button : nil))
+            controller.importFlow.offerOptionsPlus()
+            XCTAssertFalse(button.isEnabled)
+            world.waiting.removeLast()()
+            XCTAssertTrue(button.isEnabled)
+            XCTAssertEqual(window.firstResponder === button, hadKeyboard)
+            controller.importFlow.giveUp()
+        }
+    }
+
     func testCancelInTheGuidesSheetChangesNothing() throws {
         let (controller, options, center) = try makeOptionsPlusController()
         click(controller.optionsPlusStep.importButton)
