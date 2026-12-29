@@ -719,6 +719,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
         ]
         for item in choosers {
             let view = ShortcutIconChooserView(icon: item.icon)
+            view.translatesAutoresizingMaskIntoConstraints = true
             view.setFrameSize(NSSize(
                 width: ShortcutLabelEditorView.width,
                 height: ShortcutIconChooserLayout.searchHeight + ShortcutIconChooserLayout.popoverGridHeight

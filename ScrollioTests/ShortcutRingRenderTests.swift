@@ -66,7 +66,7 @@ final class ShortcutRingRenderTests: XCTestCase {
                 return "Stand-in. Real glass bends and brightens what is behind it, has its own highlights and "
                     + "shadow, and lets drops flow into each other while they are close. None of that can be "
                     + "drawn off screen. Exact here: where each drop is, its size, the symbols (in the label "
-                    + "colour inside the glass) and the lit drop's accent tint."
+                    + "colour inside the glass) and the lit drop's gray."
             case .blur:
                 return "Stand-in. The real material blurs the desktop behind each drop (the same material the "
                     + "ring's disc had). Exact here: the drops' places and sizes, the thin rim, the symbols and "
