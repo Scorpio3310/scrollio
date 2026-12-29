@@ -326,6 +326,10 @@ final class ShortcutRingCardTests: XCTestCase {
         undo.undo()
         XCTAssertNil(Options.shared.ring[0].color)
         XCTAssertFalse(undo.canUndo)
+        // The panel is still up: what it brings after the Undo is a step of its own.
+        step(undo) { pane.colorPanel.take(NSColor(srgbRed: 0, green: 0, blue: 1, alpha: 1)) }
+        undo.undo()
+        XCTAssertNil(Options.shared.ring[0].color)
         pane.close(animated: false)
         pane.colorPanel.take(.red)
         XCTAssertNil(Options.shared.ring[0].color, "the panel changes nothing once the place is closed")

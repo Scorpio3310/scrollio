@@ -771,18 +771,20 @@ final class RingPreferencesViewController: NSViewController {
     }
 
     /// "Other Color…": every color of the panel paints at once, the whole ring or the open
-    /// place; all of them until the panel is done with are one step for Edit › Undo.
+    /// place; all of them until the panel is done with are one step for Edit › Undo (another
+    /// one after an Undo, or any other change, in between).
     private func chooseOtherColor(from color: ShortcutRingColor?, place: Int?) {
         colorPanel.end()
-        var isFirst = true
+        var painted: [ShortcutRingPlace]?
         colorPanel.begin(at: color) { [weak self] color in
             guard let self, self.isEditable else { return }
             var places = self.shownRing.places
+            let goesOn = places == painted
             let changed = place.map { [$0] } ?? Array(places.indices)
             for index in changed { places[index] = places[index].colored(color) }
             guard places != self.shownRing.places else { return }
-            self.replacePlaces(places, changed: changed, actionNameKey: "ring-undo-color", registersUndo: isFirst)
-            isFirst = false
+            self.replacePlaces(places, changed: changed, actionNameKey: "ring-undo-color", registersUndo: !goesOn)
+            painted = places
         }
     }
 
