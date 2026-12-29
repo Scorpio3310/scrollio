@@ -1160,6 +1160,10 @@ final class IntroductionWindowTests: XCTestCase {
                                  here: .nothingSet, isChosen: true)
         }
         XCTAssertEqual(step.ringArtwork.nameLabels.map(\.stringValue), ["A", "B", "C"])
+        step.ringArtwork.layoutSubtreeIfNeeded()
+        let names = step.ringArtwork.nameLabels.map { step.ringArtwork.convert($0.bounds, from: $0) }
+        XCTAssertEqual(names[1].midX, step.ringArtwork.bounds.midX, accuracy: 1, "under the middle of its ring")
+        XCTAssertEqual(names[1].midX - names[0].midX, names[2].midX - names[1].midX, accuracy: 1)
     }
 
     /// The step is there while General's test for its row says so, and asked once per run;

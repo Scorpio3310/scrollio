@@ -194,6 +194,9 @@ final class WelcomeGuideOptionsPlusRings: NSView {
         nameLabels.append(name)
         let line = NSStackView(views: [name])
         line.spacing = 5
+        // As wide as the name: it stands under the middle of its ring.
+        line.setHuggingPriority(.required, for: .horizontal)
+        name.setContentHuggingPriority(.required, for: .horizontal)
         if imported.contains(ring.id) {
             let mark = NSImageView()
             mark.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)

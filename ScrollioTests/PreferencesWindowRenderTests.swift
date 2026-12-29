@@ -940,7 +940,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             }),
             ("options-plus", nil, { .optionsPlus(try optionsPlus(mice: 1, leftOut: 2)) }),
             ("options-plus-two-mice", Sheet.defaultMaximumHeight(screenHeight: 705), { .optionsPlus(try optionsPlus(mice: 2, leftOut: 9)) }),
-            ("options-plus-rings", nil, {
+            ("options-plus-rings", 1600, {
                 var preview = try optionsPlus(mice: 1, leftOut: 2)
                 preview.rings = OptionsPlusSample.offersForAPicture()
                 return .optionsPlus(preview)
