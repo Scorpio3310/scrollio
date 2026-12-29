@@ -1198,13 +1198,19 @@ when there are any; everything below holds for both.
   the sheet shows each under "Rings", drawn as it will be, with a check box. A ring is chosen
   from the start only where Scrollio still has the ring it starts with, or where the app has
   none of its own; choose any other to replace the one you set up here. The places stay where
-  they are. A key combination comes over with the name you gave it, or as the action Scrollio
-  lists for it; an app, a file or a web address is opened as before; Play/Pause, the volume,
-  the brightness, the tracks, the previous app, Finder, System Settings and Activity Monitor
-  are the same here. A folder, an action with several steps, text or an AI prompt, an
+  they are. A key combination stays the keys it was, with the name you gave it: ⌘Space you
+  called "Raycast" is not Spotlight here. Only without a name of its own, or with the action's
+  own name, does it become the action Scrollio lists for these keys, and only while that action
+  sends just these keys, also for macOS shortcuts you changed in System Settings. An app, a file
+  or a web address is opened as before, but without the name you gave it: Scrollio shows its
+  own. Play/Pause, the volume, the brightness, the tracks, the previous app, Finder, System
+  Settings and Activity Monitor are the same here. A folder, an action with several steps, text or an AI prompt, an
   AppleScript, Easy-Switch and the actions of Logitech's plugins have no counterpart: their
-  places stay empty and are named. So is the ring of an app that Scrollio does not find on
-  this Mac for sure. Icons do not come over. The ring Logi Options+ comes with is not offered
+  places stay empty and are named, and so does one that opens something that is not on this
+  Mac. The ring of an app goes to the app with its identifier (of several copies, the one macOS
+  opens) or, where Logi Options+ has only a name, to the one app of that name; when Scrollio
+  cannot tell which app it is, the sheet says so. It also says when nothing opens the ring yet.
+  Icons do not come over. The ring Logi Options+ comes with is not offered
   while you have changed nothing in it.
 - What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
   "Do Nothing", what Scrollio has no action for, and apps that are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked

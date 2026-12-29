@@ -945,6 +945,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
             ("options-plus-rings", 1600, {
                 var preview = try optionsPlus(mice: 1, leftOut: 2)
                 preview.rings = OptionsPlusSample.offersForAPicture()
+                preview.opensTheRing = false
                 return .optionsPlus(preview)
             }),
             ("problem", nil, {

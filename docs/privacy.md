@@ -177,8 +177,11 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     a temporary folder that only you can open and that is deleted at once. The files with the
     rings (`ApplicationInfo.json` and `ProfileInfo.json` of each app there) are read then too,
     and when the Welcome Guide starts, which shows them. To find the apps they belong to,
-    Scrollio asks macOS where the app with an identifier is and lists the names in the
-    Applications folders. Only what you then import is kept, and the `app` log says how many
+    Scrollio asks macOS where the app with an identifier is, lists the names in the
+    Applications folders and, where Logi Options+ names an app by its program, looks whether
+    the apps there have a program of that name; of an app it finds it reads the name and the
+    identifier. Whether an app or a file a ring opens is still there is looked up only where
+    macOS asks nobody for permission, never in your own folders. Only what you then import is kept, and the `app` log says how many
     settings, apps and rings there were, never which;
   - the macOS pointer settings, which it shows, and changes only as described under
     [Logitech MX mice](features.md#logitech-mx-mice);

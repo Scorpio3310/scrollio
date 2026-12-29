@@ -1142,8 +1142,11 @@ final class IntroductionWindowTests: XCTestCase {
         click(try XCTUnwrap(sheet.importButton))
         XCTAssertEqual(step.importedRings, [""])
         XCTAssertEqual(step.ringArtwork.checkMarks.count, 1)
-        XCTAssertEqual(step.textLabel.stringValue, "What came over is in Scrollio now, your rings too. You can change it any time in Settings.")
+        XCTAssertEqual(step.textLabel.stringValue, "What came over is in Scrollio now, your rings too. You can change it any time in Settings. "
+            + "Nothing opens the ring yet: choose a button or key under Shortcut Ring.")
         XCTAssertNotEqual(options.ring, .default)
+        step.ringNeedsATrigger = false
+        XCTAssertFalse(step.textLabel.stringValue.contains("Nothing opens"))
 
         controller.begin(.full)
         XCTAssertEqual(world.optionsPlusRingReads, 2)
@@ -1160,10 +1163,16 @@ final class IntroductionWindowTests: XCTestCase {
                                  here: .nothingSet, isChosen: true)
         }
         XCTAssertEqual(step.ringArtwork.nameLabels.map(\.stringValue), ["A", "B", "C"])
+        XCTAssertEqual(step.ringArtwork.moreLabel?.stringValue, "and 1 more")
+        XCTAssertEqual(step.ringArtwork.accessibilityLabel()?.hasSuffix("1 more"), true)
         step.ringArtwork.layoutSubtreeIfNeeded()
         let names = step.ringArtwork.nameLabels.map { step.ringArtwork.convert($0.bounds, from: $0) }
         XCTAssertEqual(names[1].midX, step.ringArtwork.bounds.midX, accuracy: 1, "under the middle of its ring")
         XCTAssertEqual(names[1].midX - names[0].midX, names[2].midX - names[1].midX, accuracy: 1)
+        let more = try XCTUnwrap(step.ringArtwork.moreLabel)
+        XCTAssertTrue(step.ringArtwork.bounds.insetBy(dx: 8, dy: 8).contains(more.frame), "in the picture")
+        step.rings.removeLast()
+        XCTAssertNil(step.ringArtwork.moreLabel)
     }
 
     /// The step is there while General's test for its row says so, and asked once per run;
@@ -3443,7 +3452,8 @@ final class WelcomeGuideRenderTests: XCTestCase {
         for imported in [false, true] {
             try render("guide-3-options-plus-rings\(imported ? "-imported" : "")", configure: ready(.mxMaster4)) { controller, _ in
                 self.toStep(.optionsPlus, in: controller)
-                controller.optionsPlusStep.rings = OptionsPlusSample.offersForAPicture()
+                controller.optionsPlusStep.rings = OptionsPlusSample.offersForAPicture() + OptionsPlusSample.offersForAPicture().suffix(2)
+                controller.optionsPlusStep.ringNeedsATrigger = true
                 controller.optionsPlusStep.imported = imported ? [.buttons, .ring] : nil
                 controller.optionsPlusStep.importedRings = imported ? ["", "/System/Applications/Music.app"] : []
             }

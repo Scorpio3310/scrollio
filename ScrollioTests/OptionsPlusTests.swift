@@ -1163,6 +1163,7 @@ private final class OwnSettings {
         center.log = { [weak self] in self?.logLines.append($0) }
         center.optionsPlusRuns = { false }
         center.optionsPlusWorld.appExists = { _ in true }
+        center.optionsPlusWorld.targetExists = { _ in true }
         options.readOptions()
     }
 
@@ -2171,13 +2172,14 @@ private enum RingFixture {
     /// `apps`: what is on the Mac, by identifier.
     static func rings(_ stored: [OptionsPlusRings.Stored], apps: [String: String] = [:]) -> OptionsPlusRings {
         return OptionsPlusRings(stored) { names in
-            names.names.compactMap { name in apps[name].map { .init(path: $0, bundleID: name) } }.first
+            names.names.compactMap { name in apps[name].map { .app(.init(path: $0, bundleID: name)) } }.first ?? .unclear
         }
     }
 
     static var world: OptionsPlusTranslation.World {
         var world = OptionsPlusTranslation.World.live
         world.appExists = { _ in true }
+        world.targetExists = { _ in true }
         return world
     }
 }
@@ -2259,6 +2261,26 @@ final class OptionsPlusRingStoreTests: XCTestCase {
         XCTAssertEqual(offered.leftOut.count, 7)
     }
 
+    /// An app whose folder cannot be looked into was passed over without a word.
+    func testAFolderThatCannotBeReadIsNamed() throws {
+        try write("a", ["A": ring])
+        try write("b", ["A": ring])
+        try write("c", ["A": ring])
+        let locked = [folder.appendingPathComponent("a"), folder.appendingPathComponent("b/Profiles")]
+        func set(_ mode: Int, _ urls: [URL]) throws {
+            for url in urls { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: url.path) }
+        }
+        addTeardownBlock { try? set(0o700, [self.folder] + locked) }
+        try set(0, locked)
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("d"), withIntermediateDirectories: true)
+        let rings = store.rings()
+        XCTAssertEqual(rings.map(\.application), ["a", "b", "c"], "an app without a folder for profiles has no ring")
+        XCTAssertEqual(rings.map { $0.profile != nil }, [false, false, true])
+        try set(0, [folder])
+        XCTAssertEqual(store.rings().map(\.application), [RingFixture.everyApp])
+        XCTAssertEqual(RingFixture.rings(store.rings()).offers(world: RingFixture.world).leftOut, ["Shortcut Ring: could not be read"])
+    }
+
     func testAFileThatIsJustBeingWrittenIsReadAgain() throws {
         try write("a", ["A": Data(ring.dropLast(40))])
         var store = self.store
@@ -2328,11 +2350,118 @@ final class OptionsPlusRingsTests: XCTestCase {
     func testKeysOfAListedActionBecomeItWhereItSaysTheSame() {
         XCTAssertEqual(place(RingFixture.keys(8, .maskCommand, "Cmd+C", name: "Cmd+C")), ShortcutRingPlace(SystemShortcut.copy))
         XCTAssertEqual(place(RingFixture.keys(8, .maskCommand, "Cmd+C", name: "copy")), ShortcutRingPlace(SystemShortcut.copy))
-        // macOS's own do that in every app, whatever they are called.
-        XCTAssertEqual(place(RingFixture.keys(12, [.maskCommand, .maskControl], "Cmd+Ctrl+Q", name: "Lock Workstation")), ShortcutRingPlace(SystemShortcut.lockScreen))
+        XCTAssertEqual(place(RingFixture.keys(12, [.maskCommand, .maskControl], "Cmd+Ctrl+Q", name: "Lock Screen")), ShortcutRingPlace(SystemShortcut.lockScreen))
         // ⌘D is Duplicate on the list and Deselect in Photoshop: the name stays.
         XCTAssertEqual(place(RingFixture.keys(2, .maskCommand, "Cmd+D", name: "Deselect")),
                        ShortcutRingPlace(action: "custom::2:1048576", label: ShortcutLabel(name: "Deselect", icon: nil)))
+    }
+
+    /// A place never becomes another action than it was. ⌘Space called "Raycast" opened
+    /// Spotlight, and ⌃← called "Word Left" went to another desktop.
+    func testKeysUnderAnotherNameStayTheKeys() {
+        let named: [(code: Int, flags: CGEventFlags, name: String, action: String)] = [
+            (49, .maskCommand, "Raycast", "custom::49:1048576"), (21, [.maskCommand, .maskShift], "CleanShot Area", "custom::21:1179648"),
+            (123, [.maskControl, .maskSecondaryFn], "Word Left", "custom::123:8650752"), (103, .maskSecondaryFn, "Full Screen", "custom::103:8388608"),
+            (12, [.maskCommand, .maskControl], "Lock Workstation", "custom::12:1310720"),
+        ]
+        for (code, flags, name, action) in named {
+            XCTAssertEqual(place(RingFixture.keys(code, flags, "?", name: name)), ShortcutRingPlace(action: action, label: ShortcutLabel(name: name, icon: nil)), name)
+        }
+        // The Dock shows the desktop, and the desktops are switched, without these keys.
+        XCTAssertEqual(place(RingFixture.keys(103, .maskSecondaryFn, "F11", name: "F11")), ShortcutRingPlace(action: "custom::103:8388608"))
+        XCTAssertEqual(place(RingFixture.keys(103, .maskSecondaryFn, "F11", name: "Show Desktop"))?.action, "custom::103:8388608")
+        XCTAssertEqual(place(RingFixture.keys(123, [.maskControl, .maskSecondaryFn], "Ctrl+Left", name: "Ctrl+Left"))?.action, "custom::123:8650752")
+    }
+
+    /// A listed action sends the keys System Settings has for it: only while those are the
+    /// ring's own does a place become it.
+    func testAListedActionIsTakenOnlyWhileItSendsTheseKeys() {
+        defer { SystemShortcut.setTestingSystemShortcutState(nil) }
+        let area = RingFixture.keys(21, [.maskCommand, .maskShift], "Cmd+Shift+4", name: "Cmd+Shift+4")
+        XCTAssertEqual(place(area), ShortcutRingPlace(SystemShortcut.screenshotSelection))
+        var state = SystemShortcut.SystemShortcutState()
+        state.resolved["screenshotSelection"] = (21, 1_179_648)
+        state.characters["screenshotSelection"] = "4"
+        SystemShortcut.setTestingSystemShortcutState(state)
+        XCTAssertEqual(place(area), ShortcutRingPlace(SystemShortcut.screenshotSelection), "set there to the same keys")
+        state.resolved["screenshotSelection"] = (19, 1_179_648)
+        state.characters["screenshotSelection"] = "2"
+        SystemShortcut.setTestingSystemShortcutState(state)
+        XCTAssertEqual(place(area), ShortcutRingPlace(action: "custom::21:1179648"))
+        let named = RingFixture.keys(21, [.maskCommand, .maskShift], "Cmd+Shift+4", name: SystemShortcut.screenshotSelection.localizedName)
+        XCTAssertEqual(place(named)?.action, "custom::21:1179648")
+        // The buttons are not asked about this: recorded keys stay recorded keys there.
+        XCTAssertEqual(OptionsPlusCard.action(of: Fixture.key(33, [225, 227]), on: 416), .action("custom::21:1179648", nil))
+    }
+
+    func testAnEmptyNameIsNoName() {
+        XCTAssertEqual(place(RingFixture.keys(14, .maskCommand, "Cmd+E", name: "")), ShortcutRingPlace(action: "custom::14:1048576"))
+        let ring = offers([
+            0: .folder("", []), 1: .macro(" ", [.plain("a"), .plain("b")]), 2: .defined("$Photoshop___Fill", [:], name: ""),
+            3: .defined("$@Generic___@KeyboardKey", ["keyboardKey": "Insert___1___Insert___"], name: ""), 4: .defined("$@Generic___@EasySwitch", [:], name: ""),
+            5: .defined("$@Generic___@SomethingNew", [:], name: ""), 6: RingFixture.open("/Applications/Notes.app|--all|", name: ""),
+        ])
+        XCTAssertEqual(ring.leftOut, [
+            "Shortcut Ring, Top: a folder", "Shortcut Ring, Top right: an action with several steps", "Shortcut Ring, Right: an action of a Logitech plugin",
+            "Shortcut Ring, Bottom right: Insert", "Shortcut Ring, Bottom: Easy-Switch", "Shortcut Ring, Bottom left: an unknown action", "Shortcut Ring, Left: Notes",
+        ])
+    }
+
+    /// Nothing of an identifier is printed as if it were a name.
+    func testAnUnknownActionIsNotNamedByAPieceOfItsIdentifier() {
+        for reference in ["$@Generic___@Something___https://example.com/reports", "$@Generic___@Macro___0A1B", "whatever.it/is", "$DefaultMac___NewInALaterVersion"] {
+            XCTAssertEqual(leftOut(.plain(reference)), ["Shortcut Ring, Top: an unknown action"], reference)
+        }
+        XCTAssertEqual(leftOut(.plain("$@Generic___@ExecuteApplication___https://example.com/reports|x|")), ["Shortcut Ring, Top: example.com/reports"])
+    }
+
+    /// What a place opens has no name of its own here: said once, and only when one said more
+    /// than what is opened.
+    func testNamesOfWhatIsOpenedDoNotComeOver() {
+        let line = "Shortcut Ring: your names for apps, files and web addresses"
+        XCTAssertEqual(offers([
+            0: RingFixture.open("/Applications/Notes.app||", name: "Diary"), 1: RingFixture.open("https://example.com/a", name: "Timesheet"),
+        ]).leftOut, [line])
+        for (target, name) in [
+            ("/Applications/Notes.app||", "notes"), ("/System/Applications/VoiceMemos.app||", "Voice Memos"), ("https://www.google.com", "Google"),
+            ("https://example.com/a", "example.com/a"), ("https://example.com/a", ""),
+        ] {
+            XCTAssertEqual(leftOut(RingFixture.open(target, name: name)), [], name)
+        }
+        XCTAssertEqual(leftOut(RingFixture.file("/Users/someone/Plan.pdf", name: "open")), [])
+        XCTAssertEqual(leftOut(RingFixture.file("/Users/someone/Plan.pdf", name: "Plan")), [])
+    }
+
+    func testWhatIsNotOnThisMacDoesNotComeOver() {
+        var world = RingFixture.world
+        world.targetExists = { !$0.path.contains("Gone") }
+        let ring = RingFixture.rings([RingFixture.stored(RingFixture.everyApp, [
+            0: RingFixture.open("/Applications/Gone.app||", name: "Old Editor"), 1: RingFixture.file("/Users/other/Gone.pdf", name: ""),
+            2: RingFixture.open("https://example.com", name: "Example"),
+        ])]).offers(world: world)
+        XCTAssertEqual(ring.offers.first?.places.map(\.isEmpty), [true, true, false, true, true, true, true, true])
+        XCTAssertEqual(ring.leftOut, ["Shortcut Ring, Top: “Old Editor”, which is not on this Mac", "Shortcut Ring, Top right: “Gone.pdf”, which is not on this Mac"])
+    }
+
+    /// None was ever seen with more; should there be more, it is said once.
+    func testWhatGoesBeyondEightPlacesIsNamedOnce() throws {
+        func page(_ places: [Int]) -> JSON {
+            return ["controls": places.map { ["controlId": $0, "pressAction": "$DefaultMac___VolumeUp"] as JSON }]
+        }
+        func leftOut(_ modes: [JSON]) -> (offers: [OptionsPlusRingOffer], leftOut: [String]) {
+            let profile: JSON = ["layout": ["layoutModes": modes] as JSON]
+            return RingFixture.rings([.init(application: RingFixture.everyApp, info: nil, profile: Fixture.data(profile))]).offers(world: RingFixture.world)
+        }
+        let line = "Shortcut Ring: what goes beyond its eight places"
+        XCTAssertEqual(leftOut([["workspaces": [["pressPages": [page([0]), page([])]]]]]).leftOut, [])
+        for modes in [
+            [["workspaces": [["pressPages": [page([0, 8, 9])]]]]], [["workspaces": [["pressPages": [page([0]), page([1]), page([2])]]]]],
+            [["workspaces": [["pressPages": [page([0])]], ["pressPages": [page([1])]]]]], [["workspaces": [["pressPages": [page([0])]]]], ["workspaces": [["pressPages": [page([1])]]]]],
+        ] as [[JSON]] {
+            XCTAssertEqual(leftOut(modes).leftOut, [line])
+            XCTAssertEqual(leftOut(modes).offers.first?.count, 1)
+        }
+        XCTAssertEqual(leftOut([["workspaces": [["pressPages": [page([]), page([1])]]]]]).leftOut, [line], "also when the first page is empty")
     }
 
     func testKeysNobodyKnowsStayBehind() {
@@ -2385,8 +2514,8 @@ final class OptionsPlusRingsTests: XCTestCase {
         ])
         XCTAssertEqual(ring.leftOut, [
             "Shortcut Ring, Top: the folder “Explore AI”", "Shortcut Ring, Top right: “Reply”, which has several steps",
-            "Shortcut Ring, Right: Easy Switch", "Shortcut Ring, Bottom right: “New Tab”, an action of a Logitech plugin",
-            "Shortcut Ring, Bottom: “Generative Fill”, an action of a Logitech plugin", "Shortcut Ring, Bottom left: gone",
+            "Shortcut Ring, Right: Easy Switch", "Shortcut Ring, Bottom right: an action of a Logitech plugin",
+            "Shortcut Ring, Bottom: “Generative Fill”, an action of a Logitech plugin", "Shortcut Ring, Bottom left: an unknown action",
         ])
         XCTAssertEqual(ring.offers.first?.places.map(\.isEmpty), [true, true, true, true, true, true, false, true])
     }
@@ -2398,8 +2527,12 @@ final class OptionsPlusRingsTests: XCTestCase {
         XCTAssertTrue(untouched.leftOut.isEmpty)
 
         let removed = offers(RingFixture.asInstalled([0: nil]))
-        XCTAssertEqual(removed.offers.first?.places.map(\.action), ["", "", "", "lockScreen", "openTarget", "screenshotAndRecording", "characterViewer", "openTarget"])
-        XCTAssertEqual(removed.leftOut, ["Shortcut Ring, Top right: “New Note”, which has several steps", "Shortcut Ring, Right: the folder “Explore AI”"])
+        XCTAssertEqual(removed.offers.first?.places.map(\.action), ["", "", "", "custom::12:1310720", "openTarget", "custom::23:1179648", "custom::49:1310720", "openTarget"])
+        XCTAssertEqual(removed.offers.first?.places[3].label?.name, "Lock Workstation")
+        XCTAssertEqual(removed.leftOut, [
+            "Shortcut Ring, Top right: “New Note”, which has several steps", "Shortcut Ring, Right: the folder “Explore AI”",
+            "Shortcut Ring: your names for apps, files and web addresses",
+        ])
         let changes: [Int: RingFixture.Place] = [
             3: RingFixture.keys(12, [.maskCommand, .maskControl], "Cmd+Ctrl+Q", name: "Lock"), 1: .macro("New Note", [.plain("a"), .plain("b")]),
             2: .folder("Explore AI", []), 5: RingFixture.keys(20, [.maskCommand, .maskShift], "Cmd+Shift+3", name: "Screenshot"),
@@ -2425,13 +2558,25 @@ final class OptionsPlusRingsTests: XCTestCase {
         XCTAssertEqual(offers.map(\.name), ["Shortcut Ring", "Adobe Photoshop › Shortcut Ring", "Notes › Shortcut Ring"])
         XCTAssertEqual(offers.map(\.id), ["", "/Applications/Adobe Photoshop.app", "/Applications/Notes.app"])
         XCTAssertEqual(leftOut, [
-            "The ring of Gone App: no matching app found on this Mac", "The ring of Google Chrome: no matching app found on this Mac",
-            "The ring of Notes: no matching app found on this Mac",
+            "The ring of Gone App: Scrollio could not tell which app on this Mac it belongs to",
+            "The ring of Google Chrome: Scrollio could not tell which app on this Mac it belongs to", "Notes has a second ring: only the first can come over",
         ])
         // An app that is gone since.
         var world = RingFixture.world
         world.appExists = { !$0.hasSuffix("Photoshop.app") }
         XCTAssertEqual(rings.offers(world: world).offers.count, 2)
+        XCTAssertTrue(rings.offers(world: world).leftOut.contains("Adobe Photoshop: not on this Mac"))
+    }
+
+    /// The names Apps shows, not those of the files; and an app that is known not to be here.
+    func testAppsAreNamedAsMacOSNamesThem() {
+        let one: [Int: RingFixture.Place] = [0: .plain("$DefaultMac___Finder"), 1: .folder("More", [])]
+        let rings = OptionsPlusRings([RingFixture.stored("com.apple.VoiceMemos", one), RingFixture.stored("com.example.Gone", one, shown: "Gone App")]) { names in
+            names.names.contains("com.apple.VoiceMemos") ? .app(.init(path: "/System/Applications/VoiceMemos.app", bundleID: nil, name: "Voice Memos")) : .notHere
+        }
+        let (offers, leftOut) = rings.offers(world: RingFixture.world)
+        XCTAssertEqual(offers.map(\.name), ["Voice Memos › Shortcut Ring"])
+        XCTAssertEqual(leftOut, ["Gone App: not on this Mac", "Shortcut Ring in Voice Memos, Top right: the folder “More”"])
     }
 
     func testOddValuesArePassedOver() {
@@ -2462,14 +2607,19 @@ final class OptionsPlusRingsTests: XCTestCase {
 
 final class OptionsPlusApplicationFinderTests: XCTestCase {
 
-    private func find(_ entry: OptionsPlusRings.Stored, _ change: (inout OptionsPlusApplicationFinder) -> Void) -> OptionsPlusRings.Application? {
+    private func finding(_ entry: OptionsPlusRings.Stored, _ change: (inout OptionsPlusApplicationFinder) -> Void) -> OptionsPlusRings.Finding? {
         var finder = OptionsPlusApplicationFinder()
         finder.identifier = { _ in nil }
         finder.hasProgram = { _, _ in false }
-        finder.homeDirectory = "/Users/someone"
+        finder.shownName = { _ in nil }
         change(&finder)
         guard case .application(_, let found)? = finder.rings([entry]).rings.first?.owner else { return nil }
         return found
+    }
+
+    private func find(_ entry: OptionsPlusRings.Stored, _ change: (inout OptionsPlusApplicationFinder) -> Void) -> OptionsPlusRings.Application? {
+        guard case .app(let application)? = finding(entry, change) else { return nil }
+        return application
     }
 
     private func entry(_ application: String, process: String? = nil, shown: String? = nil) -> OptionsPlusRings.Stored {
@@ -2487,9 +2637,38 @@ final class OptionsPlusApplicationFinderTests: XCTestCase {
     }
 
     func testOfSeveralAppsNoneIsGuessed() {
-        XCTAssertNil(find(entry("com.example.Code")) { $0.copies = { _ in ["/Applications/Code.app", "/Applications/Code-beta.app"] } })
-        XCTAssertEqual(find(entry("com.example.Code")) { $0.copies = { _ in ["/Users/someone/build/Code-dev.app", "/Applications/Code.app"] } }?.path, "/Applications/Code.app")
+        XCTAssertNil(find(entry("notes")) { $0.installed = { ["/Applications/Notes.app", "/Applications/Old/Notes.app"] } })
         XCTAssertNil(find(entry("tool")) { $0.installed = { ["/Applications/A.app", "/Applications/B.app"] }; $0.hasProgram = { _, name in name == "tool" } })
+    }
+
+    /// Photoshop 2025 and 2026 share an identifier: the ring goes to the one macOS opens for it,
+    /// and the sheet names it.
+    func testOfSeveralCopiesItIsTheOneMacOSOpens() {
+        let ring = RingFixture.stored("com.example.Paint", [0: .plain("$DefaultMac___Finder")])
+        var finder = OptionsPlusApplicationFinder()
+        finder.copies = { _ in ["/Applications/Paint 2026/Paint 2026.app", "/Applications/Paint 2025/Paint 2025.app"] }
+        XCTAssertEqual(finder.rings([ring]).offers(world: RingFixture.world).offers.map(\.name), ["Paint 2026 › Shortcut Ring"])
+    }
+
+    /// Scrollio says that an app is not here only when it knows.
+    func testAnAppThatIsNotHereIsToldFromOneThatIsUnclear() {
+        XCTAssertEqual(finding(entry("com.example.Gone")) { _ in }, .notHere)
+        XCTAssertEqual(finding(entry("draw.io")) { _ in }, .unclear)
+        XCTAssertEqual(finding(entry("gone")) { _ in }, .unclear)
+        XCTAssertEqual(finding(entry("@_gone", shown: "Gone")) { _ in }, .unclear)
+    }
+
+    func testWhatIsKnownToBeMissing() {
+        func isMissing(_ path: String, _ there: String...) -> Bool {
+            return OptionsPlusApplicationFinder.isKnownToBeMissing(path, homeDirectory: "/Users/me", exists: { there.contains($0) })
+        }
+        XCTAssertTrue(isMissing("/Applications/Gone.app"))
+        XCTAssertFalse(isMissing("/Applications/Here.app", "/Applications/Here.app"))
+        XCTAssertTrue(isMissing("/opt/tool"))
+        XCTAssertTrue(isMissing("/Users/other/Plan.pdf"), "settings from another Mac")
+        XCTAssertFalse(isMissing("/Users/other/Plan.pdf", "/Users/other"))
+        // Not looked at: macOS could ask, and a disk can come back.
+        for path in ["/Users/me/Documents/Plan.pdf", "/Users/me/Downloads/a.app", "/Volumes/Disk/a.pdf", "/Users/Shared/a.pdf"] { XCTAssertFalse(isMissing(path), path) }
     }
 
     func testAnAppIsFoundByItsNameAndItsProgram() {
@@ -2499,7 +2678,9 @@ final class OptionsPlusApplicationFinderTests: XCTestCase {
         XCTAssertEqual(find(entry("electron")) { $0.installed = installed; $0.hasProgram = { app, name in app.contains("Visual") && name == "electron" } }?.path,
                        "/Applications/Visual Studio Code.app")
         XCTAssertEqual(find(entry("code", shown: "Visual Studio Code")) { $0.installed = installed }?.path, "/Applications/Visual Studio Code.app")
-        XCTAssertNil(find(entry("@_notes", shown: "Notes")) { $0.installed = installed }, "a plugin can be called something else than its app")
+        XCTAssertEqual(find(entry("@_notes", shown: "NOTES")) { $0.installed = installed }?.path, "/Applications/Notes.app", "a plugin's app by the name it shows")
+        XCTAssertNil(find(entry("@_notes", shown: "Note")) { $0.installed = installed })
+        XCTAssertNil(find(entry("@_notes", process: "com.example.Other", shown: "Notes")) { $0.installed = installed }, "it has another name")
         XCTAssertNil(find(entry("note")) { $0.installed = installed })
         XCTAssertNil(find(entry("x", process: "../Notes")) { $0.installed = installed })
     }
@@ -2508,7 +2689,7 @@ final class OptionsPlusApplicationFinderTests: XCTestCase {
     /// Applications folder, and its icon and identifier may be looked at there.
     func testSafariIsFoundWhereMacOSHasIt() {
         let safari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
-        XCTAssertEqual(find(entry("com.apple.Safari")) { $0.copies = { _ in ["/Users/someone/old/Safari 2.app", safari] } }?.path, safari)
+        XCTAssertEqual(find(entry("com.apple.Safari")) { $0.copies = { _ in [safari] } }?.path, safari)
         XCTAssertTrue(OptionsPlusApplicationFinder.mayLook(at: safari))
         for path in ["/System/Volumes/Data/Users/someone/Documents/a.app", "/Users/someone/Documents/a.app",
                      "/System/Volumes/Preboot/Cryptexes/App/System/Applications/../../../../Data/a.app"] {
@@ -2522,6 +2703,8 @@ final class OptionsPlusApplicationFinderTests: XCTestCase {
         XCTAssertTrue(OptionsPlusApplicationFinder.canBeAnIdentifier("com.apple.Safari"))
         for name in ["Notes", "a b.c", ".a", "a..b", ""] { XCTAssertFalse(OptionsPlusApplicationFinder.canBeAnIdentifier(name), name) }
         XCTAssertTrue(OptionsPlusApplicationFinder.installedApplications().contains("/System/Applications/Notes.app"))
+        XCTAssertEqual(OptionsPlusApplicationFinder().shownName("/System/Applications/VoiceMemos.app"), "Voice Memos", "as Apps shows it")
+        XCTAssertNil(OptionsPlusApplicationFinder().shownName("/Users/someone/Downloads/a.app"))
     }
 }
 
@@ -2576,7 +2759,9 @@ final class OptionsPlusRingImportTests: XCTestCase {
     }
 
     private let music = "/System/Applications/Music.app"
-    private let everyApp = ["mediaPlayPause", "custom::14:1572864", "", "lockScreen", "openTarget", "screenshotAndRecording", "characterViewer", "openTarget"]
+    private let everyApp = [
+        "mediaPlayPause", "custom::14:1572864", "", "custom::12:1310720", "openTarget", "custom::23:1179648", "custom::49:1310720", "openTarget",
+    ]
 
     private func bring(_ own: OwnSettings, rings: Set<String>? = nil) throws {
         let preview = try own.center.previewOptionsPlus(OptionsPlusSample.documentWithRings(), mouse: nil, rings: rings).get()
@@ -2704,8 +2889,10 @@ final class OptionsPlusRingImportTests: XCTestCase {
         XCTAssertEqual(sheet.ringRows[1].picture.toolTip, "Top: Volume Up\nRight: Next Track\nBottom: Volume Down\nLeft: Previous Track")
         XCTAssertEqual(sheet.ringRows[0].checkBox.accessibilityLabel(), "Shortcut Ring, 7 shortcuts. Replaces the ring Scrollio starts with.")
         XCTAssertEqual(sheet.leftOutList?.string.components(separatedBy: "\n"), [
-            "Shortcut Ring, Right: the folder “Explore AI”", "The ring of Gone App: no matching app found on this Mac",
+            "Shortcut Ring, Right: the folder “Explore AI”", "The ring of Gone App: Scrollio could not tell which app on this Mac it belongs to",
         ])
+        XCTAssertEqual(sheet.launchHintLabel?.stringValue, "Each starts when its button is pressed or its place in a ring is chosen. Import them only if you know what they do.")
+        XCTAssertTrue(sheet.furtherNoteLabels.map(\.stringValue).contains("Nothing opens the ring yet: choose a button or key under Shortcut Ring."))
         XCTAssertEqual(sheet.launchList?.string.components(separatedBy: "\n").count, 2, "what the places open is said in full")
         XCTAssertTrue(sheet.noteLabel?.stringValue.hasPrefix("Buttons, gestures, values and the rings you select replace the ones here.") == true)
         XCTAssertEqual(sheet.closeButton.keyEquivalent, "\r", "an import takes a click")
@@ -2719,6 +2906,33 @@ final class OptionsPlusRingImportTests: XCTestCase {
         XCTAssertEqual(sheet.importButton?.isEnabled, true)
         sheet.ringRows.forEach { $0.checkBox.performClick(nil) }
         XCTAssertEqual(sheet.importButton?.isEnabled, true, "the button's action is left")
+    }
+
+    /// The note is there only while nothing opens the ring once the import is done.
+    func testTheSheetSaysWhenNothingOpensTheRing() throws {
+        func opens(_ own: OwnSettings, _ slots: JSON) throws -> Bool {
+            var document = try Fixture.document([Fixture.master3S: slots])
+            document.rings = OptionsPlusSample.rings()
+            let preview = try own.center.previewOptionsPlus(document, mouse: nil).get()
+            let sheet = try sheet(own, document)
+            XCTAssertEqual(sheet.furtherNoteLabels.contains { $0.stringValue.hasPrefix("Nothing opens the ring yet") }, !preview.opensTheRing)
+            return preview.opensTheRing
+        }
+        let copy: JSON = ["c83": Fixture.system("COPY")]
+        let empty = try OwnSettings(for: self)
+        XCTAssertFalse(try opens(empty, copy))
+        XCTAssertFalse(empty.center.somethingOpensTheRing)
+        XCTAssertTrue(try opens(empty, ["c82": Fixture.middle, "c195": Fixture.ring]), "the button comes with the rings")
+        let button = #"{"id":"00000000-0000-0000-0000-000000000001","triggerEvent":{"type":"mouse","code":5,"modifiers":0},"systemShortcutName":"shortcutRing","isEnabled":true,"createdAt":1}"#
+        let here = try OwnSettings(for: self)
+        try here.take(#""buttonBindings":[\#(button)]"#)
+        XCTAssertTrue(try opens(here, copy))
+        XCTAssertTrue(here.center.somethingOpensTheRing)
+        let inAnApp = try OwnSettings(for: self)
+        try inAnApp.take(#""applications":[{"path":"\#(music)","inherit":true,"buttons":{"binding":[\#(button)]}}]"#)
+        XCTAssertTrue(try opens(inAnApp, copy))
+        // Without rings there is nothing to say about one.
+        XCTAssertFalse(try sheet(empty, OptionsPlusSample.document()).furtherNoteLabels.contains { $0.stringValue.hasPrefix("Nothing opens") })
     }
 
     func testASheetWithOnlyRings() throws {
