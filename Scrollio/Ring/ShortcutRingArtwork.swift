@@ -476,8 +476,10 @@ enum ShortcutRingArtwork {
         }
     }
 
-    /// What stands on `fill` (a place's own color, the accent colour of a key): white, or
-    /// near black on one that is light itself (white on the system's yellow cannot be read).
+    /// What stands on `fill` (a place's own color, the accent colour of a key): white where
+    /// it has a contrast of at least 3:1 to it, what an icon and large text need to be seen
+    /// (WCAG); near black on every lighter one (5:1 there and more). Not the better of the
+    /// two: near black is that on many a color on which macOS, too, puts white.
     static func litInk(on fill: NSColor) -> NSColor {
         guard let colour = fill.usingColorSpace(.sRGB) else { return .white }
         func linear(_ value: CGFloat) -> CGFloat {
@@ -485,8 +487,7 @@ enum ShortcutRingArtwork {
         }
         let luminance = 0.2126 * linear(colour.redComponent) + 0.7152 * linear(colour.greenComponent)
             + 0.0722 * linear(colour.blueComponent)
-        // Where black has the better contrast than white (WCAG's contrast ratio).
-        return luminance > 0.36 ? NSColor(white: 0, alpha: 0.85) : .white
+        return 1.05 / (luminance + 0.05) >= 3 ? .white : NSColor(white: 0, alpha: 0.85)
     }
 
     static func isDark() -> Bool {
@@ -710,7 +711,9 @@ enum ShortcutRingArtwork {
         guard !place.isEmpty, scale > 0 else { return }
         if let image = place.image, place.isPicture {
             let side = pictureSide * scale
-            ShortcutPictureMaker.draw(image, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side))
+            ShortcutPictureMaker.draw(
+                image, in: CGRect(x: middle.x - side / 2, y: middle.y - side / 2, width: side, height: side), ink: colour
+            )
             return
         }
         if let image = place.image {

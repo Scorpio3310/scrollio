@@ -11,7 +11,8 @@
 //  `maximumBytes`, no more than `maximumSide` pixels wide and high, its parts whole and in
 //  their order. Only the parts that hold the picture are kept: text, a camera's data, a
 //  color profile and an animation's further frames are left out. What does not pass is no
-//  picture. `ShortcutPictureMaker` (`Keys/`) makes one from a file.
+//  picture. `ShortcutPictureMaker` (`Keys/`) makes one from a file, and says then whether it
+//  is all in one color.
 //
 
 import Foundation
@@ -26,11 +27,15 @@ struct ShortcutPicture: Equatable, Hashable {
     static let maximumBytes = 40 * 1024
 
     let png: Data
+    /// One color on clear ground (the usual black icon): it stands in the color of the text
+    /// around it, as a symbol does, so it can be seen in dark mode and on any color.
+    let isOneColored: Bool
 
     /// Nil when `data` is not such a PNG.
-    init?(png data: Data) {
+    init?(png data: Data, isOneColored: Bool = false) {
         guard let kept = Self.checked(data) else { return nil }
         png = kept
+        self.isOneColored = isOneColored
     }
 
     private static let signature: [UInt8] = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
@@ -86,9 +91,9 @@ struct ShortcutPicture: Equatable, Hashable {
         return png.base64EncodedString()
     }
 
-    init?(stored text: String) {
+    init?(stored text: String, isOneColored: Bool = false) {
         // (Not decoded at all when it is too long to be one.)
         guard text.utf8.count <= 4 * Self.maximumBytes / 3 + 4, let data = Data(base64Encoded: text) else { return nil }
-        self.init(png: data)
+        self.init(png: data, isOneColored: isOneColored)
     }
 }

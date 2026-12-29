@@ -120,14 +120,28 @@ final class ShortcutIconChooserTests: XCTestCase {
         chooser.onPanel = { panels.append($0) }
         var answers: [URL?] = [bad, nil, good]
         chooser.chooseFile = { _, done in done(answers.removeFirst()) }
+        // (The file is read in the background: each time the test waits for what came of it.)
+        var made: XCTestExpectation?
+        chooser.makePicture = { url, done in
+            ShortcutPictureMaker.make(contentsOf: url) { picture in
+                XCTAssertTrue(Thread.isMainThread)
+                done(picture)
+                made?.fulfill()
+            }
+        }
 
+        made = expectation(description: "read")
         chooser.pictureButton.performClick(nil)
+        XCTAssertTrue(chooser.messageLabel.isHidden, "not on this thread")
+        waitForExpectations(timeout: 20)
         XCTAssertTrue(chosen.isEmpty)
         XCTAssertEqual(chooser.messageLabel.stringValue, "This file can’t be used as a picture.")
         XCTAssertFalse(chooser.messageLabel.isHidden)
         chooser.pictureButton.performClick(nil)
         XCTAssertTrue(chosen.isEmpty, "Cancel")
+        made = expectation(description: "read")
         chooser.pictureButton.performClick(nil)
+        waitForExpectations(timeout: 20)
         guard case .picture(let picture)?? = chosen.first else { return XCTFail("no picture") }
         XCTAssertEqual(ShortcutPictureMaker.image(of: picture)?.size, NSSize(width: 48, height: 24))
         XCTAssertEqual(panels, [true, false, true, false, true, false])
@@ -139,6 +153,100 @@ final class ShortcutIconChooserTests: XCTestCase {
         XCTAssertFalse(names(chooser.choices).contains("picture"))
         // Nothing opens in a test that does not ask for it.
         ShortcutIconChooserView().chooseYourPicture(nil)
+    }
+
+    /// A file is read in the background. What it holds comes too late once another icon was
+    /// chosen, another shortcut stands in the fields, keys are recorded or the fields are done
+    /// with: it is not taken, and nothing is said about it.
+    func testAPictureThatComesTooLateIsDropped() throws {
+        let chooser = chooser(.symbol("star"))
+        var chosen: [ShortcutLabel.Icon?] = []
+        chooser.onChoose = { chosen.append($0) }
+        var answers: [(ShortcutPicture?) -> Void] = []
+        chooser.makePicture = { _, done in answers.append(done) }
+        let file = URL(fileURLWithPath: "/nowhere/logo.png")
+        let picture = try XCTUnwrap(ShortcutPictureTests.picture())
+        let events: [(String, () -> Void)] = [
+            ("another icon", { chooser.choose(at: IndexPath(item: 0, section: 0)) }),
+            ("another shortcut", { chooser.show(.symbol("star")) }),
+            ("a recording", { chooser.isEnabled = false; chooser.isEnabled = true }),
+            ("the end", { chooser.forgetFile() }),
+            ("another file", { chooser.take(file) }),
+        ]
+        for (name, event) in events {
+            for result in [picture, nil] {
+                chooser.take(file)
+                let late = try XCTUnwrap(answers.last)
+                event()
+                chosen = []
+                late(result)
+                XCTAssertTrue(chosen.isEmpty, name)
+                XCTAssertTrue(chooser.messageLabel.isHidden, name)
+            }
+        }
+        answers.last?(picture)
+        XCTAssertEqual(chosen, [.picture(picture)], "the last file is the one")
+        // The open panel was up when the fields ended.
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(chooser)
+        defer { window.close() }
+        let asked = answers.count
+        chooser.chooseFile = { _, done in chooser.forgetFile(); done(file) }
+        chooser.chooseYourPicture(nil)
+        XCTAssertEqual(answers.count, asked)
+    }
+
+    /// The first group ends on a full row whatever stands before it, and an icon that is none
+    /// of the chosen ones, a picture or one of "More Icons", stands right after "No Icon" and
+    /// is the marked one. A label from before with a symbol that is not offered any more
+    /// (Apple keeps "video" to FaceTime) shows it as before.
+    func testTheIconOfTheMomentIsShownAndTheRowsAreFull() throws {
+        let picture = try XCTUnwrap(ShortcutPictureTests.picture())
+        XCTAssertTrue(ShortcutIconSet.more.contains { $0.name == "hare" })
+        let icons: [(ShortcutLabel.Icon?, String?)] = [
+            (nil, nil), (.symbol("gearshape"), nil), (.character("R"), nil), (.symbol("not.a.symbol"), nil),
+            (.picture(picture), "picture"), (.symbol("hare"), "hare"), (.symbol("video"), "video"),
+        ]
+        for (icon, second) in icons {
+            let chooser = chooser(icon)
+            for section in chooser.choices.sections {
+                XCTAssertEqual(section.entries.count % ShortcutIconChooserLayout.columns, 0, section.title ?? "")
+            }
+            XCTAssertEqual(names(chooser.choices).first, "none")
+            XCTAssertEqual(names(chooser.choices)[1], second ?? "arrow.clockwise")
+            if second != nil {
+                XCTAssertEqual(chooser.grid.selectionIndexPaths, [IndexPath(item: 1, section: 0)], second ?? "")
+            }
+        }
+        // Chosen under "More Icons", it is there when the place is opened again.
+        let chooser = chooser(nil)
+        chooser.search("hare")
+        chooser.chooseSelected()
+        chooser.show(chooser.icon)
+        XCTAssertEqual(names(chooser.choices)[1], "hare")
+        XCTAssertTrue(ShortcutRingFace.hasSymbol(named: "video.slash"))
+        XCTAssertEqual(ShortcutIconSet.readableName(ofSymbol: "video.slash"), "video slash")
+    }
+
+    /// An icon is found by the name of the listed action that shows it, whatever language the
+    /// app runs in, and by the English words of what the apps for design call it.
+    func testTheSearchFindsAnIconByTheActionThatShowsIt() throws {
+        func found(_ query: String) -> [String] { return names(ShortcutIconChoices.matching(query)) }
+        let offered = Set(ShortcutIconSet.all.map(\.name) + ShortcutIconSet.more.map(\.name))
+        var asked = 0
+        for shortcut in SystemShortcut.allShortcuts.values where offered.contains(shortcut.symbolName) {
+            XCTAssertTrue(found(shortcut.localizedName).contains(shortcut.symbolName), "\(shortcut.identifier): \(shortcut.localizedName)")
+            asked += 1
+        }
+        XCTAssertGreaterThan(asked, 40)
+        for (query, name) in [
+            ("color picker", "eyedropper"), ("gradient", "circle.lefthalf.filled"), ("opacity", "circle.lefthalf.filled"),
+            ("stamp", "bandage"), ("upload", "square.and.arrow.up"), ("bring to front", "square.stack.3d.up"),
+            ("webcam", "web.camera"), ("camera off", "person.slash"),
+        ] {
+            XCTAssertTrue(found(query).contains(name), query)
+        }
     }
 
     /// The search in other languages than English: accents do not count, and a word of a
@@ -267,12 +375,19 @@ final class ShortcutIconChooserTests: XCTestCase {
         let aliases = NSDictionary(contentsOf: resources.appendingPathComponent("name_aliases.strings")) as? [String: String] ?? [:]
         XCTAssertFalse(aliases.isEmpty)
         XCTAssertEqual(more.filter { aliases[$0].map(Set(all).contains) == true }, [], "the same drawing twice")
-        // (The two were among the chosen ones before there was a list.)
-        XCTAssertEqual(
-            Set(all.filter { restricted[$0] != nil }).subtracting(["video", "video.slash"]), [],
-            "Apple restricts these to its own products"
-        )
-        XCTAssertEqual(more.filter { restricted[$0] != nil }, [])
+        // (Some are restricted only under the newest name of the drawing: "visionpro",
+        // "applelogo".)
+        let isRestricted: (String) -> Bool = { name in
+            var name = name
+            for _ in 0..<10 {
+                if restricted[name] != nil { return true }
+                guard let newer = aliases[name] else { return false }
+                name = newer
+            }
+            return false
+        }
+        XCTAssertTrue(["applelogo", "visionpro", "homekit", "video"].allSatisfy(isRestricted), "the lists are read as they are meant")
+        XCTAssertEqual(all.filter(isRestricted), [], "Apple restricts these to its own products")
         let newer = all.filter { name in
             guard let version = symbols[name].flatMap({ releases[$0]?["macOS"] }) else { return true }
             return version.compare("14.0", options: .numeric) == .orderedDescending

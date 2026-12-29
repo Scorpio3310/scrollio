@@ -10,6 +10,10 @@
 //  whole, into at most 96 × 96 pixels of sRGB, never larger than it is, and written as PNG;
 //  the file is not kept and not looked at again.
 //
+//  The file is read and drawn away from the main thread, which serves the event taps
+//  (`make`): a slow disk or a drawing with a thousand paths must not hold the pointer. A
+//  photograph is made small by ImageIO while it is read, never decoded whole.
+//
 
 import Cocoa
 import UniformTypeIdentifiers
@@ -21,6 +25,8 @@ enum ShortcutPictureMaker {
 
     /// A file larger than this is no icon: it is not read.
     static let maximumFileSize = 64 * 1024 * 1024
+    /// Nor is a picture with more pixels than this (a small file can hold a great many).
+    static let maximumPixels = 64_000_000
 
     /// Whether the file at `url` is of a kind that is taken (by its name's ending).
     static func takes(_ url: URL) -> Bool {
@@ -28,33 +34,45 @@ enum ShortcutPictureMaker {
         return contentTypes.contains { type.conforms(to: $0) }
     }
 
-    /// The small copy of the picture in the file at `url`; nil when it holds none that can
-    /// be drawn.
-    static func picture(contentsOf url: URL) -> ShortcutPicture? {
-        guard takes(url), let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
-              values.isRegularFile == true, let size = values.fileSize, size <= maximumFileSize,
-              let data = try? Data(contentsOf: url) else { return nil }
-        return picture(from: data)
+    /// The small copy of the picture in the file at `url`, made away from the main thread and
+    /// handed over on it; nil when the file holds none that can be drawn, or is too large.
+    static func make(contentsOf url: URL, _ done: @escaping (ShortcutPicture?) -> Void) {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let picture = autoreleasepool { picture(contentsOf: url) }
+            DispatchQueue.main.async { done(picture) }
+        }
     }
 
-    /// The same of a file's contents.
-    static func picture(from data: Data) -> ShortcutPicture? {
-        let side = ShortcutPicture.maximumSide
-        // A photograph is made small while it is read, never decoded whole.
-        if let source = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(source) > 0,
-           (CGImageSourceGetType(source) as String?).flatMap({ UTType($0) })?.conforms(to: .pdf) != true,
-           let small = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-               kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
-               kCGImageSourceThumbnailMaxPixelSize: side,
-           ] as CFDictionary) {
-            return drawn(wide: small.width, high: small.height) { context, rect in
-                context.draw(small, in: rect)
-            }
+    /// The same, here and now: not for the main thread.
+    static func picture(contentsOf url: URL) -> ShortcutPicture? {
+        guard takes(url), let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
+              values.isRegularFile == true, let size = values.fileSize, size <= maximumFileSize else { return nil }
+        let isDrawing = UTType(filenameExtension: url.pathExtension).map { $0.conforms(to: .svg) || $0.conforms(to: .pdf) }
+        return isDrawing == true ? drawing(at: url) : photograph(at: url)
+    }
+
+    /// A file of pixels: its small copy is made while it is read.
+    private static func photograph(at url: URL) -> ShortcutPicture? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
+              CGImageSourceGetCount(source) > 0,
+              // (Its header says how large it is, before anything is decoded.)
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let wide = properties[kCGImagePropertyPixelWidth] as? Int, let high = properties[kCGImagePropertyPixelHeight] as? Int,
+              wide > 0, high > 0, wide <= maximumPixels / high,
+              let small = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: ShortcutPicture.maximumSide,
+              ] as CFDictionary) else { return nil }
+        return drawn(wide: small.width, high: small.height) { context, rect in
+            context.draw(small, in: rect)
         }
-        // An SVG or a PDF has no pixels of its own: as large as a copy may be.
-        guard let image = NSImage(data: data), image.isValid, image.size.width > 0, image.size.height > 0,
-              image.size.width.isFinite, image.size.height.isFinite else { return nil }
-        let scale = CGFloat(side) / max(image.size.width, image.size.height)
+    }
+
+    /// An SVG or a PDF has no pixels of its own: as large as a copy may be.
+    private static func drawing(at url: URL) -> ShortcutPicture? {
+        guard let data = try? Data(contentsOf: url), let image = NSImage(data: data), image.isValid,
+              image.size.width > 0, image.size.height > 0, image.size.width.isFinite, image.size.height.isFinite else { return nil }
+        let scale = CGFloat(ShortcutPicture.maximumSide) / max(image.size.width, image.size.height)
         return drawn(
             wide: max(1, Int((image.size.width * scale).rounded())), high: max(1, Int((image.size.height * scale).rounded()))
         ) { context, rect in
@@ -76,28 +94,61 @@ enum ShortcutPictureMaker {
         draw(context, CGRect(x: 0, y: 0, width: wide, height: high))
         guard let image = context.makeImage(),
               let png = NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:]) else { return nil }
-        return ShortcutPicture(png: png)
+        return ShortcutPicture(png: png, isOneColored: isOneColored(context))
+    }
+
+    /// Whether what was drawn is one color on clear ground: at least a fiftieth of it is
+    /// clear, and everything that can be seen has the same color, a little apart at most (an
+    /// edge is as clear as it is soft, not another color).
+    private static func isOneColored(_ context: CGContext) -> Bool {
+        guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
+        let farthestApart = 24
+        var clear = 0
+        var least = [255, 255, 255], most = [0, 0, 0]
+        for y in 0..<context.height {
+            for x in 0..<context.width {
+                let pixel = bytes + y * context.bytesPerRow + x * 4
+                let alpha = Int(pixel[3])
+                if alpha < 16 { clear += 1 }
+                // (The color of what is hardly there cannot be told.)
+                guard alpha >= 64 else { continue }
+                for channel in 0..<3 {
+                    let value = min(255, Int(pixel[channel]) * 255 / alpha)
+                    least[channel] = min(least[channel], value)
+                    most[channel] = max(most[channel], value)
+                    if most[channel] - least[channel] > farthestApart { return false }
+                }
+            }
+        }
+        return most[0] >= least[0] && clear * 50 >= context.width * context.height
     }
 
     // MARK: Showing one
 
-    private static let images: NSCache<NSData, NSImage> = {
-        let cache = NSCache<NSData, NSImage>()
-        cache.countLimit = 64
-        return cache
+    /// By whether they are in one color, then by their data.
+    private static let images: [Bool: NSCache<NSData, NSImage>] = {
+        func cache() -> NSCache<NSData, NSImage> {
+            let cache = NSCache<NSData, NSImage>()
+            cache.countLimit = 64
+            return cache
+        }
+        return [false: cache(), true: cache()]
     }()
 
     /// The picture, decoded now and kept, at half its pixels in points (as sharp as a Retina
-    /// screen shows it); nil when its data is no picture after all.
+    /// screen shows it); nil when its data is no picture after all. One in one color is a
+    /// template image, as a symbol's is.
     static func image(of picture: ShortcutPicture) -> NSImage? {
         let key = picture.png as NSData
-        if let known = images.object(forKey: key) { return known }
+        let images = images[picture.isOneColored]
+        if let known = images?.object(forKey: key) { return known }
         guard let source = CGImageSourceCreateWithData(key, nil),
               let decoded = CGImageSourceCreateImageAtIndex(source, 0, [
                   kCGImageSourceShouldCacheImmediately: true,
               ] as CFDictionary) else { return nil }
         let image = NSImage(cgImage: decoded, size: NSSize(width: CGFloat(decoded.width) / 2, height: CGFloat(decoded.height) / 2))
-        images.setObject(image, forKey: key)
+        image.isTemplate = picture.isOneColored
+        images?.setObject(image, forKey: key)
         return image
     }
 
@@ -109,16 +160,24 @@ enum ShortcutPictureMaker {
         return NSRect(x: rect.midX - shown.width / 2, y: rect.midY - shown.height / 2, width: shown.width, height: shown.height)
     }
 
-    /// Draws `image` whole in the middle of `rect`, its corners a little round.
-    static func draw(_ image: NSImage, in rect: NSRect) {
+    /// Draws `image` whole in the middle of `rect`: its corners a little round, or, in one
+    /// color, in `ink` (what a symbol would be drawn in there).
+    static func draw(_ image: NSImage, in rect: NSRect, ink: NSColor) {
         let shown = fitted(image.size, in: rect)
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
+        let hints: [NSImageRep.HintKey: Any] = [.interpolation: NSNumber(value: NSImageInterpolation.high.rawValue)]
+        if image.isTemplate, let context = NSGraphicsContext.current?.cgContext {
+            let around = shown.insetBy(dx: -1, dy: -1)
+            context.beginTransparencyLayer(in: around, auxiliaryInfo: nil)
+            image.draw(in: shown, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: hints)
+            ink.setFill()
+            around.fill(using: .sourceIn)
+            context.endTransparencyLayer()
+            return
+        }
         let radius = rect.width * 0.14
         NSBezierPath(roundedRect: shown, xRadius: radius, yRadius: radius).addClip()
-        image.draw(
-            in: shown, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true,
-            hints: [.interpolation: NSNumber(value: NSImageInterpolation.high.rawValue)]
-        )
+        image.draw(in: shown, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: hints)
     }
 }

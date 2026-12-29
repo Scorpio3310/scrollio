@@ -5,14 +5,16 @@
 //  The icons for a recorded key combination, always in sight under its keys and its name:
 //  beside a place of the Shortcut Ring in Settings, and in the popover of a button's or a
 //  gesture's shortcut. A search field on top with "Your Picture…" beside it, and under them
-//  a grid that scrolls: "No Icon" first (and the user's own picture, while that is the
-//  icon), then the chosen symbols in their groups (`ShortcutIconSet`). The search also finds
-//  the other SF Symbols by the words of their names, in a last group. When it holds one
+//  a grid that scrolls: "No Icon" first, then the icon of the moment while it is none of the
+//  chosen symbols (the user's own picture, one of the other symbols), then these in their
+//  groups (`ShortcutIconSet`), always in full rows. The search also finds the other SF
+//  Symbols by the words of their names, in a last group. When it holds one
 //  character that can be seen (typed, pasted, or put there by the system's Emoji & Symbols
 //  viewer), that character is offered first: "Use “🔄”".
 //
 //  "Your Picture…" chooses a file in an open panel, a sheet on the window; a file dropped on
-//  the icons does the same. Only a small copy is kept (`ShortcutPictureMaker`).
+//  the icons does the same. Only a small copy is kept (`ShortcutPictureMaker`), which is made
+//  in the background: one that arrives when the icons show something else is not taken.
 //
 //  It keeps its size whatever it shows. A click, Return or Space chooses, at once; arrows
 //  move in the grid. It stores nothing: it tells `onChoose` what was chosen (nil: no icon).
@@ -98,9 +100,11 @@ struct ShortcutIconChoices: Equatable {
         return nil
     }
 
-    /// What `query` finds. Empty: "No Icon", the picture `icon` is, and every group. One
-    /// character that can be seen: that character first. A query with no letter or digit in
-    /// it (an emoji, a sign) finds no symbol: the search matches words.
+    /// What `query` finds. Empty: "No Icon", `icon` itself while it is a picture or a symbol
+    /// that stands in no group, and every group; the first group ends on a full row (while
+    /// `icon` stands before it, its last symbol makes room and is found by the search only).
+    /// One character that can be seen: that character first. A query with no letter or digit
+    /// in it (an emoji, a sign) finds no symbol: the search matches words.
     static func matching(_ query: String, icon: ShortcutLabel.Icon? = nil) -> ShortcutIconChoices {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         var sections: [Section] = []
@@ -121,8 +125,17 @@ struct ShortcutIconChoices: Equatable {
         }
         if trimmed.isEmpty, let first = sections.first {
             var leading: [Entry] = [.noIcon]
-            if case .picture(let picture)? = icon { leading.append(.picture(picture)) }
-            sections[0] = Section(title: first.title, entries: leading + first.entries)
+            switch icon {
+            case .picture(let picture)?:
+                leading.append(.picture(picture))
+            case .symbol(let name)? where !ShortcutIconSet.all.contains { $0.name == name } && ShortcutRingFace.hasSymbol(named: name):
+                leading.append(.symbol(ShortcutIconSet.Symbol(name: name, words: "")))
+            case .symbol?, .character?, nil:
+                break
+            }
+            let entries = leading + first.entries
+            let columns = ShortcutIconChooserLayout.columns
+            sections[0] = Section(title: first.title, entries: Array(entries.prefix(entries.count / columns * columns)))
         }
         return ShortcutIconChoices(sections: sections)
     }
@@ -370,6 +383,12 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     var onCancel: (() -> Void)?
     /// "Your Picture…" opens and closes its panel: a popover around the icons must stay.
     var onPanel: ((_ isOpen: Bool) -> Void)?
+    /// Makes the small copy of a chosen file, in the background. Tests replace it.
+    var makePicture: (URL, @escaping (ShortcutPicture?) -> Void) -> Void = ShortcutPictureMaker.make
+    /// Counts what makes a file that was asked for, or is still read, out of date: another
+    /// icon, another shortcut in the fields, their end.
+    private var fileTurn = 0
+
     /// Chooses a picture's file in an open panel, a sheet on the window. Nothing opens under
     /// XCTest.
     var chooseFile: (NSWindow, @escaping (URL?) -> Void) -> Void = ShortcutIconChooserView.openPanel
@@ -394,6 +413,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     var isEnabled = true {
         didSet {
             guard isEnabled != oldValue else { return }
+            forgetFile()
             searchField.isEnabled = isEnabled
             pictureButton.isEnabled = isEnabled
             showDimming()
@@ -419,6 +439,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
 
     /// Shows `icon` as the one of the moment, in sight, with nothing typed in the search.
     func show(_ icon: ShortcutLabel.Icon?) {
+        forgetFile()
         self.icon = icon
         searchField.stringValue = ""
         say(nil)
@@ -475,6 +496,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     /// the pointer.
     func choose(at indexPath: IndexPath) {
         guard isEnabled, let entry = choices.entry(at: indexPath) else { return }
+        forgetFile()
         say(nil)
         icon = entry.icon
         if grid.selectionIndexPaths != [indexPath] {
@@ -489,11 +511,18 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         // (From a popover: the window it belongs to.)
         guard isEnabled, let window = window?.parent ?? window else { return }
         onPanel?(true)
+        let turn = fileTurn
         chooseFile(window) { [weak self] url in
             guard let self else { return }
             self.onPanel?(false)
-            if let url { self.take(url) }
+            if let url, self.fileTurn == turn { self.take(url) }
         }
+    }
+
+    /// Whoever holds the icons is done with them: a file that is still read is not taken any
+    /// more, and nothing is said about it.
+    func forgetFile() {
+        fileTurn += 1
     }
 
     private static func openPanel(_ window: NSWindow, _ done: @escaping (URL?) -> Void) {
@@ -507,25 +536,29 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         }
     }
 
-    /// The file's picture is the icon now, as a small copy; a file that has none is said so
-    /// over the icons for a moment.
-    @discardableResult
-    func take(_ url: URL) -> Bool {
-        guard let picture = ShortcutPictureMaker.picture(contentsOf: url) else {
-            let refused = Self.text("key-recorder-icon-picture-refused")
-            say(refused)
-            NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
-                .announcement: refused, .priority: NSAccessibilityPriorityLevel.high.rawValue,
-            ])
-            DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
-                guard let self, self.messageLabel.stringValue == refused else { return }
-                self.say(nil)
-            }
-            return false
+    /// The file's picture is the icon as soon as its small copy is made, unless something else
+    /// came first (`forgetFile`); a file that has none is said so over the icons for a moment.
+    func take(_ url: URL) {
+        fileTurn += 1
+        let turn = fileTurn
+        makePicture(url) { [weak self] picture in
+            guard let self, self.fileTurn == turn else { return }
+            guard let picture else { return self.refuseFile() }
+            self.show(.picture(picture))
+            self.onChoose?(self.icon)
         }
-        show(.picture(picture))
-        onChoose?(icon)
-        return true
+    }
+
+    private func refuseFile() {
+        let refused = Self.text("key-recorder-icon-picture-refused")
+        say(refused)
+        NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
+            .announcement: refused, .priority: NSAccessibilityPriorityLevel.high.rawValue,
+        ])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            guard let self, self.messageLabel.stringValue == refused else { return }
+            self.say(nil)
+        }
     }
 
     private func file(of sender: NSDraggingInfo) -> URL? {
@@ -549,7 +582,9 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         isDropTarget = false
-        return file(of: sender).map { take($0) } ?? false
+        guard let url = file(of: sender) else { return false }
+        take(url)
+        return true
     }
 
     // MARK: The search field

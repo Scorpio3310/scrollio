@@ -358,6 +358,8 @@ final class RingPreferencesViewController: NSViewController {
         isEndingEditing = true
         defer { isEndingEditing = false }
         close(animated: false)
+        // (Also those that paint the whole ring, for which no place is open.)
+        colorPanel.end()
     }
 
     // MARK: - Refresh
@@ -512,14 +514,15 @@ final class RingPreferencesViewController: NSViewController {
         if hadKeyboard { cardView.stage.focus(place, showsFocus: NSApp.isFullKeyboardAccessEnabled) }
     }
 
-    /// Whatever is under way in the fields ends: a recording, a name, an address, "Open App
-    /// or File", a color.
+    /// Whatever is under way in the fields ends: a recording, a name, an address, a picture
+    /// that is still read, "Open App or File", a color.
     private func leaveFields() {
         let editor = cardView.editor
         editor.pullDown.cancelShortcutRecording()
         storeLabel()
         editor.endAddress()
         asksForAddress = false
+        editor.labelEditor.iconChooser.forgetFile()
         openTargetPopover?.hide()
         openTargetPopover = nil
         colorPanel.end()
@@ -771,16 +774,18 @@ final class RingPreferencesViewController: NSViewController {
     }
 
     /// "Other Color…": every color of the panel paints at once, the whole ring or the open
-    /// place; all of them until the panel is done with are one step for Edit › Undo (another
-    /// one after an Undo, or any other change, in between).
-    private func chooseOtherColor(from color: ShortcutRingColor?, place: Int?) {
+    /// place, wherever that was dragged meanwhile; all of them until the panel is done with
+    /// are one step for Edit › Undo (another one after an Undo, or any other change, in
+    /// between).
+    private func chooseOtherColor(from color: ShortcutRingColor?, ofOpenPlace: Bool) {
         colorPanel.end()
+        colorPanel.undoManager = { [weak self] in self?.undoTarget }
         var painted: [ShortcutRingPlace]?
         colorPanel.begin(at: color) { [weak self] color in
-            guard let self, self.isEditable else { return }
+            guard let self, self.isEditable, !ofOpenPlace || self.editedPlace != nil else { return }
             var places = self.shownRing.places
             let goesOn = places == painted
-            let changed = place.map { [$0] } ?? Array(places.indices)
+            let changed = ofOpenPlace ? [self.editedPlace].compactMap { $0 } : Array(places.indices)
             for index in changed { places[index] = places[index].colored(color) }
             guard places != self.shownRing.places else { return }
             self.replacePlaces(places, changed: changed, actionNameKey: "ring-undo-color", registersUndo: !goesOn)
@@ -912,7 +917,8 @@ final class RingPreferencesViewController: NSViewController {
         let popover = OpenTargetConfigPopover()
         openTargetPopover = popover
         popover.onCommit = { [weak self] payload in
-            guard let self else { return }
+            // (The place that is open now: it may have been dragged elsewhere.)
+            guard let self, let place = self.editedPlace else { return }
             self.openTargetPopover = nil
             self.setPlace(ShortcutRingPlace(openTarget: payload).colored(self.shownRing[place].color), at: place)
         }
@@ -1030,13 +1036,13 @@ final class RingPreferencesViewController: NSViewController {
         card.stage.menuForPlace = { [weak self] in self?.contextMenu(forPlace: $0) }
         card.stage.reducesTransparency = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
         card.colorRow.onChoose = { [weak self] in self?.paint($0) }
-        card.colorRow.onOther = { [weak self] in self?.chooseOtherColor(from: $0, place: nil) }
+        card.colorRow.onOther = { [weak self] in self?.chooseOtherColor(from: $0, ofOpenPlace: false) }
         card.onShowSharedRing = { [weak self] in self?.showSharedRing() }
 
         let editor = card.editor
         editor.onDone = { [weak self] in self?.close() }
         editor.onColor = { [weak self] in self?.paintPlace($0) }
-        editor.onOtherColor = { [weak self] in self?.chooseOtherColor(from: $0, place: self?.editedPlace) }
+        editor.onOtherColor = { [weak self] in self?.chooseOtherColor(from: $0, ofOpenPlace: true) }
         editor.onAddress = { [weak self] url in
             guard let self, let place = self.editedPlace else { return }
             self.asksForAddress = false

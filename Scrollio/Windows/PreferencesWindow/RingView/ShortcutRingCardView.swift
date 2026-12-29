@@ -340,6 +340,16 @@ final class RingEditorStageView: NSView {
         return Set([selected, pointed].compactMap { $0 })
     }
 
+    /// VoiceOver goes through the places as they are named, Top, Top Right, Right and on
+    /// around, whichever of them lies over its neighbours (`showLit` sorts the views).
+    override func accessibilityChildren() -> [Any]? {
+        return drops
+    }
+
+    override func accessibilityChildrenInNavigationOrder() -> [any NSAccessibilityElementProtocol]? {
+        return drops
+    }
+
     private func showLit() {
         let lit = litPlaces
         let animates = window != nil && !prefersReducedMotion()

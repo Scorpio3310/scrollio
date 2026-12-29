@@ -73,16 +73,17 @@ struct ShortcutRingColor: Equatable, Hashable, Codable {
     }
 
     /// As many as the ring has places: "A Color for Each" gives them out clockwise from the
-    /// top. Only what is offered: a stored color may be any.
+    /// top. Only what is offered: a stored color may be any. White stands on all but yellow
+    /// with some room (3.3:1 and more, `ShortcutRingArtwork.litInk(on:)`).
     static let offered: [Offered] = [
         Offered(color: ShortcutRingColor(red: 0x2F, green: 0x7B, blue: 0xFF), nameKey: "ring-color-blue"),
         Offered(color: ShortcutRingColor(red: 0x8B, green: 0x45, blue: 0xD9), nameKey: "ring-color-purple"),
         Offered(color: ShortcutRingColor(red: 0xE6, green: 0x3F, blue: 0x8C), nameKey: "ring-color-pink"),
         Offered(color: ShortcutRingColor(red: 0xE0, green: 0x34, blue: 0x2B), nameKey: "ring-color-red"),
-        Offered(color: ShortcutRingColor(red: 0xF0, green: 0x7F, blue: 0x13), nameKey: "ring-color-orange"),
+        Offered(color: ShortcutRingColor(red: 0xDE, green: 0x6E, blue: 0x0C), nameKey: "ring-color-orange"),
         Offered(color: ShortcutRingColor(red: 0xF2, green: 0xC2, blue: 0x00), nameKey: "ring-color-yellow"),
         Offered(color: ShortcutRingColor(red: 0x2F, green: 0x9E, blue: 0x44), nameKey: "ring-color-green"),
-        Offered(color: ShortcutRingColor(red: 0x12, green: 0xA5, blue: 0xA5), nameKey: "ring-color-teal"),
+        Offered(color: ShortcutRingColor(red: 0x10, green: 0x9C, blue: 0x9C), nameKey: "ring-color-teal"),
     ]
 }
 

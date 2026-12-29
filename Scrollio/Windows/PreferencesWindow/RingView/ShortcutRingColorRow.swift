@@ -226,7 +226,7 @@ final class ShortcutRingColorRow: NSView {
 
 /// The colors of macOS (`NSColorPanel`) for "Other Color…": one place or one ring at a time.
 /// Nothing opens under XCTest.
-final class ShortcutRingColorPanel: NSObject {
+final class ShortcutRingColorPanel: NSObject, NSWindowDelegate {
 
     /// Opens the panel at a color. Tests replace it.
     var open: (NSColor?, ShortcutRingColorPanel) -> Void = { color, owner in
@@ -238,10 +238,13 @@ final class ShortcutRingColorPanel: NSObject {
         if let color { panel.color = color }
         panel.setTarget(owner)
         panel.setAction(#selector(ShortcutRingColorPanel.panelChanged(_:)))
+        panel.delegate = owner
         panel.orderFront(nil)
     }
 
     private(set) var onColor: ((ShortcutRingColor) -> Void)?
+    /// Whose steps Edit › Undo takes back while the panel has the keyboard.
+    var undoManager: () -> UndoManager? = { nil }
 
     /// Every color chosen in the panel goes to `onColor` until `end` or the next `begin`.
     func begin(at color: ShortcutRingColor?, onColor: @escaping (ShortcutRingColor) -> Void) {
@@ -258,6 +261,12 @@ final class ShortcutRingColorPanel: NSObject {
         onColor?(color)
     }
 
+    /// ⌘Z after a click in the panel takes the color back, as in the window it paints: the
+    /// panel is a window of its own and would have nothing to undo.
+    func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? {
+        return undoManager()
+    }
+
     /// What it was opened for is gone: the panel closes and changes nothing more.
     func end() {
         guard onColor != nil else { return }
@@ -265,6 +274,7 @@ final class ShortcutRingColorPanel: NSObject {
         guard !AppRuntime.isRunningXCTest else { return }
         NSColorPanel.shared.setTarget(nil)
         NSColorPanel.shared.setAction(nil)
+        if NSColorPanel.shared.delegate === self { NSColorPanel.shared.delegate = nil }
         NSColorPanel.shared.orderOut(nil)
     }
 }

@@ -16,13 +16,6 @@ air.purifier
 airplane
 airplane.arrival
 airplane.departure
-airplayaudio
-airplayaudio.badge.exclamationmark
-airplayvideo
-airplayvideo.badge.exclamationmark
-airpodpro.left
-airpodpro.right
-airpodsmax
 alarm
 alarm.waves.left.and.right
 align.horizontal.center
@@ -45,7 +38,6 @@ app.badge.checkmark
 app.dashed
 app.gift
 apple.terminal.on.rectangle
-applelogo
 appwindow.swipe.rectangle
 aqi.high
 aqi.low
@@ -66,9 +58,7 @@ arrow.backward.to.line
 arrow.circlepath
 arrow.clockwise
 arrow.clockwise.heart
-arrow.clockwise.icloud
 arrow.counterclockwise
-arrow.counterclockwise.icloud
 arrow.down
 arrow.down.and.line.horizontal.and.arrow.up
 arrow.down.app
@@ -110,7 +100,6 @@ arrow.right.to.line.compact
 arrow.swap
 arrow.triangle.2.circlepath
 arrow.triangle.2.circlepath.doc.on.clipboard
-arrow.triangle.2.circlepath.icloud
 arrow.triangle.branch
 arrow.triangle.capsulepath
 arrow.triangle.pull
@@ -1063,7 +1052,6 @@ hands.clap
 hanger
 hare
 hazardsign
-head.profile.arrow.forward.and.visionpro
 headlight.daytime
 headlight.fog
 headlight.high.beam
@@ -1086,11 +1074,9 @@ hexagon.tophalf.filled
 hifireceiver
 hifispeaker
 hifispeaker.2
-hifispeaker.and.homepodmini
 highlighter
 hockey.puck
 hold.brakesignal
-homekit
 horn
 horn.blast
 hourglass
@@ -1117,13 +1103,6 @@ info.bubble
 info.circle
 info.windshield
 internaldrive
-ipodshuffle.gen1
-ipodshuffle.gen2
-ipodshuffle.gen3
-ipodshuffle.gen4
-ipodtouch
-ipodtouch.landscape
-ipodtouch.slash
 italic
 ivfluid.bag
 j.square.on.square
@@ -1155,8 +1134,6 @@ lane
 lanyardcard
 laptopcomputer
 laptopcomputer.and.arrow.down
-laptopcomputer.and.ipad
-laptopcomputer.and.iphone
 laptopcomputer.slash
 laptopcomputer.trianglebadge.exclamationmark
 larisign
@@ -1224,7 +1201,6 @@ list.dash.header.rectangle
 list.number
 list.star
 list.triangle
-livephoto.badge.a
 lizard
 lm.button.horizontal
 location
@@ -1257,8 +1233,6 @@ lock.rotation
 lock.slash
 lock.square.stack
 lock.trianglebadge.exclamationmark
-logo.playstation
-logo.xbox
 loupe
 lungs
 macwindow
@@ -1290,7 +1264,6 @@ menubar.dock.rectangle
 menubar.dock.rectangle.badge.record
 menubar.rectangle
 menucard
-message.and.waveform
 metronome
 mic
 mic.and.signal.meter
@@ -1751,8 +1724,6 @@ sensor
 sensor.tag.radiowaves.forward
 server.rack
 shadow
-shared.with.you
-shared.with.you.slash
 shekelsign
 shekelsign.arrow.circlepath
 sheqelsign.circle
@@ -2125,8 +2096,6 @@ umbrella
 umbrella.percent
 underline
 vial.viewfinder
-video.and.waveform
-video.bubble.left
 video.doorbell
 videoprojector
 view.2d
@@ -2134,11 +2103,6 @@ view.3d
 viewfinder
 viewfinder.rectangular
 viewfinder.trianglebadge.exclamationmark
-visionpro
-visionpro.and.arrow.forward
-visionpro.badge.exclamationmark
-visionpro.badge.play
-visionpro.slash
 volleyball
 wake
 wallet.pass
