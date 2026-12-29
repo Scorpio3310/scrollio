@@ -301,8 +301,11 @@ final class SettingsFileCenter {
 
     /// What an import from `document` would do, for the sheet before it. Changes nothing.
     /// `mouse`: the index of one of the preview's `mice`; nil: the one that brings the most.
+    /// `rings`: the `id`s of the rings that come over; nil: the ones that replace none.
     /// Main thread.
-    func previewOptionsPlus(_ document: OptionsPlusDocument, mouse: Int?) -> Result<OptionsPlusPreview, OptionsPlusProblem> {
+    func previewOptionsPlus(
+        _ document: OptionsPlusDocument, mouse: Int?, rings chosen: Set<String>? = nil
+    ) -> Result<OptionsPlusPreview, OptionsPlusProblem> {
         assertMainThread()
         // The settings as they are now, also what is not written yet.
         let options = self.options()
@@ -318,26 +321,46 @@ final class SettingsFileCenter {
         world.here = here
         let offered = document.mice.map { ($0, OptionsPlusTranslation.make(document, mouse: $0, world: world)) }
             .filter { !$0.1.isEmpty }
+        // The rings are no mouse's: the same ones come with each.
+        let rings = document.rings.offers(world: world, chosen: chosen)
         // (Of what Options+ does by itself every mouse brings about the same: it counts last.)
-        guard let most = offered.indices.max(by: {
+        let most = offered.indices.max(by: {
             (offered[$0].1.chosenCount, offered[$0].1.count) < (offered[$1].1.chosenCount, offered[$1].1.count)
-        }) else { return .failure(.nothingToBring) }
-        let selected = mouse.flatMap { offered.indices.contains($0) ? $0 : nil } ?? most
-        let translation = offered[selected].1
+        })
+        guard most != nil || !rings.offers.isEmpty || !rings.leftOut.isEmpty else {
+            return .failure(document.problem.flatMap { $0 == .notFound ? nil : $0 } ?? .nothingToBring)
+        }
+        let selected = mouse.flatMap { offered.indices.contains($0) ? $0 : nil } ?? most ?? 0
+        let translation = most == nil ? OptionsPlusTranslation() : offered[selected].1
+        let coming = OptionsPlusTranslation.joined(
+            translation.settings, OptionsPlusRings.settings(of: rings.offers.filter(\.isChosen))
+        )
 
         guard let brought = Self.contents(translation.settings, from: .file),
-              let merged = Self.contents(OptionsPlusTranslation.merged(translation.settings, into: current), from: .thisMac) else {
+              let allRings = Self.contents(OptionsPlusRings.settings(of: rings.offers), from: .file),
+              let merged = Self.contents(OptionsPlusTranslation.merged(coming, into: current), from: .thisMac) else {
             return .failure(.notUnderstood)
         }
+        var leftOut = translation.leftOut + rings.leftOut
+        // The rings come over although the rest could not be read: that is said too.
+        if let problem = document.problem, problem != .notFound { leftOut.append(SettingsFileText.explanation(of: problem)) }
         let preview = OptionsPlusPreview(
-            mice: offered.map(\.0), selected: selected, here: here, brought: brought, merged: merged, leftOut: translation.leftOut,
-            mouseIsManaged: options.logiMouseManaged, optionsPlusRuns: optionsPlusRuns()
+            mice: offered.map(\.0), selected: selected, here: here, brought: brought, merged: merged, leftOut: leftOut,
+            mouseIsManaged: options.logiMouseManaged, optionsPlusRuns: optionsPlusRuns(),
+            rings: rings.offers, ringLaunches: allRings.launchActions
         )
-        if mouse == nil {
-            log("Logi Options+: read (\(offered.count) mice, \(brought.applications?.count ?? 0) apps; "
-                + "\(translation.count) settings, \(translation.leftOut.count) left out)")
+        if mouse == nil, chosen == nil {
+            log("Logi Options+: read (\(offered.count) mice, \(brought.applications?.count ?? 0) apps, \(rings.offers.count) rings; "
+                + "\(translation.count) settings, \(leftOut.count) left out)")
         }
         return .success(preview)
+    }
+
+    /// The rings of `document` an import would offer, for the Welcome Guide. Changes nothing and
+    /// logs nothing. Main thread.
+    func offeredRings(of rings: OptionsPlusRings) -> [OptionsPlusRingOffer] {
+        let document = OptionsPlusDocument(rings: rings, without: .notFound)
+        return (try? previewOptionsPlus(document, mouse: nil, rings: []).get().rings) ?? []
     }
 
     /// Why nothing could be brought over, for the log. Never a path.
@@ -367,7 +390,7 @@ struct OptionsPlusPreview {
     /// The settings of this Mac as they are, as far as the import can touch them: the sheet
     /// says what of them is replaced.
     let here: SettingsFile.Contents
-    /// What comes from Options+: this the sheet lists.
+    /// What comes from Options+ with the mouse: this the sheet lists.
     let brought: SettingsFile.Contents
     /// The settings of this Mac with it: this is imported.
     let merged: SettingsFile.Contents
@@ -376,9 +399,14 @@ struct OptionsPlusPreview {
     /// "Let Scrollio manage this mouse" is on.
     let mouseIsManaged: Bool
     let optionsPlusRuns: Bool
+    /// Every ring that can come over, chosen or not. They are not in `brought`; the chosen ones
+    /// are in `merged`.
+    var rings: [OptionsPlusRingOffer] = []
+    /// What a place of any of them would open.
+    var ringLaunches: [SettingsFile.LaunchAction] = []
 
-    /// There is something to import.
+    /// There is something to import, or a ring that can be chosen.
     var bringsSomething: Bool {
-        return !brought.groups.isEmpty
+        return !brought.groups.isEmpty || !rings.isEmpty
     }
 }

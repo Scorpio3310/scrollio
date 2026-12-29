@@ -1156,9 +1156,10 @@ move to another Mac, to keep a copy, or to pass a setup on.
 On a Mac with settings of Logi Options+, General has one more row, "Settings from Logi
 Options+". Its "Import…" reads them and shows what comes over before anything changes. (The
 row also shows after Logi Options+ was removed, as long as its settings are still there, in
-`~/Library/Application Support/LogiOptionsPlus`.) The Welcome Guide has the same row on a step
-of its own, "Coming from Logi Options+?", after the permission; everything below holds for
-both.
+`~/Library/Application Support/LogiOptionsPlus` and, for the rings,
+`~/Library/Application Support/Logi/LogiPluginService`.) The Welcome Guide has the same row on a step
+of its own, "Coming from Logi Options+?", after the permission, with a picture of your rings
+when there are any; everything below holds for both.
 
 - What comes over: the actions of the buttons, the gestures of the gesture button (and
   those of a second button, as its own when they differ), the thumb wheel's action, the
@@ -1168,9 +1169,20 @@ both.
   [Shortcut Ring](#shortcut-ring), "Pan" becomes Drag to Scroll, and App Exposé and Look
   Up come over as the keys macOS has for them, ⌃↓ and ⌃⌘D (where you changed one of them in
   System Settings, record yours instead).
+- What your Actions Rings hold comes over too, the one for every app and those of single apps:
+  the sheet shows each under "Rings", drawn as it will be, with a check box. A ring is chosen
+  from the start only where Scrollio still has the ring it starts with, or where the app has
+  none of its own; choose any other to replace the one you set up here. The places stay where
+  they are. A key combination comes over with the name you gave it, or as the action Scrollio
+  lists for it; an app, a file or a web address is opened as before; Play/Pause, the volume,
+  the brightness, the tracks, the previous app, Finder, System Settings and Activity Monitor
+  are the same here. A folder, an action with several steps, text or an AI prompt, an
+  AppleScript, Easy-Switch and the actions of Logitech's plugins have no counterpart: their
+  places stay empty and are named. So is the ring of an app that Scrollio does not find on
+  this Mac for sure. Icons do not come over. The ring Logi Options+ comes with is not offered
+  while you have changed nothing in it.
 - What does not, the sheet lists under "Not brought over": Smart Actions, text to type,
-  "Do Nothing", what Scrollio has no action for, what the Actions Ring holds, and apps that
-  are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked
+  "Do Nothing", what Scrollio has no action for, and apps that are not on this Mac. Scroll direction and speed, haptics, keyboards and Flow are not looked
   at: Scrollio's Scrolling has settings of its own.
 - What the mouse does by itself is not brought over: a middle click, Back and Forward set to
   the plain mouse buttons 4 and 5, a thumb wheel that scrolls, SmartShift as it came.
@@ -1186,7 +1198,7 @@ both.
   directions of the gestures, the thumb wheel's action, a value of the mouse. The sheet names
   every change and what it replaces ("Back button: Lock Screen, instead of Find"). Every other
   button, key and app stays as it is, also the Double Click and Hold of that button, the other
-  settings of an app on your list, and what a newer version of Scrollio had stored. The
+  settings of an app on your list, a ring you do not choose, and what a newer version of Scrollio had stored. The
   Gestures mode changes from "Follow the hand" to one action per hold where Left or Right got
   an action other than moving between desktops, and "Invert left and right" goes off, so that
   every direction runs what it ran before; the sheet says that too.

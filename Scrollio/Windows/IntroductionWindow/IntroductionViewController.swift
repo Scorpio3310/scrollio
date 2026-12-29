@@ -107,6 +107,8 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
     /// What General imports with, and how it reads and shows them (`SettingsImportOwner`).
     var settingsFiles: SettingsFileCenter = .live
     var readOptionsPlus = SettingsImportFlow.readOptionsPlus
+    /// The rings for the picture of that step, read while the steps before it are shown.
+    var readOptionsPlusRings = SettingsImportFlow.readRings
     var presentSettingsSheet = SettingsImportFlow.present
     var dismissSettingsSheet = SettingsImportFlow.dismiss
     /// An import here replaced settings that an open Settings window shows.
@@ -348,6 +350,7 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
             flow = WelcomeGuideFlow.automatic(guideFinished: progress.isFinished)
             steps = flow!.steps(accessReady: accessState.isReady, hasOptionsPlus: hasOptionsPlusSettings())
             index = 0
+            showOptionsPlusRings()
             prepareOpenAtLogin()
         }
         show(stepAt: index, direction: 1, animated: false)
@@ -393,7 +396,9 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
         index = 0
         if steps.contains(.optionsPlus) {
             optionsPlusStep.imported = nil
+            optionsPlusStep.importedRings = []
         }
+        showOptionsPlusRings()
         prepareOpenAtLogin()
         didOpenSettings = false
         didOfferHelp = false
@@ -879,6 +884,16 @@ final class IntroductionViewController: NSViewController, NSPopoverDelegate {
 
 extension IntroductionViewController: SettingsImportOwner {
 
+    /// Reads which rings can come over and gives them to the step, when the guide has it.
+    private func showOptionsPlusRings() {
+        guard steps.contains(.optionsPlus) else { return }
+        readOptionsPlusRings { [weak self] rings in
+            // (Not once they came over: the step then shows what was imported.)
+            guard let self, !self.optionsPlusStep.isImported else { return }
+            self.optionsPlusStep.rings = rings.rings.isEmpty ? [] : self.settingsFiles.offeredRings(of: rings)
+        }
+    }
+
     /// "Import…" is off while the settings are read (a tenth of a second).
     func optionsPlusReadingDidChange() {
         optionsPlusStep.importButton.isEnabled = !importFlow.isReading
@@ -891,6 +906,10 @@ extension IntroductionViewController: SettingsImportOwner {
     /// The step says it, and the next steps read the settings when they come. (Settings can be
     /// open beside the guide.)
     func settingsWereImported(_ contents: SettingsFile.Contents) {
+        optionsPlusStep.importedRings = Set(optionsPlusStep.rings.filter { ring in
+            guard let application = ring.application else { return contents.ring?.places == ring.places }
+            return contents.application(path: application.path, bundleID: application.bundleID)?.ownRingPlaces == ring.places
+        }.map(\.id))
         optionsPlusStep.imported = contents.groups
         refreshSettingsWindow()
         guard let done = optionsPlusStep.doneBox else { return }

@@ -4,7 +4,8 @@
 //
 //  The settings of Logi Options+ as they are stored: one JSON document, read here into the
 //  few parts Scrollio looks at. What they become in Scrollio is in `OptionsPlusImport.swift`;
-//  where the document comes from, in `Scrollio/Logi/OptionsPlus/`. Pure.
+//  where the document comes from, in `Scrollio/Logi/OptionsPlus/`. What the Actions Ring holds
+//  is not in it: Options+ keeps that elsewhere (`OptionsPlusRings.swift`). Pure.
 //
 //  The document, as far as it is read:
 //
@@ -95,6 +96,31 @@ struct OptionsPlusDocument {
     /// Every mouse with settings, by name.
     let mice: [Mouse]
     private let profilesByPrefix: [String: [Profile]]
+    /// The rings, from their own files.
+    var rings = OptionsPlusRings()
+    /// Why the document itself is not here, while there are rings.
+    private(set) var problem: OptionsPlusProblem?
+
+    /// Only rings: the document is missing or cannot be used.
+    init(rings: OptionsPlusRings, without problem: OptionsPlusProblem) {
+        mice = []
+        profilesByPrefix = [:]
+        self.rings = rings
+        self.problem = problem
+    }
+
+    /// Both of what Options+ keeps, as far as each is there.
+    static func joined(
+        _ document: Result<OptionsPlusDocument, OptionsPlusProblem>, with rings: OptionsPlusRings
+    ) -> Result<OptionsPlusDocument, OptionsPlusProblem> {
+        switch document {
+        case .success(var document):
+            document.rings = rings
+            return .success(document)
+        case .failure(let problem):
+            return rings.rings.isEmpty ? .failure(problem) : .success(OptionsPlusDocument(rings: rings, without: problem))
+        }
+    }
 
     init(_ data: Data) throws {
         guard let root = Self.json(data),

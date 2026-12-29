@@ -526,8 +526,10 @@ final class TestIsolationTests: XCTestCase {
         Effect(name: "uses the app's folder in Application Support", pattern: #"\.applicationSupportDirectory"#, allowed: [
             "Scrollio/Options/SettingsFileCenter.swift",
             // Logi Options+'s folder there, read once its row's "Import…" is clicked:
-            // LogiOptionsPlusStore.live has no folder under XCTest either.
+            // LogiOptionsPlusStore.live has no folder under XCTest either, nor has the store of
+            // its rings.
             "Scrollio/Logi/OptionsPlus/LogiOptionsPlusStore.swift",
+            "Scrollio/Logi/OptionsPlus/LogiOptionsPlusRingStore.swift",
         ]),
         // A database of another app's: only a copy of Logi Options+'s settings, and under
         // XCTest only one a test made (OptionsPlusStoreTests).

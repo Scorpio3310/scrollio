@@ -46,7 +46,11 @@
 //  Logi Options+): the same boxes with what comes over, the values of the mouse written out,
 //  and a last box with what does not. They go into the settings of this Mac, so the lines say
 //  what changes there (`OptionsPlusChanges`). With settings for several mice a pop-up chooses
-//  one.
+//  one. The rings have a box of their own, "Rings": a line for each with a check box, the ring
+//  drawn small as it will be (`OptionsPlusRingRow`), its name and how many shortcuts it brings.
+//  A ring starts chosen only where nothing somebody set up is replaced. What the places of all
+//  of them open is in the box about that whether they are chosen or not: a check box changes
+//  only what "Import" does, never what the sheet shows or how tall it is.
 //
 //  The same sheet says why a file cannot be used, or why an export or import failed: a
 //  title, one or two plain sentences, "OK". It is a sheet on the settings window, never
@@ -660,6 +664,13 @@ final class SettingsImportSheetViewController: NSViewController {
     /// Every button and key with its action, then the gesture directions that are not
     /// the default, one per paragraph.
     private(set) var actionList: NSTextView?
+    /// "Rings": one line for each ring that can come over from Logi Options+.
+    private(set) var ringRows: [OptionsPlusRingRow] = []
+    private(set) var ringsTitleLabel: NSTextField?
+    /// The `id`s of the rings whose check box is on.
+    var chosenRings: Set<String> {
+        return Set(ringRows.filter(\.isChosen).map(\.offer.id))
+    }
     /// What has no counterpart, one per paragraph; nil when everything comes over.
     private(set) var leftOutList: NSTextView?
     /// The middle part: the boxes, scrolling together when they do not fit.
@@ -727,6 +738,8 @@ final class SettingsImportSheetViewController: NSViewController {
         actionsTitleLabel = nil
         actionList = nil
         leftOutList = nil
+        ringRows = []
+        ringsTitleLabel = nil
         mousePopUp = nil
         middleScrollView = nil
         middleEdgeLines = []
@@ -890,6 +903,10 @@ final class SettingsImportSheetViewController: NSViewController {
         /// What an import does with the settings of this Mac; none when there is none to make.
         let noteKey: String?
         var furtherNoteKeys: [String] = []
+        /// The rings that can come over from Logi Options+, and what their places open.
+        var rings: [OptionsPlusRingOffer] = []
+        var ringLaunches: [SettingsFile.LaunchAction] = []
+        /// There is something to import whatever is chosen among the rings.
         var canImport = true
         /// Entries of `contents` that do not come in, values that were corrected, and entries
         /// that are kept although this version does not know them.
@@ -909,10 +926,15 @@ final class SettingsImportSheetViewController: NSViewController {
         }
 
         init(_ preview: OptionsPlusPreview) {
-            canImport = preview.bringsSomething
-            titleKey = canImport ? "general-options-plus-title" : "general-options-plus-problem-title"
+            canImport = !preview.brought.groups.isEmpty
+            rings = preview.rings
+            ringLaunches = preview.ringLaunches
+            titleKey = preview.bringsSomething ? "general-options-plus-title" : "general-options-plus-problem-title"
             let names = preview.mice.map { SettingsFileText.visible($0.name) }
-            detail = String(format: NSLocalizedString("general-options-plus-source", comment: ""), names[preview.selected])
+            // (Without a mouse there are only rings.)
+            detail = names.indices.contains(preview.selected)
+                ? String(format: NSLocalizedString("general-options-plus-source", comment: ""), names[preview.selected])
+                : NSLocalizedString("general-options-plus-source-rings", comment: "")
             if names.count > 1 { mice = names }
             selectedMouse = preview.selected
             items = SettingsFileText.items(of: preview.brought, into: preview.here)
@@ -920,9 +942,9 @@ final class SettingsImportSheetViewController: NSViewController {
             lines = OptionsPlusChanges(preview).lines
             launchHintKey = "general-options-plus-launch-hint"
             leftOut = preview.leftOut.map(SettingsFileText.visible)
-            noteKey = canImport ? "general-options-plus-note" : nil
+            noteKey = !preview.bringsSomething ? nil : rings.isEmpty ? "general-options-plus-note" : "general-options-plus-note-rings"
             if !preview.mouseIsManaged, preview.brought.holdsLogitechValues { furtherNoteKeys.append("general-options-plus-not-managed") }
-            if preview.optionsPlusRuns, canImport { furtherNoteKeys.append("general-options-plus-running") }
+            if preview.optionsPlusRuns, preview.bringsSomething { furtherNoteKeys.append("general-options-plus-running") }
         }
     }
 
@@ -943,7 +965,7 @@ final class SettingsImportSheetViewController: NSViewController {
         if !confirmation.items.isEmpty {
             add(SettingsImportBox(rows: confirmation.items.map(makeItemRow)), to: middle)
         }
-        let launches = contents.launchActions
+        let launches = contents.launchActions + confirmation.ringLaunches
         if !launches.isEmpty {
             add(makeLaunchBox(for: launches, hint: text(confirmation.launchHintKey)), to: middle)
         }
@@ -952,6 +974,9 @@ final class SettingsImportSheetViewController: NSViewController {
             actionsTitleLabel = box.title
             actionList = box.list
             add(box.view, to: middle)
+        }
+        if !confirmation.rings.isEmpty {
+            add(makeRingBox(confirmation.rings), to: middle)
         }
         if !confirmation.leftOut.isEmpty {
             let box = makeListBox(title: text("general-options-plus-left-out"), lines: confirmation.leftOut)
@@ -997,9 +1022,12 @@ final class SettingsImportSheetViewController: NSViewController {
         // Return imports only a file that gives no button or key an action and leaves the
         // gestures at their defaults. Otherwise Return is "Cancel" (and so is Esc, as
         // always), and importing takes a click on "Import".
-        // The same while there is nothing to import, only something that is left out.
-        confirm.isEnabled = confirmation.canImport
-        if contents.bringsActions || !confirmation.canImport {
+        // The same while there is nothing to import, only something that is left out, and with
+        // rings, whose places are actions too.
+        canImportWithoutRings = confirmation.canImport
+        importButton = confirm
+        ringChoiceChanged()
+        if contents.bringsActions || !confirmation.canImport || !confirmation.rings.isEmpty {
             cancel.keyEquivalent = "\r"
             cancel.alsoTakesEscape = true
         } else {
@@ -1007,7 +1035,6 @@ final class SettingsImportSheetViewController: NSViewController {
             cancel.keyEquivalent = "\u{1b}"
         }
         closeButton = cancel
-        importButton = confirm
         add(makeButtonLine([cancel, confirm]), to: footer, spacingBefore: 16)
         return middle
     }
@@ -1119,6 +1146,25 @@ final class SettingsImportSheetViewController: NSViewController {
             lines, font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize + 1), width: inner, accessibilityLabel: title.stringValue
         )
         return (SettingsImportBox(rows: [title, list]), title, list)
+    }
+
+    /// There is something to import when no ring is chosen.
+    private var canImportWithoutRings = true
+
+    /// "Rings", and a line for each.
+    private func makeRingBox(_ rings: [OptionsPlusRingOffer]) -> NSView {
+        let inner = contentWidth - 2 * SettingsImportBox.inset
+        let title = makeBoxTitle(text("general-options-plus-rings"), width: inner)
+        ringsTitleLabel = title
+        ringRows = rings.map { OptionsPlusRingRow($0, width: inner) }
+        for row in ringRows {
+            row.onChange = { [weak self] in self?.ringChoiceChanged() }
+        }
+        return SettingsImportBox(rows: [title] + ringRows)
+    }
+
+    private func ringChoiceChanged() {
+        importButton?.isEnabled = canImportWithoutRings || !chosenRings.isEmpty
     }
 
     /// "Mouse" and the pop-up with the mice Logi Options+ keeps settings for.

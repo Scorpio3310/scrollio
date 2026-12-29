@@ -13,6 +13,10 @@
 //  after the other. With Reduce Motion, and once the settings are imported, the list is
 //  simply there; imported, each place that got something has a check mark.
 //
+//  When rings can come over too, the text says so and the picture shows them instead, up to
+//  three, small and as they will be here (WelcomeGuideOptionsPlusRings): the one for every app
+//  first. Imported, each one that came over has a check mark.
+//
 
 import Cocoa
 
@@ -23,6 +27,8 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
     let content: NSView
 
     let artwork: WelcomeGuideOptionsPlusPicture
+    /// In the place of `artwork` while there are rings.
+    let ringArtwork: WelcomeGuideOptionsPlusRings
     private(set) var titleLabel: NSTextField!
     private(set) var textLabel: NSTextField!
     /// "Settings from Logi Options+", General's row, in a box of its own.
@@ -46,6 +52,22 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
     var isImported: Bool {
         return imported != nil
     }
+    /// The rings an import offers.
+    var rings: [OptionsPlusRingOffer] = [] {
+        didSet {
+            guard rings != oldValue else { return }
+            ringArtwork.rings = rings
+            showState()
+        }
+    }
+    /// The `id`s of the rings that came over in this run of the guide.
+    var importedRings: Set<String> = [] {
+        didSet {
+            guard importedRings != oldValue else { return }
+            ringArtwork.imported = importedRings
+            showState()
+        }
+    }
 
     init(mouseSource: @escaping () -> MouseArtworkModel, target: AnyObject, importAction: Selector) {
         self.mouseSource = mouseSource
@@ -53,6 +75,9 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
         artwork = WelcomeGuideOptionsPlusPicture(frame: card.bounds)
         artwork.autoresizingMask = [.width, .height]
         card.addSubview(artwork)
+        ringArtwork = WelcomeGuideOptionsPlusRings(frame: card.bounds)
+        ringArtwork.autoresizingMask = [.width, .height]
+        card.addSubview(ringArtwork)
         picture = card
 
         let title = WelcomeGuideText.makeTitle(WelcomeGuideText.localized("intro-options-plus-title"))
@@ -85,18 +110,113 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
     }
 
     private func showState() {
-        textLabel.stringValue = WelcomeGuideText.localized(isImported ? "intro-options-plus-text-done" : "intro-options-plus-text")
+        let key = isImported
+            ? (importedRings.isEmpty ? "intro-options-plus-text-done" : "intro-options-plus-text-done-rings")
+            : (rings.isEmpty ? "intro-options-plus-text" : "intro-options-plus-text-rings")
+        textLabel.stringValue = WelcomeGuideText.localized(key)
+        artwork.isHidden = !rings.isEmpty
+        ringArtwork.isHidden = rings.isEmpty
         importBox.isHidden = isImported
         doneBox.isHidden = !isImported
         artwork.imported = imported
-        artwork.setAnimating(isShown && !isImported)
+        artwork.setAnimating(isAnimating)
+    }
+
+    private var isAnimating: Bool {
+        return isShown && !isImported && rings.isEmpty
     }
 
     /// The loop plays while there is something to bring over; imported, the picture stands still.
     func setShown(_ shown: Bool) {
         isShown = shown
         if shown { artwork.model = mouseSource() }
-        artwork.setAnimating(shown && !isImported)
+        artwork.setAnimating(isAnimating)
+    }
+}
+
+/// The picture of the step with rings: up to three of them beside each other, each with its
+/// name under it.
+final class WelcomeGuideOptionsPlusRings: NSView {
+
+    static let maximumCount = 3
+    static let scale: CGFloat = 0.62
+    static let nameWidth: CGFloat = 156
+
+    var rings: [OptionsPlusRingOffer] = [] {
+        didSet { rebuild() }
+    }
+    /// The `id`s of those that came over.
+    var imported: Set<String> = [] {
+        didSet { rebuild() }
+    }
+    private(set) var nameLabels: [NSTextField] = []
+    private(set) var checkMarks: [NSImageView] = []
+    private var row: NSStackView?
+
+    private func rebuild() {
+        row?.removeFromSuperview()
+        nameLabels = []
+        checkMarks = []
+        let shown = rings.prefix(Self.maximumCount)
+        guard !shown.isEmpty else { return }
+        let row = NSStackView(views: shown.map(makeRing))
+        row.orientation = .horizontal
+        row.alignment = .top
+        row.spacing = 14
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+        NSLayoutConstraint.activate([
+            row.centerXAnchor.constraint(equalTo: centerXAnchor), row.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        self.row = row
+        setAccessibilityElement(true)
+        setAccessibilityRole(.image)
+        setAccessibilityLabel(String(
+            format: WelcomeGuideText.localized("intro-options-plus-picture-rings"), InterfaceList.joined(shown.map(Self.name))
+        ))
+    }
+
+    /// "Shortcut Ring", and for an app's own ring the app.
+    private static func name(of ring: OptionsPlusRingOffer) -> String {
+        return ring.applicationName ?? ring.name
+    }
+
+    private func makeRing(_ ring: OptionsPlusRingOffer) -> NSView {
+        let picture = OptionsPlusRingPicture(ring, scale: Self.scale)
+        // (The whole picture is one image to VoiceOver.)
+        picture.setAccessibilityElement(false)
+        let name = NSTextField(labelWithString: Self.name(of: ring))
+        name.font = WelcomeGuideText.bodyFont
+        name.textColor = .secondaryLabelColor
+        name.lineBreakMode = .byTruncatingTail
+        name.setAccessibilityElement(false)
+        name.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        nameLabels.append(name)
+        let line = NSStackView(views: [name])
+        line.spacing = 5
+        // As wide as the name: it stands under the middle of its ring.
+        line.setHuggingPriority(.required, for: .horizontal)
+        name.setContentHuggingPriority(.required, for: .horizontal)
+        if imported.contains(ring.id) {
+            let mark = NSImageView()
+            mark.image = NSImage(systemSymbolName: "checkmark.circle.fill", accessibilityDescription: nil)
+            mark.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 13, weight: .regular)
+                .applying(NSImage.SymbolConfiguration(paletteColors: [.white, .systemGreen]))
+            mark.setAccessibilityElement(false)
+            checkMarks.append(mark)
+            line.insertArrangedSubview(mark, at: 0)
+        }
+        line.widthAnchor.constraint(lessThanOrEqualToConstant: Self.nameWidth).isActive = true
+        let column = NSStackView(views: [picture, line])
+        column.orientation = .vertical
+        column.alignment = .centerX
+        column.spacing = 8
+        column.widthAnchor.constraint(equalToConstant: Self.nameWidth).isActive = true
+        return column
+    }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        return nil
     }
 }
 

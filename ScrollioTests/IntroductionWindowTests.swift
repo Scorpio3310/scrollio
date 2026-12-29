@@ -72,6 +72,9 @@ private final class GuideWorld {
     var answersAtOnce = true
     var optionsPlusReads = 0
     var waiting: [() -> Void] = []
+    /// The rings the guide reads as it starts.
+    var optionsPlusRings = OptionsPlusRings()
+    var optionsPlusRingReads = 0
     /// The settings an import goes to (`OptionsPlusSample.own`); nil: the app's, which are
     /// closed to it under XCTest.
     var settingsFiles: SettingsFileCenter?
@@ -119,6 +122,10 @@ private final class GuideWorld {
             self.optionsPlusReads += 1
             let answer = { completion(self.optionsPlus) }
             if self.answersAtOnce { answer() } else { self.waiting.append(answer) }
+        }
+        controller.readOptionsPlusRings = { completion in
+            self.optionsPlusRingReads += 1
+            completion(self.optionsPlusRings)
         }
         if let settingsFiles { controller.settingsFiles = settingsFiles }
         controller.presentSettingsSheet = { sheet, _ in
@@ -1113,6 +1120,52 @@ final class IntroductionWindowTests: XCTestCase {
         return (controller, own.options, own.center)
     }
 
+    /// With rings that can come over the step says so and shows them, the one for every app
+    /// first; after the import each one that came over has a check mark.
+    func testTheStepShowsTheRingsThatCanComeOver() throws {
+        world.optionsPlusRings = OptionsPlusSample.rings()
+        let (controller, options, _) = try makeOptionsPlusController()
+        world.optionsPlus = .success(try OptionsPlusSample.documentWithRings())
+        let step = controller.optionsPlusStep
+        XCTAssertEqual(world.optionsPlusRingReads, 1)
+        XCTAssertEqual(world.optionsPlusReads, 0, "the rest is read at Import…")
+        XCTAssertTrue(step.artwork.isHidden)
+        XCTAssertFalse(step.ringArtwork.isHidden)
+        XCTAssertEqual(step.ringArtwork.nameLabels.map(\.stringValue), ["Shortcut Ring", "Music"])
+        XCTAssertEqual(step.ringArtwork.accessibilityLabel(), "Your rings from Logi Options+: Shortcut Ring and Music")
+        XCTAssertTrue(step.textLabel.stringValue.contains("your rings too"))
+        XCTAssertEqual(options.ring, .default, "nothing changed")
+
+        click(step.importButton)
+        let sheet = try XCTUnwrap(world.presentedSheets.last)
+        sheet.ringRows[1].checkBox.performClick(nil)
+        click(try XCTUnwrap(sheet.importButton))
+        XCTAssertEqual(step.importedRings, [""])
+        XCTAssertEqual(step.ringArtwork.checkMarks.count, 1)
+        XCTAssertEqual(step.textLabel.stringValue, "What came over is in Scrollio now, your rings too. You can change it any time in Settings.")
+        XCTAssertNotEqual(options.ring, .default)
+
+        controller.begin(.full)
+        XCTAssertEqual(world.optionsPlusRingReads, 2)
+        XCTAssertTrue(step.importedRings.isEmpty)
+    }
+
+    func testTheStepShowsThreeRingsAtMostAndNoneWithoutAny() throws {
+        let step = try makeOptionsPlusController().controller.optionsPlusStep
+        XCTAssertFalse(step.artwork.isHidden)
+        XCTAssertTrue(step.ringArtwork.isHidden)
+        XCTAssertFalse(step.textLabel.stringValue.contains("rings"))
+        step.rings = ["A", "B", "C", "D"].map { name in
+            OptionsPlusRingOffer(application: .init(path: "/Applications/\(name).app", bundleID: nil), places: [ShortcutRingPlace(SystemShortcut.copy)],
+                                 here: .nothingSet, isChosen: true)
+        }
+        XCTAssertEqual(step.ringArtwork.nameLabels.map(\.stringValue), ["A", "B", "C"])
+        step.ringArtwork.layoutSubtreeIfNeeded()
+        let names = step.ringArtwork.nameLabels.map { step.ringArtwork.convert($0.bounds, from: $0) }
+        XCTAssertEqual(names[1].midX, step.ringArtwork.bounds.midX, accuracy: 1, "under the middle of its ring")
+        XCTAssertEqual(names[1].midX - names[0].midX, names[2].midX - names[1].midX, accuracy: 1)
+    }
+
     /// The step is there while General's test for its row says so, and asked once per run;
     /// nothing of the settings is read for it.
     func testTheStepForOptionsPlusIsThereOnlyWithItsSettings() {
@@ -1148,7 +1201,7 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
         XCTAssertEqual(step.textLabel.stringValue, "Scrollio found the settings of Logi Options+ on this Mac and shows you what comes over before anything changes. You can also do this later, in General.")
         XCTAssertEqual(step.importRow.title, "Settings from Logi Options+", "General's row")
-        XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift.")
+        XCTAssertEqual(step.importRow.explanation, "Bring over your buttons, gestures, rings, thumb wheel, apps, pointer speed and SmartShift.")
         XCTAssertEqual(step.importButton.title, "Import…")
         XCTAssertEqual(step.importButton.accessibilityLabel(), "Import…, Settings from Logi Options+")
         XCTAssertEqual(step.importButton.keyEquivalent, "", "Return is Continue")
@@ -3386,6 +3439,14 @@ final class WelcomeGuideRenderTests: XCTestCase {
         try render("guide-3-options-plus-imported", configure: ready(.mxMaster3)) { controller, _ in
             self.toStep(.optionsPlus, in: controller)
             controller.optionsPlusStep.imported = [.buttons, .gesture, .logiMouse]
+        }
+        for imported in [false, true] {
+            try render("guide-3-options-plus-rings\(imported ? "-imported" : "")", configure: ready(.mxMaster4)) { controller, _ in
+                self.toStep(.optionsPlus, in: controller)
+                controller.optionsPlusStep.rings = OptionsPlusSample.offersForAPicture()
+                controller.optionsPlusStep.imported = imported ? [.buttons, .ring] : nil
+                controller.optionsPlusStep.importedRings = imported ? ["", "/System/Applications/Music.app"] : []
+            }
         }
         WelcomeGuideLayout.metrics = .tight
         defer { WelcomeGuideLayout.metrics = .roomy }

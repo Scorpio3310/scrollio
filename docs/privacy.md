@@ -170,11 +170,16 @@ app's tool (`/usr/bin/shortcuts run`) the same way. More in [SECURITY.md](../SEC
     when a button is found taken over. Of what is read only those apps' processes are
     kept; the `logi` log names the apps and their identifiers, nothing else;
   - whether there are settings of Logi Options+ on this Mac
-    (`~/Library/Application Support/LogiOptionsPlus/settings.db`), each time General is
-    shown or the Welcome Guide starts, to offer "Settings from Logi Options+" there. The
-    settings themselves are read only when you click its "Import…": from a copy in a temporary folder that only you can
-    open and that is deleted at once. Only what you then import is kept, and the `app` log
-    says how many settings and apps there were, never which;
+    (`~/Library/Application Support/LogiOptionsPlus/settings.db`, and for its rings the folder
+    `~/Library/Application Support/Logi/LogiPluginService/Applications/Loupedeck72`), each
+    time General is shown or the Welcome Guide starts, to offer "Settings from Logi Options+"
+    there. The settings themselves are read only when you click its "Import…": from a copy in
+    a temporary folder that only you can open and that is deleted at once. The files with the
+    rings (`ApplicationInfo.json` and `ProfileInfo.json` of each app there) are read then too,
+    and when the Welcome Guide starts, which shows them. To find the apps they belong to,
+    Scrollio asks macOS where the app with an identifier is and lists the names in the
+    Applications folders. Only what you then import is kept, and the `app` log says how many
+    settings, apps and rings there were, never which;
   - the macOS pointer settings, which it shows, and changes only as described under
     [Logitech MX mice](features.md#logitech-mx-mice);
   - the macOS "Scrolling speed", while the wheel of a Logitech mouse is in its
