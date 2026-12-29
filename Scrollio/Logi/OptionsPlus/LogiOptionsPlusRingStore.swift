@@ -65,11 +65,16 @@ struct LogiOptionsPlusRingStore {
     /// Every app's files, by the name of its folder. Not for the main thread.
     func rings() -> [OptionsPlusRings.Stored] {
         guard let folder, isThere else { return [] }
+        // (What cannot be looked into is said, not taken for empty.)
+        guard Self.canList(folder) else { return [.init(application: OptionsPlusRings.everyApp, info: nil, profile: nil)] }
         var left = Self.maximumTotalSize
         return Self.folders(in: folder).compactMap { name in
             let application = folder.appendingPathComponent(name, isDirectory: true)
             let profiles = application.appendingPathComponent(Self.profilesName, isDirectory: true)
-            let all = Self.isFolder(profiles) ? Self.folders(in: profiles) : []
+            guard Self.canList(application), !Self.isThere(profiles) || Self.canList(profiles) else {
+                return .init(application: name, info: nil, profile: nil)
+            }
+            let all = Self.isThere(profiles) ? Self.folders(in: profiles) : []
             guard !all.isEmpty else { return nil }
             let info = file(application.appendingPathComponent(Self.infoName), left: &left)
             // The profile in use: the one the app names, else its only one. Of several without
@@ -88,6 +93,16 @@ struct LogiOptionsPlusRingStore {
     private static func isFolder(_ url: URL) -> Bool {
         var info = stat()
         return lstat(url.path, &info) == 0 && info.st_mode & S_IFMT == S_IFDIR
+    }
+
+    private static func isThere(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    /// A real folder whose content can be read.
+    private static func canList(_ url: URL) -> Bool {
+        return isFolder(url) && access(url.path, R_OK | X_OK) == 0
     }
 
     /// The names of the real folders in `folder`, in a fixed order.

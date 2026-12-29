@@ -69,6 +69,14 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
         }
     }
 
+    /// After an import of rings nothing opens the Shortcut Ring: the text says where to choose it.
+    var ringNeedsATrigger = false {
+        didSet {
+            guard ringNeedsATrigger != oldValue else { return }
+            showState()
+        }
+    }
+
     init(mouseSource: @escaping () -> MouseArtworkModel, target: AnyObject, importAction: Selector) {
         self.mouseSource = mouseSource
         let card = WelcomeGuideCardView(frame: NSRect(origin: .zero, size: WelcomeGuideLayout.pictureSize))
@@ -113,7 +121,10 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
         let key = isImported
             ? (importedRings.isEmpty ? "intro-options-plus-text-done" : "intro-options-plus-text-done-rings")
             : (rings.isEmpty ? "intro-options-plus-text" : "intro-options-plus-text-rings")
-        textLabel.stringValue = WelcomeGuideText.localized(key)
+        let saysHowToOpenIt = isImported && !importedRings.isEmpty && ringNeedsATrigger
+        textLabel.stringValue = LocalizedText.joined(
+            ([key] + (saysHowToOpenIt ? ["general-options-plus-no-trigger"] : [])).map(WelcomeGuideText.localized)
+        )
         artwork.isHidden = !rings.isEmpty
         ringArtwork.isHidden = rings.isEmpty
         importBox.isHidden = isImported
@@ -135,7 +146,7 @@ final class WelcomeGuideOptionsPlusStep: WelcomeGuideStepView {
 }
 
 /// The picture of the step with rings: up to three of them beside each other, each with its
-/// name under it.
+/// name under it, and how many more there are.
 final class WelcomeGuideOptionsPlusRings: NSView {
 
     static let maximumCount = 3
@@ -151,10 +162,14 @@ final class WelcomeGuideOptionsPlusRings: NSView {
     }
     private(set) var nameLabels: [NSTextField] = []
     private(set) var checkMarks: [NSImageView] = []
+    /// "and 2 more"; nil when all are shown.
+    private(set) var moreLabel: NSTextField?
     private var row: NSStackView?
 
     private func rebuild() {
         row?.removeFromSuperview()
+        moreLabel?.removeFromSuperview()
+        moreLabel = nil
         nameLabels = []
         checkMarks = []
         let shown = rings.prefix(Self.maximumCount)
@@ -169,11 +184,24 @@ final class WelcomeGuideOptionsPlusRings: NSView {
             row.centerXAnchor.constraint(equalTo: centerXAnchor), row.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
         self.row = row
+        var names = shown.map(Self.name)
+        let more = rings.count - shown.count
+        if more > 0 {
+            names.append(String(format: WelcomeGuideText.localized("apps-different-more"), more))
+            let label = NSTextField(labelWithString: String(format: WelcomeGuideText.localized("intro-options-plus-rings-more"), more))
+            label.font = PreferencesGroupedForm.explanationFont
+            label.textColor = .secondaryLabelColor
+            label.setAccessibilityElement(false)
+            label.translatesAutoresizingMaskIntoConstraints = false
+            addSubview(label)
+            NSLayoutConstraint.activate([
+                label.centerXAnchor.constraint(equalTo: centerXAnchor), label.topAnchor.constraint(equalTo: row.bottomAnchor, constant: 6),
+            ])
+            moreLabel = label
+        }
         setAccessibilityElement(true)
         setAccessibilityRole(.image)
-        setAccessibilityLabel(String(
-            format: WelcomeGuideText.localized("intro-options-plus-picture-rings"), InterfaceList.joined(shown.map(Self.name))
-        ))
+        setAccessibilityLabel(String(format: WelcomeGuideText.localized("intro-options-plus-picture-rings"), InterfaceList.joined(names)))
     }
 
     /// "Shortcut Ring", and for an app's own ring the app.

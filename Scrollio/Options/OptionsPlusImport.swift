@@ -508,8 +508,10 @@ struct OptionsPlusTranslation {
         var sensitivity: (Int) -> Int?
         /// What Buttons calls a button.
         var triggerName: (RecordedEvent) -> String
-        /// The listed action a recorded key combination is on the keyboard layout in use.
-        var listed: (String) -> SystemShortcut.Shortcut? = { SystemShortcut.displayShortcut(matchingBindingName: $0) }
+        /// For the rings: the listed action that sends a recorded key combination on this Mac now.
+        var listed: (String) -> SystemShortcut.Shortcut? = OptionsPlusRings.listedAction(sending:)
+        /// For the rings: what a place opens is on this Mac, as far as that may be looked at.
+        var targetExists: (OpenTargetPayload) -> Bool = { !$0.kind.isFile || !OptionsPlusApplicationFinder.isKnownToBeMissing($0.path) }
         /// The settings this Mac has.
         var here = SettingsFile.Contents()
 

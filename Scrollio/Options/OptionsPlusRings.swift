@@ -33,8 +33,11 @@
 //  - A macro with one step is that step; one with several has no counterpart.
 //
 //  What comes over: a key combination (with the name it has there), an app, a file or a web
-//  address to open, and the actions of macOS both have. Nothing becomes a script: a file is
-//  opened with its app, and an AppleScript stays behind. Logitech's icons are not taken.
+//  address to open that is on this Mac, and the actions of macOS both have. A place never
+//  becomes another action than it was: keys become a listed action only when that sends the
+//  same keys here and is not called something else (`listedAction`). Nothing becomes a script:
+//  a file is opened with its app, and an AppleScript stays behind. Logitech's icons are not
+//  taken, and only a key combination can keep its name here.
 //
 //  The ring a new installation of Options+ has is nobody's choice (`asInstalled`): while the
 //  one for every app is still exactly that, it is not offered.
@@ -59,14 +62,28 @@ struct OptionsPlusRings {
     struct Application: Equatable {
         let path: String
         let bundleID: String?
+        /// Its name as macOS shows it, where it may be looked up.
+        var name: String?
+
+        /// "Voice Memos"; else its file's name.
+        var shownName: String {
+            return name.map(SettingsFileText.visible) ?? SettingsFileText.fileName(ofApplicationAt: path)
+        }
+    }
+
+    /// Which app of this Mac a ring is for.
+    enum Finding: Equatable {
+        case app(Application)
+        /// It has an identifier no app here has.
+        case notHere
+        case unclear
     }
 
     /// What Options+ calls an app.
     struct Names: Equatable {
         /// A bundle identifier, or the name of a program or an app.
         let names: [String]
-        /// What it shows as the app's name; nil for the app of a plugin, which can be called
-        /// something else.
+        /// What it shows as the app's name. For the app of a plugin only when it has no other.
         let shown: String?
     }
 
@@ -75,36 +92,38 @@ struct OptionsPlusRings {
         case nothing
         case keys(Keys)
         /// An absolute path or an address.
-        case open(String, name: String)
+        case open(String, name: String?)
         /// An action of Logitech's plugin for macOS.
         case system(String)
-        case folder(name: String, [Item])
+        case folder(name: String?, [Item])
         /// Several steps, and which.
-        case steps(name: String, String)
+        case steps(name: String?, String)
         /// An action of another plugin.
-        case plugin(name: String)
-        case other(name: String)
+        case plugin(name: String?)
+        case other(name: String?)
     }
 
     struct Keys: Equatable {
         let code: UInt16
         /// Without the bits that tell left from right.
         let modifiers: UInt64
-        let name: String
+        let name: String?
         /// The keys as Options+ writes them: "Cmd+Ctrl+Q".
         let written: String
     }
 
     enum Owner: Equatable {
         case everyApp
-        /// `found` nil: no app of this Mac that is it for sure.
-        case application(name: String, found: Application?)
+        case application(name: String, found: Finding)
     }
 
     struct Ring {
         let owner: Owner
         /// Eight; nil: the file could not be read, or has no ring in a form that is known.
         let items: [Item]?
+        /// There is something on a further page, workspace or mode, or in a place after the
+        /// eighth. None was ever seen; Scrollio's ring has none.
+        var hasMore = false
     }
 
     /// The one for every app first, then by the app's name.
@@ -124,25 +143,28 @@ struct OptionsPlusRings {
     }
 
     /// `find`: the app of this Mac, asked only for an app whose ring holds something.
-    init(_ stored: [Stored], find: (Names) -> Application?) {
+    init(_ stored: [Stored], find: (Names) -> Finding) {
         var everyApp: Ring?
         var others: [(name: String, ring: Ring)] = []
         for entry in stored {
-            let items = entry.profile.flatMap(OptionsPlusDocument.json).flatMap(Self.items)
+            let content = entry.profile.flatMap(OptionsPlusDocument.json).flatMap(Self.content)
+            let hasMore = content?.hasMore == true
             if entry.application == Self.everyApp {
-                everyApp = Ring(owner: .everyApp, items: items)
+                everyApp = Ring(owner: .everyApp, items: content?.items, hasMore: hasMore)
                 continue
             }
             // An empty ring is what an app has that was only added: nothing to say.
-            if let items, items.allSatisfy({ $0 == .nothing }) { continue }
+            if let content, !hasMore, content.items.allSatisfy({ $0 == .nothing }) { continue }
             let info = entry.info.flatMap(OptionsPlusDocument.json) ?? [:]
             let shown = (info["displayName"] as? String).flatMap(Self.name)
+            // The folder of a plugin's app is named after the plugin ("@_chromeextension").
             let isPlugin = entry.application.hasPrefix("@")
-            let names = [info["processOrBundleName"] as? String, isPlugin ? nil : entry.application]
-                .compactMap { $0.flatMap(Self.name) }
-            let found = find(Names(names: names, shown: isPlugin ? nil : shown))
-            let name = found.map { SettingsFileText.fileName(ofApplicationAt: $0.path) } ?? shown ?? entry.application
-            others.append((name, Ring(owner: .application(name: name, found: found), items: items)))
+            let process = (info["processOrBundleName"] as? String).flatMap(Self.name)
+            let names = [process, isPlugin ? nil : entry.application].compactMap { $0.flatMap(Self.name) }
+            let found = find(Names(names: names, shown: isPlugin && process != nil ? nil : shown))
+            var name = shown ?? entry.application
+            if case .app(let application) = found { name = application.shownName }
+            others.append((name, Ring(owner: .application(name: name, found: found), items: content?.items, hasMore: hasMore)))
         }
         rings = [everyApp].compactMap { $0 }
             + others.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }.map(\.ring)
@@ -150,16 +172,24 @@ struct OptionsPlusRings {
 
     // MARK: - One file
 
-    /// The eight places of a ring; nil when `profile` has none.
-    private static func items(of profile: JSON) -> [Item]? {
-        let layout = profile["layout"] as? JSON
-        func first(_ key: String, of object: JSON?) -> JSON? {
-            return (object?[key] as? [Any])?.first as? JSON
+    /// The eight places of a ring, and whether there is more; nil when `profile` has none.
+    private static func content(of profile: JSON) -> (items: [Item], hasMore: Bool)? {
+        func list(_ key: String, of object: JSON?) -> [JSON] {
+            return (object?[key] as? [Any] ?? []).map { $0 as? JSON ?? [:] }
         }
-        let page = first("pressPages", of: first("workspaces", of: first("layoutModes", of: layout)))
-        guard let controls = page?["controls"] as? [Any], controls.count <= OptionsPlusDocument.maximumEntries else { return nil }
+        let workspaces = list("layoutModes", of: profile["layout"] as? JSON).map { list("workspaces", of: $0) }
+        let first = list("pressPages", of: workspaces.first?.first).first
+        guard let controls = first?["controls"] as? [Any], controls.count <= OptionsPlusDocument.maximumEntries else { return nil }
         let definitions = Definitions(profile)
-        return places(controls, count: ShortcutRingSettings.placeCount) { definitions.item($0, opensFolders: true) }
+        let count = ShortcutRingSettings.placeCount
+        let items = places(controls, count: count) { definitions.item($0, opensFolders: true) }
+        func holdsSomething(_ control: Any) -> Bool {
+            return ((control as? JSON)?["pressAction"] as? String)?.isEmpty == false
+        }
+        let further = workspaces.flatMap { $0 }.flatMap { list("pressPages", of: $0) }.dropFirst()
+        let hasMore = further.contains { ($0["controls"] as? [Any] ?? []).contains(where: holdsSomething) }
+            || controls.contains { holdsSomething($0) && (SettingsFile.integer(($0 as? JSON)?["controlId"]) ?? 0) >= count }
+        return (items, hasMore)
     }
 
     /// The first control of each place.
@@ -209,37 +239,41 @@ struct OptionsPlusRings {
 
         func item(_ reference: String, opensFolders: Bool) -> Item {
             if let action = actions[reference] {
-                let name = Self.name(of: action, else: reference)
+                let name = Self.name(of: action)
                 let parameters = (action["actionParameters"] as? JSON)?["parameters"] as? JSON ?? [:]
                 return template(action["templateActionName"] as? String ?? "", parameters, name: name, opensFolders: opensFolders)
             }
             if reference.hasPrefix(Self.macro), let macro = macros[String(reference.dropFirst(Self.macro.count))] {
-                return item(ofMacro: macro, name: Self.name(of: macro, else: reference))
+                return item(ofMacro: macro, name: Self.name(of: macro))
             }
-            return step(reference, name: OptionsPlusRings.words(of: reference))
+            return step(reference, name: nil)
         }
 
-        private static func name(of definition: JSON, else reference: String) -> String {
-            return (definition["displayName"] as? String).flatMap(OptionsPlusRings.name) ?? OptionsPlusRings.words(of: reference)
+        /// What Options+ shows for it; nil without one. (Never a part of an identifier.)
+        private static func name(of definition: JSON) -> String? {
+            return (definition["displayName"] as? String).flatMap(OptionsPlusRings.name)
         }
 
         /// What needs no definition: an action of macOS, something to open, a plugin's action.
-        private func step(_ reference: String, name: String) -> Item {
+        private func step(_ reference: String, name: String?) -> Item {
             if reference.hasPrefix(Self.system) { return .system(String(reference.dropFirst(Self.system.count))) }
             if reference.hasPrefix(Self.execute) {
                 // "<path>|<…>|<…>": what stands after the path was only ever seen empty.
                 let parts = reference.dropFirst(Self.execute.count).components(separatedBy: "|")
-                guard let target = parts.first, !target.isEmpty, parts.dropFirst().allSatisfy(\.isEmpty) else { return .other(name: name) }
+                guard let target = parts.first, !target.isEmpty, parts.dropFirst().allSatisfy(\.isEmpty) else {
+                    return .other(name: name ?? parts.first.flatMap(OptionsPlusRings.nameOfTarget))
+                }
                 return .open(target, name: name)
             }
             return reference.hasPrefix("$") && !reference.hasPrefix(Self.generic) ? .plugin(name: name) : .other(name: name)
         }
 
-        private func template(_ template: String, _ parameters: JSON, name: String, opensFolders: Bool) -> Item {
+        private func template(_ template: String, _ parameters: JSON, name: String?, opensFolders: Bool) -> Item {
             switch template {
             case Self.generic + "@KeyboardKey":
                 let text = parameters["keyboardKey"] as? String ?? ""
-                return OptionsPlusRings.keys(text, name: name).map(Item.keys) ?? .other(name: name)
+                return OptionsPlusRings.keys(text, name: name).map(Item.keys)
+                    ?? .other(name: name ?? OptionsPlusRings.name(OptionsPlusRings.written(text)))
             case Self.generic + "@ShellExecute":
                 guard let path = parameters["filePath"] as? String, !path.isEmpty else { return .other(name: name) }
                 return .open(path, name: name)
@@ -249,12 +283,14 @@ struct OptionsPlusRings {
                     return .folder(name: name, [])
                 }
                 return .folder(name: name, OptionsPlusRings.places(controls, count: Self.folderPlaces) { item($0, opensFolders: false) })
+            case Self.generic + "@EasySwitch":
+                return .other(name: name ?? "Easy-Switch")
             default:
                 return template.hasPrefix("$") && !template.hasPrefix(Self.generic) ? .plugin(name: name) : .other(name: name)
             }
         }
 
-        private func item(ofMacro macro: JSON, name: String) -> Item {
+        private func item(ofMacro macro: JSON, name: String?) -> Item {
             let steps = (macro["actions"] as? [Any] ?? []).prefix(OptionsPlusDocument.maximumEntries).map { $0 as? String ?? "" }
             var commands: [String: JSON] = [:]
             for case let command as JSON in macro["actionEditorCommands"] as? [Any] ?? [] {
@@ -289,7 +325,7 @@ struct OptionsPlusRings {
     /// between "___" the keys by their names, the layout they were recorded on and the keys as
     /// they are shown, and last what macOS calls them. Nil without that last part (Options+ has
     /// some of its own like this; nothing says which key they are) or for a key no keyboard has.
-    private static func keys(_ text: String, name: String) -> Keys? {
+    private static func keys(_ text: String, name: String?) -> Keys? {
         // In bytes: what follows a separator can be a mark that joins with it to one character.
         let bytes = Array(text.utf8)
         let separator = Array("#¤%&+?".utf8)
@@ -319,11 +355,12 @@ struct OptionsPlusRings {
         return parts.count > 2 ? String(parts[2].prefix(60)) : ""
     }
 
-    /// Whether a name only says the keys again: "Cmd+Ctrl+Q", "⌃⌘Q", "Command Control Q".
-    static func repeats(_ keys: Keys) -> Bool {
+    /// The name somebody gave the keys; nil without one, and for one that only says the keys
+    /// again: "Cmd+Ctrl+Q", "⌃⌘Q", "Command Control Q".
+    private static func ownName(of keys: Keys) -> String? {
+        guard let name = keys.name else { return nil }
         let shown = ButtonTriggerNaming.shortcutText(type: .keyboard, code: keys.code, modifiers: keys.modifiers)
-        let name = words(ofKeys: keys.name)
-        return name == words(ofKeys: keys.written) || name == words(ofKeys: shown)
+        return [keys.written, shown].contains { words(ofKeys: name) == words(ofKeys: $0) } ? nil : name
     }
 
     private static func words(ofKeys text: String) -> [String] {
@@ -333,19 +370,15 @@ struct OptionsPlusRings {
         return spelled.split { $0 == "+" || $0 == " " }.map { same[String($0)] ?? String($0) }.sorted()
     }
 
-    /// The last part of an action's own name in words: "$X___A.B.NewTabCommand" is "New Tab
-    /// Command".
-    fileprivate static func words(of reference: String) -> String {
-        let last = reference.components(separatedBy: "___").last { !$0.isEmpty } ?? reference
-        let name = last.split(separator: ".").last.map(String.init) ?? last
-        var words = ""
-        var before: Character?
-        for character in name {
-            if character.isUppercase, let before, before.isLowercase || before.isNumber { words.append(" ") }
-            words.append(character)
-            before = character
+    /// What `target` is called when Options+ has no name for it: "Notes", "Plan.pdf",
+    /// "example.com/a".
+    private static func nameOfTarget(_ target: String) -> String? {
+        guard !target.hasPrefix("/") else {
+            let file = (target as NSString).lastPathComponent
+            return name(file.hasSuffix(".app") ? (file as NSString).deletingPathExtension : file)
         }
-        return self.name(words) ?? "?"
+        guard OpenTargetPayload.hasScheme(target), case .address(let url) = OpenTargetPayload.reading(typedAddress: target) else { return nil }
+        return name(OpenTargetPayload.shownAddress(url))
     }
 
     // MARK: - The ring of a new installation
@@ -408,11 +441,16 @@ struct OptionsPlusRingOffer: Equatable {
     }
 
     var applicationName: String? {
-        return application.map { SettingsFileText.fileName(ofApplicationAt: $0.path) }
+        return application?.shownName
     }
 
     /// "Shortcut Ring", "Photoshop › Shortcut Ring".
     var name: String {
+        return Self.name(ofRingFor: applicationName)
+    }
+
+    /// `applicationName` nil: the ring for every app.
+    static func name(ofRingFor applicationName: String?) -> String {
         let ring = NSLocalizedString("ring-tab-title", comment: "")
         guard let applicationName else { return ring }
         return String(format: NSLocalizedString("gestures-own-place-app", comment: ""), applicationName, ring)
@@ -429,11 +467,23 @@ extension OptionsPlusRings {
         var leftOut: [String] = []
         for ring in rings {
             var application: Application?
-            if case .application(let name, let found) = ring.owner {
-                // (Two rings can turn out to be of one app: the first is it.)
-                guard let found, found.path.hasPrefix("/"), StoredPathLinks.canBeAPath(found.path), world.appExists(found.path),
-                      !offers.contains(where: { $0.id == found.path }) else {
-                    leftOut.append(Self.line("general-options-plus-left-out-ring-app", name))
+            if case .application(let name, let finding) = ring.owner {
+                guard ring.items != nil else {
+                    leftOut.append(Self.line("general-options-plus-left-out-ring-unreadable", OptionsPlusRingOffer.name(ofRingFor: name)))
+                    continue
+                }
+                guard case .app(let found) = finding, found.path.hasPrefix("/"), StoredPathLinks.canBeAPath(found.path) else {
+                    let isKnown = finding == .notHere
+                    leftOut.append(Self.line(isKnown ? "general-options-plus-left-out-missing-app" : "general-options-plus-left-out-ring-app", name))
+                    continue
+                }
+                guard world.appExists(found.path) else {
+                    leftOut.append(Self.line("general-options-plus-left-out-missing-app", name))
+                    continue
+                }
+                // Two rings can turn out to be of one app (by its identifier and by its name).
+                guard !offers.contains(where: { $0.id == found.path }) else {
+                    leftOut.append(Self.line("general-options-plus-left-out-ring-second", name))
                     continue
                 }
                 guard !world.here.unreadApplications.contains(where: { ($0 as? JSON)?["path"] as? String == found.path }) else {
@@ -442,12 +492,12 @@ extension OptionsPlusRings {
                 }
                 application = found
             }
+            let ringName = OptionsPlusRingOffer.name(ofRingFor: application?.shownName)
             guard let items = ring.items else {
-                let named = OptionsPlusRingOffer(application: application, places: [], here: .nothingSet, isChosen: false).name
-                leftOut.append(Self.line("general-options-plus-left-out-ring-unreadable", named))
+                leftOut.append(Self.line("general-options-plus-left-out-ring-unreadable", ringName))
                 continue
             }
-            guard application != nil || items != Self.asInstalled else { continue }
+            guard application != nil || ring.hasMore || items != Self.asInstalled else { continue }
 
             var places: [ShortcutRingPlace] = []
             for (index, item) in items.enumerated() {
@@ -456,9 +506,14 @@ extension OptionsPlusRings {
                 guard place == nil else { continue }
                 let position = NSLocalizedString(ShortcutRingPlaceName.key(of: index), comment: "")
                 let trigger = application.map {
-                    Self.line("general-settings-import-ring-trigger-app", SettingsFileText.fileName(ofApplicationAt: $0.path), position)
+                    Self.line("general-settings-import-ring-trigger-app", $0.shownName, position)
                 } ?? Self.line("general-settings-import-ring-trigger", position)
                 leftOut.append(Self.line("general-options-plus-item", trigger, Self.nameOfWhatIsLeftOut(item)))
+            }
+            if ring.hasMore { leftOut.append(Self.line("general-options-plus-left-out-ring-more", ringName)) }
+            // (A key combination keeps its name; what is opened has none of its own here.)
+            if zip(items, places).contains(where: { Self.losesAName($0, as: $1) }) {
+                leftOut.append(Self.line("general-options-plus-left-out-ring-names", ringName))
             }
             guard places.contains(where: { !$0.isEmpty }) else { continue }
             let here = Self.here(application, places, in: world.here)
@@ -498,32 +553,50 @@ extension OptionsPlusRings {
         case .folder, .steps, .plugin, .other: place = nil
         }
         // A key that means something only while it is held, or what this version does not run.
-        return place?.isKnown == true ? place : nil
+        guard let place, place.isKnown else { return nil }
+        // What is not on this Mac would open nothing.
+        return place.openTarget.map(world.targetExists) == false ? nil : place
     }
 
-    /// macOS's own shortcuts, the same in every app: whatever Options+ calls the keys, this is
-    /// what they do.
-    private static let ofMacOS: Set<String> = Set([
-        SystemShortcut.lockScreen, SystemShortcut.logout, SystemShortcut.forceQuit, SystemShortcut.characterViewer, SystemShortcut.spotlight,
-        SystemShortcut.screenshot, SystemShortcut.screenshotSelection, SystemShortcut.screenshotAndRecording,
-        SystemShortcut.switchApp, SystemShortcut.switchAppReverse, SystemShortcut.moveSpaceLeft, SystemShortcut.moveSpaceRight,
-    ].map(\.identifier))
-
-    /// The listed action these keys are, or the keys with their name. The listed one only where
-    /// it says what the name says, or there is none: ⌘D is "Duplicate" on the list, and
-    /// "Deselect" in the ring somebody made for Photoshop.
+    /// The listed action the keys are, or the keys with their name. The listed one only where
+    /// nothing else is said: ⌘D is "Duplicate" on the list and "Deselect" in the ring somebody
+    /// made for Photoshop, and ⌘Space "Raycast" is not Spotlight.
     private static func place(_ keys: Keys, world: OptionsPlusTranslation.World) -> ShortcutRingPlace {
         var modifiers = keys.modifiers
         if OptionsPlusCard.keysWithFn.contains(keys.code) { modifiers |= CGEventFlags.maskSecondaryFn.rawValue }
         let action = ButtonBinding.normalizedCustomBindingName(code: keys.code, modifiers: modifiers)
-        let name = repeats(keys) ? nil : keys.name
-        if let listed = world.listed(action), ShortcutRingPlace.shortcut(named: listed.identifier) != nil {
-            let saysTheSame = name.map { name in
-                [listed.localizedName, listed.englishName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame }
-            } ?? true
-            if saysTheSame || ofMacOS.contains(listed.identifier) { return ShortcutRingPlace(listed) }
+        let name = ownName(of: keys)
+        if let listed = world.listed(action), ShortcutRingPlace.shortcut(named: listed.identifier) != nil,
+           name.map({ name in [listed.localizedName, listed.englishName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame } }) ?? true {
+            return ShortcutRingPlace(listed)
         }
         return ShortcutRingPlace(action: action, label: ShortcutLabel(name: name, icon: nil))
+    }
+
+    /// The listed action that sends exactly the recorded keys `action` on this Mac now; nil
+    /// where it sends others (its shortcut was changed in System Settings, or it has another key
+    /// on this keyboard layout), or no keys at all.
+    static func listedAction(sending action: String) -> SystemShortcut.Shortcut? {
+        guard let listed = SystemShortcut.displayShortcut(matchingBindingName: action), let sent = keysSent(by: listed),
+              ButtonBinding.normalizedCustomBindingName(code: sent.code, modifiers: sent.modifiers) == action else { return nil }
+        return listed
+    }
+
+    /// The keys `ShortcutExecutor` presses for a listed action. Nil for one that is done
+    /// without: Mission Control and Show Desktop are asked of the Dock, the desktops are
+    /// switched by `DesktopSwitcher`, and Back and Forward are other keys in Finder.
+    private static func keysSent(by shortcut: SystemShortcut.Shortcut) -> (code: UInt16, modifiers: UInt64)? {
+        let identifier = shortcut.identifier
+        let isBackOrForward = [SystemShortcut.navigateBack, SystemShortcut.navigateForward].contains { $0.identifier == identifier }
+        guard DockMode(shortcutIdentifier: identifier) == nil, DesktopSwitcher.direction(of: identifier) == nil, !isBackOrForward else { return nil }
+        guard let own = SystemShortcut.resolveSystemShortcut(identifier) else {
+            return KeyboardLayoutKeys.shared.combination(for: shortcut).map { ($0.code, $0.modifiers.rawValue) }
+        }
+        guard let character = SystemShortcut.characterOfSystemShortcut(identifier) else { return own }
+        return KeyboardLayoutKeys.shared.combination(
+            typing: character, modifiers: CGEventFlags(rawValue: own.modifiers), usual: own.code,
+            cyclesWindows: identifier == SystemShortcut.nextWindow.identifier
+        ).map { ($0.code, $0.modifiers.rawValue) }
     }
 
     /// An app, a file that is opened with its app, or an address.
@@ -554,16 +627,43 @@ extension OptionsPlusRings {
         }
     }
 
+    /// What is known of it: its name in Options+, and what it is. Never a part of an identifier.
     private static func nameOfWhatIsLeftOut(_ item: Item) -> String {
+        func known(_ name: String?, _ key: String, _ plain: String) -> String {
+            return name.map { line(key, $0) } ?? line(plain)
+        }
+        let unknown = "general-options-plus-left-out-unknown"
         switch item {
         case .nothing: return ""
-        case .keys(let keys): return keys.name
-        case .open(_, let name), .other(let name): return name
-        case .system(let name): return words(of: name)
-        case .folder(let name, _): return line("general-options-plus-left-out-folder", name)
-        case .steps(let name, _): return line("general-options-plus-left-out-steps", name)
-        case .plugin(let name): return line("general-options-plus-left-out-plugin", name)
+        case .keys(let keys): return keys.name ?? keys.written
+        case .open(let text, let name):
+            let name = name ?? nameOfTarget(text)
+            // (It could be opened, so it is only not here.)
+            return target(text) == nil ? name ?? line(unknown) : known(name, "general-options-plus-left-out-target", unknown)
+        case .system(let identifier):
+            // The rest of the plugin's own list.
+            if identifier == "ResetVolume" { return "Reset Volume" }
+            return identifier.contains("AppleScript") ? "AppleScript" : line(unknown)
+        case .folder(let name, _): return known(name, "general-options-plus-left-out-folder", "general-options-plus-left-out-folder-plain")
+        case .steps(let name, _): return known(name, "general-options-plus-left-out-steps", "general-options-plus-left-out-steps-plain")
+        case .plugin(let name): return known(name, "general-options-plus-left-out-plugin", "general-options-plus-left-out-plugin-plain")
+        case .other(let name): return name ?? line(unknown)
         }
+    }
+
+    /// The place opens something under a name that says more than what it opens. (A file's own
+    /// name, "Google" for google.com and "open", which Options+ gives by itself, say nothing.)
+    private static func losesAName(_ item: Item, as place: ShortcutRingPlace) -> Bool {
+        guard case .open(_, let name?) = item, let target = place.openTarget else { return false }
+        func plain(_ text: String) -> String {
+            return String(text.lowercased().filter { $0.isLetter || $0.isNumber })
+        }
+        let file = (target.path as NSString).lastPathComponent as NSString
+        var same = ["open", target.path, file as String, file.deletingPathExtension]
+        if let url = URL(string: target.path), let host = url.host {
+            same += [OpenTargetPayload.shownAddress(url), host] + host.split(separator: ".").map(String.init)
+        }
+        return !same.map(plain).contains(plain(name))
     }
 
     // MARK: As settings

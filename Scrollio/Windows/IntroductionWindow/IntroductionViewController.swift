@@ -910,6 +910,7 @@ extension IntroductionViewController: SettingsImportOwner {
             guard let application = ring.application else { return contents.ring?.places == ring.places }
             return contents.application(path: application.path, bundleID: application.bundleID)?.ownRingPlaces == ring.places
         }.map(\.id))
+        optionsPlusStep.ringNeedsATrigger = !settingsFiles.somethingOpensTheRing
         optionsPlusStep.imported = contents.groups
         refreshSettingsWindow()
         guard let done = optionsPlusStep.doneBox else { return }
