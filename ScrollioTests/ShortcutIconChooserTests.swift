@@ -26,6 +26,7 @@ final class ShortcutIconChooserTests: XCTestCase {
             case .noIcon: return "none"
             case .picture: return "picture"
             case .character(let text): return "“\(text)”"
+            case .ownCharacter(let text): return text
             case .symbol(let symbol): return symbol.name
             }
         }
@@ -197,15 +198,48 @@ final class ShortcutIconChooserTests: XCTestCase {
         XCTAssertEqual(answers.count, asked)
     }
 
+    /// Return with nothing typed chooses nothing: the icon stays, also one that is not among
+    /// the symbols. With something typed it is the first that was found.
+    func testReturnWithNothingChosenKeepsTheIcon() throws {
+        let icons: [ShortcutLabel.Icon?] = [.character("🔄"), .symbol("tortoise"), .symbol("not.a.symbol"), nil]
+        for icon in icons {
+            let chooser = chooser(icon)
+            chooser.onChoose = { XCTAssertEqual($0, icon, "nothing else is chosen") }
+            XCTAssertTrue(chooser.control(chooser.searchField, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+            XCTAssertEqual(chooser.icon, icon, "the icon stays")
+            XCTAssertNil(chooser.grid.selectionIndexPaths.first.flatMap { chooser.choices.entry(at: $0) }.flatMap { $0.icon == icon ? nil : $0 })
+        }
+        let chooser = chooser(.character("🔄"))
+        chooser.searchField.stringValue = "hammer"
+        chooser.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: chooser.searchField))
+        XCTAssertTrue(chooser.control(chooser.searchField, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
+        XCTAssertEqual(chooser.icon, .symbol("hammer"))
+    }
+
+    /// A character that is the icon stands in a cell of its own size, in the ink of the cell.
+    func testTheIconsOwnCharacterStandsInACell() throws {
+        let chooser = chooser(.character("R"))
+        let flow = try XCTUnwrap(chooser.grid.collectionViewLayout as? NSCollectionViewFlowLayout)
+        let cells = (0..<8).compactMap { flow.layoutAttributesForItem(at: IndexPath(item: $0, section: 0))?.frame }
+        XCTAssertEqual(Set(cells.map(\.minY)).count, 1, "eight in the first row")
+        XCTAssertEqual(cells[1].width, cells[0].width, accuracy: 1)
+        let cell = ShortcutIconChooserCell(frame: NSRect(x: 0, y: 0, width: 29, height: 29))
+        cell.entry = .ownCharacter("R")
+        XCTAssertNotNil(cell.subviews.compactMap { $0 as? NSImageView }.first?.image)
+        XCTAssertEqual(cell.accessibilityLabel(), "R")
+        chooser.search("R")
+        XCTAssertEqual(chooser.choices.first, .character("R"), "typed again it is the row that is offered")
+    }
+
     /// The first group ends on a full row whatever stands before it, and an icon that is none
-    /// of the chosen ones, a picture or one of "More Icons", stands right after "No Icon" and
+    /// of the chosen ones, a picture, a character or one of "More Icons", stands right after "No Icon" and
     /// is the marked one. A label from before with a symbol that is not offered any more
     /// (Apple keeps "video" to FaceTime) shows it as before.
     func testTheIconOfTheMomentIsShownAndTheRowsAreFull() throws {
         let picture = try XCTUnwrap(ShortcutPictureTests.picture())
         XCTAssertTrue(ShortcutIconSet.more.contains { $0.name == "hare" })
         let icons: [(ShortcutLabel.Icon?, String?)] = [
-            (nil, nil), (.symbol("gearshape"), nil), (.character("R"), nil), (.symbol("not.a.symbol"), nil),
+            (nil, nil), (.symbol("gearshape"), nil), (.symbol("not.a.symbol"), nil), (.character("R"), "R"), (.character("🔄"), "🔄"),
             (.picture(picture), "picture"), (.symbol("hare"), "hare"), (.symbol("video"), "video"),
         ]
         for (icon, second) in icons {

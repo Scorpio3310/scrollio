@@ -90,6 +90,8 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate {
 
     /// A press on the keys: record others.
     var onChangeKeys: (() -> Void)?
+    /// The keys field was pressed while it records: the recording ends.
+    var onEndRecording: (() -> Void)?
     /// An icon was chosen, or none.
     var onIconChosen: (() -> Void)?
     /// The name was typed and the field left, or Return pressed.
@@ -286,6 +288,7 @@ final class ShortcutLabelEditorView: NSView, NSTextFieldDelegate {
 
         keysField.identifier = Identifier.keys
         keysField.onPress = { [weak self] in self?.onChangeKeys?() }
+        keysField.onEndRecording = { [weak self] in self?.onEndRecording?() }
 
         nameField.placeholderString = text("key-recorder-name-placeholder")
         nameField.delegate = self

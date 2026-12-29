@@ -379,7 +379,8 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   ("Undo Copy from Gestures in Figma") brings everything back, also after the page
   closed. The switches stay as they are, but for "Use Suggested Shortcuts" while the app
   uses the general ring: it turns "Use settings from Shortcut Ring" off, and Undo turns it
-  on again.
+  on again. An app that keeps a ring of its own for later has it off then: the switch
+  brings that ring back.
 
 ## Mouse gestures
 
@@ -644,7 +645,8 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   what the action needs (the keys, their name and the icons of a key combination; the app
   or file; the address; the shortcut), and Color. Another drop switches to that place;
   "Done", Esc or the same drop closes. Every change is kept at once, and Edit › Undo takes
-  it back. The card has one size: nothing around it moves.
+  it back; only a typed address waits for Return or "Done", and closing the fields in any
+  other way leaves the place as it was. The card has one size: nothing around it moves.
   - Drag a drop onto another to swap the two. A secondary click on a drop (right button,
     two fingers, Control-click) offers "Swap With", which exchanges the place with another,
     with its name, icon and color, and "Clear". "Swap With" is also the last item of the
@@ -705,8 +707,8 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Safari, Word, Xcode, Discord, Zed, GitHub Desktop …: each app's most used ones, Undo
   and Redo on the left and right, zoom on top and bottom, Copy and Paste below). Nothing
   changes by itself: only when you turn "Use settings from Shortcut Ring" off for such an
-  app, or press "Use Suggested Shortcuts" under the ring of its page, does its ring start
-  with them instead of the copy ("+" in Apps marks such running apps "Suggested ring" in
+  app that has no ring of its own yet, or press "Use Suggested Shortcuts" under the ring of
+  its page, does its ring start with them instead of the copy ("+" in Apps marks such running apps "Suggested ring" in
   grey), and while its own ring is in use, "Use Suggested Shortcuts" puts them in all eight
   places again, without colors (Edit › Undo takes that back); while your keyboard layout
   leaves places of them empty, a quiet line under the ring says how many. They are ordinary

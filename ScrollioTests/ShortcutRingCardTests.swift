@@ -37,6 +37,8 @@ final class ShortcutRingCardTests: XCTestCase {
         pane.paneUndoManager = undo
         _ = pane.view
         pane.cardView.prefersReducedMotion = { true }
+        // (Every color of the panel is stored at once; one test looks at the wait.)
+        pane.colorPanel.after = { _, block in block() }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 700), styleMask: [.titled], backing: .buffered, defer: true)
         window.isReleasedWhenClosed = false
         window.contentViewController = pane
@@ -258,7 +260,7 @@ final class ShortcutRingCardTests: XCTestCase {
         let inline = try XCTUnwrap(pane.editor.pullDown.inlineKeys as? InlineKeyPopover)
         inline.announce = { _ in }
         var ended = 0
-        inline.onOutOfSight = { ended += 1 }
+        inline.onEndRecording = { ended += 1 }
         inline.show(at: pane.editor.pullDown, waitingHint: "")
         XCTAssertEqual(pane.editor.fields, .keys)
         XCTAssertTrue(pane.editor.labelEditor.isRecording)
@@ -516,6 +518,259 @@ final class ShortcutRingCardTests: XCTestCase {
         answers.last?(picture)
         XCTAssertEqual(Options.shared.ring[1].label?.icon, .picture(picture))
         pane.close(animated: false)
+    }
+
+    /// A drag in the colors of macOS shows every color at once and stores a few of them, the
+    /// last one always, all as one step; and the faces kept for other rings stay.
+    func testADragThroughTheColorsIsStoredNowAndThenAndIsOneStep() throws {
+        ShortcutRingController.forgetPreparedFaces()
+        addTeardownBlock { ShortcutRingController.forgetPreparedFaces() }
+        let opens = ShortcutRingPlace(openTarget: OpenTargetPayload(
+            path: "/System/Applications/Calculator.app", bundleID: "com.apple.calculator", arguments: "", kind: .application
+        ))
+        var others: [ShortcutRingSettings] = []
+        for place in 1..<5 {
+            var ring = ShortcutRingSettings.default
+            ring[place] = opens
+            others.append(ring)
+            ShortcutRingController.prepare(ShortcutRingFace(ring, looksOnDisk: false), for: ring)
+        }
+        Options.shared.ring[0] = opens
+        let (pane, undo, _) = makePane()
+        pane.colorPanel.open = { _, _ in }
+        var turns: [() -> Void] = []
+        pane.colorPanel.after = { _, block in turns.append(block) }
+        var stores = 0
+        pane.onPlaceChange = { stores += 1 }
+        func drag(_ blues: ClosedRange<Int>) -> ShortcutRingColor {
+            for blue in blues { pane.colorPanel.take(NSColor(srgbRed: 1, green: 0, blue: CGFloat(blue) / 255, alpha: 1)) }
+            return ShortcutRingColor(red: 255, green: 0, blue: UInt8(blues.upperBound))
+        }
+        let shown = { pane.cardView.stage.drops[3].content.color.flatMap { ShortcutRingColor($0) } }
+
+        try XCTUnwrap(pane.cardView.colorRow.dots.last).performClick(nil)
+        var last = ShortcutRingColor(red: 0, green: 0, blue: 0)
+        step(undo) { last = drag(1...60) }
+        XCTAssertEqual(stores, 1, "the first")
+        XCTAssertEqual(Options.shared.ring[3].color, ShortcutRingColor(red: 255, green: 0, blue: 1))
+        XCTAssertEqual(shown(), last, "what the pointer is at")
+        XCTAssertEqual(pane.cardView.colorRow.dots.last?.otherColor, last)
+        turns.removeFirst()()
+        XCTAssertEqual(stores, 2)
+        XCTAssertEqual(Options.shared.ring[3].color, last)
+        turns.removeFirst()()
+        XCTAssertEqual(stores, 2, "nothing waits any more")
+        last = drag(61...120)
+        XCTAssertEqual(stores, 3)
+        pane.endEditing()
+        XCTAssertEqual(Options.shared.ring[3].color, last, "the last one is never lost")
+        undo.undo()
+        XCTAssertTrue(Options.shared.ring.places.allSatisfy { $0.color == nil }, "one step")
+        XCTAssertFalse(undo.canUndo)
+
+        for ring in others { XCTAssertNotNil(ShortcutRingController.preparedFace(for: ring), "not pushed out") }
+        // One face for the same places in any colors, painted for whoever asks.
+        var red = Options.shared.ring
+        red[3] = red[3].colored(Self.blue)
+        XCTAssertEqual(ShortcutRingController.preparedFace(for: red)?.places[3].color, Self.blue.nsColor)
+        XCTAssertNil(ShortcutRingController.preparedFace(for: Options.shared.ring)?.places[3].color)
+
+        // An Undo while a color still waits takes that one along.
+        try XCTUnwrap(pane.cardView.colorRow.dots.last).performClick(nil)
+        turns = []
+        step(undo) { last = drag(1...10) }
+        undo.undo()
+        turns.forEach { $0() }
+        XCTAssertTrue(Options.shared.ring.places.allSatisfy { $0.color == nil })
+        XCTAssertNil(shown())
+    }
+
+    // MARK: What is typed
+
+    private func type(_ text: String, _ editor: RingPlaceEditorView) {
+        editor.addressField.stringValue = text
+        editor.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: editor.addressField))
+    }
+
+    private func command(_ selector: Selector, _ editor: RingPlaceEditorView) -> Bool {
+        return editor.control(editor.addressField, textView: NSTextView(), doCommandBy: selector)
+    }
+
+    /// Only Return and "Done" store a typed address, with an Undo; everything else that closes
+    /// the fields is a Cancel. Leaving the field stores nothing and loses nothing.
+    func testATypedAddressIsStoredByReturnOrDoneAlone() throws {
+        let (pane, undo, window) = makePane()
+        let editor = pane.editor
+        let address = URL(string: "https://example.com/a")!
+        let ends: [(String, () -> Void)] = [
+            ("Esc", { XCTAssertTrue(self.command(#selector(NSResponder.cancelOperation(_:)), editor)) }),
+            ("the same drop", { pane.placePressed(1) }), ("another drop", { pane.placePressed(4) }),
+            ("the pane", { pane.viewWillDisappear(); pane.viewDidDisappear() }),
+            ("a reset", { pane.endEditing(isPartOfAChange: true) }),
+        ]
+        for (name, end) in ends {
+            pane.open(1, animated: false)
+            editor.pullDown.onWebAddressRequested?()
+            XCTAssertEqual(editor.fields, .address)
+            type("example.com/a", editor)
+            end()
+            XCTAssertEqual(Options.shared.ring, .default, name)
+            XCTAssertFalse(undo.canUndo, name)
+            XCTAssertFalse(editor.hasTypedAddress, name)
+        }
+        for (name, end) in [
+            ("Return", { XCTAssertTrue(self.command(#selector(NSResponder.insertNewline(_:)), editor)) }),
+            ("Done", { editor.doneButton.performClick(nil) }),
+        ] as [(String, () -> Void)] {
+            pane.open(1, animated: false)
+            editor.pullDown.onWebAddressRequested?()
+            type("example.com/a", editor)
+            // Tab to somewhere else in the fields, and a color: the address still waits.
+            editor.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: editor.addressField))
+            step(undo) { pane.paintPlace(Self.blue) }
+            XCTAssertEqual(editor.addressField.stringValue, "example.com/a")
+            XCTAssertEqual(Options.shared.ring[1].action, ShortcutRingSettings.default[1].action)
+            step(undo) { end() }
+            XCTAssertNil(pane.editedPlace, name)
+            XCTAssertEqual(Options.shared.ring[1].openTarget, .address(address), name)
+            XCTAssertEqual(Options.shared.ring[1].color, Self.blue, name)
+            undo.undo()
+            undo.undo()
+            XCTAssertEqual(Options.shared.ring, .default, name)
+        }
+        // What is no address keeps the fields open and says why.
+        pane.open(1, animated: false)
+        editor.pullDown.onWebAddressRequested?()
+        type("no address", editor)
+        editor.doneButton.performClick(nil)
+        XCTAssertEqual(pane.editedPlace, 1)
+        XCTAssertFalse(editor.addressNote.isHidden)
+        window.close()
+    }
+
+    /// Dragging the open drop elsewhere takes a half typed address along; dragging others
+    /// leaves it alone.
+    func testAHalfTypedAddressGoesWithItsDrop() throws {
+        let (pane, undo, _) = makePane()
+        let editor = pane.editor
+        pane.open(1, animated: false)
+        editor.pullDown.onWebAddressRequested?()
+        type("example.com", editor)
+        step(undo) { pane.swapPlace(5, with: 6) }
+        XCTAssertEqual(editor.addressField.stringValue, "example.com")
+        step(undo) { pane.swapPlace(1, with: 3) }
+        XCTAssertEqual(pane.editedPlace, 3)
+        XCTAssertEqual(editor.fields, .address)
+        XCTAssertEqual(editor.addressField.stringValue, "example.com")
+        XCTAssertEqual(Options.shared.ring[3], ShortcutRingSettings.default[1], "nothing is stored yet")
+        step(undo) { editor.doneButton.performClick(nil) }
+        XCTAssertEqual(Options.shared.ring[3].openTarget, .address(URL(string: "https://example.com")!))
+        XCTAssertEqual(Options.shared.ring[1], ShortcutRingSettings.default[3])
+    }
+
+    /// A name that is still typed when the pane is left is kept, as ever, and has its Undo.
+    func testANameThatIsStoredAsThePaneIsLeftHasItsUndo() throws {
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys)
+        let (pane, undo, _) = makePane()
+        pane.open(1, animated: false)
+        pane.editor.labelEditor.nameField.stringValue = "Lasso"
+        step(undo) { pane.viewWillDisappear() }
+        XCTAssertEqual(Options.shared.ring[1].label?.name, "Lasso")
+        undo.undo()
+        XCTAssertNil(Options.shared.ring[1].label)
+        // Before a reset it is part of what the reset's Undo brings back.
+        pane.close(animated: false)
+        pane.open(1, animated: false)
+        pane.editor.labelEditor.nameField.stringValue = "Lasso"
+        step(undo) { pane.resetToDefaultsButton.performClick(nil) }
+        XCTAssertEqual(Options.shared.ring, .default)
+        undo.undo()
+        XCTAssertEqual(Options.shared.ring[1].label?.name, "Lasso")
+    }
+
+    /// The settings were replaced while a place is open (an import in the Welcome Guide): the
+    /// fields close without writing anything of the ring before into the new one.
+    func testAnImportWhileAPlaceIsOpenStaysWhole() throws {
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: "Before", icon: .symbol("lasso")))
+        let (pane, _, _) = makePane()
+        pane.open(1, animated: false)
+        pane.editor.labelEditor.nameField.stringValue = "Before it"
+        var imported = ShortcutRingSettings.default
+        imported[1] = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: "Imported", icon: nil))
+        Options.shared.ring = imported
+        pane.viewWillDisappear()
+        pane.viewDidDisappear()
+        XCTAssertEqual(Options.shared.ring, imported)
+        pane.viewWillAppear()
+        pane.open(1, animated: false)
+        XCTAssertEqual(pane.editor.labelEditor.nameField.stringValue, "Imported")
+        pane.close(animated: false)
+        XCTAssertEqual(Options.shared.ring, imported)
+    }
+
+    // MARK: Rules from before the card
+
+    /// The place's menu ends with "Swap With", never ticked; no other pull-down has it.
+    func testTheMenuOfAPlaceEndsWithSwapWith() throws {
+        let (pane, _, _) = makePane()
+        for place in [0, 3] {
+            pane.open(place, animated: false)
+            let pullDown = pane.editor.pullDown
+            let menu = try XCTUnwrap(pullDown.menu), last = try XCTUnwrap(menu.items.last)
+            XCTAssertEqual(last.title, "Swap With")
+            XCTAssertTrue(last === pullDown.trailingItem)
+            XCTAssertTrue(menu.items[menu.items.count - 2].isSeparatorItem)
+            pullDown.menuWillOpen(menu)
+            XCTAssertEqual(last.state, .off)
+        }
+        let trigger = RecordedEvent(type: .mouse, code: 4, modifiers: 0, deviceFilter: nil)
+        let row = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        XCTAssertEqual(row.menu?.items.contains { $0.title == "Swap With" }, false)
+    }
+
+    /// Another mouse redraws the small picture before "Button or key" and nothing else: no
+    /// reload, no face made again.
+    func testAMouseChangeRedrawsThePictureAlone() throws {
+        let (pane, _, _) = makePane()
+        let picture = try XCTUnwrap(pane.triggerPicture)
+        let before = picture.image
+        var reloads = 0
+        pane.bindingSummary = { reloads += 1; return ShortcutRingBindingSummary(triggerTitles: ["Gesture button"]) }
+        pane.mouseSource = { .mxMaster4 }
+        NotificationCenter.default.post(name: LogiCenter.sessionChanged, object: nil)
+        let drawn = expectation(description: "on the main queue")
+        DispatchQueue.main.async { drawn.fulfill() }
+        wait(for: [drawn], timeout: 5)
+        XCTAssertFalse(picture.image === before)
+        XCTAssertEqual(reloads, 0)
+    }
+
+    /// The app's icon in the middle of its own ring is faint, but whole under "Reduce
+    /// transparency".
+    func testTheAppsIconInTheMiddleIsFaint() throws {
+        let stage = RingEditorStageView()
+        stage.appearance = NSAppearance(named: .aqua)
+        let black = NSImage(size: NSSize(width: 40, height: 40), flipped: false) { rect in
+            NSColor.black.setFill()
+            rect.fill()
+            return true
+        }
+        var reduces = false
+        stage.reducesTransparency = { reduces }
+        func middle() throws -> CGFloat {
+            stage.subviews.forEach { $0.needsDisplay = true }
+            let rep = try XCTUnwrap(stage.bitmapImageRepForCachingDisplay(in: stage.bounds))
+            stage.cacheDisplay(in: stage.bounds, to: rep)
+            return try XCTUnwrap(rep.colorAt(x: rep.pixelsWide / 2, y: rep.pixelsHigh / 2)?.usingColorSpace(.sRGB)).brightnessComponent
+        }
+        let empty = try middle()
+        stage.appIcon = black
+        let faint = try middle()
+        reduces = true
+        let whole = try middle()
+        XCTAssertLessThan(faint, empty - 0.2, "it is there")
+        XCTAssertGreaterThan(faint, whole + 0.2, "and faint")
+        XCTAssertLessThan(whole, 0.1)
     }
 
     // MARK: One height

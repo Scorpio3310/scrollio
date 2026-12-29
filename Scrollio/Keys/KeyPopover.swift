@@ -77,9 +77,12 @@ class KeyPopover: NSObject, NSPopoverDelegate {
     /// The popover closed, in whatever way ("Done", a click elsewhere, Esc, `hide`). Told
     /// once, then forgotten: set it again for a popover that is used again.
     var onClose: (() -> Void)?
-    /// Nobody can see the recording any more, though nothing closed: the recorder ends it
-    /// (it swallows every key of the whole Mac). A real popover closes instead.
-    var onOutOfSight: (() -> Void)?
+    /// The recording must end though nothing closed, and the recorder ends it: the red field
+    /// was pressed, or nobody can see the recording any more (it swallows every key of the
+    /// whole Mac; a real popover closes then).
+    var onEndRecording: (() -> Void)?
+    /// The recording shows in fields of the window: they stay when it ends.
+    var staysInTheWindow: Bool { return false }
 
     init(forShortcut: Bool = false) {
         isForShortcut = forShortcut
@@ -119,7 +122,8 @@ class KeyPopover: NSObject, NSPopoverDelegate {
 
     // MARK: - Visibility
     /// 显示录制 popover, asking for `waitingHint`. A popover that is open with the
-    /// details ("Record Again") goes back to asking for keys where it is, without closing.
+    /// details (their keys were pressed) goes back to asking for keys where it is, without
+    /// closing.
     func show(at sourceView: NSView, waitingHint: String) {
         if isOpen, contentView != nil, !isShowingNotice {
             turnToRecording(waitingHint: waitingHint)
@@ -461,10 +465,10 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         hintLabel = nil
         let editor = ShortcutLabelEditorView()
         editor.onChangeKeys = { [weak self] in
-            // (While a recording runs, a press on the field is a click: it ends it.)
             guard let self, self.isShowingDetails else { return }
             self.onRecordAgain?()
         }
+        editor.onEndRecording = { [weak self] in self?.onEndRecording?() }
         editor.onDone = { [weak self] in self?.hide() }
         editor.iconChooser.onPanel = { [weak self] in self?.openPanelChanged(isOpen: $0) }
         fields = editor
@@ -518,8 +522,9 @@ class KeyPopover: NSObject, NSPopoverDelegate {
 /// theirs. Where nothing can be recorded, a popover at the keys says why.
 ///
 /// A popover closes when its window is no longer the key one; the fields stay. So the
-/// recording is told to end (`onOutOfSight`) as soon as the window loses the keyboard, goes
-/// away, or the fields leave it.
+/// recording is told to end (`onEndRecording`) as soon as the window loses the keyboard,
+/// closes or goes into the Dock. What takes the fields away (another place, another pane)
+/// ends it itself (`ButtonActionPullDown.cancelShortcutRecording`).
 final class InlineKeyPopover: KeyPopover {
 
     let editor: ShortcutLabelEditorView
@@ -533,6 +538,7 @@ final class InlineKeyPopover: KeyPopover {
         self.editor = editor
         super.init(forShortcut: true)
         keyPreview = editor.keysField.slot
+        editor.onEndRecording = { [weak self] in self?.onEndRecording?() }
     }
 
     deinit {
@@ -542,6 +548,8 @@ final class InlineKeyPopover: KeyPopover {
     override var labelEditor: ShortcutLabelEditorView? { return editor }
 
     override var isOpen: Bool { return isRecording }
+
+    override var staysInTheWindow: Bool { return true }
 
     override func show(at sourceView: NSView, waitingHint: String) {
         notice?.hide()
@@ -578,7 +586,7 @@ final class InlineKeyPopover: KeyPopover {
         observers.forEach { NotificationCenter.default.removeObserver($0) }
         observers = [NSWindow.didResignKeyNotification, NSWindow.willCloseNotification, NSWindow.didMiniaturizeNotification].map {
             NotificationCenter.default.addObserver(forName: $0, object: window, queue: .main) { [weak self] _ in
-                self?.onOutOfSight?()
+                self?.onEndRecording?()
             }
         }
     }

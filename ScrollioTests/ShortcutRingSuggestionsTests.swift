@@ -1298,18 +1298,22 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
         XCTAssertEqual(Options.shared.ring, .default, "the general ring is untouched")
 
-        // Back to the general ring: the own ring is kept. The button fills it anew, and Undo
-        // brings back what was kept, and the switch.
+        // Back to the general ring: the own ring is kept for later, and the button never
+        // writes over what nothing here shows. It is there, off, so nothing moves.
         part.ringController.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 0)
         turn(part, general: true)
         let kept = try XCTUnwrap(figma.ring)
+        XCTAssertFalse(part.hasSettingsToReset)
+        XCTAssertFalse(button.isEnabled)
+        XCTAssertFalse(button.isHidden)
         undo.beginUndoGrouping()
-        XCTAssertTrue(button.sendAction(button.action, to: button.target))
+        _ = button.sendAction(button.action, to: button.target)
         undo.endUndoGrouping()
-        XCTAssertEqual(figma.ownRingPlaces, figmaSuggestion)
-        undo.undo()
         XCTAssertEqual(figma.ring, kept)
         XCTAssertTrue(figma.usesGeneralRing)
+        turn(part, general: false)
+        XCTAssertEqual(figma.ring?.places, kept.places, "the switch brings it back as it was")
+        XCTAssertTrue(button.isEnabled, "in sight it can be filled anew")
 
         let calculator = add(SuggestionFixtures.calculatorPath)
         XCTAssertFalse(self.part(for: calculator).resetToDefaultsButton.isEnabled, "Copy from Shortcut Ring: it is that ring")

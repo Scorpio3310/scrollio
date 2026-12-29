@@ -252,9 +252,12 @@ class KeyRecorder: NSObject {
     ///   - openPopover: a popover that is already open at `sourceView` (the fields of
     ///     a recorded shortcut, whose keys were pressed), or fields in the window
     ///     (`InlineKeyPopover`): the recording uses it instead of a new one.
-    func startRecording(from sourceView: NSView, mode: KeyRecordingMode = .combination, in openPopover: KeyPopover? = nil) {
+    /// - Returns: false when nothing is recorded now: the popover of the recording before is
+    ///   still closing (`restartDelay`), or the tap could not be made.
+    @discardableResult
+    func startRecording(from sourceView: NSView, mode: KeyRecordingMode = .combination, in openPopover: KeyPopover? = nil) -> Bool {
         // Guard: 防止重复执行
-        guard !isRecording else { return }
+        guard !isRecording else { return !isStopping }
         hideNotice()
         // The event tap first. Without it nothing can be recorded (no Accessibility access):
         // then no Logitech button is diverted for recording (that divert would never be
@@ -269,7 +272,7 @@ class KeyRecorder: NSObject {
             // (Interceptor wrote the reason to the app's log.)
             delegate?.onRecordingStopped(self, didRecord: false)
             showNotice(at: sourceView, in: openPopover)
-            return
+            return false
         }
         interceptor = tap
         listener = makeListener(Self.listenerMask, Self.listenerCallback)
@@ -338,6 +341,7 @@ class KeyRecorder: NSObject {
         }
         // 启动超时保护定时器
         startTimeoutTimer()
+        return true
     }
 
     /// The popover of a recording. Tests replace it with one that shows nothing.
@@ -423,7 +427,7 @@ class KeyRecorder: NSObject {
     private func observeClosing(of popover: KeyPopover) {
         removeCloseObservers()
         // (Fields that stand in the settings window do not close with it: `InlineKeyPopover`.)
-        popover.onOutOfSight = { [weak self, weak popover] in
+        popover.onEndRecording = { [weak self, weak popover] in
             guard let self, let popover, self.keyPopover === popover else { return }
             self.stopRecording()
         }
@@ -990,6 +994,8 @@ class KeyRecorder: NSObject {
         } else if !isDeallocating, let popover = keyPopover {
             handedOn = delegate?.keepsPopover(self, popover) ?? false
         }
+        // (Fields in the window end with `hide` and stay where they are.)
+        let staysOpen = handedOn || keyPopover?.staysInTheWindow == true
         if !handedOn {
             keyPopover?.hide()
         }
@@ -1023,9 +1029,9 @@ class KeyRecorder: NSObject {
         LogiCenter.shared.endKeyRecording()
         // 重置状态 (添加延迟确保 Popover 结束动画完成, 避免多个 popover 重复出现导致卡住)
         guard !isDeallocating else { return }
-        guard !handedOn else {
-            // No popover is closing: "Record Again" in the one that stays may start the
-            // next recording at once.
+        guard !staysOpen else {
+            // No popover is closing: a press on the keys in the one that stays, or in the
+            // window, may start the next recording at once.
             isRecording = false
             isRecorded = false
             isStopping = false
@@ -1040,7 +1046,7 @@ class KeyRecorder: NSObject {
         }
     }
 
-    /// After a stop, how long until a new recording can start.
+    /// After a stop whose popover closes, how long until a new recording can start.
     static let restartDelay: TimeInterval = 0.5
     
     // MARK: - Timeout Protection

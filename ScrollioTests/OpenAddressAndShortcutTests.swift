@@ -463,7 +463,7 @@ final class OpenAddressAndShortcutPreferencesTests: XCTestCase {
 
         pullDown.shortcutSelected(try XCTUnwrap(item(ShortcutManager.MenuMarker.openAddress, in: pullDown.menu)))
         XCTAssertEqual(shown.count, 1)
-        XCTAssertTrue(shown[0].1 === pullDown.popoverAnchor)
+        XCTAssertTrue(shown[0].1 === pullDown)
         XCTAssertNil(shown[0].2, "nothing to start from")
         XCTAssertEqual(pullDown.binding.systemShortcutName, "copy", "nothing changes before Done")
 
@@ -858,19 +858,27 @@ final class OpenAddressAndShortcutPaneTests: XCTestCase {
 
         try chooseShortcut(in: controller.pullDown(ofPlace: 2))
         XCTAssertEqual(Options.shared.ring[2].openTarget, .shortcut(named: "Make GIF"))
-        // The address has a field of its own beside the ring; what is no address is said and
-        // not stored.
+        // The address has a field of its own beside the ring, and Return or "Done" stores it;
+        // what is no address is said and not stored, and the fields stay.
         let pullDown = controller.pullDown(ofPlace: 5)
         pullDown.shortcutSelected(try XCTUnwrap(pullDown.menu?.items.first {
             $0.representedObject as? String == ShortcutManager.MenuMarker.openAddress
         }))
         XCTAssertEqual(controller.editor.fields, .address)
-        controller.editor.addressField.stringValue = "not an address"
-        controller.editor.endAddress()
+        let type = { (text: String) in
+            controller.editor.addressField.stringValue = text
+            controller.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: controller.editor.addressField)
+            )
+        }
+        type("not an address")
+        controller.editor.doneButton.performClick(nil)
         XCTAssertFalse(controller.editor.addressNote.isHidden)
+        XCTAssertEqual(controller.editedPlace, 5)
         XCTAssertEqual(Options.shared.ring[5], ShortcutRingSettings.default[5])
-        controller.editor.addressField.stringValue = "obsidian://open?vault=Notes"
-        controller.editor.endAddress()
+        type("obsidian://open?vault=Notes")
+        controller.editor.doneButton.performClick(nil)
+        XCTAssertNil(controller.editedPlace)
         XCTAssertEqual(Options.shared.ring[5].openTarget, .address(url("obsidian://open?vault=Notes")))
         XCTAssertEqual(Options.shared.ring[0], ShortcutRingSettings.default[0], "the other places stay")
     }

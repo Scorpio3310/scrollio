@@ -238,10 +238,12 @@ final class RingPreferencesViewController: NSViewController {
     private var asksForAddress = false
     /// Keys are being recorded into the fields.
     private var recording: InlineKeyPopover?
-    /// While `endEditing` runs: what it stores (a name typed and not confirmed) takes no
-    /// Undo of its own. What ended the editing ("Reset to Defaults") takes it back with the
-    /// rest, the name included.
-    private var isEndingEditing = false
+    /// While `endEditing` ends the editing for a change of the whole ring: what is stored (a
+    /// name typed and not confirmed) takes no Undo of its own. The change ("Reset to
+    /// Defaults") brings it back with the rest.
+    private var isPartOfAChange = false
+    /// The pane is on its way out: nothing in it takes the keyboard.
+    private var isLeaving = false
 
     // MARK: - Views (read access for tests)
 
@@ -334,8 +336,10 @@ final class RingPreferencesViewController: NSViewController {
     /// An Undo or Redo ran: the pane on screen shows what opens the ring now and its
     /// places, when either changed (an Undo of typing elsewhere changes nothing here).
     @objc private func undoDidRun(_ notification: Notification) {
+        // (A color of macOS's panel that is shown and still waits to be stored goes too.)
+        let droppedColor = colorPanel.dropWaiting()
         guard isViewLoaded, view.window != nil,
-              bindingSummary() != shownSummary || shownRing != shownStoredRing else { return }
+              droppedColor || bindingSummary() != shownSummary || shownRing != shownStoredRing else { return }
         reload()
     }
 
@@ -343,20 +347,30 @@ final class RingPreferencesViewController: NSViewController {
         DispatchQueue.main.async { [weak self] in self?.showTriggerPicture() }
     }
 
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        // A recording that still waits for a key, and the fields, go with the pane: while it
+        // is in the window, so that a name that is stored now has its Undo there.
+        isLeaving = true
+        endEditing()
+        isLeaving = false
+    }
+
     override func viewDidDisappear() {
         super.viewDidDisappear()
-        // A recording that still waits for a key, and the fields, go with the pane.
         endEditing()
         triggerChooser?.endEditing()
         resetToDefaults?.endUndoOffer()
     }
 
-    /// Closes the open place: a recording that still waits for a key ends, what is typed is
-    /// kept, "Open App or File" and the colors of macOS close (the pane is left, or an app's
-    /// page takes its ring away).
-    func endEditing() {
-        isEndingEditing = true
-        defer { isEndingEditing = false }
+    /// Closes the open place: a recording that still waits for a key ends, a typed name is
+    /// kept, a typed address that was not confirmed is not, "Open App or File" and the colors
+    /// of macOS close (the pane is left, or an app's page takes its ring away).
+    /// - Parameter isPartOfAChange: a change of the whole ring follows, whose Undo brings back
+    ///   the ring as it is after this: a name stored now takes no step of its own.
+    func endEditing(isPartOfAChange: Bool = false) {
+        self.isPartOfAChange = isPartOfAChange
+        defer { self.isPartOfAChange = false }
         close(animated: false)
         // (Also those that paint the whole ring, for which no place is open.)
         colorPanel.end()
@@ -503,15 +517,20 @@ final class RingPreferencesViewController: NSViewController {
         cardView.edit(place, animated: animated)
     }
 
-    /// The fields go, the ring is back in the middle; what was typed is kept.
+    /// The fields go, the ring is back in the middle; a typed name is kept, a typed address
+    /// only when Return or "Done" stored it before.
     func close(animated: Bool = true) {
         guard let place = editedPlace else { return }
+        let hasKeyboard = { [unowned self] in
+            (self.view.window?.firstResponder as? NSView)?.isDescendant(of: self.cardView.editor) ?? false
+        }
+        var hadKeyboard = hasKeyboard()
         leaveFields()
         editedPlace = nil
-        let hadKeyboard = (view.window?.firstResponder as? NSView)?.isDescendant(of: cardView.editor) ?? false
+        if hasKeyboard() { hadKeyboard = true }
         cardView.edit(nil, animated: animated)
         // The keyboard goes back to the drop it came from.
-        if hadKeyboard { cardView.stage.focus(place, showsFocus: NSApp.isFullKeyboardAccessEnabled) }
+        if hadKeyboard, !isLeaving { cardView.stage.focus(place, showsFocus: NSApp.isFullKeyboardAccessEnabled) }
     }
 
     /// Whatever is under way in the fields ends: a recording, a name, an address, a picture
@@ -520,7 +539,7 @@ final class RingPreferencesViewController: NSViewController {
         let editor = cardView.editor
         editor.pullDown.cancelShortcutRecording()
         storeLabel()
-        editor.endAddress()
+        editor.forgetAddress()
         asksForAddress = false
         editor.labelEditor.iconChooser.forgetFile()
         openTargetPopover?.hide()
@@ -566,9 +585,7 @@ final class RingPreferencesViewController: NSViewController {
         case .shortcut:
             editor.runsField.content = .keys(held.openTarget?.plainName ?? "")
         case .address:
-            if afresh || editor.addressField.currentEditor() == nil {
-                editor.addressField.stringValue = asksForAddress ? "" : held.openTarget?.path ?? ""
-            }
+            editor.showAddress(asksForAddress ? "" : held.openTarget?.path ?? "", afresh: afresh)
         case .empty, .listed:
             break
         }
@@ -617,7 +634,9 @@ final class RingPreferencesViewController: NSViewController {
     private func storeLabel() {
         guard let place = editedPlace, isEditable, recording?.isRecording != true, cardView.editor.fields == .keys else { return }
         let held = shownRing[place]
-        guard case .keyCombination = held.content else { return }
+        // (Not the place the fields show: the settings were replaced meanwhile, by an import in
+        // the Welcome Guide. What stands in the fields belongs to the ring before it.)
+        guard held == shownStoredRing?[place], case .keyCombination = held.content else { return }
         let label = cardView.editor.labelEditor.label
         guard label != held.inUse.label else { return }
         // (A suggested shortcut that only got another name goes on following the layout.)
@@ -665,11 +684,12 @@ final class RingPreferencesViewController: NSViewController {
     /// the name, the icon and the color (an action this version does not run moves as it
     /// is). One write, and one step for Edit › Undo ("Undo Swap"). Nothing happens when the
     /// two hold the same or neither holds anything that runs. A place that is open stays
-    /// open where it went.
+    /// open where it went, with what is under way in its fields (an address half typed).
     func swapPlace(_ place: Int, with other: Int) {
         let names = ShortcutRingPlaceName.keys.indices
         guard isEditable, names.contains(place), names.contains(other), place != other else { return }
         storeLabel()
+        colorPanel.flush()
         let ring = shownRing
         guard ring[place] != ring[other], ring[place].runs || ring[other].runs else { return reload() }
         var places = ring.places
@@ -679,7 +699,7 @@ final class RingPreferencesViewController: NSViewController {
             cardView.edit(editedPlace)
         }
         replacePlaces(places, changed: [place, other], actionNameKey: "ring-undo-swap")
-        showFields(afresh: true)
+        showFields()
     }
 
     // MARK: - Actions
@@ -773,24 +793,45 @@ final class RingPreferencesViewController: NSViewController {
         setPlace(shownRing[place].colored(color), at: place)
     }
 
-    /// "Other Color…": every color of the panel paints at once, the whole ring or the open
-    /// place, wherever that was dragged meanwhile; all of them until the panel is done with
+    /// "Other Color…": every color of the panel shows at once, on the whole ring or the open
+    /// place, wherever that was dragged meanwhile, and is stored a few times a second and at
+    /// the end (`ShortcutRingColorPanel`); all of them until the panel is done with
     /// are one step for Edit › Undo (another one after an Undo, or any other change, in
     /// between).
     private func chooseOtherColor(from color: ShortcutRingColor?, ofOpenPlace: Bool) {
         colorPanel.end()
         colorPanel.undoManager = { [weak self] in self?.undoTarget }
         var painted: [ShortcutRingPlace]?
-        colorPanel.begin(at: color) { [weak self] color in
-            guard let self, self.isEditable, !ofOpenPlace || self.editedPlace != nil else { return }
+        // The places with `color` where it paints, and which those are; nil: nothing can be
+        // painted.
+        let paint: (ShortcutRingColor) -> (places: [ShortcutRingPlace], changed: [Int])? = { [weak self] color in
+            guard let self, self.isEditable, !ofOpenPlace || self.editedPlace != nil else { return nil }
             var places = self.shownRing.places
-            let goesOn = places == painted
             let changed = ofOpenPlace ? [self.editedPlace].compactMap { $0 } : Array(places.indices)
             for index in changed { places[index] = places[index].colored(color) }
-            guard places != self.shownRing.places else { return }
+            return (places, changed)
+        }
+        colorPanel.begin(at: color, onColor: { [weak self] color in
+            guard let self, let (places, changed) = paint(color) else { return }
+            // (Back at the stored color, after others that were only shown.)
+            guard places != self.shownRing.places else { return self.reload() }
+            let goesOn = self.shownRing.places == painted
             self.replacePlaces(places, changed: changed, actionNameKey: "ring-undo-color", registersUndo: !goesOn)
             painted = places
-        }
+        }, onPass: { [weak self] color in
+            guard let (places, _) = paint(color) else { return }
+            self?.showColors(of: places)
+        })
+    }
+
+    /// The card and the open place in the colors of `places`, which are not stored yet: only
+    /// what is drawn, nothing looked up and nothing kept for the ring on screen.
+    private func showColors(of places: [ShortcutRingPlace]) {
+        var content = cardView.content
+        content.face = content.face.colored(as: places)
+        content.paint = ShortcutRingPaint(of: places)
+        cardView.show(content)
+        if let editedPlace { cardView.editor.color = places[editedPlace].color }
     }
 
     // MARK: - Writing, and Undo
@@ -828,7 +869,7 @@ final class RingPreferencesViewController: NSViewController {
         reload()
         onPlaceChange?()
         // (A manager that groups only by hand, as a test's, takes a step only inside a group.)
-        guard registersUndo, !isEndingEditing, let undo = undoTarget, undo.groupsByEvent || undo.groupingLevel > 0 else { return }
+        guard registersUndo, !isPartOfAChange, let undo = undoTarget, undo.groupsByEvent || undo.groupingLevel > 0 else { return }
         let split = PreferencesButtonsViewController.splitViewController(of: self)
         Self.registerUndo(
             back: old, at: changed, of: placeOwner, actionNameKey: actionNameKey, undoManager: undo,
@@ -952,7 +993,7 @@ final class RingPreferencesViewController: NSViewController {
             comeForward: { [weak self] in self?.comeForward() },
             didChange: { [weak self] in self?.reload() }
         )
-        reset.willReset = { [weak self] in self?.endEditing() }
+        reset.willReset = { [weak self] in self?.endEditing(isPartOfAChange: true) }
         reset.button.identifier = Identifier.reset
         return reset
     }
@@ -1123,7 +1164,8 @@ final class RingPreferencesViewController: NSViewController {
             // The field for it stands under Action; the place holds what it held until an
             // address is typed.
             self.asksForAddress = Self.fields(of: self.shownRing[place]) != .address
-            self.showFields(afresh: true)
+            // (Asked for once more: what is typed already stays.)
+            self.showFields(afresh: !self.cardView.editor.hasTypedAddress)
             self.view.window?.makeFirstResponder(self.cardView.editor.addressField)
         }
     }

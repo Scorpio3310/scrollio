@@ -475,16 +475,21 @@ class PreferencesGroupRow: NSView {
     var controlReserve: CGFloat = 0 {
         didSet {
             guard controlReserve != oldValue else { return }
-            for constraint in textEndConstraints {
-                constraint.constant = -PreferencesGroupedForm.controlSpacing - controlReserve
-            }
+            applyControlReserve()
             controlReserveDidChange()
             updateExplanationWidth()
         }
     }
     private var textEndConstraints: [NSLayoutConstraint] = []
 
-    /// For a subclass that puts something of its own before the control.
+    private func applyControlReserve() {
+        for constraint in textEndConstraints {
+            constraint.constant = -PreferencesGroupedForm.controlSpacing - controlReserve
+        }
+    }
+
+    /// For a subclass that puts something of its own before the control. (Not called for room
+    /// that the control asks for while the row is made: the subclass reads `controlReserve`.)
     func controlReserveDidChange() {}
 
     private var reservedHeightConstraint: NSLayoutConstraint?
@@ -570,6 +575,8 @@ class PreferencesGroupRow: NSView {
                     )
                     : explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -trailingInset)
                 textEndConstraints = placement == .trailing ? [titleEnd, explanationEnd] : [titleEnd]
+                // (The control may have asked for the room as soon as it was put in the row.)
+                applyControlReserve()
                 constraints += [
                     accessory.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -trailingInset),
                     anchorView.centerYAnchor.constraint(equalTo: titleLabel.centerYAnchor),

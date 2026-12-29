@@ -51,7 +51,7 @@
 //  stays.
 //
 //  "Open Web Address…" and "Run Shortcut" are the pull-down's own: the popover for the
-//  address stands at `popoverAnchor` (`WebAddressPopover`), the shortcuts are the submenu
+//  address stands at it (`WebAddressPopover`), the shortcuts are the submenu
 //  of the Shortcuts app's (`RunShortcutMenu`), and what is chosen goes to the owner as
 //  what to open (`onOpenTargetChosen`), as "Open App or File…" does through the owner's
 //  popover.
@@ -62,10 +62,7 @@
 //  and the right button, have Click alone: the items are hidden.
 //
 //  The owner of a row can end the menu with an item of its own, after a separator
-//  (`trailingItem`: "Swap With" of a place of the ring), and open the menu away from the
-//  pull-down (`popUpMenu`: at a drop of the ring's drawing). It is the same menu, without
-//  the title item, and what it then opens (the recorder, the name and icon) stands where
-//  the menu was opened (`popoverAnchor`), until the pull-down opens its menu itself again.
+//  (`trailingItem`: "Swap With" of a place of the ring).
 //
 
 import Cocoa
@@ -290,26 +287,12 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             appendTrailingItem(to: menu)
         }
     }
-    /// Shows the menu at a point of a view (`popUpMenu`). The menu runs until it closes,
-    /// so tests replace it.
-    var presentMenu: (NSMenu, NSPoint, NSView) -> Void = { menu, point, view in
-        menu.popUp(positioning: nil, at: point, in: view)
-    }
-    /// Where the menu was opened away from the pull-down, until the pull-down opens it.
-    private weak var awayAnchor: NSView?
-    private var isOpeningAway = false
-    /// What the recorder and the name-and-icon popover stand at: the pull-down, or the
-    /// view the menu was last opened at (`popUpMenu`).
-    var popoverAnchor: NSView {
-        return awayAnchor ?? self
-    }
-
     /// "Open Web Address", while it is open.
     private(set) var webAddressPopover: WebAddressPopover?
     /// "Open Web Address…" was chosen and the owner has a field for the address itself; nil:
     /// the popover asks for it.
     var onWebAddressRequested: (() -> Void)?
-    /// Shows "Open Web Address" at the pull-down (`popoverAnchor`) with the address the row
+    /// Shows "Open Web Address" at the pull-down with the address the row
     /// opens now. Tests replace it: nothing opens.
     var presentWebAddress: (WebAddressPopover, NSView, String?) -> Void = { popover, anchor, existing in
         guard anchor.window != nil else { return }
@@ -707,8 +690,8 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     }
 
     /// "Keyboard Shortcut…": the title asks for a key, and the recorder starts.
-    /// With `openPopover` (the details, "Record Again") the recording uses that popover
-    /// where it is open.
+    /// With `openPopover` (the details, whose keys were pressed) the recording uses that
+    /// popover where it is open.
     func beginCustomShortcutSelection(startRecorder: Bool = true, in openPopover: KeyPopover? = nil) {
         let openPopover = openPopover ?? inlineKeys
         isCustomRecordingActive = true
@@ -719,17 +702,27 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         recorderStart += 1
         let start = recorderStart
         DispatchQueue.main.asyncAfter(deadline: .now() + (openPopover == nil || openPopover === inlineKeys ? 0.15 : 0)) { [weak self] in
-            guard let self, self.window != nil, self.isCustomRecordingActive, self.recorderStart == start else { return }
-            if let startRecorder = self.startShortcutRecorder {
-                startRecorder(self)
-            } else {
-                let recorder = self.customRecorder ?? KeyRecorder()
-                recorder.delegate = self
-                recorder.makePopover = { [weak self] in self?.makeDetailsPopover() ?? KeyPopover(forShortcut: true) }
-                self.customRecorder = recorder
-                recorder.startRecording(from: self.popoverAnchor, mode: .adaptive, in: openPopover)
+            guard let self, self.isCustomRecordingActive, self.recorderStart == start else { return }
+            // (Nothing is recorded after all: the prompt goes, the action shows again.)
+            guard self.window != nil, self.startRecorder(in: openPopover) else {
+                self.isCustomRecordingActive = false
+                self.refreshActionDisplay()
+                return
             }
         }
+    }
+
+    /// False: nothing is recorded (`KeyRecorder.startRecording`).
+    private func startRecorder(in openPopover: KeyPopover?) -> Bool {
+        if let startShortcutRecorder {
+            startShortcutRecorder(self)
+            return true
+        }
+        let recorder = customRecorder ?? KeyRecorder()
+        recorder.delegate = self
+        recorder.makePopover = { [weak self] in self?.makeDetailsPopover() ?? KeyPopover(forShortcut: true) }
+        customRecorder = recorder
+        return recorder.startRecording(from: self, mode: .adaptive, in: openPopover)
     }
 
     /// Ends a "Keyboard Shortcut…" recording that still waits for a key (the pane went
@@ -768,17 +761,16 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     }
 
     /// "Keyboard Shortcut…" on a row that already holds a recorded key combination: the
-    /// popover with its keys, its name and its icon. Nothing is recorded until "Record
-    /// Again" is pressed there.
+    /// popover with its keys, its name and its icon. Nothing is recorded until the keys
+    /// are pressed there ("Change").
     func openShortcutDetails() {
         guard holdsRecordedKeys, detailsPopover == nil else { return }
-        // (Opened from "Edit": at the pull-down, not where its menu was opened last.)
         let popover = makeDetailsPopover()
         adoptDetails(popover)
-        presentShortcutDetails(popover, popoverAnchor, Self.keyComponents(of: binding.systemShortcutName), binding.label)
+        presentShortcutDetails(popover, self, Self.keyComponents(of: binding.systemShortcutName), binding.label)
     }
 
-    /// Shows the details at the pull-down (`popoverAnchor`). Tests replace it: nothing opens.
+    /// Shows the details at the pull-down. Tests replace it: nothing opens.
     var presentShortcutDetails: (KeyPopover, NSView, [String], ShortcutLabel?) -> Void = { popover, anchor, keys, label in
         guard anchor.window != nil else { return }
         popover.showDetails(at: anchor, keys: keys, label: label)
@@ -896,7 +888,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
 
     // MARK: Open Web Address and Run Shortcut
 
-    /// "Open Web Address…": the popover at `popoverAnchor`, with the address the row opens
+    /// "Open Web Address…": the popover at the pull-down, with the address the row opens
     /// now. Done stores the address it shows.
     func beginWebAddress() {
         webAddressPopover?.onCancel = nil
@@ -912,7 +904,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             guard let self, let popover, self.webAddressPopover === popover else { return }
             self.webAddressPopover = nil
         }
-        presentWebAddress(popover, popoverAnchor, webAddress)
+        presentWebAddress(popover, self, webAddress)
     }
 
     /// The row shows `payload` and the owner hears of it.
@@ -924,25 +916,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         onOpenTargetChosen?(payload)
     }
 
-    /// Opens the pull-down's own menu at `point` of `view` (a drop of the ring's drawing):
-    /// the same items, tick and actions, without the title item, which a pull-down never
-    /// lists. What the menu then opens stands at `anchor`. Returns when the menu closed.
-    func popUpMenu(at point: NSPoint, in view: NSView, anchor: NSView) {
-        guard let menu, let titleItem = menu.items.first else { return }
-        awayAnchor = anchor
-        isOpeningAway = true
-        titleItem.isHidden = true
-        presentMenu(menu, point, view)
-        titleItem.isHidden = false
-        isOpeningAway = false
-    }
-
     func menuWillOpen(_ menu: NSMenu) {
-        // Opened by the pull-down itself: what it opens stands at the pull-down again. (Not
-        // when `popUpMenu` returns: the recorder starts a moment after the menu closed.)
-        if !isOpeningAway {
-            awayAnchor = nil
-        }
         ShortcutManager.addSymbols(to: menu)
         tickShownAction(in: menu)
         enableKeyEquivalents(in: menu)

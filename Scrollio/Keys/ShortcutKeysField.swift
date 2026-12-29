@@ -40,15 +40,22 @@ final class ShortcutKeysField: NSView {
 
     static let height: CGFloat = 24
 
-    /// A press on the field: other keys, or while it records, none after all.
+    /// A press on the field at rest: other keys.
     var onPress: (() -> Void)?
+    /// A press while it records: none after all.
+    var onEndRecording: (() -> Void)?
 
     var content = Content.keys("") {
         didSet {
             guard content != oldValue else { return }
+            if !isRecording {
+                recordingEnded = ProcessInfo.processInfo.systemUptime
+            }
             show()
         }
     }
+    /// When the field came to rest again, on the clock of events; the start: never.
+    private var recordingEnded: TimeInterval = 0
 
     var isRecording: Bool {
         if case .keys = content { return false }
@@ -174,8 +181,20 @@ final class ShortcutKeysField: NSView {
 
     // MARK: Pressing it
 
+    /// A click goes to the recorder's tap before it comes here, and one on the field ends the
+    /// recording there: the same click must not start the next one.
     override func mouseDown(with event: NSEvent) {
-        onPress?()
+        guard event.timestamp > recordingEnded else { return }
+        press()
+    }
+
+    private func press() {
+        switch content {
+        case .keys: onPress?()
+        case .recording: onEndRecording?()
+        // (Green or orange for a moment: it ends by itself.)
+        case .caught: break
+        }
     }
 
     override func resetCursorRects() {
@@ -197,11 +216,11 @@ final class ShortcutKeysField: NSView {
     override func keyDown(with event: NSEvent) {
         // Space and Return, as a button.
         guard [49, 36, 76].contains(event.keyCode) else { return super.keyDown(with: event) }
-        onPress?()
+        press()
     }
 
     override func accessibilityPerformPress() -> Bool {
-        onPress?()
+        press()
         return onPress != nil
     }
 }
