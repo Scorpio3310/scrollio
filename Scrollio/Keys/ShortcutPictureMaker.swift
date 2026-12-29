@@ -97,9 +97,10 @@ enum ShortcutPictureMaker {
         return ShortcutPicture(png: png, isOneColored: isOneColored(context))
     }
 
-    /// Whether what was drawn is one color on clear ground: at least a fiftieth of it is
-    /// clear, and everything that can be seen has the same color, a little apart at most (an
-    /// edge is as clear as it is soft, not another color).
+    /// Whether what was drawn is one color on clear ground, and that color is black, white, a
+    /// gray, or so dark that a dark ring would hide it: at least a fiftieth of it is clear, and everything that can be seen has the
+    /// same color, a little apart at most (an edge is as clear as it is soft, not another
+    /// color). A logo all in red or blue is not one: its color is what it is known by.
     private static func isOneColored(_ context: CGContext) -> Bool {
         guard let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return false }
         let farthestApart = 24
@@ -120,7 +121,9 @@ enum ShortcutPictureMaker {
                 }
             }
         }
-        return most[0] >= least[0] && clear * 50 >= context.width * context.height
+        guard most[0] >= least[0], clear * 50 >= context.width * context.height else { return false }
+        let strongest = most.max() ?? 0
+        return strongest - (least.min() ?? 0) <= farthestApart || strongest <= 96
     }
 
     // MARK: Showing one

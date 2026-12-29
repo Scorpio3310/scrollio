@@ -412,7 +412,9 @@ final class ShortcutPictureTests: XCTestCase {
         }
         let disc = try made("<circle cx=\"12\" cy=\"12\" r=\"9\"/>")
         XCTAssertTrue(disc.isOneColored)
-        XCTAssertTrue(try made("<path d=\"M4 4 L20 20 M20 4 L4 20\" stroke=\"#123456\" stroke-width=\"1.5\"/>").isOneColored, "thin and slanted")
+        XCTAssertTrue(try made("<path d=\"M4 4 L20 20 M20 4 L4 20\" stroke=\"#123456\" stroke-width=\"1.5\"/>").isOneColored, "thin and slanted, a blue that is nearly black")
+        XCTAssertTrue(try made("<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"#fff\"/>").isOneColored, "white")
+        XCTAssertFalse(try made("<circle cx=\"12\" cy=\"12\" r=\"9\" fill=\"#e01e1e\"/>").isOneColored, "a red logo stays red")
         XCTAssertFalse(try made("<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"3\" fill=\"#f00\"/>").isOneColored)
         XCTAssertFalse(try made("<rect width=\"24\" height=\"24\"/>").isOneColored, "no clear ground: it would be a blot")
 
