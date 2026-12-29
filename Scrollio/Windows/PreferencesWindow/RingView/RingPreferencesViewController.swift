@@ -4,53 +4,40 @@
 //  "Shortcut Ring" preferences pane: what the ring holds, built in code on
 //  PreferencesGroupedForm like the Gestures pane.
 //
-//  On top two cards, as the Gestures pane has them (`ShortcutRingHeaderView`): on the left
-//  the button or key that opens the ring, on the connected mouse (`ShortcutRingTriggerCard`,
-//  by the rule the Gestures pane's picture shares: the first trigger the row names, a
-//  dashed blank key while nothing opens it; it presses once when the pane appears, when the
-//  trigger changes and when the pointer enters the "Button or key" row); on the right
-//  the ring as it stands open at the pointer, drawn by the code that draws it on
-//  screen (`ShortcutRingArtwork`): its nine drops, at rest and drawn plainly. The drawing and the rows point at each other: the place of
-//  the row under the pointer is lit in the drawing, a place under the pointer is lit too.
-//  The drawing is an editor as well: a click on a drop opens that place's own menu under
-//  the drop (the row's menu itself; what it opens, the recorder, the name and icon and
-//  "Open App or File…", stands at the drop; nothing scrolls, unfolds or takes the
-//  keyboard, and the place stays lit), and a secondary click offers "Swap With" and
-//  "Clear" (`RingPlaceMenu`). "Swap With" also ends every place's own menu: the way of
-//  the keyboard and of VoiceOver, to which the drawing is one image. Then a box
-//  with what opens the ring: which button or key runs the Shortcut Ring is a binding of
-//  the Buttons pane, and the row names it and chooses it in place, as the Gestures pane does
-//  for its button: its pull-down (`TriggerChooser`) lists the connected mouse's buttons
-//  with what each does now, "Record a Button or Key…" and "Show in Buttons" (the Buttons
-//  pane with its row selected), and a choice writes the binding Buttons would, with Undo;
-//  while only an app's own button or key opens it, the row says where ("Only in Figma:
-//  Thumb panel.") and "Show in Figma › Buttons" shows that app's Buttons part
-//  (`ApplicationTriggerRule`). With one button or key chosen the row says what to do with
-//  it ("Hold it, move towards a shortcut and let go."); its explanation also says that a
-//  key combination works, where that adds something (not when a key opens it).
-//  Then the eight places, clockwise from the top, each with the pull-down a row of the
-//  Buttons pane has
-//  (`ButtonActionPullDown`, with the menu of what a place can hold): a listed action, a
-//  key combination recorded there ("Keyboard Shortcut…") or an app, a file or a script
-//  ("Open App or File…", the Buttons pane's popover). While nothing opens the ring (no
-//  binding of Buttons, no app's own, or only apps that open their own ring: "Only in
-//  Figma, with its own ring: Thumb panel."), the places are folded under their title
-//  ("Shortcuts ›", `PreferencesDisclosureSection`): a click opens them and they can be
-//  edited as ever (a click on a place of the drawing edits it and leaves them folded); once
-//  something opens the ring they show by themselves, with a plain title. Under the boxes "Reset to
-//  Defaults", as in the Scrolling pane (`PreferencesPaneReset`): the eight places and the
-//  freeze switch of a new ring; what opens the ring is a binding of Buttons and stays.
+//  On top a box with what opens the ring: which button or key runs the Shortcut Ring is a
+//  binding of the Buttons pane, and the row names it and chooses it in place, as the
+//  Gestures pane does for its button: its pull-down (`TriggerChooser`) lists the connected
+//  mouse's buttons with what each does now, "Record a Button or Key…" and "Show in Buttons"
+//  (the Buttons pane with its row selected), and a choice writes the binding Buttons would,
+//  with Undo; before the words stands the small drawing of the mouse a row of Buttons has,
+//  the button lit. While only an app's own button or key opens the ring, the row says where
+//  ("Only in Figma: Thumb panel.") and "Show in Figma › Buttons" shows that app's Buttons
+//  part (`ApplicationTriggerRule`). With one button or key chosen the row says what to do
+//  with it ("Hold it, move towards a shortcut and let go."); its explanation also says that
+//  a key combination works, where that adds something (not when a key opens it).
+//
+//  Then the ring's card (`ShortcutRingCardView`), the one place where the ring is edited:
+//  the ring as it opens at the pointer with the names beside its drops, and the row of
+//  colors that paints all of it. A click on a drop opens that place beside the ring in the
+//  same card (`RingPlaceEditorView`); another drop switches; "Done", Esc or the same drop
+//  closes. Dragging a drop onto another swaps the two; a secondary click offers "Swap With"
+//  and "Clear" (`RingPlaceMenu`), and "Swap With" also ends the place's own menu of
+//  actions: the keyboard's way. What is changed is stored at once and Edit › Undo takes it
+//  back. The card, and so the pane, has the same height in every state.
+//
+//  Under it the freeze switch and "Reset to Defaults", as in the Scrolling pane
+//  (`PreferencesPaneReset`): the eight places, without colors, and the freeze switch of a
+//  new ring; what opens the ring is a binding of Buttons and stays.
 //
 //  The pane only edits Options.shared.ring.
 //
-//  An app's page under Apps shows the same drawing of the ring, across the whole width and
-//  with the app's icon faint in its middle while nothing is lit (as the app's own ring shows
-//  it on screen; the pane's middle stays empty), the same freeze switch and the same eight rows under "Shortcuts" (which the app's part folds
-//  while nothing opens the ring with the app in front), in the pane's order, for the app's own ring
-//  (`init(application:)`, as the Scrolling settings there get a target application): then
-//  they edit only that app's ring, and what is not the ring's is left out: what opens the
-//  ring (and its card), the line on how to choose and "Reset to Defaults" (the part has
-//  its own).
+//  An app's page under Apps shows the same card and the same switch (`init(application:)`,
+//  as the Scrolling settings there get a target application), for the app's own ring with
+//  the app's icon faint in its middle, as the ring shows it on screen: then they edit only
+//  that app's ring. While the app uses the general ring the card shows that one, not to be
+//  edited, says so and leads there ("Show in Shortcut Ring"), and the switch is dimmed: the
+//  page keeps its height either way. What opens the ring and "Reset to Defaults" are the
+//  app's part's own.
 //
 
 import Cocoa
@@ -158,178 +145,6 @@ struct ShortcutRingBindingSummary: Equatable {
     }
 }
 
-/// The ring on a card, as it opens at the pointer. A place can be pointed at and clicked,
-/// with either button. To VoiceOver it is one image: the rows hold what the drops open.
-final class ShortcutRingPreviewView: NSView {
-
-    /// The pointer is over this place of the drawing, or over none (nil).
-    var onPlaceHovered: ((Int?) -> Void)?
-    /// A place of the drawing was clicked.
-    var onPlaceClicked: ((Int) -> Void)?
-    /// The menu of a secondary click on a place (the right button, two fingers, a
-    /// Control-click); nil shows none.
-    var menuForPlace: ((Int) -> NSMenu?)?
-    /// Shows that menu for a Control-click that arrives as a click. The menu runs until it
-    /// closes, so tests replace it.
-    var presentContextMenu: (NSMenu, NSEvent, NSView) -> Void = { menu, event, view in
-        NSMenu.popUpContextMenu(menu, with: event, for: view)
-    }
-
-    /// Stands over a drop, for a popover to stand at. Flipped, as a pull-down is: a popover
-    /// that asks for `.maxY` stands under it. It draws nothing, takes no click and is
-    /// nothing to VoiceOver.
-    private final class DropAnchor: NSView {
-        override var isFlipped: Bool { return true }
-        override func hitTest(_ point: NSPoint) -> NSView? { return nil }
-    }
-
-    /// One per place, made when first asked for (`anchor(forPlace:)`).
-    private var dropAnchors: [Int: DropAnchor] = [:]
-
-    /// The ring is drawn this much smaller than on screen.
-    static let ringScale: CGFloat = 0.74
-    static let preferredHeight: CGFloat = 206
-    static let cornerRadius: CGFloat = 10
-
-    var face = ShortcutRingFace(places: []) {
-        didSet { needsDisplay = true }
-    }
-    /// The lit place: the one pointed at (in the rows or in the drawing), else the one
-    /// whose row is selected.
-    var lit: Int? {
-        didSet {
-            guard lit != oldValue else { return }
-            needsDisplay = true
-        }
-    }
-    /// An app's own ring (on its page): the app's icon in the middle while nothing is lit,
-    /// as the ring shows it on screen. Nil in the pane: the general ring's middle is empty.
-    var appIcon: NSImage? {
-        didSet {
-            guard appIcon !== oldValue else { return }
-            needsDisplay = true
-        }
-    }
-    /// "Reduce transparency", under which the app's icon is not faint. Tests replace it.
-    var reducesTransparency: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
-
-    override init(frame frameRect: NSRect) {
-        super.init(frame: frameRect)
-        setUp()
-    }
-
-    required init?(coder: NSCoder) {
-        super.init(coder: coder)
-        setUp()
-    }
-
-    private func setUp() {
-        setAccessibilityElement(true)
-        setAccessibilityRole(.image)
-        setAccessibilityLabel(NSLocalizedString("ring-preview-description", comment: ""))
-        addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.mouseMoved, .mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-            owner: self,
-            userInfo: nil
-        ))
-    }
-
-    /// The place of the drawn ring at `point` of this view, an empty one too (its row can
-    /// then be filled); nil in the ring's middle and beside the ring.
-    func place(at point: NSPoint) -> Int? {
-        // The geometry is the screen's: unscaled, and with y growing downwards.
-        let offset = CGPoint(x: (point.x - bounds.midX) / Self.ringScale, y: -(point.y - bounds.midY) / Self.ringScale)
-        guard case .place(let place) = ShortcutRingGeometry.target(at: offset, centre: .zero),
-              hypot(offset.x, offset.y) <= ShortcutRingGeometry.outerRadius,
-              face.places.indices.contains(place) else { return nil }
-        return place
-    }
-
-    override func mouseMoved(with event: NSEvent) {
-        onPlaceHovered?(place(at: convert(event.locationInWindow, from: nil)))
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        onPlaceHovered?(nil)
-    }
-
-    override func mouseDown(with event: NSEvent) {
-        guard let place = place(at: convert(event.locationInWindow, from: nil)) else {
-            return super.mouseDown(with: event)
-        }
-        // A Control-click that arrives as a click is the secondary click all the same.
-        if event.modifierFlags.contains(.control) {
-            if let menu = menuForPlace?(place) {
-                presentContextMenu(menu, event, self)
-            }
-            return
-        }
-        onPlaceClicked?(place)
-    }
-
-    /// The secondary click: the menu of the place under it. None in the ring's middle (an
-    /// app's icon there is no target) and beside the ring.
-    override func menu(for event: NSEvent) -> NSMenu? {
-        guard let place = place(at: convert(event.locationInWindow, from: nil)) else { return nil }
-        return menuForPlace?(place)
-    }
-
-    /// The drop of `place` as it rests, in this view (an empty place's drop is drawn
-    /// smaller and a lit one larger and further out: their menus stand in the same spot).
-    func dropRect(ofPlace place: Int) -> NSRect {
-        // The geometry is the screen's: unscaled, and with y growing downwards.
-        let offset = ShortcutRingGeometry.offset(ofPlace: place)
-        let side = ShortcutRingGeometry.placeDiameter * Self.ringScale
-        let centre = NSPoint(x: bounds.midX + offset.x * Self.ringScale, y: bounds.midY - offset.y * Self.ringScale)
-        return NSRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
-    }
-
-    /// The view over the drop of `place` that a popover stands at. Each place has its own,
-    /// as each row has its pull-down: a popover left open at one place stays there while
-    /// another place is edited.
-    func anchor(forPlace place: Int) -> NSView {
-        let anchor = dropAnchors[place] ?? DropAnchor()
-        if anchor.superview !== self {
-            dropAnchors[place] = anchor
-            addSubview(anchor)
-        }
-        anchor.frame = dropRect(ofPlace: place)
-        return anchor
-    }
-
-    override func layout() {
-        super.layout()
-        for (place, anchor) in dropAnchors {
-            anchor.frame = dropRect(ofPlace: place)
-        }
-    }
-
-    override var intrinsicContentSize: NSSize {
-        return NSSize(width: NSView.noIntrinsicMetric, height: Self.preferredHeight)
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        let card = NSBezierPath(
-            roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: Self.cornerRadius, yRadius: Self.cornerRadius
-        )
-        ScrollPreviewPalette.cardFill.setFill()
-        card.fill()
-        ScrollPreviewPalette.cardEdge.setStroke()
-        card.lineWidth = 1
-        card.stroke()
-
-        var style = ShortcutRingArtwork.Style()
-        style.backdrop = .drawn
-        style.scale = Self.ringScale
-        style.increasesContrast = PreferencesGroupedForm.isHighContrast(effectiveAppearance)
-        style.reducesTransparency = appIcon != nil && reducesTransparency()
-        ShortcutRingArtwork.draw(
-            face, lit: lit, centre: CGPoint(x: bounds.midX, y: bounds.midY), style: style, appIcon: appIcon
-        )
-    }
-}
-
 final class RingPreferencesViewController: NSViewController {
 
     static let tabIdentifier = "ring"
@@ -339,43 +154,39 @@ final class RingPreferencesViewController: NSViewController {
     static var boxWidth: CGFloat {
         return PreferencesGroupedForm.boxWidth(paneWidth: paneWidth)
     }
-    /// All pull-downs have this width, so they line up (the Buttons pane's).
-    static let popUpWidth: CGFloat = ButtonActionPullDown.width
 
     /// Identifiers for the views of the pane (tests and accessibility tooling).
     enum Identifier {
-        static let header = NSUserInterfaceItemIdentifier("ring-header")
-        static let triggerPicture = NSUserInterfaceItemIdentifier("ring-trigger-picture")
-        static let preview = NSUserInterfaceItemIdentifier("ring-preview")
+        static let card = NSUserInterfaceItemIdentifier("ring-card")
         static let triggerButton = NSUserInterfaceItemIdentifier("ring-trigger-button")
+        static let triggerPicture = NSUserInterfaceItemIdentifier("ring-trigger-picture")
         static let freezePointer = NSUserInterfaceItemIdentifier("ring-freeze-pointer")
-        static let placesHint = NSUserInterfaceItemIdentifier("ring-places-hint")
-        static let places = NSUserInterfaceItemIdentifier("ring-places")
         static let reset = NSUserInterfaceItemIdentifier("ring-reset")
-
-        static func action(_ place: Int) -> NSUserInterfaceItemIdentifier {
-            return NSUserInterfaceItemIdentifier("ring-place-\(place)")
-        }
     }
 
     // MARK: - State
 
-    /// The app whose own ring the rows edit, on that app's page under Apps; nil in the
+    /// The app whose own ring the card edits, on that app's page under Apps; nil in the
     /// pane, which edits the general ring.
     let application: Application?
 
-    /// The ring the drawing and the rows show: the general one, or the app's own as it
-    /// opens (its eight places and its freeze switch).
+    /// The ring the card shows: the general one, or the app's as it opens (its own places
+    /// and freeze switch, or while it has none the general ring's).
     private var shownRing: ShortcutRingSettings {
         let general = Options.shared.ring
         return application?.ringThatOpens(general: general) ?? general
+    }
+
+    /// False on the page of an app that uses the general ring.
+    var isEditable: Bool {
+        return application.map { $0.ownRingPlaces != nil } ?? true
     }
 
     /// What opens the ring; tests and pictures replace it with fixtures.
     var bindingSummary: () -> ShortcutRingBindingSummary = { .current }
     /// What the pane shows of it now: "Show in Buttons" goes where the row says.
     private var shownSummary: ShortcutRingBindingSummary?
-    /// The ring the rows and the drawing show now (an Undo reloads them when it differs).
+    /// The ring the card shows now (an Undo reloads it when it differs).
     private var shownStoredRing: ShortcutRingSettings?
     /// "Show in Buttons": shows the Buttons pane, with the row of what opens the ring
     /// selected when something does. Tests replace it.
@@ -383,68 +194,60 @@ final class RingPreferencesViewController: NSViewController {
     /// "Show in Buttons" while only an app's own button or key opens the ring: shows that
     /// app's Buttons part, its row selected. Tests replace it.
     var openApplicationButtons: ((ApplicationTriggers) -> Void)?
-    /// Shows "Open App or File" at a place's pull-down, as the Buttons pane does. Tests
+    /// "Show in Shortcut Ring" of an app's page. Tests replace it.
+    var openRingPane: (() -> Void)?
+    /// Shows "Open App or File" at the fields of a place, as the Buttons pane does. Tests
     /// replace it: nothing is shown.
     var presentOpenTarget: (OpenTargetConfigPopover, NSView, OpenTargetPayload?) -> Void = { popover, anchor, existing in
         popover.show(at: anchor, existing: existing)
     }
-    /// Starts the recorder of "Keyboard Shortcut…" at a place's pull-down. Tests replace
-    /// it: a real recorder taps the system's events.
+    /// Starts the recorder of "Keyboard Shortcut…". Tests replace it: a real recorder taps
+    /// the system's events.
     var startShortcutRecorder: ((ButtonActionPullDown) -> Void)? {
-        didSet {
-            placePopUps.forEach { $0.startShortcutRecorder = startShortcutRecorder }
-        }
+        didSet { cardView?.editor.pullDown.startShortcutRecorder = startShortcutRecorder }
+    }
+    /// Shows the shortcuts of the Shortcuts app at the field that says which one runs. The
+    /// menu runs until it closes, so tests replace it.
+    var presentRunMenu: (NSMenu, NSView) -> Void = { menu, field in
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: field.isFlipped ? field.bounds.maxY + 4 : -4), in: field)
     }
     /// Takes Undo and Redo of "Reset to Defaults"; the window's when nil.
     var paneUndoManager: UndoManager?
-    /// On an app's page: the app's mark (its icon for the drawing's middle) with its look
-    /// on disk, when the ring on screen has none made yet. Tests replace it.
+    /// On an app's page: the app's mark (its icon for the ring's middle) with its look on
+    /// disk, when the ring on screen has none made yet. Tests replace it.
     var makeAppMark: (String) -> ShortcutRingAppMark = { ShortcutRingAppMark.make(forPath: $0) }
-    /// One place of the drawing's face, with its look on disk (an app's name and icon, the
+    /// One place of the ring's face, with its look on disk (an app's name and icon, the
     /// icon drawn). Tests replace it.
     var makePlace: (ShortcutRingPlace) -> ShortcutRingFace.Place = { ShortcutRingFace.place($0) }
+    /// The mouse the small picture draws: the connected one. Tests and pictures replace it.
+    var mouseSource: () -> MouseArtworkModel = {
+        MouseArtworkModel.model(forDeviceName: MousePaneModel.shownMouse()?.deviceName)
+    }
     /// "Open App or File" while it is open for a place.
     private(set) var openTargetPopover: OpenTargetConfigPopover?
-    /// The pull-downs' stand-in bindings keep their identity while the pane lives.
-    private let placeIDs = (0..<ShortcutRingSettings.placeCount).map { _ in UUID() }
+    /// The colors of macOS, for "Other Color…".
+    let colorPanel = ShortcutRingColorPanel()
 
-    /// The place of the row under the pointer.
-    private(set) var hoveredPlace: Int?
-    /// The place under the pointer in the drawing.
-    private(set) var pointedPlace: Int?
-    /// The place that was clicked in the drawing (with either button), or whose pull-down
-    /// was last used: its row is the selected one.
-    private(set) var selectedPlace: Int?
-
-    /// What the drawing lights: what is pointed at, else the selected place.
-    var litPlace: Int? {
-        return hoveredPlace ?? pointedPlace ?? selectedPlace
-    }
-
-    /// Lights `litPlace` in the drawing and tints the title of its row, so that the
-    /// picture and the list say the same thing: this row is that place.
-    private func showLitPlace() {
-        let lit = litPlace
-        previewView?.lit = lit
-        for (place, row) in placeRows.enumerated() {
-            row.titleLabel.textColor = place == lit
-                ? NSColor.controlAccentColor
-                : PreferencesGroupedForm.titleColor(enabled: true)
-        }
-    }
+    /// The place that is open beside the ring; nil: none.
+    private(set) var editedPlace: Int?
+    /// An address was asked for ("Open Web Address…") for the open place, which holds
+    /// something else until one is typed.
+    private var asksForAddress = false
+    /// Keys are being recorded into the fields.
+    private var recording: InlineKeyPopover?
+    /// While `endEditing` runs: what it stores (a name typed and not confirmed) takes no
+    /// Undo of its own. What ended the editing ("Reset to Defaults") takes it back with the
+    /// rest, the name included.
+    private var isEndingEditing = false
 
     // MARK: - Views (read access for tests)
 
-    /// The ring card: in the pane the right one of the header, on an app's page across the
-    /// whole width.
-    private(set) var previewView: ShortcutRingPreviewView!
-    /// The two cards; nil on an app's page.
-    private(set) var headerView: ShortcutRingHeaderView?
-    /// The button or key that opens the ring, drawn; nil on an app's page.
-    var triggerCard: ShortcutRingTriggerCard? {
-        return headerView?.triggerCard
-    }
+    private(set) var cardView: ShortcutRingCardView!
+    /// The fields of the open place.
+    var editor: RingPlaceEditorView { return cardView.editor }
     private(set) var triggerRow: PreferencesGroupRow!
+    /// The mouse before "Button or key", as before a row of Buttons; nil on an app's page.
+    private(set) var triggerPicture: NSImageView?
     /// "Button or key"'s pull-down, and what it does; nil on an app's page.
     private(set) var triggerChooser: TriggerChooser?
     var triggerButton: TriggerChoicePullDown! {
@@ -453,13 +256,6 @@ final class RingPreferencesViewController: NSViewController {
     /// "Freeze pointer while the ring is held open" and its switch (the app's own on its page).
     private(set) var freezeRow: PreferencesGroupRow!
     private(set) var freezeToggle: NSControl!
-    /// Top, Top right … Top left.
-    private(set) var placeRows: [PreferencesGroupRow] = []
-    private(set) var placePopUps: [ButtonActionPullDown] = []
-    private(set) var placesHintLabel: NSTextField!
-    /// "Shortcuts": the line on how to choose and the eight rows, folded while nothing
-    /// opens the ring; nil on an app's page.
-    private(set) var placesSection: PreferencesDisclosureSection?
     /// "Reset to Defaults" under the boxes: the places and the freeze switch of a new ring.
     /// Not what opens the ring.
     private(set) var resetToDefaults: PreferencesPaneReset!
@@ -471,8 +267,7 @@ final class RingPreferencesViewController: NSViewController {
 
     // MARK: - Lifecycle
 
-    /// - Parameter application: an app whose own ring is in use ("Use the general ring"
-    ///   off), for its page; nil for the pane.
+    /// - Parameter application: an app, for its page; nil for the pane.
     init(application: Application? = nil) {
         self.application = application
         super.init(nibName: nil, bundle: nil)
@@ -489,49 +284,20 @@ final class RingPreferencesViewController: NSViewController {
         let root = PreferencesForm.makeBackground()
         let content = PreferencesGroupedForm.installContentStack(in: root, paneWidth: Self.paneWidth)
         content.setHuggingPriority(.defaultHigh, for: .vertical)
-
-        let preview = ShortcutRingPreviewView()
-        preview.identifier = Identifier.preview
-        preview.onPlaceHovered = { [weak self] in self?.placePointedAt($0) }
-        preview.onPlaceClicked = { [weak self] in self?.openMenu(forPlace: $0) }
-        preview.menuForPlace = { [weak self] in self?.contextMenu(forPlace: $0) }
-        previewView = preview
-
         let width = Self.boxWidth
-        placePopUps = (0..<ShortcutRingSettings.placeCount).map { makePopUp(for: $0) }
-        placeRows = (0..<ShortcutRingSettings.placeCount).map { makePlaceRow($0) }
+        let card = makeCard(width: width)
+        cardView = card
         if application != nil {
-            // An app's own ring: the drawing across the width, its freeze switch and the
-            // eight rows under "Shortcuts", in the pane's order; nothing of what opens the
-            // ring. (The app's part folds the rows while nothing opens the ring there.)
-            preview.translatesAutoresizingMaskIntoConstraints = false
-            preview.heightAnchor.constraint(equalToConstant: ShortcutRingPreviewView.preferredHeight).isActive = true
-            let places = makePlacesSection(rows: placeRows, hint: false)
-            placesSection = places
-            sections = [preview, PreferencesGroupBox(width: width, rows: [makeFreezeRow()]), places]
-            PreferencesGroupedForm.add(sections, to: content)
+            sections = [card, PreferencesGroupBox(width: width, rows: [makeFreezeRow()])]
         } else {
-            // What opens the ring beside the ring.
-            let header = ShortcutRingHeaderView(ringCard: preview)
-            header.identifier = Identifier.header
-            header.triggerCard.identifier = Identifier.triggerPicture
-            header.translatesAutoresizingMaskIntoConstraints = false
-            header.heightAnchor.constraint(equalToConstant: ShortcutRingHeaderView.preferredHeight).isActive = true
-            headerView = header
-            let trigger = PreferencesGroupSection(width: width, rows: [makeTriggerRow(), makeFreezeRow()])
-            let places = makePlacesSection(rows: placeRows)
-            places.onExpandedChange = { [weak self] _ in
-                guard let self else { return }
-                PreferencesForm.fitToContent(self)
-            }
-            placesSection = places
             resetToDefaults = makeReset()
-
-            sections = [header, trigger, places, PreferencesGroupFooter(trailing: [resetToDefaults.button])]
-            PreferencesGroupedForm.add(sections, to: content)
-            content.setCustomSpacing(PreferencesGroupedForm.sectionSpacing, after: trigger)
+            sections = [
+                PreferencesGroupBox(width: width, rows: [makeTriggerRow()]), card,
+                PreferencesGroupBox(width: width, rows: [makeFreezeRow()]),
+                PreferencesGroupFooter(trailing: [resetToDefaults.button]),
+            ]
         }
-
+        PreferencesGroupedForm.add(sections, to: content)
         view = root
         reload()
         if application == nil { DifferentInAppsLine.add(to: content, part: .ring, pane: self, showsIcons: true) }
@@ -545,6 +311,10 @@ final class RingPreferencesViewController: NSViewController {
         // what opens the ring while the pane shows.
         for name in [Notification.Name.NSUndoManagerDidUndoChange, .NSUndoManagerDidRedoChange] {
             NotificationCenter.default.addObserver(self, selector: #selector(undoDidRun(_:)), name: name, object: nil)
+        }
+        // The picture is the connected mouse's.
+        for name in [LogiCenter.sessionChanged, LogiCenter.mouseStateChanged] {
+            NotificationCenter.default.addObserver(self, selector: #selector(mouseDidChange(_:)), name: name, object: nil)
         }
     }
 
@@ -566,50 +336,38 @@ final class RingPreferencesViewController: NSViewController {
         reload()
     }
 
-    override func viewDidAppear() {
-        super.viewDidAppear()
-        // The picture shows once what opens the ring.
-        triggerCard?.pulse()
+    @objc private func mouseDidChange(_ notification: Notification) {
+        DispatchQueue.main.async { [weak self] in self?.showTriggerPicture() }
     }
 
     override func viewDidDisappear() {
         super.viewDidDisappear()
-        hoveredPlace = nil
-        pointedPlace = nil
-        selectedPlace = nil
-        showLitPlace()
-        // A recording that still waits for a key, and the popover, go with the pane.
+        // A recording that still waits for a key, and the fields, go with the pane.
         endEditing()
         triggerChooser?.endEditing()
         resetToDefaults?.endUndoOffer()
     }
 
-    /// Ends a recording that still waits for a key and closes "Open App or File": the
-    /// rows are about to go (the pane is left, or an app's page takes its ring away).
+    /// Closes the open place: a recording that still waits for a key ends, what is typed is
+    /// kept, "Open App or File" and the colors of macOS close (the pane is left, or an app's
+    /// page takes its ring away).
     func endEditing() {
         isEndingEditing = true
         defer { isEndingEditing = false }
-        placePopUps.forEach { $0.cancelShortcutRecording() }
-        openTargetPopover?.hide()
-        openTargetPopover = nil
+        close(animated: false)
     }
-
-    /// While `endEditing` runs: what it stores (a name typed and not confirmed) takes no
-    /// Undo of its own. What ended the editing ("Reset to Defaults") takes it back with the
-    /// rest, the name included.
-    private var isEndingEditing = false
 
     // MARK: - Refresh
 
-    /// Puts the stored ring and what opens it into the rows and the drawing.
+    /// Puts the stored ring and what opens it into the card and the rows.
     func reload() {
-        guard isViewLoaded, previewView != nil else { return }
+        guard isViewLoaded, let cardView else { return }
         let ring = shownRing
         shownStoredRing = ring
         if application == nil {
             let summary = bindingSummary()
             shownSummary = summary
-            triggerCard?.source = summary.picture
+            showTriggerPicture()
             // The pull-down names what the row names first, and offers the mouse's buttons;
             // "Show in Buttons" says where it goes (`showInButtons`).
             triggerChooser?.update(
@@ -618,70 +376,77 @@ final class RingPreferencesViewController: NSViewController {
             )
             // (After the pull-down has its title: the line is as wide as that leaves it.)
             triggerRow.explanation = summary.explanation(fittingTwoLinesOf: triggerLineWidth)
-            // Nothing opens this ring (nothing at all, or only apps that open their own):
-            // its places wait, folded, a click away.
-            let opensThisRing = summary.hasTrigger || summary.onlyInApps?.usesGeneralSettings == true
-            placesSection?.isCollapsible = !opensThisRing
         }
         (freezeToggle as? NSSwitch)?.state = ring.freezePointer ? .on : .off
-        for (place, popUp) in placePopUps.enumerated() {
-            // (A place that runs nothing shows "No Action", as the ring shows a dot.)
-            popUp.configure(with: ring[place].asBinding(id: placeIDs[place]))
-        }
-        previewView.face = face(of: ring)
+        freezeRow.isEnabled = isEditable
+        if !isEditable, editedPlace != nil { endEditing() }
+        let face = self.face(of: ring)
+        shownFace = face
         // The ring on screen shows this face too: it is made here, not at a press.
-        ShortcutRingController.prepare(previewView.face, for: ring)
-        previewView.appIcon = appMarkOfOwnRing()?.icon
-        showLitPlace()
+        ShortcutRingController.prepare(face, for: ring)
+        cardView.show(ShortcutRingCardView.Content(
+            face: face, names: ring.places.map { RingPlaceMenuModel.shownName(of: $0) },
+            paint: ShortcutRingPaint(of: ring.places), isEditable: isEditable, note: note
+        ))
+        cardView.stage.appIcon = appMarkOfOwnRing()?.icon
+        showFields()
         resetToDefaults?.settingsDidChange()
-        // (On an app's page the rows never change their height, and the page sizes itself.)
-        if application == nil {
-            PreferencesForm.fitToContent(self)
+    }
+
+    /// A line under the ring in place of what can be done with it (an app's part: how many
+    /// places its suggested shortcuts leave empty).
+    var note: String? {
+        didSet {
+            guard note != oldValue else { return }
+            reload()
         }
     }
 
-    /// What the drawing's face was made for: the places, and the keyboard layout that names
-    /// their keys.
+    /// The face the card shows, and what it was made for: the places, and the keyboard
+    /// layout that names their keys.
+    private var shownFace = ShortcutRingFace(places: [])
     private var drawn: (places: [ShortcutRingPlace], layout: String?)?
 
-    /// The face of `ring` for the drawing. A place that holds what it held keeps what the
-    /// face has of it (the one drawn; for a pane that has none yet, the one the ring on
-    /// screen shows): an app's icon takes up to a tenth of a second to look up and draw,
-    /// the event taps wait on this thread, and the pane reloads at every switch, Undo and
-    /// each time it appears. Made anew is what changed: another action, another keyboard
-    /// layout, an app that was updated, moved or deleted since.
+    /// The face of `ring` for the card. A place that holds what it held keeps what the face
+    /// has of it (the one drawn; for a pane that has none yet, the one the ring on screen
+    /// shows), in the color it has now: an app's icon takes up to a tenth of a second to
+    /// look up and draw, the event taps wait on this thread, and the pane reloads at every
+    /// change, Undo and each time it appears. Made anew is what changed: another action,
+    /// another keyboard layout, an app that was updated, moved or deleted since.
     private func face(of ring: ShortcutRingSettings) -> ShortcutRingFace {
         let layout = ShortcutRingSuggestions.layoutID()
         var known: (places: [ShortcutRingPlace], face: ShortcutRingFace)?
         if let drawn, drawn.layout == layout {
-            known = (drawn.places, previewView.face)
+            known = (drawn.places, shownFace)
         } else if let prepared = ShortcutRingController.preparedFace(for: ring) {
             known = (ring.places, prepared)
         }
         drawn = (ring.places, layout)
         return ShortcutRingFace(places: ring.places.enumerated().map { index, place in
-            guard let known, known.places.indices.contains(index), known.places[index] == place,
+            guard let known, known.places.indices.contains(index), known.places[index].holdsTheSame(as: place),
                   known.face.places[index].file?.isOutdated != true else { return makePlace(place) }
-            return known.face.places[index]
+            var shown = known.face.places[index]
+            shown.color = place.color?.nsColor
+            return shown
         })
     }
 
     /// A text of two lines at any width, for the room a row keeps (`reservedExplanations`).
     private static let twoLines = "A\nA"
 
-    /// The room of the first row's line: the box's width without the row's margins, the
-    /// pull-down as it is titled now and the space before it (`PreferencesGroupRow.titleColumnWidth`,
-    /// which follows only at the next layout).
+    /// The room of the first row's line: the box's width without the row's margins and the
+    /// picture, the pull-down as it is titled now and the space before it
+    /// (`PreferencesGroupRow.titleColumnWidth`, which follows only at the next layout).
     private var triggerLineWidth: CGFloat {
-        let row = Self.boxWidth - 2 * PreferencesGroupedForm.rowHorizontalInset
+        let row = Self.boxWidth - Self.triggerTextInset - PreferencesGroupedForm.rowHorizontalInset
         guard let pullDown = triggerChooser?.pullDown else { return row }
         return row - pullDown.intrinsicContentSize.width - PreferencesGroupedForm.controlSpacing
     }
 
-    /// The app's mark while the drawing is the app's own ring (its page, the app's own ring
-    /// in use); nil for the general ring, whose middle stays empty. The one the ring on
-    /// screen has, else made here, once, and handed on to the ring on screen when that app's
-    /// own ring can open (a page that is only browsed pushes out no other app's mark).
+    /// The app's mark while the card shows the app's own ring; nil for the general ring,
+    /// whose middle stays empty. The one the ring on screen has, else made here, once, and
+    /// handed on to the ring on screen when that app's own ring can open (a page that is
+    /// only browsed pushes out no other app's mark).
     private func appMarkOfOwnRing() -> ShortcutRingAppMark? {
         guard let application, application.ownRingPlaces != nil else { return nil }
         let path = application.path
@@ -701,89 +466,179 @@ final class RingPreferencesViewController: NSViewController {
     /// The app's mark this page made or found (`appMarkOfOwnRing`).
     private var madeAppMark: ShortcutRingAppMark?
 
-    // MARK: - The row under the pointer
-
-    private static let hoverPlaceInfo = "ringPlace"
-    private static let hoverTriggerInfo = "ringTrigger"
-
-    private static func place(of event: NSEvent) -> Int? {
-        return event.trackingArea?.userInfo?[hoverPlaceInfo] as? Int
-    }
-
-    /// The pointer entered the "Button or key" row: the picture presses once (at most
-    /// every 1.5 s, `ShortcutRingTriggerCard.pulse`).
-    func triggerRowEntered() {
-        triggerCard?.pulse()
-    }
-
-    /// The pointer entered or left the row of `place`: its place is lit in the drawing.
-    func placeHoverChanged(_ place: Int, inside: Bool) {
-        if inside {
-            hoveredPlace = place
-        } else if hoveredPlace == place {
-            hoveredPlace = nil
-        }
-        showLitPlace()
-    }
-
-    /// The pointer is over `place` of the drawing (nil: over none).
-    func placePointedAt(_ place: Int?) {
-        pointedPlace = place
-        showLitPlace()
-    }
-
-    /// An Undo or Redo changed `place`: its row is selected. The row's pull-down takes
-    /// the keyboard (Space opens it) and is scrolled into view, and the place stays lit.
-    /// Folded places open first.
-    func selectPlace(_ place: Int) {
-        guard placePopUps.indices.contains(place) else { return }
-        if let placesSection, !placesSection.showsBody {
-            placesSection.setExpanded(true, animated: true)
-            // (The pane refits itself; an app's page measures again.)
-            placesSection.onExpandedChange?(true)
-            view.layoutSubtreeIfNeeded()
-        }
-        selectedPlace = place
-        showLitPlace()
-        let popUp = placePopUps[place]
-        popUp.scrollToVisible(popUp.bounds)
-        view.window?.makeFirstResponder(popUp)
-    }
-
-    // MARK: - The drawing as an editor
-
-    /// Shows a place's menu at its drop. The menu runs until it closes, so tests replace it.
-    var presentPlaceMenu: ((NSMenu, NSPoint, NSView) -> Void)? {
-        didSet {
-            guard let presentPlaceMenu else { return }
-            placePopUps.forEach { $0.presentMenu = presentPlaceMenu }
-        }
-    }
-
-    /// A place of the drawing was clicked: its row's own menu opens under its drop, and
-    /// what the menu opens stands at the drop. The place is the selected one; nothing
-    /// scrolls, folded places stay folded and the keyboard stays where it is.
-    func openMenu(forPlace place: Int) {
-        guard placePopUps.indices.contains(place), let preview = previewView else { return }
-        selectedPlace = place
-        showLitPlace()
-        let drop = preview.dropRect(ofPlace: place)
-        placePopUps[place].popUpMenu(
-            at: NSPoint(x: drop.minX, y: drop.minY - 4), in: preview, anchor: preview.anchor(forPlace: place)
+    /// The mouse before "Button or key", with what opens the ring lit; a keyboard for a key;
+    /// nothing lit while nothing opens it.
+    private func showTriggerPicture() {
+        guard let triggerPicture else { return }
+        let mouse = mouseSource()
+        let picture = shownSummary?.picture.event.map { ButtonTriggerPicture.make(for: $0, mouse: mouse) }
+        triggerPicture.image = ButtonsMouseMiniature.image(
+            for: picture ?? .mouse(part: nil, number: nil), mouse: mouse, highlighted: false
         )
     }
+
+    // MARK: - The open place
+
+    /// Opens `place` beside the ring; the one that is open closes, another one switches.
+    func placePressed(_ place: Int) {
+        if editedPlace == place {
+            close()
+        } else {
+            open(place)
+        }
+    }
+
+    /// `place` stands beside the ring with its fields.
+    func open(_ place: Int, animated: Bool = true) {
+        guard isEditable, ShortcutRingPlaceName.keys.indices.contains(place) else { return }
+        if editedPlace != nil { leaveFields() }
+        editedPlace = place
+        showFields(afresh: true)
+        cardView.edit(place, animated: animated)
+    }
+
+    /// The fields go, the ring is back in the middle; what was typed is kept.
+    func close(animated: Bool = true) {
+        guard let place = editedPlace else { return }
+        leaveFields()
+        editedPlace = nil
+        let hadKeyboard = (view.window?.firstResponder as? NSView)?.isDescendant(of: cardView.editor) ?? false
+        cardView.edit(nil, animated: animated)
+        // The keyboard goes back to the drop it came from.
+        if hadKeyboard { cardView.stage.focus(place, showsFocus: NSApp.isFullKeyboardAccessEnabled) }
+    }
+
+    /// Whatever is under way in the fields ends: a recording, a name, an address, "Open App
+    /// or File", a color.
+    private func leaveFields() {
+        let editor = cardView.editor
+        editor.pullDown.cancelShortcutRecording()
+        storeLabel()
+        editor.endAddress()
+        asksForAddress = false
+        openTargetPopover?.hide()
+        openTargetPopover = nil
+        colorPanel.end()
+    }
+
+    override func cancelOperation(_ sender: Any?) {
+        guard editedPlace != nil else {
+            nextResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: sender)
+            return
+        }
+        close()
+    }
+
+    /// The open place's fields, as it is stored now. `afresh`: another place was opened; else
+    /// what is typed at the moment stays.
+    private func showFields(afresh: Bool = false) {
+        guard let place = editedPlace else { return }
+        let editor = cardView.editor
+        let held = shownRing[place].inUse
+        editor.titleLabel.stringValue = ShortcutRingPlaceName.localized(place)
+        editor.setAccessibilityLabel(ShortcutRingPlaceName.localized(place))
+        let fields = Self.fields(of: held, isRecording: recording?.isRecording == true, asksForAddress: asksForAddress)
+        editor.pullDown.tag = place
+        editor.pullDown.face = Self.face(of: fields, pullDown: editor.pullDown)
+        // (A place that runs nothing shows "No Action", as the ring shows a dot.)
+        editor.pullDown.configure(with: shownRing[place].asBinding())
+        editor.show(fields)
+        editor.color = held.color
+        switch fields {
+        case .keys:
+            guard recording?.isRecording != true else { break }
+            let keys = Self.keysText(of: held)
+            if afresh {
+                editor.labelEditor.reset(keys: keys, label: held.label)
+            } else {
+                editor.labelEditor.endRecording(keys: keys)
+                editor.labelEditor.show(held.label)
+            }
+        case .file:
+            editor.opensField.content = .keys(RingPlaceMenuModel.shownName(of: held) ?? "")
+        case .shortcut:
+            editor.runsField.content = .keys(held.openTarget?.plainName ?? "")
+        case .address:
+            if afresh || editor.addressField.currentEditor() == nil {
+                editor.addressField.stringValue = asksForAddress ? "" : held.openTarget?.path ?? ""
+            }
+        case .empty, .listed:
+            break
+        }
+    }
+
+    /// Which fields a place needs.
+    static func fields(
+        of place: ShortcutRingPlace, isRecording: Bool = false, asksForAddress: Bool = false
+    ) -> RingPlaceEditorView.Fields {
+        if isRecording { return .keys }
+        if asksForAddress { return .address }
+        switch place.content {
+        case .nothing: return .empty
+        case .shortcut: return .listed
+        case .keyCombination: return .keys
+        case .open(let target):
+            switch target.kind {
+            case .url: return .address
+            case .shortcut: return .shortcut
+            case .application, .script, .file: return .file
+            }
+        }
+    }
+
+    /// The kind of action as the pull-down's title, where a field under it says the rest
+    /// ("Keyboard Shortcut", without the menu's "…"); nil: the action itself.
+    private static func face(of fields: RingPlaceEditorView.Fields, pullDown: ButtonActionPullDown) -> String? {
+        let marker: String
+        switch fields {
+        case .empty, .listed: return nil
+        case .keys: marker = ShortcutManager.MenuMarker.keyboardShortcut
+        case .file: marker = ShortcutManager.MenuMarker.openTarget
+        case .address: marker = ShortcutManager.MenuMarker.openAddress
+        case .shortcut: marker = ShortcutManager.MenuMarker.runShortcut
+        }
+        let title = pullDown.menu?.items.first { $0.representedObject as? String == marker }?.title ?? ""
+        return title.trimmingCharacters(in: CharacterSet(charactersIn: "…⋯. \u{00A0}"))
+    }
+
+    private static func keysText(of place: ShortcutRingPlace) -> String {
+        guard case .keyCombination(let code, let modifiers) = place.content else { return "" }
+        return ButtonTriggerNaming.shortcutText(type: .keyboard, code: code, modifiers: modifiers)
+    }
+
+    /// The name and the icon in the fields go to the open place, when they are others.
+    private func storeLabel() {
+        guard let place = editedPlace, isEditable, recording?.isRecording != true, cardView.editor.fields == .keys else { return }
+        let held = shownRing[place]
+        guard case .keyCombination = held.content else { return }
+        let label = cardView.editor.labelEditor.label
+        guard label != held.inUse.label else { return }
+        // (A suggested shortcut that only got another name goes on following the layout.)
+        setPlace(held.taking(action: held.inUse.action, label: label), at: place)
+    }
+
+    /// Edit › Undo or Redo changed `place`: it is the open one when one is open, else its
+    /// drop has the keyboard.
+    func selectPlace(_ place: Int) {
+        guard isEditable, ShortcutRingPlaceName.keys.indices.contains(place) else { return }
+        if editedPlace != nil {
+            if editedPlace != place { open(place) }
+        } else {
+            cardView.scrollToVisible(cardView.bounds)
+            cardView.stage.focus(place)
+        }
+    }
+
+    // MARK: - The secondary click
 
     /// What "Swap With" and "Clear" offer for `place` of the ring as it is stored now.
     private func placeMenuModel(for place: Int) -> RingPlaceMenuModel {
         return RingPlaceMenuModel.make(for: place, in: shownRing)
     }
 
-    /// The menu of a secondary click on a place of the drawing: "Swap With" and "Clear".
-    /// The place is the selected one, as after a click: it stays lit under the menu.
+    /// The menu of a secondary click on a drop: "Swap With" and "Clear".
     func contextMenu(forPlace place: Int) -> NSMenu? {
-        guard placePopUps.indices.contains(place) else { return nil }
-        selectedPlace = place
-        showLitPlace()
+        guard isEditable, ShortcutRingPlaceName.keys.indices.contains(place) else { return nil }
         return RingPlaceMenu.make(
             placeMenuModel(for: place), target: self, swap: #selector(swapChosen(_:)), clear: #selector(clearChosen(_:))
         )
@@ -794,56 +649,30 @@ final class RingPreferencesViewController: NSViewController {
         swapPlace(swap.place, with: swap.other)
     }
 
-    /// "Clear": the place is emptied as "No Action" of its menu empties it.
+    /// "Clear": the place is emptied as "No Action" of its menu empties it. Its color stays.
     @objc func clearChosen(_ sender: NSMenuItem) {
-        setPlace(.empty, at: sender.tag)
+        setPlace(.empty.colored(shownRing[sender.tag].color), at: sender.tag)
     }
 
     /// Exchanges `place` and `other` as they are stored, whole: the action, what it opens,
-    /// the name and the icon (an action this version does not run moves as it is). One
-    /// write, and one step for Edit › Undo ("Undo Swap"). Nothing happens when the two hold
-    /// the same or neither holds anything that runs. `place` is the selected one.
+    /// the name, the icon and the color (an action this version does not run moves as it
+    /// is). One write, and one step for Edit › Undo ("Undo Swap"). Nothing happens when the
+    /// two hold the same or neither holds anything that runs. A place that is open stays
+    /// open where it went.
     func swapPlace(_ place: Int, with other: Int) {
-        guard placePopUps.indices.contains(place), placePopUps.indices.contains(other), place != other else { return }
-        selectedPlace = place
-        var ring = shownRing
-        let old = [ring[place], ring[other]]
-        guard old[0] != old[1], old[0].runs || old[1].runs else {
-            reload()
-            return
+        let names = ShortcutRingPlaceName.keys.indices
+        guard isEditable, names.contains(place), names.contains(other), place != other else { return }
+        storeLabel()
+        let ring = shownRing
+        guard ring[place] != ring[other], ring[place].runs || ring[other].runs else { return reload() }
+        var places = ring.places
+        places.swapAt(place, other)
+        if let open = editedPlace, open == place || open == other {
+            editedPlace = open == place ? other : place
+            cardView.edit(editedPlace)
         }
-        if let application {
-            // The app's own ring and nothing else; the general ring stays as it is.
-            guard application.ownRingPlaces != nil, var own = application.ring else { return }
-            own[place] = old[1]
-            own[other] = old[0]
-            application.ring = own
-        } else {
-            ring[place] = old[1]
-            ring[other] = old[0]
-            Options.shared.ring = ring
-        }
-        reload()
-        onPlaceChange?()
-        guard let undo = undoTarget, undo.groupsByEvent || undo.groupingLevel > 0 else { return }
-        let split = PreferencesButtonsViewController.splitViewController(of: self)
-        Self.registerSwapUndo(
-            back: old, at: [place, other], of: placeOwner, undoManager: undo,
-            showing: PlaceShowing(split: split, controller: self)
-        )
-    }
-
-    override func mouseEntered(with event: NSEvent) {
-        if event.trackingArea?.userInfo?[Self.hoverTriggerInfo] != nil {
-            return triggerRowEntered()
-        }
-        guard let place = Self.place(of: event) else { return super.mouseEntered(with: event) }
-        placeHoverChanged(place, inside: true)
-    }
-
-    override func mouseExited(with event: NSEvent) {
-        guard let place = Self.place(of: event) else { return super.mouseExited(with: event) }
-        placeHoverChanged(place, inside: false)
+        replacePlaces(places, changed: [place, other], actionNameKey: "ring-undo-swap")
+        showFields(afresh: true)
     }
 
     // MARK: - Actions
@@ -873,9 +702,18 @@ final class RingPreferencesViewController: NSViewController {
         buttons.selectRingTrigger()
     }
 
+    /// "Show in Shortcut Ring" on the page of an app that uses the general ring.
+    private func showSharedRing() {
+        if let openRingPane {
+            openRingPane()
+            return
+        }
+        PreferencesButtonsViewController.splitViewController(of: self)?.selectPane(withIdentifier: Self.tabIdentifier)
+    }
+
     @objc func freezeToggled(_ sender: NSControl) {
         let freezes = (sender as? NSSwitch)?.state == .on
-        guard shownRing.freezePointer != freezes else { return }
+        guard isEditable, shownRing.freezePointer != freezes else { return }
         if let application {
             // The app's own ring's switch from now on; the general ring's stays as it is.
             application.setOwnRingFreezePointer(freezes)
@@ -888,36 +726,63 @@ final class RingPreferencesViewController: NSViewController {
     }
 
     /// Puts `new` into `place`. What a place cannot hold (a recorded mouse button, a
-    /// modifier key by itself) is not stored: the pull-down shows again what was there.
-    /// Edit › Undo puts back what was there (`registerUndo`).
+    /// modifier key by itself) is not stored: the fields show again what was there.
+    /// Edit › Undo puts back what was there.
     func setPlace(_ new: ShortcutRingPlace, at place: Int) {
-        guard placePopUps.indices.contains(place) else { return }
-        // The row whose pull-down was used is the selected one.
-        selectedPlace = place
-        var ring = shownRing
-        guard new.isEmpty || new.runs, ring[place] != new else {
-            reload()
-            return
-        }
-        let old = ring[place]
-        if let application {
-            // The app's own ring and nothing else; the general ring stays as it is.
-            guard application.ownRingPlaces != nil else { return }
-            application.ring?[place] = new
+        guard isEditable, ShortcutRingPlaceName.keys.indices.contains(place) else { return }
+        let old = shownRing[place]
+        guard new.isEmpty || new.runs, old != new else { return reload() }
+        var places = shownRing.places
+        places[place] = new
+        let actionNameKey: String
+        if !old.holdsTheSame(as: new) {
+            let renames = old.action == new.action && old.openTarget == new.openTarget && old.label != new.label
+            actionNameKey = (renames ? ButtonRowChange.Kind.rename : .action).rawValue
         } else {
-            ring[place] = new
-            Options.shared.ring = ring
+            actionNameKey = "ring-undo-color"
         }
-        reload()
-        onPlaceChange?()
-        registerUndo(back: old, from: new, at: place)
+        replacePlaces(places, changed: [place], actionNameKey: actionNameKey)
     }
 
-    /// A row changed a place or the freeze switch (the app's page: its "Reset to Defaults"
-    /// follows).
+    /// The card or its fields changed a place, or the freeze switch was used (the app's page:
+    /// its button under the ring follows).
     var onPlaceChange: (() -> Void)?
 
-    // MARK: - Undo of a place
+    // MARK: - Colors
+
+    /// Paints the whole ring: every place, the empty ones too. One step for Edit › Undo,
+    /// which brings back each place's own color.
+    func paint(_ paint: ShortcutRingPaint) {
+        colorPanel.end()
+        let places = paint.painted(shownRing.places)
+        guard isEditable, places != shownRing.places else { return }
+        replacePlaces(places, changed: Array(places.indices), actionNameKey: "ring-undo-color")
+    }
+
+    /// Paints the open place.
+    func paintPlace(_ color: ShortcutRingColor?) {
+        colorPanel.end()
+        guard let place = editedPlace else { return }
+        setPlace(shownRing[place].colored(color), at: place)
+    }
+
+    /// "Other Color…": every color of the panel paints at once, the whole ring or the open
+    /// place; all of them until the panel is done with are one step for Edit › Undo.
+    private func chooseOtherColor(from color: ShortcutRingColor?, place: Int?) {
+        colorPanel.end()
+        var isFirst = true
+        colorPanel.begin(at: color) { [weak self] color in
+            guard let self, self.isEditable else { return }
+            var places = self.shownRing.places
+            let changed = place.map { [$0] } ?? Array(places.indices)
+            for index in changed { places[index] = places[index].colored(color) }
+            guard places != self.shownRing.places else { return }
+            self.replacePlaces(places, changed: changed, actionNameKey: "ring-undo-color", registersUndo: isFirst)
+            isFirst = false
+        }
+    }
+
+    // MARK: - Writing, and Undo
 
     /// Whose ring an Undo of a place changes: the general one, or an app's own, found by
     /// the path it is stored with when the Undo runs (an app removed and added again is a
@@ -934,47 +799,54 @@ final class RingPreferencesViewController: NSViewController {
         weak var controller: RingPreferencesViewController?
     }
 
-    /// Registers the step back from `new` to `old` in `place`: "Undo Change Action", or
-    /// "Undo Rename" when only the name or the icon of the same recorded key combination
-    /// changed (as Buttons calls them, `ButtonRowChange.Kind`). The target is the settings,
-    /// not this pane: an Undo after an app's page closed still works.
-    private func registerUndo(back old: ShortcutRingPlace, from new: ShortcutRingPlace, at place: Int) {
-        // (A manager that groups only by hand, as a test's, takes a step only inside a group.)
-        guard !isEndingEditing, let undo = undoTarget, undo.groupsByEvent || undo.groupingLevel > 0 else { return }
-        let split = PreferencesButtonsViewController.splitViewController(of: self)
-        Self.registerUndo(
-            back: old, from: new, at: place, of: placeOwner, undoManager: undo,
-            showing: PlaceShowing(split: split, controller: self)
-        )
-    }
-
-    /// Whose ring the rows and the drawing edit.
+    /// Whose ring the card edits.
     private var placeOwner: PlaceOwner {
         return application.map { PlaceOwner.application(path: $0.path) } ?? .general
     }
 
-    /// Registers the step back from a swap: "Undo Swap" puts `old` back into `places`
-    /// (the two as they were, whatever happened to the ring since, as a place's Undo puts
-    /// back one) and shows the first of them, the place whose menu was used. Its target is
-    /// the settings too.
-    private static func registerSwapUndo(
-        back old: [ShortcutRingPlace], at places: [Int], of owner: PlaceOwner,
+    /// Writes `places`, of which `changed` are others now, in one go, shows them and
+    /// registers the step back: "Undo Change Action", "Undo Rename" when only the name or
+    /// the icon of a key combination changed (as Buttons calls them), "Undo Swap", "Undo
+    /// Change Color". Its target is the settings, not this pane: an Undo after an app's page
+    /// closed still works. `registersUndo` false: the step before takes this one back too.
+    private func replacePlaces(
+        _ places: [ShortcutRingPlace], changed: [Int], actionNameKey: String, registersUndo: Bool = true
+    ) {
+        let old = changed.map { shownRing[$0] }
+        guard Self.put(changed.map { places[$0] }, at: changed, of: application, or: placeOwner) != nil else { return }
+        reload()
+        onPlaceChange?()
+        // (A manager that groups only by hand, as a test's, takes a step only inside a group.)
+        guard registersUndo, !isEndingEditing, let undo = undoTarget, undo.groupsByEvent || undo.groupingLevel > 0 else { return }
+        let split = PreferencesButtonsViewController.splitViewController(of: self)
+        Self.registerUndo(
+            back: old, at: changed, of: placeOwner, actionNameKey: actionNameKey, undoManager: undo,
+            showing: PlaceShowing(split: split, controller: self)
+        )
+    }
+
+    /// Registers the step that puts `old` back into `places` (as they were, whatever
+    /// happened to the ring since) and shows the first of them; all eight show themselves.
+    private static func registerUndo(
+        back old: [ShortcutRingPlace], at places: [Int], of owner: PlaceOwner, actionNameKey: String,
         undoManager undo: UndoManager, showing: PlaceShowing
     ) {
         undo.registerUndo(withTarget: Options.shared) { [weak undo] _ in
-            guard let place = places.first, let result = put(old, at: places, of: owner) else { return }
-            show(place, of: result.entry, in: showing)
+            guard let result = put(old, at: places, of: nil, or: owner) else { return }
+            show(places.count == ShortcutRingSettings.placeCount ? nil : places.first, of: result.entry, in: showing)
             guard let undo, result.was != old else { return }
-            registerSwapUndo(back: result.was, at: places, of: owner, undoManager: undo, showing: showing)
+            registerUndo(
+                back: result.was, at: places, of: owner, actionNameKey: actionNameKey, undoManager: undo, showing: showing
+            )
         }
-        undo.setActionName(NSLocalizedString("ring-undo-swap", comment: ""))
+        undo.setActionName(NSLocalizedString(actionNameKey, comment: ""))
     }
 
     /// Puts `values` into `places` of the owner's ring, in one write. What was there, and
     /// the app's entry (nil: the general ring); nil when the app is no longer on the list
-    /// or has no ring of its own.
+    /// or has no ring of its own. `application`: the entry itself, where it is known.
     private static func put(
-        _ values: [ShortcutRingPlace], at places: [Int], of owner: PlaceOwner
+        _ values: [ShortcutRingPlace], at places: [Int], of application: Application?, or owner: PlaceOwner
     ) -> (was: [ShortcutRingPlace], entry: Application?)? {
         switch owner {
         case .general:
@@ -988,7 +860,7 @@ final class RingPreferencesViewController: NSViewController {
             }
             return (was, nil)
         case .application(let path):
-            guard let entry = PreferencesApplicationViewController.existingApplication(
+            guard let entry = application ?? PreferencesApplicationViewController.existingApplication(
                 forPaths: PreferencesApplicationViewController.knownPaths(forStoredPath: path)
             ), var ring = entry.ring else { return nil }
             let was = places.map { ring[$0] }
@@ -1002,83 +874,46 @@ final class RingPreferencesViewController: NSViewController {
         }
     }
 
-    private static func registerUndo(
-        back old: ShortcutRingPlace, from new: ShortcutRingPlace, at place: Int, of owner: PlaceOwner,
-        undoManager undo: UndoManager, showing: PlaceShowing
-    ) {
-        undo.registerUndo(withTarget: Options.shared) { [weak undo] _ in
-            guard let result = put(old, at: place, of: owner) else { return }
-            show(place, of: result.entry, in: showing)
-            guard let undo, result.was != old else { return }
-            registerUndo(back: result.was, from: old, at: place, of: owner, undoManager: undo, showing: showing)
-        }
-        let renames = old.action == new.action && old.openTarget == new.openTarget && old.label != new.label
-        undo.setActionName((renames ? ButtonRowChange.Kind.rename : .action).actionName)
-    }
-
-    /// Puts `value` into `place` of the owner's ring. What was there, and the app's entry
-    /// (nil: the general ring); nil when the app is no longer on the list or has no ring
-    /// of its own.
-    private static func put(
-        _ value: ShortcutRingPlace, at place: Int, of owner: PlaceOwner
-    ) -> (was: ShortcutRingPlace, entry: Application?)? {
-        switch owner {
-        case .general:
-            let was = Options.shared.ring[place]
-            if was != value {
-                Options.shared.ring[place] = value
-            }
-            return (was, nil)
-        case .application(let path):
-            guard let entry = PreferencesApplicationViewController.existingApplication(
-                forPaths: PreferencesApplicationViewController.knownPaths(forStoredPath: path)
-            ), let was = entry.ring?[place] else { return nil }
-            if was != value {
-                entry.ring?[place] = value
-            }
-            return (was, entry)
-        }
-    }
-
-    /// Shows the place an Undo or Redo changed where it is: the Shortcut Ring pane, or the
-    /// app's page under Apps on its Shortcut Ring part, comes forward and shows the ring as
-    /// stored, with the place's row selected (`selectPlace`). Not for an app's ring kept
-    /// for later (the app uses the general ring again): its part shows the switch alone,
-    /// so nothing there would show the change (the place is back all the same).
-    private static func show(_ place: Int, of entry: Application?, in showing: PlaceShowing) {
+    /// Shows the place an Undo or Redo changed where it is (nil: the whole ring): the
+    /// Shortcut Ring pane, or the app's page under Apps on its Shortcut Ring part, comes
+    /// forward and shows the ring as stored, with the place selected (`selectPlace`). Not for
+    /// an app's ring kept for later (the app uses the general ring again): nothing there
+    /// would show the change (the place is back all the same).
+    private static func show(_ place: Int?, of entry: Application?, in showing: PlaceShowing) {
         if let entry, entry.ownRingPlaces == nil { return }
         if let split = showing.split {
             if let entry {
                 let part = split.bringForward(pageOf: entry, part: .ring)?.ringPart
                 part?.syncViewWithOptions()
-                part?.ringController?.selectPlace(place)
+                place.map { part?.ringController?.selectPlace($0) }
             } else {
                 let pane = split.bringForward(pane: tabIdentifier) as? RingPreferencesViewController
                 pane?.reload()
-                pane?.selectPlace(place)
+                place.map { pane?.selectPlace($0) }
             }
         } else if let controller = showing.controller, controller.application === entry {
             controller.reload()
             controller.onPlaceChange?()
-            controller.selectPlace(place)
+            place.map { controller.selectPlace($0) }
         }
     }
 
-    /// "Open App or File…" of a place: the Buttons pane's popover at the pull-down, or at
-    /// the place's drop when its menu was opened there, with what the place opens now.
-    private func presentOpenTargetPopover(forPlace place: Int) {
-        guard placePopUps.indices.contains(place) else { return }
+    /// "Open App or File…" of the open place: the Buttons pane's popover at `anchor`, with
+    /// what the place opens now.
+    private func presentOpenTargetPopover(at anchor: NSView) {
+        guard let place = editedPlace else { return }
         openTargetPopover?.hide()
         let popover = OpenTargetConfigPopover()
         openTargetPopover = popover
         popover.onCommit = { [weak self] payload in
-            self?.openTargetPopover = nil
-            self?.setPlace(ShortcutRingPlace(openTarget: payload), at: place)
+            guard let self else { return }
+            self.openTargetPopover = nil
+            self.setPlace(ShortcutRingPlace(openTarget: payload).colored(self.shownRing[place].color), at: place)
         }
         popover.onCancel = { [weak self] in
             self?.openTargetPopover = nil
         }
-        presentOpenTarget(popover, placePopUps[place].popoverAnchor, shownRing[place].openTarget)
+        presentOpenTarget(popover, anchor, shownRing[place].openTarget)
     }
 
     // MARK: - Reset
@@ -1089,10 +924,10 @@ final class RingPreferencesViewController: NSViewController {
         return paneUndoManager ?? view.window?.undoManager
     }
 
-    /// "Reset to Defaults": the ring of a new installation, its eight places and "Freeze
-    /// pointer while the ring is held open" off. The button or key that opens the ring is a
-    /// binding of the Buttons pane and is not touched. Edit › Undo ("Undo Reset Shortcut
-    /// Ring") brings back the ring that was there.
+    /// "Reset to Defaults": the ring of a new installation, its eight places without colors
+    /// and "Freeze pointer while the ring is held open" off. The button or key that opens
+    /// the ring is a binding of the Buttons pane and is not touched. Edit › Undo ("Undo
+    /// Reset Shortcut Ring") brings back the ring that was there.
     private func makeReset() -> PreferencesPaneReset {
         let reset = PreferencesPaneReset(
             store: PreferencesPaneReset.Store(
@@ -1117,15 +952,19 @@ final class RingPreferencesViewController: NSViewController {
         PreferencesUndoPlace(of: self).bringForward(pane: Self.tabIdentifier)
     }
 
-    // MARK: - Rows
+    // MARK: - Building
 
     private func text(_ key: String) -> String {
         return NSLocalizedString(key, comment: "")
     }
 
-    /// "Button or key": what opens the ring, or nothing yet, and the pull-down that
-    /// chooses it (`TriggerChooser`): a choice shows at once in the row, the picture and the
-    /// places, which no longer fold.
+    /// The row's words begin after the mouse, as those of a row of Buttons do.
+    private static let triggerTextInset = PreferencesGroupedForm.rowHorizontalInset
+        + PreferencesListRow.imageIconSize + PreferencesListRow.iconSpacing
+
+    /// "Button or key": the mouse with what opens the ring lit, what opens it, or nothing
+    /// yet, and the pull-down that chooses it (`TriggerChooser`): a choice shows at once in
+    /// the row.
     private func makeTriggerRow() -> PreferencesGroupRow {
         let chooser = TriggerChooser(rule: .shortcutRing)
         chooser.undoManager = { [weak self] in self?.undoTarget }
@@ -1137,19 +976,26 @@ final class RingPreferencesViewController: NSViewController {
         let row = PreferencesGroupRow(
             title: text("ring-trigger"),
             explanation: text("ring-trigger-none"),
-            accessory: chooser.pullDown
+            accessory: chooser.pullDown,
+            leadingInset: Self.triggerTextInset
         )
         // Room for two lines whatever the row says, so naming a button does not move the rows.
         // (Two lines as such, not the longest of the row's lines: beside a long name in the
         // pull-down that one would be measured at three, and the row grew with the name.)
         row.reservedExplanations = [Self.twoLines]
-        // Pointed at, the picture above shows what it names.
-        row.addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-            owner: self,
-            userInfo: [Self.hoverTriggerInfo: true]
-        ))
+        let picture = NSImageView()
+        picture.identifier = Identifier.triggerPicture
+        picture.translatesAutoresizingMaskIntoConstraints = false
+        // (A picture only: the row names the trigger.)
+        picture.setAccessibilityElement(false)
+        row.addSubview(picture)
+        NSLayoutConstraint.activate([
+            picture.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: PreferencesGroupedForm.rowHorizontalInset),
+            picture.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            picture.widthAnchor.constraint(equalToConstant: PreferencesListRow.imageIconSize),
+            picture.heightAnchor.constraint(equalToConstant: PreferencesListRow.imageIconSize),
+        ])
+        triggerPicture = picture
         triggerRow = row
         return row
     }
@@ -1169,96 +1015,99 @@ final class RingPreferencesViewController: NSViewController {
         return row
     }
 
-    private func makePopUp(for place: Int) -> ButtonActionPullDown {
-        let popUp = ButtonActionPullDown(
-            binding: shownRing[place].asBinding(id: placeIDs[place]), forRingPlace: true
-        )
-        popUp.tag = place
-        popUp.identifier = Identifier.action(place)
-        popUp.setAccessibilityLabel(ShortcutRingPlaceName.localized(place))
-        popUp.startShortcutRecorder = startShortcutRecorder
-        if let presentPlaceMenu {
-            popUp.presentMenu = presentPlaceMenu
+    private func makeCard(width: CGFloat) -> ShortcutRingCardView {
+        let card = ShortcutRingCardView(width: width)
+        card.identifier = Identifier.card
+        card.stage.onPress = { [weak self] in self?.placePressed($0) }
+        card.stage.onStep = { [weak self] in self?.open($0) }
+        card.stage.onSwap = { [weak self] in self?.swapPlace($0, with: $1) }
+        card.stage.menuForPlace = { [weak self] in self?.contextMenu(forPlace: $0) }
+        card.stage.reducesTransparency = { NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency }
+        card.colorRow.onChoose = { [weak self] in self?.paint($0) }
+        card.colorRow.onOther = { [weak self] in self?.chooseOtherColor(from: $0, place: nil) }
+        card.onShowSharedRing = { [weak self] in self?.showSharedRing() }
+
+        let editor = card.editor
+        editor.onDone = { [weak self] in self?.close() }
+        editor.onColor = { [weak self] in self?.paintPlace($0) }
+        editor.onOtherColor = { [weak self] in self?.chooseOtherColor(from: $0, place: self?.editedPlace) }
+        editor.onAddress = { [weak self] url in
+            guard let self, let place = self.editedPlace else { return }
+            self.asksForAddress = false
+            let opened = ShortcutRingPlace(openTarget: .address(url)).colored(self.shownRing[place].color)
+            if opened != self.shownRing[place] { self.setPlace(opened, at: place) }
         }
-        // "Swap With" ends the place's menu: the keyboard's and VoiceOver's way to it.
-        popUp.trailingItem = RingPlaceMenu.swapItem(
-            model: { [weak self] in self?.placeMenuModel(for: place) }, target: self, action: #selector(swapChosen(_:))
-        )
-        popUp.onShortcutSelected = { [weak self] shortcut in
-            self?.setPlace(ShortcutRingPlace(action: shortcut?.identifier ?? ""), at: place)
+        editor.opensField.onPress = { [weak self, weak editor] in
+            guard let editor else { return }
+            self?.presentOpenTargetPopover(at: editor.opensField)
         }
-        popUp.onCustomShortcutRecorded = { [weak self] name, label in
+        editor.runsField.onPress = { [weak self, weak editor] in
+            guard let editor, let menu = editor.pullDown.runShortcutMenu else { return }
+            self?.presentRunMenu(menu, editor.runsField)
+        }
+        let fields = editor.labelEditor
+        fields.onIconChosen = { [weak self] in self?.storeLabel() }
+        fields.onNameEnded = { [weak self] in self?.storeLabel() }
+        fields.onDone = { [weak self] in self?.close() }
+        fields.onCancel = { [weak self] in self?.close() }
+
+        let recording = InlineKeyPopover(editor: fields)
+        recording.onRecordingChange = { [weak self] isRecording in
             guard let self else { return }
-            // (A suggested shortcut that only got another name goes on following the layout.)
-            self.setPlace(self.shownRing[place].taking(action: name, label: label), at: place)
+            self.showFields()
+            // The keys are there: what they do comes next.
+            if !isRecording, self.view.window != nil, fields.keysField.content != .keys(""), fields.nameField.stringValue.isEmpty,
+               self.cardView.editor.fields == .keys {
+                fields.focusName()
+            }
         }
-        popUp.onOpenTargetSelectionRequested = { [weak self] in
-            self?.presentOpenTargetPopover(forPlace: place)
+        self.recording = recording
+        fields.onChangeKeys = { [weak recording, weak editor] in
+            guard let recording, let editor, !recording.isRecording else { return }
+            editor.pullDown.beginCustomShortcutSelection()
         }
-        popUp.onOpenTargetChosen = { [weak self] payload in
-            self?.setPlace(ShortcutRingPlace(openTarget: payload), at: place)
-        }
-        return popUp
+        connect(editor.pullDown, to: recording)
+        return card
     }
 
-    /// One place with its pull-down. The row tells the drawing when the pointer is over it.
-    private func makePlaceRow(_ place: Int) -> PreferencesGroupRow {
-        let row = PreferencesGroupRow(title: ShortcutRingPlaceName.localized(place), accessory: placePopUps[place])
-        row.addTrackingArea(NSTrackingArea(
-            rect: .zero,
-            options: [.mouseEnteredAndExited, .activeInActiveApp, .inVisibleRect],
-            owner: self,
-            userInfo: [Self.hoverPlaceInfo: place]
-        ))
-        return row
-    }
-
-    /// "Shortcuts": its title, one line on the two ways to choose, and the box of rows. The
-    /// title folds the line and the box while nothing opens the ring (`reload`).
-    /// - Parameter hint: the line on how to choose under the title (the pane's; an app's
-    ///   page leaves it out).
-    private func makePlacesSection(rows: [PreferencesGroupRow], hint withHint: Bool = true) -> PreferencesDisclosureSection {
-        let box = PreferencesGroupBox(width: Self.boxWidth, rows: rows)
-        guard withHint else {
-            let section = PreferencesDisclosureSection(title: text("ring-places-header"), body: box)
-            section.identifier = Identifier.places
-            return section
+    /// The pull-down of the open place. What a listed action, keys or something to open
+    /// takes the place of is gone, but for the place's color.
+    private func connect(_ pullDown: ButtonActionPullDown, to recording: InlineKeyPopover) {
+        pullDown.inlineKeys = recording
+        pullDown.startShortcutRecorder = startShortcutRecorder
+        let set: (@escaping (ShortcutRingPlace) -> ShortcutRingPlace) -> Void = { [weak self] make in
+            guard let self, let place = self.editedPlace else { return }
+            self.asksForAddress = false
+            let held = self.shownRing[place]
+            self.setPlace(make(held).colored(held.color), at: place)
         }
-        let inset = PreferencesGroupedForm.rowHorizontalInset
-        let hint = Self.makeNote(text("ring-places-hint"), identifier: Identifier.placesHint)
-        placesHintLabel = hint
-
-        let body = NSView()
-        body.translatesAutoresizingMaskIntoConstraints = false
-        for view in [hint, box] as [NSView] {
-            body.addSubview(view)
-        }
-        NSLayoutConstraint.activate([
-            hint.topAnchor.constraint(equalTo: body.topAnchor),
-            hint.leadingAnchor.constraint(equalTo: body.leadingAnchor, constant: inset),
-            hint.trailingAnchor.constraint(lessThanOrEqualTo: body.trailingAnchor, constant: -inset),
-            box.topAnchor.constraint(equalTo: hint.bottomAnchor, constant: PreferencesGroupedForm.sectionTitleSpacing + 2),
-            box.leadingAnchor.constraint(equalTo: body.leadingAnchor),
-            box.trailingAnchor.constraint(equalTo: body.trailingAnchor),
-            box.bottomAnchor.constraint(equalTo: body.bottomAnchor),
-        ])
-        let section = PreferencesDisclosureSection(
-            title: text("ring-places-header"), body: body, spacing: PreferencesGroupedForm.explanationSpacing
+        // "Swap With" ends the place's menu: the keyboard's way to it.
+        pullDown.trailingItem = RingPlaceMenu.swapItem(
+            model: { [weak self] in self.flatMap { pane in pane.editedPlace.map { pane.placeMenuModel(for: $0) } } },
+            target: self, action: #selector(swapChosen(_:))
         )
-        section.identifier = Identifier.places
-        return section
-    }
-
-    /// A muted line.
-    private static func makeNote(_ string: String, identifier: NSUserInterfaceItemIdentifier) -> NSTextField {
-        let label = NSTextField(wrappingLabelWithString: string)
-        label.identifier = identifier
-        label.font = PreferencesGroupedForm.explanationFont
-        label.textColor = PreferencesGroupedForm.explanationColor(enabled: true)
-        label.isSelectable = false
-        label.preferredMaxLayoutWidth = boxWidth - 2 * PreferencesGroupedForm.rowHorizontalInset
-        label.translatesAutoresizingMaskIntoConstraints = false
-        return label
+        pullDown.onShortcutSelected = { shortcut in
+            set { _ in ShortcutRingPlace(action: shortcut?.identifier ?? "") }
+        }
+        pullDown.onCustomShortcutRecorded = { name, label in
+            // (A suggested shortcut that only got another name goes on following the layout.)
+            set { $0.taking(action: name, label: label) }
+        }
+        pullDown.onOpenTargetSelectionRequested = { [weak self, weak pullDown] in
+            guard let pullDown else { return }
+            self?.presentOpenTargetPopover(at: pullDown)
+        }
+        pullDown.onOpenTargetChosen = { payload in
+            set { _ in ShortcutRingPlace(openTarget: payload) }
+        }
+        pullDown.onWebAddressRequested = { [weak self] in
+            guard let self, let place = self.editedPlace else { return }
+            // The field for it stands under Action; the place holds what it held until an
+            // address is typed.
+            self.asksForAddress = Self.fields(of: self.shownRing[place]) != .address
+            self.showFields(afresh: true)
+            self.view.window?.makeFirstResponder(self.cardView.editor.addressField)
+        }
     }
 }
 

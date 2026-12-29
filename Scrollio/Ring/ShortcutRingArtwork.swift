@@ -573,6 +573,29 @@ enum ShortcutRingArtwork {
         }
     }
 
+    /// One place by itself, its middle at `middle`, `lit` (0 … 1) of the way to its lit size:
+    /// the drop, its shadow and what stands in it (the card in Settings, where each drop is
+    /// an element of its own). An empty place is its small faint drop.
+    static func drawPlace(_ place: ShortcutRingFace.Place, lit: CGFloat, middle: CGPoint, style: Style = Style()) {
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let drop = ShortcutRingDrops.Drop(
+            offset: .zero, restDiameter: place.isEmpty ? ShortcutRingDrops.emptyDiameter : ShortcutRingGeometry.placeDiameter,
+            grow: 1, lit: place.isEmpty ? 0 : lit, opacity: place.isEmpty ? ShortcutRingDrops.emptyOpacity : 1
+        )
+        let noHub = ShortcutRingDrops.Drop(offset: .zero, restDiameter: 0, grow: 0, lit: 0, opacity: 0)
+        drawBodies(
+            ShortcutRingDrops.Frame(places: [drop], hub: noHub), colors: [place.isEmpty ? nil : place.color],
+            centre: middle, style: style
+        )
+        guard !place.isEmpty else { return }
+        context.saveGState()
+        drawContent(
+            of: place, at: middle, scale: style.scale * drop.contentScale,
+            colour: place.color.map { litInk(on: $0) } ?? ink(dark: isDark())
+        )
+        context.restoreGState()
+    }
+
     /// The app's icon in the middle of its own ring: `side` wide about `centre`, `opacity`
     /// of it, and nothing around it.
     static func drawAppIcon(_ icon: NSImage, centre: CGPoint, side: CGFloat, opacity: CGFloat) {
