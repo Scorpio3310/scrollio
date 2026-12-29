@@ -44,7 +44,10 @@ enum ShortcutPictureMaker {
     }
 
     /// The same, here and now: not for the main thread.
-    static func picture(contentsOf url: URL) -> ShortcutPicture? {
+    static func picture(contentsOf chosen: URL) -> ShortcutPicture? {
+        // (A URL keeps the size it was asked for before; the file may have grown since.)
+        var url = chosen
+        url.removeAllCachedResourceValues()
         guard takes(url), let values = try? url.resourceValues(forKeys: [.fileSizeKey, .isRegularFileKey]),
               values.isRegularFile == true, let size = values.fileSize, size <= maximumFileSize else { return nil }
         let isDrawing = UTType(filenameExtension: url.pathExtension).map { $0.conforms(to: .svg) || $0.conforms(to: .pdf) }
