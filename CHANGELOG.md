@@ -8,6 +8,34 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**The Shortcut Ring, made your own:** edit it right on the ring, give it colors and your own
+pictures, and bring your rings over from Logi Options+.
+
+### New
+
+- **Edit on the ring:** click a shortcut and its settings open beside it, or drag it to another
+  place. The names stand around the ring. It is the same under Shortcut Ring and for an app
+  under Apps.
+- **Colors:** one for the whole ring, a different one for each shortcut, or any color you like.
+  An app's own ring can have its own.
+- **About 100 more icons** for your shortcuts, many for design, photo and video, and a search
+  through about 2,000 more.
+- **Your own picture as an icon:** a PNG, JPEG, HEIC, SVG or PDF. Scrollio keeps a small copy, so
+  it stays when the file is gone.
+- **Rings from Logi Options+:** the import in General and in the Welcome Guide now brings your
+  Actions Rings too, also those of single apps. You see each ring first and choose which ones come
+  over. A ring you set up in Scrollio stays, unless you select the other one.
+- **Keys, name and icon in one window** in Buttons and Gestures. Click the pencil to change them.
+- **An app that uses the settings from Shortcut Ring** shows that ring on its page too.
+- **A settings file** can be up to 16 MB, with room for pictures. Older versions take up to 2 MB.
+
+### Fixed
+
+- **The shortcut you point at** grows and turns light gray, as it did on macOS 26 before 1.3.0,
+  instead of taking the accent color. For a colored ring, choose a color.
+
 ## 1.3.2
 
 **Volume follows your hand in gestures:** keep the button down and move on, and it
