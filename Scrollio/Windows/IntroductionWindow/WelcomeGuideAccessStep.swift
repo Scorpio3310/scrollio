@@ -191,6 +191,8 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
     private(set) var titleLabel: NSTextField!
     private(set) var detailLabel: NSTextField!
     private var widthConstraint: NSLayoutConstraint!
+    private var bottomWithDetail: NSLayoutConstraint!
+    private var bottomWithoutDetail: NSLayoutConstraint!
     private(set) var iconView: NSImageView!
     private(set) var spinner: NSProgressIndicator!
     private var animating = false
@@ -228,6 +230,8 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
             addSubview(view)
         }
         widthConstraint = widthAnchor.constraint(equalToConstant: Self.width)
+        bottomWithDetail = detail.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding.bottom)
+        bottomWithoutDetail = title.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding.bottom)
         NSLayoutConstraint.activate([
             widthConstraint,
             icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: Self.padding.left),
@@ -242,7 +246,7 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
             detail.leadingAnchor.constraint(equalTo: title.leadingAnchor),
             detail.trailingAnchor.constraint(equalTo: title.trailingAnchor),
             detail.topAnchor.constraint(equalTo: title.bottomAnchor, constant: 2),
-            detail.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -Self.padding.bottom),
+            bottomWithDetail,
         ])
         titleLabel = title
         detailLabel = detail
@@ -296,11 +300,17 @@ final class WelcomeGuideStatusBox: WelcomeGuideFlippedView {
         show(Sign(state), texts: texts, waits: waits)
     }
 
-    /// `waits`: a spinner in the place of the sign.
+    /// `waits`: a spinner in the place of the sign. An empty detail: only the first text, a
+    /// sentence of its own.
     func show(_ sign: Sign, texts: (title: String, detail: String), waits: Bool = false) {
         titleLabel.stringValue = texts.title
         detailLabel.stringValue = texts.detail
-        setAccessibilityLabel(LocalizedText.joined([texts.title + LocalizedText.fullStop, texts.detail]))
+        let hasDetail = !texts.detail.isEmpty
+        setAccessibilityLabel(hasDetail ? LocalizedText.joined([texts.title + LocalizedText.fullStop, texts.detail]) : texts.title)
+        titleLabel.font = hasDetail ? NSFont.systemFont(ofSize: NSFont.systemFontSize, weight: .medium) : WelcomeGuideText.bodyFont
+        detailLabel.isHidden = !hasDetail
+        (hasDetail ? bottomWithoutDetail : bottomWithDetail)?.isActive = false
+        (hasDetail ? bottomWithDetail : bottomWithoutDetail)?.isActive = true
 
         let reduce = prefersReducedMotion()
         spinner.isHidden = !waits || reduce

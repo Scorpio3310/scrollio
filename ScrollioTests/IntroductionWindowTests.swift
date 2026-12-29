@@ -1171,8 +1171,38 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(names[1].midX - names[0].midX, names[2].midX - names[1].midX, accuracy: 1)
         let more = try XCTUnwrap(step.ringArtwork.moreLabel)
         XCTAssertTrue(step.ringArtwork.bounds.insetBy(dx: 8, dy: 8).contains(more.frame), "in the picture")
+        // After an import only the rings that came over are counted.
+        step.imported = [.ring]
+        step.importedRings = ["/Applications/A.app"]
+        XCTAssertNil(step.ringArtwork.moreLabel)
+        XCTAssertEqual(step.ringArtwork.accessibilityLabel()?.contains("more"), false)
+        step.importedRings = ["/Applications/A.app", "/Applications/D.app"]
+        XCTAssertEqual(step.ringArtwork.moreLabel?.stringValue, "and 1 more")
+        step.imported = nil
         step.rings.removeLast()
         XCTAssertNil(step.ringArtwork.moreLabel)
+    }
+
+    /// A long name that stood in full before the import was cut by the check mark after it.
+    func testANameStandsAsWellWithItsCheckMark() throws {
+        let step = try makeOptionsPlusController().controller.optionsPlusStep
+        let names = ["Adobe Photoshop 2026", "Visual Studio Code", "Final Cut Pro"]
+        step.rings = names.map { name in
+            OptionsPlusRingOffer(application: .init(path: "/Applications/\(name).app", bundleID: nil), places: [ShortcutRingPlace(SystemShortcut.copy)],
+                                 here: .nothingSet, isChosen: true)
+        }
+        func isWhole() -> [Bool] {
+            step.ringArtwork.layoutSubtreeIfNeeded()
+            return step.ringArtwork.nameLabels.map { $0.frame.width >= floor($0.intrinsicContentSize.width) }
+        }
+        XCTAssertEqual(isWhole(), [true, true, true])
+        step.imported = [.ring]
+        step.importedRings = Set(step.rings.map(\.id))
+        XCTAssertEqual(step.ringArtwork.checkMarks.count, 3)
+        XCTAssertEqual(isWhole(), [true, true, true])
+        let lines = step.ringArtwork.nameLabels.map { step.ringArtwork.convert($0.bounds, from: $0) }
+        XCTAssertTrue(lines.allSatisfy { step.ringArtwork.bounds.contains($0) })
+        XCTAssertFalse(lines[0].intersects(lines[1]) || lines[1].intersects(lines[2]))
     }
 
     /// The step is there while General's test for its row says so, and asked once per run;
@@ -1260,11 +1290,13 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertFalse(isShown(step.importBox))
         XCTAssertTrue(isShown(step.doneBox))
         XCTAssertEqual(step.textLabel.stringValue, "What came over is in Scrollio now. You can change it any time in Settings.")
-        XCTAssertEqual(step.doneBox.titleLabel.stringValue, "Settings imported")
+        XCTAssertEqual(step.titleLabel.stringValue, "Settings imported")
         let wayBack = "To go back to the ones from before, choose Restore… under General › Settings file."
-        XCTAssertEqual(step.doneBox.detailLabel.stringValue, wayBack)
+        XCTAssertEqual(step.doneBox.titleLabel.stringValue, wayBack)
+        XCTAssertEqual(step.doneBox.accessibilityLabel(), wayBack)
+        XCTAssertTrue(step.doneBox.detailLabel.isHidden, "said once")
         XCTAssertTrue(NSLocalizedString("general-settings-file-imported", comment: "").hasSuffix(wayBack), "General's notice says the same")
-        XCTAssertEqual(world.announcements, ["Settings imported. " + wayBack])
+        XCTAssertEqual(world.announcements, ["Settings imported. " + step.textLabel.stringValue + " " + wayBack])
         controller.importOptionsPlusClicked(nil)
         XCTAssertEqual(world.optionsPlusReads, 1, "once is enough")
 
@@ -1278,6 +1310,27 @@ final class IntroductionWindowTests: XCTestCase {
         XCTAssertEqual(controller.currentStep, .optionsPlus)
         XCTAssertTrue(isShown(step.importBox))
         XCTAssertFalse(isShown(step.doneBox))
+        XCTAssertEqual(step.titleLabel.stringValue, "Coming from Logi Options+?")
+    }
+
+    /// "Import…" is off while the settings are read. AppKit then gave the keyboard to "Back",
+    /// and Tab went on behind the sheet.
+    func testImportKeepsTheKeyboardWhileTheSettingsAreRead() throws {
+        let (controller, _, _) = try makeOptionsPlusController()
+        let window = NSWindow(contentViewController: controller)
+        window.isReleasedWhenClosed = false
+        defer { window.contentViewController = nil }
+        let button = try XCTUnwrap(controller.optionsPlusStep.importButton)
+        world.answersAtOnce = false
+        for hadKeyboard in [true, false] {
+            XCTAssertTrue(window.makeFirstResponder(hadKeyboard ? button : nil))
+            controller.importFlow.offerOptionsPlus()
+            XCTAssertFalse(button.isEnabled)
+            world.waiting.removeLast()()
+            XCTAssertTrue(button.isEnabled)
+            XCTAssertEqual(window.firstResponder === button, hadKeyboard)
+            controller.importFlow.giveUp()
+        }
     }
 
     func testCancelInTheGuidesSheetChangesNothing() throws {

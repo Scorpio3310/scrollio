@@ -373,7 +373,7 @@ final class SettingsFileCenter {
         return Self.opensTheRing(options.buttons.binding, (0..<list.count).compactMap { list.get(by: $0) })
     }
 
-    private static func opensTheRing(_ bindings: [ButtonBinding], _ applications: [Application]) -> Bool {
+    static func opensTheRing(_ bindings: [ButtonBinding], _ applications: [Application]) -> Bool {
         return (bindings + applications.flatMap { $0.buttons?.binding ?? [] }).contains {
             $0.isEnabled && $0.systemShortcutName == SystemShortcut.shortcutRing.identifier
         }

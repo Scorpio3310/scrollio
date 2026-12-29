@@ -356,6 +356,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-options-plus-left-out-ring-more", "general-options-plus-left-out-ring-names", "general-options-plus-left-out-target",
         "general-options-plus-left-out-folder-plain", "general-options-plus-left-out-steps-plain", "general-options-plus-left-out-plugin-plain",
         "general-options-plus-left-out-unknown", "general-options-plus-launch-hint-rings", "general-options-plus-no-trigger",
+        "general-options-plus-left-out-no-counterpart", "general-options-plus-left-out-ring-stock", "general-options-plus-ring-in-use",
+        "general-options-plus-ring-place", "general-settings-import-launch-open", "general-settings-import-launch-open-any",
         "general-options-plus-problem-title", "general-options-plus-problem-read", "general-options-plus-problem-format",
         "general-options-plus-problem-nothing",
     ]
@@ -435,7 +437,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "intro-options-plus-title", "intro-options-plus-text", "intro-options-plus-text-done", "intro-options-plus-done",
         "intro-options-plus-done-detail", "intro-options-plus-picture",
         "intro-options-plus-text-rings", "intro-options-plus-text-done-rings", "intro-options-plus-picture-rings",
-        "intro-options-plus-rings-more",
+        "intro-options-plus-rings-more", "intro-options-plus-picture-more",
         "intro-finish-title", "intro-finish-text", "intro-finish-picture", "intro-finish-picture-hidden-icon",
         "intro-finish-hidden-icon-paused", "intro-finish-title-hidden-icon-paused",
         "intro-done-button",
@@ -618,6 +620,8 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-options-plus-ring-count": "d", "general-options-plus-left-out-folder": "@", "general-options-plus-left-out-steps": "@",
         "general-options-plus-left-out-plugin": "@", "general-options-plus-left-out-ring-app": "@",
         "general-options-plus-left-out-ring-unreadable": "@", "intro-options-plus-picture-rings": "@", "intro-options-plus-rings-more": "d",
+        "intro-options-plus-picture-more": "d", "general-options-plus-left-out-no-counterpart": "@", "general-options-plus-ring-place": "@@",
+        "general-settings-import-launch-open": "d", "general-settings-import-launch-open-any": "d",
         "general-options-plus-left-out-ring-second": "@", "general-options-plus-left-out-ring-more": "@",
         "general-options-plus-left-out-ring-names": "@", "general-options-plus-left-out-target": "@",
         // An app's page
