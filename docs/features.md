@@ -200,23 +200,24 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   if you like. A press on the keys ("Change") records others and keeps the name and the
   icon; Esc then goes back to the keys that were there. "Done", Return or a click
   elsewhere closes the popover and keeps what you set. On a row that already has recorded
-  keys, "Edit" beside them (or "Keyboard Shortcut…" in the menu) opens it with them. The row then shows the icon and the name,
+  keys, the pencil beside them (or "Keyboard Shortcut…" in the menu) opens it with them. The row then shows the icon and the name,
   and the keys after them in grey. The icons:
   - "No Icon" comes first, then about 200 symbols in seven groups, the common ones first,
     then those for design, photo and video (lasso, crop, layers, align, eyedropper, text
     size, keyframe …).
   - The search finds them by their names in the language of the app, and by what they are
     for in English words ("upload", "gradient"). Under "More Icons" it also finds about
-    2,000 other symbols of macOS, by the English words of their names. An icon that one of
+    2,000 other symbols of macOS, by the English words of their names and by some everyday
+    ones ("coffee", "calculator"). An icon that one of
     Scrollio's own actions shows is found by that action's name too, in the language of the
-    app ("Copy", "Kopieren"). One character or emoji typed into the search (⌃⌘Space opens the
-    emoji of macOS) is offered first.
-  - "Your Picture…" takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
+    app ("Copy", "Kopieren"). One character or emoji typed into the search is offered first;
+    the smiling face beside it opens the emoji of macOS.
+  - "Your Picture…", the other button beside the search, takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
     icons. Scrollio keeps a small copy (at most 96 × 96 pixels), not the file: the icon
     stays when the file is gone, and goes with a settings file you export. A black, white
     or gray picture on a transparent ground (the usual SVG icon) is shown in the color of the
     text, or on a colored place in white or dark, as a symbol is; any other keeps its colors. A file of
-    more than 64 MB or 64 million pixels is not taken. A picture in a settings file is checked before it is opened, and left out if it is not a small PNG.
+    more than 64 MB or 64 million pixels is not taken, nor is a picture that shows nothing. A picture in a settings file is checked before it is opened, and left out if it is not a small PNG.
 
   A listed shortcut, an app to open and a mouse button have
   their own names and take none. The name and icon belong to that one button (or that
@@ -645,8 +646,9 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   what the action needs (the keys, their name and the icons of a key combination; the app
   or file; the address; the shortcut), and Color. Another drop switches to that place;
   "Done", Esc or the same drop closes. Every change is kept at once, and Edit › Undo takes
-  it back; only a typed address waits for Return or "Done", and closing the fields in any
-  other way leaves the place as it was. The card has one size: nothing around it moves.
+  it back. A typed web address is kept with Return or "Done", or when you leave its field
+  with a whole one ("example.com"); half of one, and Esc, leave the place as it was. The
+  card has one size: nothing around it moves.
   - Drag a drop onto another to swap the two. A secondary click on a drop (right button,
     two fingers, Control-click) offers "Swap With", which exchanges the place with another,
     with its name, icon and color, and "Clear". "Swap With" is also the last item of the
@@ -679,7 +681,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   selection and Show Desktop beside Mission Control.
 - An app can have a ring of its own. Its page in Apps (add the app there, or open it in
   the list) has a "Shortcut Ring" part. "Use settings from Shortcut Ring" is on for
-  every app; turn it off and the app gets eight places of its own and its own "Freeze
+  every app (Edit › Undo takes a turn of it back); turn it off and the app gets eight places of its own and its own "Freeze
   pointer while the ring is held open", which start as a copy of the ring as it is at that
   moment and are set like the pane's. That ring opens while the app is in front (the app
   in front, not the one under the pointer: the shortcuts go to it); while Scrollio's own
@@ -744,8 +746,8 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   the middle. When the ring opens, the places' drops leave the middle one after the
   other, clockwise from the top, and are in their places after a third of a second; you
   need not wait for them, the ring chooses from the first moment. The drop of the
-  shortcut you point at grows and moves a little outwards; without a color it also turns a
-  light gray, and a place with a color keeps it. The ring goes away at once.
+  shortcut you point at grows and moves a little outwards; without a color it also gets
+  lighter (darker in light mode), and a place with a color keeps it. The ring goes away at once.
   - On macOS 26 and later the drops are Liquid Glass: they flow out of one drop as the
     ring opens.
   - On macOS 14 and 15 they are the blurred material the system uses for its own
@@ -1165,7 +1167,7 @@ move to another Mac, to keep a copy, or to pass a setup on.
   `~/Library/Application Support/com.nikklemenc.Scrollio/Settings Backups`.
   "Restore…" appears under the row and lists them by their date and time, newest first,
   then "Show in Finder": the one you choose comes back through the same sheet.
-- A file that is not a Scrollio settings file, is damaged, is larger than 2 MB, holds
+- A file that is not a Scrollio settings file, is damaged, is larger than 16 MB, holds
   more than 1000 buttons and keys or 1000 apps, or was saved in a newer format than
   this version reads, changes nothing; the sheet says which.
 - From a file that is read, an import takes only what this version understands:

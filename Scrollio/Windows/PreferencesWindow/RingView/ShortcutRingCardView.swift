@@ -443,6 +443,8 @@ final class RingEditorStageView: NSView {
         }
         let to = target
         endDrag()
+        // (No pointer event tells where it is now: a drag sends its own.)
+        point(at: place(at: convert(event.locationInWindow, from: nil)))
         if let to { onSwap?(from, to) }
     }
 
@@ -496,6 +498,24 @@ final class RingDropLabel: NSTextField {
     var onPress: (() -> Void)?
     /// Off while a place is open: the name fades, and the ring lies under it then.
     var takesClicks = true
+    /// The whole name; what is shown of it is cut to its room (`fit`).
+    var text = ""
+
+    /// Shows as much of the name as `room` holds, and all of what stands behind it when the
+    /// app or file is gone ("Quarterly Report 20… (unavailable)"); the room it takes.
+    func fit(_ room: NSSize) -> NSSize {
+        // (The cell counts no more lines than it shows: the text is measured by itself, in the
+        // room the cell leaves it.)
+        let inset: CGFloat = 8
+        let attributes: [NSAttributedString.Key: Any] = [.font: font ?? NSFont.systemFont(ofSize: 12)]
+        stringValue = OpenTargetMark.cut(text) { shown in
+            NSAttributedString(string: shown, attributes: attributes).boundingRect(
+                with: NSSize(width: room.width - inset, height: 10_000), options: .usesLineFragmentOrigin
+            ).height <= room.height
+        }
+        let shown = cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room.width, height: 1000)) ?? .zero
+        return NSSize(width: min(ceil(shown.width), room.width), height: min(ceil(shown.height), room.height))
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         return takesClicks ? super.hitTest(point) : nil
@@ -563,6 +583,14 @@ final class ShortcutRingCardView: NSView {
     private(set) var content = Content()
     private(set) var editedPlace: Int?
     var onShowSharedRing: (() -> Void)?
+    /// Esc while a place is open, wherever in the card the keyboard is.
+    var onCancel: (() -> Void)?
+    /// The event being handled. Tests give theirs.
+    var currentEvent: () -> NSEvent? = { NSApp.currentEvent }
+    /// A place opened, closed or changed, and since then no click began: the rest of a
+    /// double-click goes nowhere. The ring moves, and another drop, a name or a field would
+    /// lie under the pointer by then.
+    private var holdsBackContinuedClicks = false
     /// Reduce Motion in System Settings › Accessibility. Tests replace it.
     var prefersReducedMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } {
         didSet { stage.prefersReducedMotion = prefersReducedMotion }
@@ -597,6 +625,32 @@ final class ShortcutRingCardView: NSView {
         return NSSize(width: width, height: Self.height)
     }
 
+    // MARK: Clicks and Esc
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = super.hitTest(point)
+        guard holdsBackContinuedClicks, hit != nil, let event = currentEvent(), event.type == .leftMouseDown else { return hit }
+        guard event.clickCount > 1 else {
+            holdsBackContinuedClicks = false
+            return hit
+        }
+        return self
+    }
+
+    /// A continued click that was held back (`hitTest`) ends here.
+    override func mouseDown(with event: NSEvent) {
+        guard event.clickCount <= 1 else { return }
+        super.mouseDown(with: event)
+    }
+
+    /// Esc from a drop, a button or any other control of the card that does not use it closes
+    /// the open place. (Passed on it would leave an app's page, which waits for the key
+    /// itself: `ApplicationDetailView.keyDown`.)
+    override func keyDown(with event: NSEvent) {
+        guard ApplicationDetailView.isEscape(event), editedPlace != nil, let onCancel else { return super.keyDown(with: event) }
+        onCancel()
+    }
+
     // MARK: Showing
 
     func show(_ content: Content) {
@@ -605,12 +659,15 @@ final class ShortcutRingCardView: NSView {
         for (place, drop) in stage.drops.enumerated() {
             let name = content.names.indices.contains(place) ? content.names[place] : nil
             drop.content = content.face.places[place]
-            drop.setAccessibilityValue(name ?? NSLocalizedString("unbound", comment: ""))
+            // (The keys of a shortcut with a name of its own: the ring shows them in its middle.)
+            let keys = drop.content.keys
+            let whole = name.map { keys.isEmpty ? $0 : $0 + " " + keys }
+            drop.setAccessibilityValue(whole ?? NSLocalizedString("unbound", comment: ""))
             drop.setAccessibilityHelp(content.isEditable ? NSLocalizedString("ring-card-tip", comment: "") : nil)
             let label = labels[place]
-            label.stringValue = name ?? (content.isEditable ? NSLocalizedString("ring-place-add", comment: "") : "")
+            label.text = name ?? (content.isEditable ? NSLocalizedString("ring-place-add", comment: "") : "")
             label.textColor = name == nil ? .secondaryLabelColor : .labelColor
-            label.toolTip = name
+            label.toolTip = whole
             label.onPress = content.isEditable ? { [weak self] in self?.stage.onPress?(place) } : nil
         }
         tipLabel.stringValue = content.note ?? (content.isEditable ? NSLocalizedString("ring-card-tip", comment: "") : "")
@@ -626,6 +683,7 @@ final class ShortcutRingCardView: NSView {
     /// the pane before.
     func edit(_ place: Int?, animated: Bool = true) {
         let wasOpen = editedPlace != nil
+        if place != editedPlace { holdsBackContinuedClicks = true }
         editedPlace = place
         stage.select(place)
         // (From the first moment, not once they are gone.)
@@ -708,18 +766,21 @@ final class ShortcutRingCardView: NSView {
         let stage = Self.frames(isEditing: false, width: bounds.width).stage
         let radius = ShortcutRingGeometry.placeDiameter * RingEditorStageView.ringScale / 2
         let edge: CGFloat = 12, gap: CGFloat = 11
+        // How far from its middle at rest a lit drop reaches outwards.
+        let lit = radius * RingDropView.growth + ShortcutRingDrops.litPush * RingEditorStageView.ringScale
         for (place, label) in labels.enumerated() {
             let inStage = RingEditorStageView.middle(ofPlace: place)
             let middle = NSPoint(x: stage.minX + inStage.x, y: stage.minY + RingEditorStageView.side - inStage.y)
-            func size(within room: CGFloat) -> NSSize {
-                let size = label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: max(room, 20), height: 100)) ?? .zero
-                return NSSize(width: ceil(size.width), height: min(ceil(size.height), 32))
+            // (What says that something is gone stays in sight: the name gives way.)
+            func size(within room: CGFloat, lines: Int = 2) -> NSSize {
+                return label.fit(NSSize(width: max(room, 20), height: lines == 1 ? 17 : 32))
             }
             switch place {
             case 0, ShortcutRingSettings.placeCount / 2:
-                // (Above and below it there is room for one line, and for a long one.)
-                let size = size(within: 260)
-                let y = place == 0 ? max(4, middle.y - radius - 6 - size.height) : middle.y + radius + 6
+                // (Above and below it there is room for one line, a long one, beside the drop
+                // as large as it gets when it is lit.)
+                let size = size(within: 300, lines: 1)
+                let y = place == 0 ? max(4, middle.y - lit - 3 - size.height) : middle.y + lit + 3
                 label.alignment = .center
                 label.frame = NSRect(x: middle.x - size.width / 2, y: y, width: size.width, height: size.height)
             case 1..<(ShortcutRingSettings.placeCount / 2):

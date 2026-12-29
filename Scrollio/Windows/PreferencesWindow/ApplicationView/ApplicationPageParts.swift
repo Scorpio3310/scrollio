@@ -830,7 +830,9 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// now (a ring read from the settings knows only that).
     func ringStartedFromSuggestion(suggested: [ShortcutRingPlace]) -> Bool {
         guard let own = application.ownRingPlaces else { return false }
-        return application.ring?.startedFromSuggestion == true || own == suggested
+        // (In whatever colors.)
+        return application.ring?.startedFromSuggestion == true
+            || own.count == suggested.count && zip(own, suggested).allSatisfy { $0.holdsTheSame(as: $1) }
     }
 
     /// How many places of the app's suggestion the keyboard layout leaves empty, under the
@@ -894,9 +896,6 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// Undo brings back what was there.
     private func resetRing(undoManager undo: UndoManager?) {
         guard hasSettingsToReset else { return }
-        let showing = partShowing ?? { [weak self] entry in
-            self?.application === entry ? self : nil
-        }
         let suggested = suggestedPlaces()
         let general = Options.shared.ring
         Self.fillRing(
@@ -906,11 +905,18 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
                 fromSuggestion: suggested != nil, inherit: application.usesGeneralRing ? false : nil
             ),
             actionName: Self.resetActionName(for: application, suggested: suggestion != nil),
-            undoManager: undo, showing: showing, place: PreferencesUndoPlace(of: self)
+            undoManager: undo, showing: partShowingNow, place: PreferencesUndoPlace(of: self)
         )
     }
 
-    /// What a click on the button, its Undo or its Redo puts into an app's entry.
+    /// `partShowing`, or this part while it shows the entry.
+    private var partShowingNow: (Application) -> ApplicationRingPartViewController? {
+        return partShowing ?? { [weak self] entry in
+            self?.application === entry ? self : nil
+        }
+    }
+
+    /// What a click on the switch or on the button, its Undo or its Redo puts into an app's entry.
     private struct RingStep {
         var places: [ShortcutRingPlace] = []
         var freezePointer: Bool?
@@ -1044,10 +1050,23 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     @objc func generalRingClick(_ sender: NSSwitch) {
         // First what is being edited (a name) goes into the ring, while it is still the
         // app's own.
-        ringController.endEditing()
+        ringController.endEditing(isPartOfAChange: true)
         let uses = sender.state == .on
-        application.setUsesGeneralRing(
-            uses, general: Options.shared.ring, suggested: uses || application.ring != nil ? nil : suggestedPlaces()
+        guard application.usesGeneralRing != uses else { return }
+        let general = Options.shared.ring, own = application.ring
+        let suggested = uses || own != nil ? nil : suggestedPlaces()
+        // A step for Edit › Undo of its own: an Undo of what was changed in the app's ring
+        // before would otherwise change it while the general one shows.
+        Self.fillRing(
+            of: application, with: RingStep(
+                places: own?.places ?? suggested ?? general.places,
+                freezePointer: own.map { $0.freezePointer } ?? general.freezePointer,
+                fromSuggestion: own?.startedFromSuggestion ?? (suggested != nil), inherit: uses
+            ),
+            actionName: String(format: NSLocalizedString("apps-undo-ring-switch", comment: ""), application.getName()),
+            // (A manager that groups only by hand, as a test's, takes a step only inside a group.)
+            undoManager: undoTarget.flatMap { $0.groupsByEvent || $0.groupingLevel > 0 ? $0 : nil },
+            showing: partShowingNow, place: PreferencesUndoPlace(of: self)
         )
         resetToDefaults.endUndoOffer()
         sync()

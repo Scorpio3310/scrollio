@@ -236,7 +236,7 @@ final class ShortcutRingCardTests: XCTestCase {
         let fields = pane.editor.labelEditor
         step(undo) {
             fields.iconChooser.search("lasso")
-            fields.iconChooser.chooseSelected()
+            fields.iconChooser.chooseMarked()
         }
         XCTAssertEqual(Options.shared.ring[1].label, ShortcutLabel(name: nil, icon: .symbol("lasso")))
         fields.nameField.stringValue = "Lasso"
@@ -498,7 +498,7 @@ final class ShortcutRingCardTests: XCTestCase {
         Options.shared.ring[2] = ShortcutRingPlace(action: Self.keys)
         let (pane, _, _) = makePane()
         let icons = pane.editor.labelEditor.iconChooser
-        var answers: [(ShortcutPicture?) -> Void] = []
+        var answers: [(ShortcutPictureMaker.Outcome) -> Void] = []
         icons.makePicture = { _, done in answers.append(done) }
         let picture = try XCTUnwrap(ShortcutPictureTests.picture())
         let before = Options.shared.ring
@@ -510,12 +510,12 @@ final class ShortcutRingCardTests: XCTestCase {
             pane.open(1, animated: false)
             icons.take(URL(fileURLWithPath: "/nowhere/logo.png"))
             leave()
-            answers.last?(picture)
+            answers.last?(.picture(picture))
             XCTAssertEqual(Options.shared.ring, before, name)
         }
         pane.open(1, animated: false)
         icons.take(URL(fileURLWithPath: "/nowhere/logo.png"))
-        answers.last?(picture)
+        answers.last?(.picture(picture))
         XCTAssertEqual(Options.shared.ring[1].label?.icon, .picture(picture))
         pane.close(animated: false)
     }
@@ -596,12 +596,56 @@ final class ShortcutRingCardTests: XCTestCase {
         return editor.control(editor.addressField, textView: NSTextView(), doCommandBy: selector)
     }
 
-    /// Only Return and "Done" store a typed address, with an Undo; everything else that closes
-    /// the fields is a Cancel. Leaving the field stores nothing and loses nothing.
-    func testATypedAddressIsStoredByReturnOrDoneAlone() throws {
+    /// A whole address goes to the place when the field is left, whatever for, as a typed name
+    /// does, with an Undo; Esc never stores one.
+    func testAWholeAddressIsStoredWhenItIsLeftAndNotByEsc() throws {
+        let (pane, undo, _) = makePane()
+        let editor = pane.editor
+        for (name, leave) in [
+            ("another drop", { try self.click(4, on: pane.cardView.stage) }), ("the same drop", { try self.click(1, on: pane.cardView.stage) }),
+            ("the pane", { pane.viewWillDisappear() }), ("Tab", {
+                editor.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: editor.addressField))
+            }),
+        ] as [(String, () throws -> Void)] {
+            for (typed, stored) in [("example.com/a", "https://example.com/a"), ("mailto:a@example.com", "mailto:a@example.com")] {
+                pane.open(1, animated: false)
+                editor.pullDown.onWebAddressRequested?()
+                type(typed, editor)
+                try step(undo) { try leave() }
+                XCTAssertEqual(Options.shared.ring[1].openTarget, .address(URL(string: stored)!), name)
+                XCTAssertFalse(editor.hasTypedAddress, name)
+                pane.close(animated: false)
+                undo.undo()
+                XCTAssertEqual(Options.shared.ring, .default, "\(name): one step")
+                XCTAssertFalse(undo.canUndo, name)
+            }
+        }
+        for typed in ["example.com/a", "https://example.com"] {
+            pane.open(1, animated: false)
+            editor.pullDown.onWebAddressRequested?()
+            type(typed, editor)
+            XCTAssertTrue(command(#selector(NSResponder.cancelOperation(_:)), editor))
+            XCTAssertNil(pane.editedPlace)
+            // The same with the keyboard elsewhere in the card.
+            pane.open(1, animated: false)
+            editor.pullDown.onWebAddressRequested?()
+            type(typed, editor)
+            pane.cardView.keyDown(with: try key(53, in: try XCTUnwrap(pane.view.window)))
+            XCTAssertNil(pane.editedPlace)
+            XCTAssertEqual(Options.shared.ring, .default)
+        }
+        XCTAssertEqual(OpenTargetPayload.complete(typedAddress: " example.com "), URL(string: "https://example.com"))
+        for half in ["", "exam", "example.", ".com", "http://", "a b.com", "localhost"] {
+            XCTAssertNil(OpenTargetPayload.complete(typedAddress: half), half)
+        }
+    }
+
+    /// Half an address is stored by Return and "Done" alone, with an Undo; everything else that
+    /// closes the fields is a Cancel. Leaving the field stores nothing and loses nothing.
+    func testHalfAnAddressIsStoredByReturnOrDoneAlone() throws {
         let (pane, undo, window) = makePane()
         let editor = pane.editor
-        let address = URL(string: "https://example.com/a")!
+        let address = URL(string: "https://example")!
         let ends: [(String, () -> Void)] = [
             ("Esc", { XCTAssertTrue(self.command(#selector(NSResponder.cancelOperation(_:)), editor)) }),
             ("the same drop", { pane.placePressed(1) }), ("another drop", { pane.placePressed(4) }),
@@ -612,7 +656,7 @@ final class ShortcutRingCardTests: XCTestCase {
             pane.open(1, animated: false)
             editor.pullDown.onWebAddressRequested?()
             XCTAssertEqual(editor.fields, .address)
-            type("example.com/a", editor)
+            type("example", editor)
             end()
             XCTAssertEqual(Options.shared.ring, .default, name)
             XCTAssertFalse(undo.canUndo, name)
@@ -624,11 +668,11 @@ final class ShortcutRingCardTests: XCTestCase {
         ] as [(String, () -> Void)] {
             pane.open(1, animated: false)
             editor.pullDown.onWebAddressRequested?()
-            type("example.com/a", editor)
+            type("example", editor)
             // Tab to somewhere else in the fields, and a color: the address still waits.
             editor.controlTextDidEndEditing(Notification(name: NSControl.textDidEndEditingNotification, object: editor.addressField))
             step(undo) { pane.paintPlace(Self.blue) }
-            XCTAssertEqual(editor.addressField.stringValue, "example.com/a")
+            XCTAssertEqual(editor.addressField.stringValue, "example")
             XCTAssertEqual(Options.shared.ring[1].action, ShortcutRingSettings.default[1].action)
             step(undo) { end() }
             XCTAssertNil(pane.editedPlace, name)
@@ -706,6 +750,175 @@ final class ShortcutRingCardTests: XCTestCase {
         XCTAssertEqual(pane.editor.labelEditor.nameField.stringValue, "Imported")
         pane.close(animated: false)
         XCTAssertEqual(Options.shared.ring, imported)
+    }
+
+    /// The rest of a double-click goes nowhere: the ring moved under the pointer, and another
+    /// drop, a name or a field would take it. The next click counts again.
+    func testTheRestOfADoubleClickGoesNowhere() throws {
+        let (pane, _, _) = makePane()
+        let card = pane.cardView!
+        func click(_ count: Int) throws -> NSEvent {
+            return try XCTUnwrap(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: count, pressure: 1
+            ))
+        }
+        let spot = card.convert(NSPoint(x: card.stage.frame.midX, y: card.stage.frame.midY), to: card.superview)
+        func hit(_ count: Int) throws -> NSView? {
+            let event = try click(count)
+            card.currentEvent = { event }
+            return card.hitTest(spot)
+        }
+        XCTAssertFalse(try hit(1) === card)
+        XCTAssertFalse(try hit(2) === card, "nothing moved")
+        for change in [{ pane.open(2, animated: false) }, { pane.open(6, animated: false) }, { pane.close(animated: false) }] {
+            _ = try hit(1)
+            change()
+            XCTAssertTrue(try hit(2) === card)
+            XCTAssertTrue(try hit(3) === card)
+            card.mouseDown(with: try click(2))
+            let open = pane.editedPlace
+            XCTAssertFalse(try hit(1) === card)
+            XCTAssertFalse(try hit(2) === card, "a double-click that begins now")
+            XCTAssertEqual(pane.editedPlace, open)
+        }
+    }
+
+    /// While keys are recorded into a place that holds none, no name and no icon of the place
+    /// that was open before stand in the fields; other keys for a shortcut keep its own.
+    func testARecordingShowsNothingOfThePlaceBefore() throws {
+        let label = try XCTUnwrap(ShortcutLabel(name: "Before", icon: .symbol("lasso")))
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys, label: label)
+        let (pane, _, _) = makePane()
+        let fields = pane.editor.labelEditor
+        let inline = try XCTUnwrap(pane.editor.pullDown.inlineKeys as? InlineKeyPopover)
+        inline.announce = { _ in }
+        pane.open(1, animated: false)
+        inline.show(at: pane.editor.pullDown, waitingHint: "")
+        XCTAssertEqual(fields.label, label, "its own")
+        inline.hide()
+        pane.open(4, animated: false)
+        inline.show(at: pane.editor.pullDown, waitingHint: "")
+        XCTAssertTrue(fields.isRecording)
+        XCTAssertNil(fields.label)
+        inline.hide()
+        XCTAssertEqual(Options.shared.ring[1].label, label)
+        XCTAssertEqual(Options.shared.ring[4], ShortcutRingSettings.default[4])
+        pane.close(animated: false)
+    }
+
+    /// "(unavailable)" stays in sight behind a name that has no room, beside its drop and in
+    /// "Opens"; the tool tips have it all.
+    func testWhatIsGoneSaysSoHoweverLongItsNameIs() throws {
+        let long = "A Quarterly Report With A Very Long Name Indeed That No Card Has Room For 2026.pages"
+        for place in [0, 2, 3, 4, 6] {
+            Options.shared.ring[place] = ShortcutRingPlace(openTarget: OpenTargetPayload(
+                path: "/nowhere/\(place) \(long)", bundleID: nil, arguments: "", kind: .file
+            ))
+        }
+        let (pane, _, window) = makePane()
+        for place in [0, 2, 3, 4, 6] {
+            let label = pane.cardView.labels[place]
+            XCTAssertTrue(label.stringValue.hasSuffix("… (unavailable)"), label.stringValue)
+            XCTAssertTrue(label.stringValue.hasPrefix("\(place) A Quar"))
+            XCTAssertEqual(label.toolTip, "\(place) \(long) (unavailable)")
+            XCTAssertLessThanOrEqual(
+                label.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: label.frame.width, height: 1000)).height ?? 100,
+                label.frame.height + 1, "nothing of it is cut"
+            )
+            XCTAssertTrue(pane.cardView.bounds.contains(label.frame))
+        }
+        pane.open(2, animated: false)
+        window.contentView?.layoutSubtreeIfNeeded()
+        let field = pane.editor.opensField
+        XCTAssertEqual(field.markLabel.stringValue, " (unavailable)")
+        XCTAssertEqual(field.toolTip, "2 \(long) (unavailable)")
+        XCTAssertGreaterThanOrEqual(field.markLabel.frame.width, field.markLabel.intrinsicContentSize.width - 0.5)
+        XCTAssertLessThanOrEqual(field.markLabel.frame.maxX, field.hintLabel.frame.minX)
+        Options.shared.ring[5] = ShortcutRingPlace(openTarget: .shortcut(named: "Make GIF"))
+        pane.reload()
+        pane.open(5, animated: false)
+        XCTAssertEqual(pane.editor.runsField.toolTip, "Make GIF")
+        XCTAssertEqual(pane.editor.runsField.markLabel.stringValue, "")
+        pane.close(animated: false)
+    }
+
+    /// "Change" and "Choose…" are small text: 4.5:1 on the field, whatever the accent colour.
+    func testChangeCanBeRead() {
+        let accents: [NSColor] = [.systemBlue, .systemPurple, .systemPink, .systemRed, .systemOrange, .systemYellow, .systemGreen, .systemGray]
+        for name in [NSAppearance.Name.aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua] {
+            NSAppearance(named: name)?.performAsCurrentDrawingAppearance {
+                let dark = ShortcutRingArtwork.isDark()
+                for accent in accents + [.controlAccentColor] {
+                    let shown = ShortcutKeysField.legible(accent, dark: dark)
+                    XCTAssertGreaterThanOrEqual(ShortcutRingArtwork.contrast(shown, ShortcutKeysField.farthestGround(dark: dark)), 4.5)
+                    XCTAssertGreaterThanOrEqual(ShortcutRingArtwork.contrast(shown, dark ? .black : .white), 4.5)
+                }
+                XCTAssertGreaterThanOrEqual(
+                    ShortcutRingArtwork.contrast(ShortcutKeysField.hintColour, ShortcutKeysField.farthestGround(dark: dark)), 4.5, name.rawValue
+                )
+            }
+        }
+    }
+
+    /// The colors of macOS open beside the window, on its screen.
+    func testTheColorPanelOpensBesideTheWindow() {
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 870), size = NSSize(width: 230, height: 400)
+        let place = { (window: NSRect) in NSRect(origin: ShortcutRingColorPanel.origin(of: size, beside: window, in: screen), size: size) }
+        let left = NSRect(x: 100, y: 100, width: 720, height: 640), right = NSRect(x: 700, y: 100, width: 720, height: 640)
+        XCTAssertEqual(place(left).origin, NSPoint(x: 832, y: 340), "right of it, their tops in line")
+        XCTAssertEqual(place(right).maxX, 688, "left of it where there is no room at the right")
+        for window in [left, right, NSRect(x: 0, y: 0, width: 1440, height: 870), NSRect(x: 200, y: -100, width: 1100, height: 300)] {
+            XCTAssertTrue(screen.contains(place(window)), "\(window)")
+        }
+    }
+
+    /// After a drag nothing stays lit but what the pointer is at; and a lit drop leaves the
+    /// names above and below it alone.
+    func testAfterADragOnlyThePlaceUnderThePointerIsLit() throws {
+        let (pane, _, _) = makePane()
+        let stage = pane.cardView.stage
+        let ends: [(to: NSPoint, lit: Set<Int>)] = [(middle(5), [5]), (NSPoint(x: 2, y: 2), []), (middle(1), [1])]
+        for (to, lit) in ends {
+            stage.point(at: 1)
+            stage.mouseDown(with: try mouse(.leftMouseDown, at: middle(1), in: stage))
+            stage.mouseDragged(with: try mouse(.leftMouseDragged, at: NSPoint(x: middle(1).x + 20, y: middle(1).y - 20), in: stage))
+            stage.mouseDragged(with: try mouse(.leftMouseDragged, at: to, in: stage))
+            stage.mouseUp(with: try mouse(.leftMouseUp, at: to, in: stage))
+            XCTAssertEqual(stage.litPlaces, lit)
+        }
+        stage.drops.forEach { $0.lit = 1 }
+        for place in 0..<8 {
+            let drop = stage.drops[place]
+            let circle = pane.cardView.convert(drop.convert(drop.circle, to: stage), from: stage)
+            XCTAssertFalse(circle.intersects(pane.cardView.labels[place].frame.insetBy(dx: 0, dy: 1)) && [0, 4].contains(place), "\(place)")
+        }
+    }
+
+    /// A shortcut with a name of its own has its keys in the tool tip and for VoiceOver.
+    func testANamedShortcutSaysItsKeysToo() throws {
+        Options.shared.ring[1] = ShortcutRingPlace(action: Self.keys, label: ShortcutLabel(name: "Copy PNG", icon: nil))
+        Options.shared.ring[2] = ShortcutRingPlace(action: Self.keys)
+        let (pane, _, _) = makePane()
+        let keys = pane.face.places[1].keys
+        XCTAssertFalse(keys.isEmpty)
+        XCTAssertEqual(pane.cardView.labels[1].stringValue, "Copy PNG")
+        XCTAssertEqual(pane.cardView.labels[1].toolTip, "Copy PNG \(keys)")
+        XCTAssertEqual(pane.cardView.stage.drops[1].accessibilityValue() as? String, "Copy PNG \(keys)")
+        XCTAssertEqual(pane.cardView.labels[2].toolTip, keys, "once")
+        XCTAssertEqual(pane.cardView.labels[0].toolTip, pane.cardView.labels[0].stringValue)
+    }
+
+    /// Both ways to use the ring stand under "Button or key", within its two lines.
+    func testBothWaysToUseTheRingAreSaid() {
+        let summary = ShortcutRingBindingSummary(triggerTitles: ["Gesture button"])
+        XCTAssertEqual(
+            summary.explanation(fittingTwoLinesOf: 300),
+            "Hold it, move towards a shortcut and let go. Or press and let go, then click one."
+        )
+        XCTAssertEqual(summary.explanation(fittingTwoLinesOf: 130), "Hold it, move towards a shortcut and let go.")
+        let (pane, _, _) = makePane()
+        XCTAssertTrue(pane.triggerRow.explanation?.hasSuffix("then click one.") ?? false, pane.triggerRow.explanation ?? "")
     }
 
     // MARK: Rules from before the card

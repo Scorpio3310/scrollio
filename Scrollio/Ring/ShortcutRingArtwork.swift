@@ -18,8 +18,10 @@
 //
 //  A place with a color of its own (`ShortcutRingColor`) is filled with it, lit or not, and
 //  what stands in it is white or near black, whichever can be read on it. The lit place only
-//  grows and moves outwards: no outline, no other color. One without a color also turns a
-//  pale gray (`litFill`).
+//  grows and moves outwards: no outline, no other color. One without a color also stands out
+//  from the drops beside it: opaque ones turn a pale gray (`litFill`); on glass and on the
+//  blurred material, which take on what lies behind them, a translucent veil makes the drop
+//  lighter in dark mode and darker in light mode than it was (`litVeil`).
 //
 
 import Cocoa
@@ -471,8 +473,9 @@ enum ShortcutRingArtwork {
 
     // MARK: Colours
 
-    /// The body of the lit place when it has no color of its own: a pale gray, never the
-    /// accent colour; further from the drops around it under "Increase contrast".
+    /// The body of the lit place when it has no color of its own, where the drops are drawn
+    /// opaque (`dropFill`): a pale gray, never the accent colour; further from the drops
+    /// around it under "Increase contrast".
     static let litFill = NSColor(name: "ShortcutRingLitFill") { appearance in
         let dark = appearance.bestMatch(from: [
             .aqua, .darkAqua, .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
@@ -485,18 +488,46 @@ enum ShortcutRingArtwork {
         }
     }
 
+    /// What lies over the lit place without a color of its own on glass or the blurred
+    /// material. Glass is as light as what is behind it: measured on macOS 26, a drop at rest
+    /// is 33 over black and 99 over white in dark mode, 172 and 247 in light mode (of 255).
+    /// A fixed gray was gone over one of them. The veil moves the drop by the same way
+    /// wherever it lies: to 105 and 144 in dark mode, where white still has 3:1 on it (149 is
+    /// the limit), and to 139 and 199 in light mode. Over the usual dark desktop and white
+    /// page that is what the opaque gray is. (With "Increase contrast" and "Reduce
+    /// transparency" the drops are opaque.)
+    static func litVeil(dark: Bool) -> NSColor {
+        return dark
+            ? NSColor(srgbRed: 0.82, green: 0.82, blue: 0.89, alpha: 0.41)
+            : NSColor(srgbRed: 0.06, green: 0.11, blue: 0.24, alpha: 0.21)
+    }
+
+    /// What stands in a place without a color, `lit` (0 … 1) of the way to its lit size: `ink`
+    /// at rest, and all of white or near black on the veil, which is nearer to them.
+    static func ink(_ ink: NSColor, lit: CGFloat, dark: Bool) -> NSColor {
+        return blend(ink, NSColor(white: dark ? 1 : 0, alpha: dark ? 1 : 0.85), lit)
+    }
+
     /// What stands on `fill` (a place's own color, the accent colour of a key): white where
     /// it has a contrast of at least 3:1 to it, what an icon and large text need to be seen
     /// (WCAG); near black on every lighter one (5:1 there and more). Not the better of the
     /// two: near black is that on many a color on which macOS, too, puts white.
     static func litInk(on fill: NSColor) -> NSColor {
-        guard let colour = fill.usingColorSpace(.sRGB) else { return .white }
-        func linear(_ value: CGFloat) -> CGFloat {
-            return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+        return contrast(fill, .white) >= 3 ? .white : NSColor(white: 0, alpha: 0.85)
+    }
+
+    /// How well one opaque colour can be told from another (WCAG: 1 to 21).
+    static func contrast(_ one: NSColor, _ other: NSColor) -> CGFloat {
+        func luminance(_ colour: NSColor) -> CGFloat {
+            guard let colour = colour.usingColorSpace(.sRGB) else { return 0 }
+            func linear(_ value: CGFloat) -> CGFloat {
+                return value <= 0.03928 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * linear(colour.redComponent) + 0.7152 * linear(colour.greenComponent)
+                + 0.0722 * linear(colour.blueComponent)
         }
-        let luminance = 0.2126 * linear(colour.redComponent) + 0.7152 * linear(colour.greenComponent)
-            + 0.0722 * linear(colour.blueComponent)
-        return 1.05 / (luminance + 0.05) >= 3 ? .white : NSColor(white: 0, alpha: 0.85)
+        let values = [luminance(one), luminance(other)].sorted()
+        return (values[1] + 0.05) / (values[0] + 0.05)
     }
 
     static func isDark() -> Bool {
@@ -684,7 +715,8 @@ enum ShortcutRingArtwork {
                     color.setFill()
                     NSBezierPath(ovalIn: circle).fill()
                 } else if drop.lit > 0 {
-                    litFill.withAlphaComponent(drop.lit).setFill()
+                    let veil = litVeil(dark: dark)
+                    veil.withAlphaComponent(veil.alphaComponent * drop.lit).setFill()
                     NSBezierPath(ovalIn: circle).fill()
                 }
             }

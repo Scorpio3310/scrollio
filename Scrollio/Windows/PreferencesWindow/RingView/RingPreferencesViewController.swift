@@ -96,7 +96,7 @@ struct ShortcutRingBindingSummary: Equatable {
     }
 
     /// The explanation of the pane's first row: with one button or key (which the pull-down
-    /// names), what to do with it; with more, the buttons and keys, joined as a list; or
+    /// names), what to do with it, both ways; with more, the buttons and keys, joined as a list; or
     /// in which apps only and with what ("Only in Figma: Thumb panel."); or that there is
     /// none yet; and that a key combination works too (but for the apps' line, also one
     /// that Logi Options+ sends for a button), except while a key is among what the line
@@ -116,6 +116,10 @@ struct ShortcutRingBindingSummary: Equatable {
             let isKey = namesAKey || (picture.onlyInAppPath == nil && picture.event?.type == .keyboard)
             let whatToDo = NSLocalizedString("ring-trigger-one-key", comment: "")
             let withKeys = NSLocalizedString("ring-trigger-one", comment: "")
+            // Both ways to use the ring, where they have room: nothing else in the pane says
+            // the second.
+            let bothWays = LocalizedText.joined([whatToDo, NSLocalizedString("ring-trigger-click-way", comment: "")])
+            if Self.fitsTwoLines(bothWays, width: width) { return bothWays }
             return isKey || !Self.fitsTwoLines(withKeys, width: width) ? whatToDo : withKeys
         }
         if hasTrigger {
@@ -363,8 +367,8 @@ final class RingPreferencesViewController: NSViewController {
         resetToDefaults?.endUndoOffer()
     }
 
-    /// Closes the open place: a recording that still waits for a key ends, a typed name is
-    /// kept, a typed address that was not confirmed is not, "Open App or File" and the colors
+    /// Closes the open place: a recording that still waits for a key ends, a typed name and
+    /// a whole address are kept, "Open App or File" and the colors
     /// of macOS close (the pane is left, or an app's page takes its ring away).
     /// - Parameter isPartOfAChange: a change of the whole ring follows, whose Undo brings back
     ///   the ring as it is after this: a name stored now takes no step of its own.
@@ -517,15 +521,15 @@ final class RingPreferencesViewController: NSViewController {
         cardView.edit(place, animated: animated)
     }
 
-    /// The fields go, the ring is back in the middle; a typed name is kept, a typed address
-    /// only when Return or "Done" stored it before.
-    func close(animated: Bool = true) {
+    /// The fields go, the ring is back in the middle; a typed name is kept, and so is a whole
+    /// address (`cancels`, Esc: not that one).
+    func close(animated: Bool = true, cancels: Bool = false) {
         guard let place = editedPlace else { return }
         let hasKeyboard = { [unowned self] in
             (self.view.window?.firstResponder as? NSView)?.isDescendant(of: self.cardView.editor) ?? false
         }
         var hadKeyboard = hasKeyboard()
-        leaveFields()
+        leaveFields(cancels: cancels)
         editedPlace = nil
         if hasKeyboard() { hadKeyboard = true }
         cardView.edit(nil, animated: animated)
@@ -535,10 +539,11 @@ final class RingPreferencesViewController: NSViewController {
 
     /// Whatever is under way in the fields ends: a recording, a name, an address, a picture
     /// that is still read, "Open App or File", a color.
-    private func leaveFields() {
+    private func leaveFields(cancels: Bool = false) {
         let editor = cardView.editor
         editor.pullDown.cancelShortcutRecording()
         storeLabel()
+        if !cancels { editor.storeWholeAddress() }
         editor.forgetAddress()
         asksForAddress = false
         editor.labelEditor.iconChooser.forgetFile()
@@ -552,7 +557,7 @@ final class RingPreferencesViewController: NSViewController {
             nextResponder?.tryToPerform(#selector(NSResponder.cancelOperation(_:)), with: sender)
             return
         }
-        close()
+        close(cancels: true)
     }
 
     /// The open place's fields, as it is stored now. `afresh`: another place was opened; else
@@ -572,7 +577,12 @@ final class RingPreferencesViewController: NSViewController {
         editor.color = held.color
         switch fields {
         case .keys:
-            guard recording?.isRecording != true else { break }
+            guard recording?.isRecording != true else {
+                // (The name and the icon of this place, dimmed: none before its first keys, not
+                // those of the place that was open before.)
+                editor.labelEditor.show(held.label)
+                break
+            }
             let keys = Self.keysText(of: held)
             if afresh {
                 editor.labelEditor.reset(keys: keys, label: held.label)
@@ -581,9 +591,9 @@ final class RingPreferencesViewController: NSViewController {
                 editor.labelEditor.show(held.label)
             }
         case .file:
-            editor.opensField.content = .keys(RingPlaceMenuModel.shownName(of: held) ?? "")
+            editor.opensField.show(RingPlaceMenuModel.shownName(of: held) ?? "")
         case .shortcut:
-            editor.runsField.content = .keys(held.openTarget?.plainName ?? "")
+            editor.runsField.show(held.openTarget?.plainName ?? "")
         case .address:
             editor.showAddress(asksForAddress ? "" : held.openTarget?.path ?? "", afresh: afresh)
         case .empty, .listed:
@@ -801,6 +811,7 @@ final class RingPreferencesViewController: NSViewController {
     private func chooseOtherColor(from color: ShortcutRingColor?, ofOpenPlace: Bool) {
         colorPanel.end()
         colorPanel.undoManager = { [weak self] in self?.undoTarget }
+        colorPanel.window = view.window
         var painted: [ShortcutRingPlace]?
         // The places with `color` where it paints, and which those are; nil: nothing can be
         // painted.
@@ -1102,7 +1113,8 @@ final class RingPreferencesViewController: NSViewController {
         fields.onIconChosen = { [weak self] in self?.storeLabel() }
         fields.onNameEnded = { [weak self] in self?.storeLabel() }
         fields.onDone = { [weak self] in self?.close() }
-        fields.onCancel = { [weak self] in self?.close() }
+        fields.onCancel = { [weak self] in self?.close(cancels: true) }
+        card.onCancel = { [weak self] in self?.close(cancels: true) }
 
         let recording = InlineKeyPopover(editor: fields)
         recording.onRecordingChange = { [weak self] isRecording in

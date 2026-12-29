@@ -69161,7 +69161,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "よく使う記号"
+            "value": "よく使うアイコン"
           }
         },
         "ko": {
@@ -69227,7 +69227,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Versuche ein anderes Wort oder gib ein einzelnes Zeichen ein."
+            "value": "Versuche ein anderes Wort, auch auf Englisch, oder gib ein einzelnes Zeichen ein."
           }
         },
         "en": {
@@ -69239,79 +69239,79 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prueba con otra palabra o escribe un solo carácter."
+            "value": "Prueba con otra palabra, también en inglés, o escribe un solo carácter."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Essayez un autre mot ou tapez un seul caractère."
+            "value": "Essayez un autre mot, aussi en anglais, ou tapez un seul caractère."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prova con un’altra parola o digita un solo carattere."
+            "value": "Prova con un’altra parola, anche in inglese, o digita un solo carattere."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "別の言葉で検索するか、1文字だけ入力してください。"
+            "value": "別の言葉（英語でも可）で検索するか、1文字だけ入力してください。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "다른 단어를 입력하거나 문자 하나를 입력하십시오."
+            "value": "다른 단어(영어도 가능)를 입력하거나 문자 하나를 입력하십시오."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Probeer een ander woord of typ één teken."
+            "value": "Probeer een ander woord, ook in het Engels, of typ één teken."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Spróbuj innego słowa lub wpisz jeden znak."
+            "value": "Spróbuj innego słowa, także po angielsku, lub wpisz jeden znak."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tente outra palavra ou digite um caractere."
+            "value": "Tente outra palavra, também em inglês, ou digite um caractere."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Попробуйте другое слово или введите один знак."
+            "value": "Попробуйте другое слово, можно и на английском, или введите один знак."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Poskusite z drugo besedo ali vnesite en znak."
+            "value": "Poskusite z drugo besedo, tudi angleško, ali vnesite en znak."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Başka bir sözcük deneyin veya tek bir karakter yazın."
+            "value": "Başka bir sözcük (İngilizce de olabilir) deneyin veya tek bir karakter yazın."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "试试其他词语，或键入一个字符。"
+            "value": "试试其他词语（也可用英文），或键入一个字符。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "試試其他字詞，或輸入一個字元。"
+            "value": "試試其他字詞（也可用英文），或輸入一個字元。"
           }
         }
       }
@@ -119416,7 +119416,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Klick auf einen Kurzbefehl, um ihn zu ändern, oder zieh ihn an einen anderen Platz."
+            "value": "Klicke auf einen Kurzbefehl, um ihn zu ändern, oder ziehe ihn an einen anderen Platz."
           }
         },
         "en": {
@@ -120760,91 +120760,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Symbole suchen"
+            "value": "Suchen oder Zeichen eingeben"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Search icons"
+            "value": "Search or type a character"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar iconos"
+            "value": "Busca o escribe un carácter"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Rechercher"
+            "value": "Chercher ou taper un caractère"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cerca icone"
+            "value": "Cerca o digita un carattere"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "アイコンを検索"
+            "value": "検索または1文字入力"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "아이콘 검색"
+            "value": "검색 또는 문자 입력"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zoek symbolen"
+            "value": "Zoek of typ een teken"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Szukaj ikon"
+            "value": "Szukaj lub wpisz znak"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Buscar ícones"
+            "value": "Busque ou digite um caractere"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Поиск значков"
+            "value": "Поиск или один знак"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Iskanje ikon"
+            "value": "Iskanje ali en znak"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Simge ara"
+            "value": "Arayın veya karakter yazın"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜索图标"
+            "value": "搜索或键入一个字符"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "搜尋圖像"
+            "value": "搜尋或輸入一個字元"
           }
         }
       }
@@ -120916,7 +120916,7 @@
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Свое фото…"
+            "value": "Свое изображение…"
           }
         },
         "sl": {
@@ -131409,102 +131409,6 @@
         }
       }
     },
-    "buttons-edit-shortcut": {
-      "comment": "Before the pull-down of a button or a gesture that has a recorded shortcut: opens its keys, name and icon",
-      "extractionState": "manual",
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Bearbeiten"
-          }
-        },
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edit"
-          }
-        },
-        "es": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar"
-          }
-        },
-        "fr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifier"
-          }
-        },
-        "it": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Modifica"
-          }
-        },
-        "ja": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "編集"
-          }
-        },
-        "ko": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "편집"
-          }
-        },
-        "nl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wijzig"
-          }
-        },
-        "pl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Edytuj"
-          }
-        },
-        "pt-BR": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Editar"
-          }
-        },
-        "ru": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Изменить"
-          }
-        },
-        "sl": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Uredi"
-          }
-        },
-        "tr": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Düzenle"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "编辑"
-          }
-        },
-        "zh-Hant": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "編輯"
-          }
-        }
-      }
-    },
     "ring-trigger-none-short": {
       "comment": "Shortcut Ring, \"Button or key\" while nothing opens the ring: \"ring-trigger-none\" where that takes more than two lines",
       "extractionState": "manual",
@@ -131789,6 +131693,486 @@
           "stringUnit": {
             "state": "translated",
             "value": "已關閉攝影機"
+          }
+        }
+      }
+    },
+    "key-recorder-icon-picture-too-large": {
+      "comment": "The icon chooser: said over the icons for a moment when the picture's file, or the picture in it, is larger than is read",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieses Bild ist zu groß."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This picture is too large."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta imagen es demasiado grande."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cette image est trop volumineuse."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questa immagine è troppo grande."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "この画像は大きすぎます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 그림은 너무 큽니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze afbeelding is te groot."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten obraz jest za duży."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Esta imagem é grande demais."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это изображение слишком большое."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta slika je prevelika."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu resim çok büyük."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此图片过大。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此圖片太大。"
+          }
+        }
+      }
+    },
+    "apps-undo-ring-switch": {
+      "comment": "Edit › Undo: turning \"Use settings from Shortcut Ring\" on or off on an app's page. %@: the app",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ändern des Kurzbefehlrings in %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change Shortcut Ring in %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cambio del anillo de atajos en %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le changement de l’anneau de raccourcis dans %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "modifica dell’anello scorciatoie in %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@でのショートカットリングの変更"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 단축키 링 변경"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Snelring in %@ wijzigen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "zmianę pierścienia skrótów w aplikacji %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alteração do Anel de Atalhos em %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "изменение кольца команд в приложении «%@»"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spremeni obroč bližnjic v aplikaciji %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ Uygulamasında Kestirme Halkasını Değiştir"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改“%@”的快捷圆环"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "更改「%@」的快速鍵圓環"
+          }
+        }
+      }
+    },
+    "buttons-edit-row": {
+      "comment": "Buttons and Gestures: the pencil before a row's pull-down that holds a recorded keyboard shortcut; tool tip and VoiceOver. %@: the row's name (\"Back button\")",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ bearbeiten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifier %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Modifica %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@を編集"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ 편집"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ wijzigen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edytuj: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Editar %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Изменить: %@"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uredi: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düzenle: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "編輯%@"
+          }
+        }
+      }
+    },
+    "key-recorder-icon-emoji": {
+      "comment": "Key recorder popover, icon chooser: opens the system's Emoji & Symbols viewer",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji & Symbole …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji & Symbols…"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emojis y símbolos…"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji et symboles…"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji e simboli…"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "絵文字と記号…"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이모지 및 기호…"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji's en symbolen…"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji i symbole…"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji e Símbolos…"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Эмодзи и символы…"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emojiji in simboli …"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emoji ve Semboller…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表情与符号…"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "表情符號和其他符號⋯"
+          }
+        }
+      }
+    },
+    "ring-trigger-click-way": {
+      "comment": "The second way to use the ring, after \"Hold it, move towards a shortcut and let go.\" in the explanation of \"Button or key\"",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oder drücke die Taste kurz und klicke dann auf einen Kurzbefehl."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Or press and let go, then click one."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O pulsa y suelta, y después haz clic en un atajo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou appuyez, relâchez, puis cliquez sur un raccourci."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Oppure premi e rilascia, poi fai clic su una scorciatoia."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "または、一度押して放してから、ショートカットをクリックします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "또는 눌렀다 놓은 다음 단축키를 클릭하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Of druk kort en klik daarna op een actie."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Albo naciśnij i puść, a potem kliknij w skrót."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ou pressione, solte e clique em um deles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Либо нажмите и отпустите, а затем нажмите команду."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ali pa pritisnite in spustite ter nato kliknite bližnjico."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ya da basıp bırakın, ardından bir kestirmeyi tıklayın."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "也可以按一下打开圆环，再点按其中一个。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "或者按下並放開，再按一下快速鍵。"
           }
         }
       }

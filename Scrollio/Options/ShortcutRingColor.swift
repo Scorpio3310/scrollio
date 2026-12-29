@@ -99,7 +99,7 @@ enum ShortcutRingPaint: Equatable {
     case mixed
 
     /// What `places` agree on. An empty place shows no color, so it has no say, as long as
-    /// one place holds something.
+    /// one place holds something. One place by itself is not "a color for each".
     init(of places: [ShortcutRingPlace]) {
         let all = Array(places.enumerated())
         let held = all.filter { $0.element.runs }
@@ -110,7 +110,7 @@ enum ShortcutRingPaint: Equatable {
         }
         if counted.allSatisfy({ $0.element.color == first.element.color }) {
             self = first.element.color.map { .one($0) } ?? .none
-        } else if counted.allSatisfy({ $0.element.color == Self.each(at: $0.offset) }) {
+        } else if counted.count > 1, counted.allSatisfy({ $0.element.color == Self.each(at: $0.offset) }) {
             self = .each
         } else {
             self = .mixed

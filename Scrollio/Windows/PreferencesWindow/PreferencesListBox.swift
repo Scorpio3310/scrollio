@@ -813,7 +813,8 @@ class PreferencesListRow: PreferencesGroupRow {
         fatalError("PreferencesListRow is built in code")
     }
 
-    fileprivate func setSelection(selected: Bool, emphasized: Bool) {
+    /// (The list's to call, and a test's.)
+    func setSelection(selected: Bool, emphasized: Bool) {
         guard selected != isSelected || emphasized != isSelectionEmphasized else { return }
         isSelected = selected
         isSelectionEmphasized = emphasized

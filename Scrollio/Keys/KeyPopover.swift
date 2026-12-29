@@ -470,6 +470,8 @@ class KeyPopover: NSObject, NSPopoverDelegate {
         }
         editor.onEndRecording = { [weak self] in self?.onEndRecording?() }
         editor.onDone = { [weak self] in self?.hide() }
+        // (Esc from the icons too, which take the key themselves.)
+        editor.onCancel = { [weak self] in self?.hide() }
         editor.iconChooser.onPanel = { [weak self] in self?.openPanelChanged(isOpen: $0) }
         fields = editor
         keyPreview = editor.keysField.slot

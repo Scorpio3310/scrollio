@@ -10,14 +10,15 @@
 //  these in their groups (`ShortcutIconSet`), always in full rows. The search also finds the
 //  other SF Symbols by the words of their names, in a last group. When it holds one
 //  character that can be seen (typed, pasted, or put there by the system's Emoji & Symbols
-//  viewer), that character is offered first: "Use “🔄”".
+//  viewer, which the smiling face beside the search opens), that character is offered
+//  first: "Use “🔄”".
 //
 //  "Your Picture…" chooses a file in an open panel, a sheet on the window; a file dropped on
 //  the icons does the same. Only a small copy is kept (`ShortcutPictureMaker`), which is made
 //  in the background: one that arrives when the icons show something else is not taken.
 //
-//  It keeps its size whatever it shows. A click, Return or Space chooses, at once; arrows
-//  move in the grid. It stores nothing: it tells `onChoose` what was chosen (nil: no icon).
+//  It keeps its size whatever it shows. A click, Return or Space chooses, at once; the arrows
+//  only move an outline in the grid. It stores nothing: it tells `onChoose` what was chosen (nil: no icon).
 //
 
 import Cocoa
@@ -186,12 +187,21 @@ final class ShortcutIconChooserCell: NSView {
         didSet { fill() }
     }
 
+    /// It is the icon.
     var isSelected = false {
         didSet {
             guard isSelected != oldValue else { return }
             colour()
             needsDisplay = true
             setAccessibilitySelected(isSelected)
+        }
+    }
+    /// The keyboard is at it: Return takes it.
+    var isMarked = false {
+        didSet {
+            guard isMarked != oldValue else { return }
+            needsDisplay = true
+            setAccessibilityFocused(isMarked)
         }
     }
 
@@ -300,9 +310,17 @@ final class ShortcutIconChooserCell: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard isSelected else { return }
-        NSColor.controlAccentColor.setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: 6, yRadius: 6).fill()
+        if isSelected {
+            NSColor.controlAccentColor.setFill()
+            let inset: CGFloat = isMarked ? 3 : 0
+            NSBezierPath(roundedRect: bounds.insetBy(dx: inset, dy: inset), xRadius: 6 - inset / 2, yRadius: 6 - inset / 2).fill()
+        }
+        if isMarked {
+            NSColor.keyboardFocusIndicatorColor.withAlphaComponent(1).setStroke()
+            let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 1, dy: 1), xRadius: 6, yRadius: 6)
+            outline.lineWidth = 2
+            outline.stroke()
+        }
     }
 
     override func accessibilityPerformPress() -> Bool {
@@ -328,35 +346,65 @@ final class ShortcutIconChooserItem: NSCollectionViewItem {
     }
 }
 
-/// The grid: a click on an entry chooses it, Return or Space chooses the selected one, Esc
-/// closes, and the up arrow on the first row goes back to the search field.
+/// The grid: a click on an entry chooses it. The arrows move a mark, an outline, and Return
+/// or Space chooses what is marked: the chosen icon (the selection, a filled square) stays
+/// where it is until then. Esc closes, and the up arrow on the first row goes back to the
+/// search field.
 final class ShortcutIconChooserGrid: NSCollectionView {
 
     var onChooseAt: ((IndexPath) -> Void)?
     var onCancel: (() -> Void)?
     var onLeaveTop: (() -> Void)?
+    /// The keyboard left the grid.
+    var onLeave: (() -> Void)?
+
+    /// The entry the keyboard is at; nil: none.
+    var marked: IndexPath? {
+        didSet {
+            guard marked != oldValue else { return }
+            for case let item as ShortcutIconChooserItem in visibleItems() {
+                item.cell.isMarked = indexPath(for: item) == marked
+            }
+        }
+    }
 
     // The grid takes the keyboard also without "Keyboard navigation" on in System Settings.
     override var acceptsFirstResponder: Bool { return true }
 
+    override func becomeFirstResponder() -> Bool {
+        // (A click marks nothing, and the entries stay where they are under it.)
+        if marked == nil, !isClicked { mark(selectionIndexPaths.first ?? IndexPath(item: 0, section: 0)) }
+        return super.becomeFirstResponder()
+    }
+
+    override func resignFirstResponder() -> Bool {
+        onLeave?()
+        return super.resignFirstResponder()
+    }
+
+    /// (Not AppKit's: it selects what is under the pointer, and nothing beside the entries.)
     override func mouseDown(with event: NSEvent) {
-        super.mouseDown(with: event)
-        let point = convert(event.locationInWindow, from: nil)
-        if let indexPath = indexPathForItem(at: point) {
+        isClicked = true
+        window?.makeFirstResponder(self)
+        isClicked = false
+        marked = nil
+        if let indexPath = indexPathForItem(at: convert(event.locationInWindow, from: nil)) {
             onChooseAt?(indexPath)
         }
     }
+    private var isClicked = false
 
     override func keyDown(with event: NSEvent) {
         switch event.keyCode {
         case 36, 76, 49: // Return, Enter, Space
-            if let indexPath = selectionIndexPaths.first {
-                onChooseAt?(indexPath)
-            }
+            if let marked { onChooseAt?(marked) }
         case 53: // Esc
             onCancel?()
-        case 126 where isOnTheFirstRow(selectionIndexPaths.first):
-            onLeaveTop?()
+        case 123: move(by: -1)
+        case 124: move(by: 1)
+        case 125: moveRow(down: true)
+        case 126:
+            if isOnTheFirstRow(marked ?? selectionIndexPaths.first) { onLeaveTop?() } else { moveRow(down: false) }
         default:
             super.keyDown(with: event)
         }
@@ -366,9 +414,49 @@ final class ShortcutIconChooserGrid: NSCollectionView {
         onCancel?()
     }
 
+    /// The mark goes to `indexPath`, which comes into sight, and VoiceOver to it.
+    private func mark(_ indexPath: IndexPath) {
+        guard indexPath.section < numberOfSections, indexPath.item < numberOfItems(inSection: indexPath.section) else { return }
+        marked = indexPath
+        if let frame = entryFrame(of: indexPath) { scrollToVisible(frame.insetBy(dx: 0, dy: -4)) }
+        if let cell = (item(at: indexPath) as? ShortcutIconChooserItem)?.cell {
+            NSAccessibility.post(element: cell, notification: .focusedUIElementChanged)
+        }
+    }
+
+    private func entryFrame(of indexPath: IndexPath) -> NSRect? {
+        return collectionViewLayout?.layoutAttributesForItem(at: indexPath)?.frame
+    }
+
+    /// The entry before or after the mark, on into the next group.
+    private func move(by step: Int) {
+        guard var at = marked ?? selectionIndexPaths.first else { return mark(IndexPath(item: 0, section: 0)) }
+        at.item += step
+        if at.item < 0 {
+            guard at.section > 0 else { return }
+            at = IndexPath(item: numberOfItems(inSection: at.section - 1) - 1, section: at.section - 1)
+        } else if at.item >= numberOfItems(inSection: at.section) {
+            at = IndexPath(item: 0, section: at.section + 1)
+        }
+        mark(at)
+    }
+
+    /// The entry over or under the mark: of the next row, the one that is nearest.
+    private func moveRow(down: Bool) {
+        guard let at = marked ?? selectionIndexPaths.first, let from = entryFrame(of: at) else { return move(by: 0) }
+        // (A row, the name of a group between two, and a little more.)
+        let reach = from.height + ShortcutIconChooserLayout.headerHeight + 16
+        let beside = NSRect(x: 0, y: down ? from.maxY + 0.5 : from.minY - reach, width: bounds.width, height: reach - 0.5)
+        let there = (collectionViewLayout?.layoutAttributesForElements(in: beside) ?? []).filter {
+            $0.representedElementCategory == .item && (down ? $0.frame.minY >= from.maxY : $0.frame.maxY <= from.minY)
+        }
+        guard let row = down ? there.map(\.frame.minY).min() : there.map(\.frame.minY).max() else { return }
+        let nearest = there.filter { abs($0.frame.minY - row) < 1 }.min { abs($0.frame.midX - from.midX) < abs($1.frame.midX - from.midX) }
+        if let indexPath = nearest?.indexPath { mark(indexPath) }
+    }
+
     private func isOnTheFirstRow(_ indexPath: IndexPath?) -> Bool {
-        guard let indexPath, let frame = collectionViewLayout?.layoutAttributesForItem(at: indexPath)?.frame,
-              let top = collectionViewLayout?.layoutAttributesForItem(at: IndexPath(item: 0, section: 0))?.frame else {
+        guard let indexPath, let frame = entryFrame(of: indexPath), let top = entryFrame(of: IndexPath(item: 0, section: 0)) else {
             return indexPath == nil
         }
         return abs(frame.minY - top.minY) < 1
@@ -385,6 +473,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         static let grid = NSUserInterfaceItemIdentifier("shortcut-label-icon-grid")
         static let noMatch = NSUserInterfaceItemIdentifier("shortcut-label-icon-no-match")
         static let picture = NSUserInterfaceItemIdentifier("shortcut-label-icon-picture")
+        static let emoji = NSUserInterfaceItemIdentifier("shortcut-label-icon-emoji")
     }
 
     /// The icon of the moment; nil: none.
@@ -396,7 +485,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     /// "Your Picture…" opens and closes its panel: a popover around the icons must stay.
     var onPanel: ((_ isOpen: Bool) -> Void)?
     /// Makes the small copy of a chosen file, in the background. Tests replace it.
-    var makePicture: (URL, @escaping (ShortcutPicture?) -> Void) -> Void = ShortcutPictureMaker.make
+    var makePicture: (URL, @escaping (ShortcutPictureMaker.Outcome) -> Void) -> Void = ShortcutPictureMaker.make
     /// Counts what makes a file that was asked for, or is still read, out of date: another
     /// icon, another shortcut in the fields, their end.
     private var fileTurn = 0
@@ -406,7 +495,12 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     var chooseFile: (NSWindow, @escaping (URL?) -> Void) -> Void = ShortcutIconChooserView.openPanel
 
     let searchField = NSSearchField()
-    let pictureButton = NSButton(title: "", target: nil, action: nil)
+    /// "Your Picture…" and "Emoji & Symbols…", as small pictures: beside the search there is
+    /// room for its text, which says that it takes a character too.
+    let pictureButton = ShortcutIconChooserView.toolButton("photo.badge.plus")
+    let emojiButton = ShortcutIconChooserView.toolButton("face.smiling")
+    /// Opens the system's Emoji & Symbols viewer. Does nothing under XCTest.
+    var openCharacterPalette: () -> Void = ShortcutIconChooserView.systemCharacterPalette
     let grid = ShortcutIconChooserGrid()
     let scrollView = NSScrollView()
     let noMatchView = NSStackView()
@@ -428,6 +522,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
             forgetFile()
             searchField.isEnabled = isEnabled
             pictureButton.isEnabled = isEnabled
+            emojiButton.isEnabled = isEnabled
             showDimming()
         }
     }
@@ -448,6 +543,16 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         return NSLocalizedString(key, comment: "")
     }
 
+    private static func toolButton(_ symbol: String) -> NSButton {
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular))
+        let button = NSButton(image: image ?? NSImage(), target: nil, action: nil)
+        button.bezelStyle = .push
+        button.controlSize = .small
+        button.imagePosition = .imageOnly
+        return button
+    }
+
     // MARK: Showing
 
     /// Shows `icon` as the one of the moment, in sight, with nothing typed in the search.
@@ -459,18 +564,20 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         search("")
     }
 
-    /// Shows what `query` finds, the first entry selected when something was typed, the
-    /// icon of the moment when nothing was.
+    /// Shows what `query` finds. The icon of the moment is the selected one, where it is among
+    /// them; when something was typed the first entry is marked: Return takes it.
     func search(_ query: String) {
         choices = ShortcutIconChoices.matching(query, icon: icon)
+        grid.marked = nil
         grid.reloadData()
         let found = !choices.isEmpty
         scrollView.isHidden = !found
         noMatchView.isHidden = found
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         isSearching = !trimmed.isEmpty
-        let selected = trimmed.isEmpty ? choices.indexPath(of: icon) : (found ? IndexPath(item: 0, section: 0) : nil)
+        let selected = choices.indexPath(of: icon)
         grid.selectionIndexPaths = selected.map { [$0] } ?? []
+        markFirst()
         if trimmed.isEmpty, selected != nil {
             scrollsToSelectionOnLayout = true
             needsLayout = true
@@ -478,6 +585,11 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
             scrollView.contentView.scroll(to: .zero)
             scrollView.reflectScrolledClipView(scrollView.contentView)
         }
+    }
+
+    /// While something is typed and the grid does not have the keyboard: what Return takes.
+    private func markFirst() {
+        grid.marked = isSearching && !choices.isEmpty ? IndexPath(item: 0, section: 0) : nil
     }
 
     /// `text` over the icons, which are dimmed under it; nil: nothing, the icons as they are.
@@ -493,15 +605,10 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         noMatchView.alphaValue = hasMessage ? 0 : isEnabled ? 1 : 0.4
     }
 
-    /// The selected entry is chosen; with none, the first one that was found (Return in
-    /// the search field). With nothing typed and nothing selected (the icon is a symbol this
-    /// Mac does not have) nothing was chosen, and the icon stays.
-    func chooseSelected() {
-        if let indexPath = grid.selectionIndexPaths.first {
-            choose(at: indexPath)
-        } else if isSearching, !choices.isEmpty {
-            choose(at: IndexPath(item: 0, section: 0))
-        }
+    /// Return in the search field: the marked entry is chosen, the first one that was found.
+    /// With nothing typed nothing is marked, and the icon stays.
+    func chooseMarked() {
+        if let marked = grid.marked { choose(at: marked) }
     }
 
     /// The entry is the icon now, and stays the selected one; the grid does not move under
@@ -515,6 +622,21 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
             grid.selectionIndexPaths = [indexPath]
         }
         onChoose?(entry.icon)
+    }
+
+    // MARK: An emoji
+
+    private static func systemCharacterPalette() {
+        guard !AppRuntime.isRunningXCTest else { return }
+        NSApp.orderFrontCharacterPalette(nil)
+    }
+
+    /// (The viewer types into the field that has the keyboard: the search field, which offers
+    /// the character that arrives.)
+    @objc func showCharacterPalette(_ sender: Any?) {
+        guard isEnabled else { return }
+        window?.makeFirstResponder(searchField)
+        openCharacterPalette()
     }
 
     // MARK: A picture of the user's own
@@ -549,20 +671,26 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     }
 
     /// The file's picture is the icon as soon as its small copy is made, unless something else
-    /// came first (`forgetFile`); a file that has none is said so over the icons for a moment.
+    /// came first (`forgetFile`); a file that has none, or is too large, is said so over the icons
+    /// for a moment.
     func take(_ url: URL) {
         fileTurn += 1
         let turn = fileTurn
-        makePicture(url) { [weak self] picture in
+        makePicture(url) { [weak self] outcome in
             guard let self, self.fileTurn == turn else { return }
-            guard let picture else { return self.refuseFile() }
-            self.show(.picture(picture))
-            self.onChoose?(self.icon)
+            switch outcome {
+            case .picture(let picture):
+                self.show(.picture(picture))
+                self.onChoose?(self.icon)
+            case .tooLarge:
+                self.refuseFile(Self.text("key-recorder-icon-picture-too-large"))
+            case .unusable:
+                self.refuseFile(Self.text("key-recorder-icon-picture-refused"))
+            }
         }
     }
 
-    private func refuseFile() {
-        let refused = Self.text("key-recorder-icon-picture-refused")
+    private func refuseFile(_ refused: String) {
         say(refused)
         NSAccessibility.post(element: self, notification: .announcementRequested, userInfo: [
             .announcement: refused, .priority: NSAccessibilityPriorityLevel.high.rawValue,
@@ -611,17 +739,11 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         guard control === searchField else { return false }
         switch commandSelector {
         case #selector(NSResponder.insertNewline(_:)):
-            chooseSelected()
+            chooseMarked()
             return true
         case #selector(NSResponder.moveDown(_:)):
-            guard !choices.isEmpty else { return true }
-            if grid.selectionIndexPaths.isEmpty {
-                grid.selectionIndexPaths = [IndexPath(item: 0, section: 0)]
-            }
-            window?.makeFirstResponder(grid)
-            if let selected = grid.selectionIndexPaths.first {
-                grid.scrollToItems(at: [selected], scrollPosition: .nearestHorizontalEdge)
-            }
+            // (The grid marks where the keyboard is: the first result, or the icon.)
+            if !choices.isEmpty { window?.makeFirstResponder(grid) }
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             // What was typed goes first.
@@ -653,6 +775,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         if let item = item as? ShortcutIconChooserItem {
             item.cell.entry = choices.entry(at: indexPath)
             item.cell.isSelected = collectionView.selectionIndexPaths.contains(indexPath)
+            item.cell.isMarked = grid.marked == indexPath
             item.cell.onPress = { [weak self] in self?.choose(at: indexPath) }
         }
         return item
@@ -704,13 +827,15 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         searchField.setContentHuggingPriority(.defaultLow, for: .horizontal)
         searchField.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 
-        pictureButton.title = Self.text("key-recorder-icon-your-picture")
-        pictureButton.bezelStyle = .push
-        pictureButton.controlSize = .small
-        pictureButton.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
-        pictureButton.target = self
+        for (button, key) in [(pictureButton, "key-recorder-icon-your-picture"), (emojiButton, "key-recorder-icon-emoji")] {
+            button.toolTip = Self.text(key)
+            button.setAccessibilityLabel(Self.text(key))
+            button.target = self
+        }
         pictureButton.action = #selector(chooseYourPicture(_:))
         pictureButton.identifier = Identifier.picture
+        emojiButton.action = #selector(showCharacterPalette(_:))
+        emojiButton.identifier = Identifier.emoji
 
         let layout = ShortcutIconChooserLayout.self
         let flow = NSCollectionViewFlowLayout()
@@ -732,6 +857,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         grid.setAccessibilityLabel(Self.text("key-recorder-icon"))
         grid.onChooseAt = { [weak self] indexPath in self?.choose(at: indexPath) }
         grid.onCancel = { [weak self] in self?.onCancel?() }
+        grid.onLeave = { [weak self] in self?.markFirst() }
         grid.onLeaveTop = { [weak self] in
             guard let self else { return }
             self.window?.makeFirstResponder(self.searchField)
@@ -765,7 +891,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         messageLabel.isSelectable = false
         messageLabel.isHidden = true
 
-        for view in [searchField, pictureButton, scrollView, noMatchView, messageLabel] as [NSView] {
+        for view in [searchField, emojiButton, pictureButton, scrollView, noMatchView, messageLabel] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -773,7 +899,11 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         NSLayoutConstraint.activate([
             searchField.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 5),
             searchField.centerYAnchor.constraint(equalTo: topAnchor, constant: bar / 2),
-            pictureButton.leadingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: 6),
+            emojiButton.leadingAnchor.constraint(equalTo: searchField.trailingAnchor, constant: 5),
+            emojiButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
+            emojiButton.widthAnchor.constraint(equalToConstant: 24),
+            pictureButton.widthAnchor.constraint(equalToConstant: 24),
+            pictureButton.leadingAnchor.constraint(equalTo: emojiButton.trailingAnchor, constant: 2),
             pictureButton.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -5),
             pictureButton.centerYAnchor.constraint(equalTo: searchField.centerYAnchor),
             scrollView.topAnchor.constraint(equalTo: topAnchor, constant: bar + 1),
@@ -787,8 +917,9 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
             messageLabel.centerYAnchor.constraint(equalTo: scrollView.centerYAnchor),
             messageLabel.widthAnchor.constraint(lessThanOrEqualTo: scrollView.widthAnchor, constant: -24),
         ])
-        // Tab: the search, "Your Picture…", the grid.
-        searchField.nextKeyView = pictureButton
+        // Tab: the search, "Emoji & Symbols…", "Your Picture…", the grid.
+        searchField.nextKeyView = emojiButton
+        emojiButton.nextKeyView = pictureButton
         pictureButton.nextKeyView = grid
     }
 

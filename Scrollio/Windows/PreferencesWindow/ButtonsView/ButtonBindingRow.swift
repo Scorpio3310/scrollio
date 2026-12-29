@@ -321,11 +321,10 @@ final class ButtonBindingRow: PreferencesListRow {
     var placeMenu: (() -> NSMenu?)?
     /// Keeps the title off the ⓘ while it shows.
     private var titleBeforeInfo: NSLayoutConstraint?
-    private var infoEnd: NSLayoutConstraint?
 
-    /// "Edit" of recorded keys stands before the pull-down: the sign of a problem before it.
+    /// The pencil of recorded keys stands before the ⓘ, which keeps its place at the pull-down.
     override func controlReserveDidChange() {
-        infoEnd?.constant = -Self.infoSpacing - controlReserve
+        titleBeforeInfo?.constant = -Self.infoSpacing - controlReserve
     }
 
     /// The picture the icon shows now, on which mouse, and whether drawn for the selection.
@@ -385,14 +384,14 @@ final class ButtonBindingRow: PreferencesListRow {
         )
         addSubview(info)
         let spacing = Self.infoSpacing
-        // ("Edit" of keys the row has from the start has its room already.)
-        let infoEnd = info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing - controlReserve)
-        self.infoEnd = infoEnd
         NSLayoutConstraint.activate([
-            infoEnd,
+            info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing),
             info.centerYAnchor.constraint(equalTo: pullDown.centerYAnchor),
         ])
-        titleBeforeInfo = titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: info.leadingAnchor, constant: -spacing)
+        // (The pencil of keys the row has from the start has its room already.)
+        titleBeforeInfo = titleLabel.trailingAnchor.constraint(
+            lessThanOrEqualTo: info.leadingAnchor, constant: -spacing - controlReserve
+        )
         if let iconView {
             // A little larger than the picture, so its background has room around it.
             addSubview(placeButton)
@@ -485,6 +484,7 @@ final class ButtonBindingRow: PreferencesListRow {
         let details = note?.hasDetails ?? false
         infoButton.isHidden = !details
         titleBeforeInfo?.isActive = details
+        pullDown.signRoom = titleReserve
         infoButton.toolTip = details ? note?.detailTitle : nil
         infoButton.setAccessibilityHelp(details ? note?.detailTitle : nil)
         applyEnabled()
@@ -505,6 +505,8 @@ final class ButtonBindingRow: PreferencesListRow {
         // The ⓘ draws like the pull-down: light on the accent-coloured selection.
         infoButton.appearance = accessory?.appearance
         infoButton.contentTintColor = isHighlighted ? .alternateSelectedControlTextColor : .secondaryLabelColor
+        pullDown.editButton.appearance = accessory?.appearance
+        pullDown.editButton.contentTintColor = infoButton.contentTintColor
         guard let note, note.tone != .plain else { return }
         let symbolColor: NSColor
         let textColor: NSColor
@@ -524,6 +526,7 @@ final class ButtonBindingRow: PreferencesListRow {
     override func viewDidChangeEffectiveAppearance() {
         super.viewDidChangeEffectiveAppearance()
         infoButton.appearance = accessory?.appearance
+        pullDown.editButton.appearance = accessory?.appearance
         iconView?.needsDisplay = true
     }
 

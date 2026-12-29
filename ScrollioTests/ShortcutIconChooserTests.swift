@@ -42,7 +42,8 @@ final class ShortcutIconChooserTests: XCTestCase {
 
         chooser.search("reload")
         XCTAssertEqual(names(chooser.choices), ["arrow.clockwise"])
-        XCTAssertEqual(chooser.grid.selectionIndexPaths, [IndexPath(item: 0, section: 0)], "the first result is ready for Return")
+        XCTAssertEqual(chooser.grid.marked, IndexPath(item: 0, section: 0), "the first result is ready for Return")
+        XCTAssertEqual(chooser.grid.selectionIndexPaths, [], "and not chosen yet")
         for (query, first) in [("lasso", "lasso"), ("mirror", "arrow.left.and.right.righttriangle.left.righttriangle.right"),
                                ("keyframe", "diamond"), ("layers", "square.3.layers.3d"), ("fx", "f.cursive")] {
             chooser.search(query)
@@ -86,7 +87,7 @@ final class ShortcutIconChooserTests: XCTestCase {
         var chosen: [ShortcutLabel.Icon?] = []
         chooser.onChoose = { chosen.append($0) }
         chooser.search("lasso")
-        chooser.chooseSelected()
+        chooser.chooseMarked()
         XCTAssertEqual(chosen, [.symbol("lasso")])
         XCTAssertEqual(chooser.icon, .symbol("lasso"))
         chooser.search("")
@@ -143,6 +144,14 @@ final class ShortcutIconChooserTests: XCTestCase {
         made = expectation(description: "read")
         chooser.pictureButton.performClick(nil)
         waitForExpectations(timeout: 20)
+        // One that is too large is told apart.
+        let before = chosen
+        chooser.makePicture = { _, done in done(.tooLarge) }
+        chooser.take(good)
+        XCTAssertEqual(chooser.messageLabel.stringValue, "This picture is too large.")
+        XCTAssertFalse(chooser.messageLabel.isHidden)
+        XCTAssertEqual(chosen, before)
+        chooser.say(nil)
         guard case .picture(let picture)?? = chosen.first else { return XCTFail("no picture") }
         XCTAssertEqual(ShortcutPictureMaker.image(of: picture)?.size, NSSize(width: 48, height: 24))
         XCTAssertEqual(panels, [true, false, true, false, true, false])
@@ -163,7 +172,7 @@ final class ShortcutIconChooserTests: XCTestCase {
         let chooser = chooser(.symbol("star"))
         var chosen: [ShortcutLabel.Icon?] = []
         chooser.onChoose = { chosen.append($0) }
-        var answers: [(ShortcutPicture?) -> Void] = []
+        var answers: [(ShortcutPictureMaker.Outcome) -> Void] = []
         chooser.makePicture = { _, done in answers.append(done) }
         let file = URL(fileURLWithPath: "/nowhere/logo.png")
         let picture = try XCTUnwrap(ShortcutPictureTests.picture())
@@ -175,7 +184,7 @@ final class ShortcutIconChooserTests: XCTestCase {
             ("another file", { chooser.take(file) }),
         ]
         for (name, event) in events {
-            for result in [picture, nil] {
+            for result in [.picture(picture), .unusable, .tooLarge] as [ShortcutPictureMaker.Outcome] {
                 chooser.take(file)
                 let late = try XCTUnwrap(answers.last)
                 event()
@@ -185,7 +194,7 @@ final class ShortcutIconChooserTests: XCTestCase {
                 XCTAssertTrue(chooser.messageLabel.isHidden, name)
             }
         }
-        answers.last?(picture)
+        answers.last?(.picture(picture))
         XCTAssertEqual(chosen, [.picture(picture)], "the last file is the one")
         // The open panel was up when the fields ended.
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
@@ -214,6 +223,94 @@ final class ShortcutIconChooserTests: XCTestCase {
         chooser.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: chooser.searchField))
         XCTAssertTrue(chooser.control(chooser.searchField, textView: NSTextView(), doCommandBy: #selector(NSResponder.insertNewline(_:))))
         XCTAssertEqual(chooser.icon, .symbol("hammer"))
+    }
+
+    /// The way to an emoji: the field says that it takes a character, wherever it stands, and
+    /// the button beside it opens the viewer of macOS, which types into the field.
+    func testTheWayToAnEmojiIsInSight() throws {
+        for width: CGFloat in [242, 272] {
+            let chooser = chooser(nil, width: width)
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+            window.isReleasedWhenClosed = false
+            window.contentView?.addSubview(chooser)
+            defer { window.close() }
+            chooser.widthAnchor.constraint(equalToConstant: width).isActive = true
+            chooser.heightAnchor.constraint(equalToConstant: 157).isActive = true
+            window.contentView?.layoutSubtreeIfNeeded()
+            let field = chooser.searchField
+            let text = try XCTUnwrap(field.placeholderString)
+            let cell = try XCTUnwrap(field.cell as? NSSearchFieldCell)
+            let room = cell.searchTextRect(forBounds: field.bounds).width
+            let needed = NSAttributedString(string: text, attributes: [.font: try XCTUnwrap(field.font)]).size().width
+            XCTAssertLessThanOrEqual(ceil(needed), room, "\(text): \(needed) of \(room), \(width) wide")
+            var opened = 0
+            chooser.openCharacterPalette = {
+                opened += 1
+                XCTAssertNotNil(chooser.searchField.currentEditor(), "it types into the field")
+            }
+            chooser.emojiButton.performClick(nil)
+            XCTAssertEqual(opened, 1)
+            XCTAssertEqual(chooser.emojiButton.toolTip, NSLocalizedString("key-recorder-icon-emoji", comment: ""))
+            XCTAssertEqual(chooser.pictureButton.accessibilityLabel(), NSLocalizedString("key-recorder-icon-your-picture", comment: ""))
+        }
+    }
+
+    /// The arrows move a mark, not the choice: the icon stays the filled one until Return or
+    /// Space takes what is marked, and Esc leaves it.
+    func testTheArrowsMarkAndDoNotChoose() throws {
+        let chooser = chooser(.symbol("star"))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        window.contentView?.addSubview(chooser)
+        defer { window.close() }
+        chooser.widthAnchor.constraint(equalToConstant: 272).isActive = true
+        chooser.heightAnchor.constraint(equalToConstant: 157).isActive = true
+        window.contentView?.layoutSubtreeIfNeeded()
+        var chosen: [ShortcutLabel.Icon?] = []
+        var cancels = 0
+        chooser.onChoose = { chosen.append($0) }
+        chooser.onCancel = { cancels += 1 }
+        let grid = chooser.grid
+        func press(_ code: UInt16) throws {
+            grid.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber, context: nil,
+                characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code
+            )))
+        }
+        let star = try XCTUnwrap(chooser.choices.indexPath(of: .symbol("star")))
+        XCTAssertNil(grid.marked)
+        XCTAssertTrue(window.makeFirstResponder(grid))
+        XCTAssertEqual(grid.marked, star, "the keyboard comes in at the icon")
+        try press(124)
+        let next = IndexPath(item: star.item + 1, section: star.section)
+        XCTAssertEqual(grid.marked, next)
+        XCTAssertEqual(grid.selectionIndexPaths, [star])
+        try press(125)
+        XCTAssertEqual(grid.marked?.section, 1, "under Common comes the next group")
+        try press(126)
+        XCTAssertEqual(grid.marked?.section, 0)
+        XCTAssertEqual(chooser.icon, .symbol("star"))
+        try press(53)
+        XCTAssertEqual(cancels, 1)
+        XCTAssertTrue(chosen.isEmpty, "nothing was chosen on the way")
+        XCTAssertEqual(grid.selectionIndexPaths, [star])
+        let marked = try XCTUnwrap(grid.marked)
+        try press(36)
+        XCTAssertEqual(chosen, [try XCTUnwrap(chooser.choices.entry(at: marked)).icon])
+        XCTAssertEqual(grid.selectionIndexPaths, [marked])
+        XCTAssertTrue(window.makeFirstResponder(chooser.pictureButton) || window.makeFirstResponder(nil))
+        XCTAssertNil(grid.marked, "the mark goes with the keyboard")
+        // The two look different, also in one cell.
+        let cell = ShortcutIconChooserCell(frame: NSRect(x: 0, y: 0, width: 29, height: 29))
+        cell.entry = .symbol(ShortcutIconSet.all[0])
+        func picture(_ isSelected: Bool, _ isMarked: Bool) throws -> Data {
+            cell.isSelected = isSelected
+            cell.isMarked = isMarked
+            let rep = try XCTUnwrap(cell.bitmapImageRepForCachingDisplay(in: cell.bounds))
+            cell.cacheDisplay(in: cell.bounds, to: rep)
+            return try XCTUnwrap(rep.tiffRepresentation)
+        }
+        XCTAssertEqual(Set([try picture(false, false), try picture(true, false), try picture(false, true), try picture(true, true)]).count, 4)
     }
 
     /// A character that is the icon stands in a cell of its own size, in the ink of the cell.
@@ -256,7 +353,7 @@ final class ShortcutIconChooserTests: XCTestCase {
         // Chosen under "More Icons", it is there when the place is opened again.
         let chooser = chooser(nil)
         chooser.search("hare")
-        chooser.chooseSelected()
+        chooser.chooseMarked()
         chooser.show(chooser.icon)
         XCTAssertEqual(names(chooser.choices)[1], "hare")
         XCTAssertTrue(ShortcutRingFace.hasSymbol(named: "video.slash"))
@@ -278,6 +375,11 @@ final class ShortcutIconChooserTests: XCTestCase {
             ("color picker", "eyedropper"), ("gradient", "circle.lefthalf.filled"), ("opacity", "circle.lefthalf.filled"),
             ("stamp", "bandage"), ("upload", "square.and.arrow.up"), ("bring to front", "square.stack.3d.up"),
             ("webcam", "web.camera"), ("camera off", "person.slash"),
+            // What people call things, whatever Apple calls the symbol.
+            ("calculator", "plus.forwardslash.minus"), ("coffee", "cup.and.saucer"), ("money", "banknote"),
+            ("rocket", "airplane.departure"), ("smile", "face.smiling"), ("printer", "printer"), ("home", "house"),
+            ("heart", "heart"), ("car", "car"), ("map", "map"), ("weather", "cloud.sun"), ("game", "gamecontroller"),
+            ("book", "book"), ("food", "fork.knife"), ("shop", "cart"), ("dog", "pawprint"),
         ] {
             XCTAssertTrue(found(query).contains(name), query)
         }

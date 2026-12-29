@@ -65,6 +65,8 @@ final class ShortcutKeysField: NSView {
     /// What the recorder writes to.
     let slot = ShortcutKeysSlot()
     let keysLabel = NSTextField(labelWithString: "")
+    /// "(unavailable)" behind the name of an app or file that is gone: never cut.
+    let markLabel = NSTextField(labelWithString: "")
     let hintLabel = NSTextField(labelWithString: "")
 
     /// What stands at the end of the field at rest: "Change", or "Choose…".
@@ -84,7 +86,9 @@ final class ShortcutKeysField: NSView {
         hintLabel.font = NSFont.systemFont(ofSize: NSFont.smallSystemFontSize)
         hintLabel.setContentHuggingPriority(.required, for: .horizontal)
         slot.isHidden = true
-        for view in [keysLabel, hintLabel, slot] as [NSView] {
+        markLabel.font = keysLabel.font
+        markLabel.setContentHuggingPriority(.required, for: .horizontal)
+        for view in [keysLabel, markLabel, hintLabel, slot] as [NSView] {
             view.translatesAutoresizingMaskIntoConstraints = false
             view.setAccessibilityElement(false)
             addSubview(view)
@@ -93,7 +97,9 @@ final class ShortcutKeysField: NSView {
             heightAnchor.constraint(equalToConstant: Self.height),
             keysLabel.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 7),
             keysLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
-            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: keysLabel.trailingAnchor, constant: 6),
+            markLabel.leadingAnchor.constraint(equalTo: keysLabel.trailingAnchor),
+            markLabel.firstBaselineAnchor.constraint(equalTo: keysLabel.firstBaselineAnchor),
+            hintLabel.leadingAnchor.constraint(greaterThanOrEqualTo: markLabel.trailingAnchor, constant: 6),
             hintLabel.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -7),
             hintLabel.firstBaselineAnchor.constraint(equalTo: keysLabel.firstBaselineAnchor),
             slot.topAnchor.constraint(equalTo: topAnchor),
@@ -109,6 +115,15 @@ final class ShortcutKeysField: NSView {
 
     required init?(coder: NSCoder) {
         fatalError("ShortcutKeysField is built in code")
+    }
+
+    /// Shows what a place opens or runs, by its name; all of it is the tool tip.
+    func show(_ name: String) {
+        let parts = OpenTargetMark.parts(of: name)
+        content = .keys(parts.name)
+        markLabel.stringValue = parts.mark
+        toolTip = name.isEmpty ? nil : name
+        setAccessibilityValue(name.isEmpty ? keysLabel.stringValue : name)
     }
 
     private func recorderShows(_ components: [String], _ status: KeyPreview.Status) {
@@ -128,7 +143,7 @@ final class ShortcutKeysField: NSView {
     private func show() {
         let text = { (key: String) in NSLocalizedString(key, comment: "") }
         keysLabel.textColor = .labelColor
-        hintLabel.textColor = .controlAccentColor
+        hintLabel.textColor = Self.hintColour
         switch content {
         case .keys(let keys):
             keysLabel.stringValue = keys.isEmpty ? text("key-recorder-keys-none") : keys
@@ -144,6 +159,33 @@ final class ShortcutKeysField: NSView {
         setAccessibilityValue(keysLabel.stringValue)
         setAccessibilityHelp(hintLabel.stringValue)
         needsDisplay = true
+    }
+
+    /// "Change" and "Choose…": the accent colour, as light or as dark as small text on the field
+    /// needs (4.5:1), whichever colour the user chose and whatever the field stands on (a card,
+    /// a popover).
+    static let hintColour = NSColor(name: "ShortcutKeysFieldHint") { appearance in
+        var colour = NSColor.controlAccentColor
+        appearance.performAsCurrentDrawingAppearance {
+            colour = legible(.controlAccentColor, dark: appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua)
+        }
+        return colour
+    }
+
+    /// The lightest ground a dark field has, and the darkest a light one.
+    static func farthestGround(dark: Bool) -> NSColor {
+        return NSColor(srgbRed: dark ? 0.24 : 0.92, green: dark ? 0.24 : 0.92, blue: dark ? 0.25 : 0.92, alpha: 1)
+    }
+
+    /// `colour` moved towards white (`dark`) or black as far as small text needs.
+    static func legible(_ colour: NSColor, dark: Bool) -> NSColor {
+        guard let start = colour.usingColorSpace(.sRGB) else { return colour }
+        let ground = farthestGround(dark: dark)
+        for step in 0...20 {
+            let moved = ShortcutRingArtwork.blend(start, dark ? .white : .black, CGFloat(step) / 20)
+            if ShortcutRingArtwork.contrast(moved, ground) >= 4.5 { return moved }
+        }
+        return dark ? .white : .black
     }
 
     /// The colour of the outline while a recording runs; nil: a field's hairline.
@@ -218,6 +260,9 @@ final class ShortcutKeysField: NSView {
         guard [49, 36, 76].contains(event.keyCode) else { return super.keyDown(with: event) }
         press()
     }
+
+    /// One element: its texts are its value and its help.
+    override func accessibilityChildren() -> [Any]? { return [] }
 
     override func accessibilityPerformPress() -> Bool {
         press()

@@ -143,7 +143,7 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   Shortcut Ring that do the first three; gesture directions (a button's own too) that
   press any key combination or run a system or a Logitech action; and all of these once
   more for each app on the list (an app's own buttons, ring and gestures). What Scrollio does about it:
-  - It reads only a regular file of at most 2 MB with at most 1000 buttons and keys and
+  - It reads only a regular file of at most 16 MB with at most 1000 buttons and keys and
     1000 apps. It takes only the settings on its list (anything else in the file is
     ignored), only entries this version can read and only actions this version runs;
     the others are left out, not kept for a later version. Numbers of Scrolling are

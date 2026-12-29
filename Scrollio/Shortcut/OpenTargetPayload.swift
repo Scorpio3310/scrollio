@@ -165,6 +165,16 @@ struct OpenTargetPayload: Hashable {
     /// The schemes whose address may be a number alone (a call or a message to it).
     private static let numberSchemes: Set<String> = ["tel", "sms", "facetime", "facetime-audio"]
 
+    /// The address `typed` opens when it is one as it stands: with a scheme, or with a dot in
+    /// the name of the site and something at both sides of it. "exam" opens "https://exam" for
+    /// someone who confirms it; for someone who left it there it is half of "example.com".
+    static func complete(typedAddress typed: String) -> URL? {
+        guard case .address(let url) = reading(typedAddress: typed) else { return nil }
+        if hasScheme(typed.trimmingCharacters(in: .whitespacesAndNewlines)) { return url }
+        let parts = (url.host ?? "").split(separator: ".", omittingEmptySubsequences: false)
+        return parts.count > 1 && parts.allSatisfy { !$0.isEmpty } ? url : nil
+    }
+
     /// Whether `text` begins with a scheme ("mailto:", "obsidian:",
     /// "x-apple.systempreferences:"): a letter, then letters, digits, "+", "-" and "."
     /// before the first ":" (RFC 3986), and after it no port's number: "localhost:3000"

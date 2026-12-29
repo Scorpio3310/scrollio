@@ -361,13 +361,15 @@ final class PreferencesRingTests: XCTestCase {
     }
 
     /// The row answers "can a key open it?" whether or not something opens the ring yet:
-    /// yes; while nothing does, also a keystroke that Logi Options+ sends for a button.
+    /// yes; while nothing does, also a keystroke that Logi Options+ sends for a button. (With
+    /// one that opens it the line has both ways to use the ring instead; the pull-down offers
+    /// "Record a Button or Key…".)
     func testTheRowSaysThatAKeyCombinationWorks() {
-        for titles in [[], ["Thumb panel"]] {
+        for titles in [[], ["Thumb panel", "Back"]] {
             summary = ShortcutRingBindingSummary(triggerTitles: titles)
             let explanation = makeController().triggerRow.explanation ?? ""
             XCTAssertTrue(explanation.contains("key combination works too"), explanation)
-            XCTAssertEqual(explanation.contains("Logi Options+"), titles.isEmpty, explanation)
+            XCTAssertTrue(!titles.isEmpty || explanation.contains("Logi Options+"), explanation)
         }
     }
 
@@ -586,7 +588,7 @@ final class PreferencesRingTests: XCTestCase {
         )
         // One key: what to do with it, as before.
         summary = ShortcutRingBindingSummary(bindings: [binding(space)], titles: titles)
-        XCTAssertEqual(summary.explanation, "Hold it, move towards a shortcut and let go.")
+        XCTAssertEqual(summary.explanation, "Hold it, move towards a shortcut and let go. Or press and let go, then click one.")
     }
 
     func testEveryExplanationFitsTwoLines() throws {
@@ -1536,6 +1538,78 @@ final class RingPlaceUndoTests: XCTestCase {
         w.undo.undo()
         XCTAssertEqual(Options.shared.ring[2], saved)
         XCTAssertEqual(w.undo.redoMenuItemTitle, "Redo Rename")
+    }
+
+    private func escape(in window: NSWindow) throws {
+        window.sendEvent(try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+            windowNumber: window.windowNumber, context: nil, characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}",
+            isARepeat: false, keyCode: 53
+        )))
+    }
+
+    /// On an app's page the first Esc closes the open place, whatever of the card has the
+    /// keyboard; the next one leaves the page.
+    func testEscClosesTheOpenPlaceBeforeItLeavesTheAppsPage() throws {
+        let app = Application(path: Self.calculator)
+        app.setUsesGeneralRing(false, general: Options.shared.ring)
+        Options.shared.application.applications.append(app)
+        let w = try makeWindow()
+        for responder in ["a drop", "Done", "the pull-down"] {
+            let page = try XCTUnwrap(w.preferences.bringForward(pageOf: app, part: .ring))
+            let ring = try XCTUnwrap(page.ringPart?.ringController)
+            ring.open(3, animated: false)
+            let target: NSView = responder == "a drop" ? ring.cardView.stage.drops[3] : responder == "Done" ? ring.editor.doneButton : ring.editor.pullDown
+            XCTAssertTrue(w.window.makeFirstResponder(target), responder)
+            try escape(in: w.window)
+            XCTAssertNil(ring.editedPlace, responder)
+            XCTAssertNotNil(ring.view.window, "\(responder): still on the page")
+            w.window.makeFirstResponder(ring.cardView.stage.drops[3])
+            try escape(in: w.window)
+            XCTAssertNil(ring.view.window, "\(responder): the next one leaves it")
+        }
+    }
+
+    /// "Use settings from Shortcut Ring" is a step of its own: an Undo never changes a ring
+    /// that is not shown.
+    func testTheSwitchOfAnAppsRingIsAStepOfItsOwn() throws {
+        let app = Application(path: Self.calculator)
+        app.setUsesGeneralRing(false, general: Options.shared.ring)
+        Options.shared.application.applications.append(app)
+        let w = try makeWindow()
+        let page = try XCTUnwrap(w.preferences.bringForward(pageOf: app, part: .ring))
+        let part = try XCTUnwrap(page.ringPart)
+        let before = try XCTUnwrap(app.ring)
+        step(w.undo) { part.ringController.paint(.one(ShortcutRingColor.offered[0].color)) }
+        let painted = try XCTUnwrap(app.ring)
+        let turn = { (on: Bool) in
+            self.step(w.undo) {
+                part.generalRingRow.toggle.state = on ? .on : .off
+                part.generalRingClick(part.generalRingRow.toggle)
+            }
+        }
+        turn(true)
+        XCTAssertTrue(app.usesGeneralRing)
+        XCTAssertEqual(w.undo.undoMenuItemTitle, "Undo Change Shortcut Ring in \(app.getName())")
+        w.undo.undo()
+        XCTAssertEqual(app.ring, painted, "the switch first")
+        XCTAssertEqual(part.generalRingRow.toggle.state, .off)
+        w.undo.undo()
+        XCTAssertEqual(app.ring, before, "then the color, in sight")
+        w.undo.redo()
+        w.undo.redo()
+        XCTAssertTrue(app.usesGeneralRing)
+        XCTAssertEqual(app.ring?.places, painted.places)
+        // Off again, and for an app that never had a ring of its own.
+        turn(false)
+        XCTAssertEqual(app.ring, painted)
+        app.ring = nil
+        part.syncViewWithOptions()
+        turn(false)
+        XCTAssertEqual(app.ownRingPlaces, Options.shared.ring.places)
+        w.undo.undo()
+        XCTAssertNil(app.ring)
+        XCTAssertEqual(part.generalRingRow.toggle.state, .on)
     }
 
     /// From another pane: the Shortcut Ring pane comes forward, its folded places open and

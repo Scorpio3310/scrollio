@@ -26,7 +26,7 @@
 //    closer than its `spacing`: as they leave the middle. Each drop's content stands in its
 //    glass view's `contentView`, the only place the system promises to keep inside the
 //    glass, in the label colour, so it is as legible as the system's own glass buttons
-//    over a light or a dark desktop. A place's own color, and the pale gray of the lit drop
+//    over a light or a dark desktop. A place's own color, and the veil of the lit drop
 //    without one, are painted on the glass (`ShortcutRingFillView`): the glass's own tint
 //    is gray in a window that is not the active app's, and the ring's never is.
 //    A glass drop is never faded (only moved and resized, by its frame and corner radius).
@@ -40,7 +40,7 @@ import Cocoa
 
 // MARK: - The colour of a drop on glass
 
-/// A disc in the place's own color, or while it has none in the lit drop's gray, `amount`
+/// A disc in the place's own color, or while it has none in the lit drop's veil, `amount`
 /// (0 to 1) of it: a layer that is only given another colour, so that a frame of the ring's
 /// movement draws nothing.
 final class ShortcutRingFillView: NSView {
@@ -77,11 +77,12 @@ final class ShortcutRingFillView: NSView {
         needsDisplay = true
     }
 
-    /// (AppKit calls it with the view's appearance set, which the lit gray follows.)
+    /// (AppKit calls it with the view's appearance set, which the veil follows.)
     override func updateLayer() {
         layer?.cornerRadius = bounds.width / 2
+        let veil = ShortcutRingArtwork.litVeil(dark: ShortcutRingArtwork.isDark())
         layer?.backgroundColor = color?.cgColor
-            ?? (amount > 0 ? ShortcutRingArtwork.litFill.withAlphaComponent(amount).cgColor : nil)
+            ?? (amount > 0 ? veil.withAlphaComponent(veil.alphaComponent * amount).cgColor : nil)
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -193,7 +194,8 @@ final class ShortcutRingDropContentView: NSView {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let ink = usesLabelColour ? NSColor.labelColor : ShortcutRingArtwork.ink(dark: ShortcutRingArtwork.isDark())
+        let dark = ShortcutRingArtwork.isDark()
+        let ink = usesLabelColour ? NSColor.labelColor : ShortcutRingArtwork.ink(dark: dark)
         // Drawn in the square of `side`, at the size the view has now.
         let grow = bounds.width / side
         guard grow > 0 else { return }
@@ -210,7 +212,8 @@ final class ShortcutRingDropContentView: NSView {
             ShortcutRingArtwork.drawContent(
                 of: place, at: middle,
                 scale: 1 + (ShortcutRingDrops.litContentScale - 1) * lit,
-                colour: place.color.map { ShortcutRingArtwork.litInk(on: $0) } ?? ink
+                colour: place.color.map { ShortcutRingArtwork.litInk(on: $0) }
+                    ?? ShortcutRingArtwork.ink(ink, lit: lit, dark: dark)
             )
         case .name(let title, let keys):
             ShortcutRingArtwork.drawTitle(
@@ -287,7 +290,7 @@ final class ShortcutRingGlassBodies {
     let drops: [NSGlassEffectView]
     /// Each drop's `contentView`: what stands in the drop goes in here.
     let holders: [NSView]
-    /// A place's own color or the lit drop's gray, under what stands in it.
+    /// A place's own color or the lit drop's veil, under what stands in it.
     let fills: [ShortcutRingFillView]
 
     init(count: Int) {

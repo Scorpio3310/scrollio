@@ -239,7 +239,32 @@ final class ShortcutRingColorPanel: NSObject, NSWindowDelegate {
         panel.setTarget(owner)
         panel.setAction(#selector(ShortcutRingColorPanel.panelChanged(_:)))
         panel.delegate = owner
+        owner.place(panel)
         panel.orderFront(nil)
+    }
+
+    /// The window whose colors are chosen: the panel opens beside it.
+    weak var window: NSWindow?
+
+    /// The panel's first place, and its place whenever it would open on another screen than
+    /// the window: beside the window. Where the user moved it on that screen it stays.
+    private static var wasPlaced = false
+
+    private func place(_ panel: NSColorPanel) {
+        guard !panel.isVisible, let window, let screen = window.screen else { return }
+        guard !Self.wasPlaced || panel.screen !== screen else { return }
+        Self.wasPlaced = true
+        panel.setFrameOrigin(Self.origin(of: panel.frame.size, beside: window.frame, in: screen.visibleFrame))
+    }
+
+    /// Right of `window`, its top at the window's; left of it where there is no room; else
+    /// over the edge of the window that is nearer to the screen's. Always wholly on the screen.
+    static func origin(of size: NSSize, beside window: NSRect, in screen: NSRect) -> NSPoint {
+        let gap: CGFloat = 12
+        let right = window.maxX + gap, left = window.minX - gap - size.width
+        let x = right + size.width <= screen.maxX ? right : left >= screen.minX ? left : screen.maxX - size.width - gap
+        let y = min(max(window.maxY - size.height, screen.minY), screen.maxY - size.height)
+        return NSPoint(x: max(x, screen.minX), y: y)
     }
 
     private(set) var onColor: ((ShortcutRingColor) -> Void)?

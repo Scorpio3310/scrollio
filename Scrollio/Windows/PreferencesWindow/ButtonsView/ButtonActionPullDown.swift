@@ -27,12 +27,13 @@
 //  on the keys records others. The keys are stored when they are recorded, as ever; the
 //  name and icon when the popover closes, in whatever way. Where the owner shows these
 //  fields itself (`inlineKeys`), the recording runs in them.
-//  Recording other keys keeps the name and icon; a listed action, a mouse button or an
-//  app in their place drops them.
+//  Recording other keys keeps the name and icon, also keys that are a listed action's
+//  (without a name they become that action); a listed action chosen from the menu, a mouse
+//  button or an app in their place drops them.
 //
-//  While a row holds recorded keys, "Edit" stands before the pull-down and opens the same
-//  popover (`editButton`). The two take the room the pull-down has alone, so the rows'
-//  names keep theirs and everything lines up.
+//  While a row holds recorded keys, a small pencil stands before the pull-down and opens
+//  the same popover (`editButton`). The pull-down keeps its width, so the name and the keys
+//  have the room they always had; the row's title gives the 22 points.
 //
 //  The rows of the Shortcut Ring pane and of the Gestures pane use it too (`Use`): their
 //  menus offer what a place or a direction can hold, and their recorder takes only what a
@@ -87,10 +88,20 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         }
     }
 
-    private var widthConstraint: NSLayoutConstraint?
     /// "Edit", before the pull-down while the row holds recorded keys.
-    let editButton = NSButton(title: NSLocalizedString("buttons-edit-shortcut", comment: ""), target: nil, action: nil)
-    private static let editSpacing: CGFloat = 6
+    let editButton = NSButton(
+        image: NSImage(systemSymbolName: "pencil", accessibilityDescription: nil)?
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 12, weight: .regular)) ?? NSImage(),
+        target: nil, action: nil
+    )
+    private static let editSide: CGFloat = 18
+    private static let editSpacing: CGFloat = 4
+    private var editEnd: NSLayoutConstraint?
+    /// The room of what the row has right before the pull-down (the ⓘ of a problem): the
+    /// pencil stands before it.
+    var signRoom: CGFloat = 0 {
+        didSet { editEnd?.constant = -Self.editSpacing - signRoom }
+    }
 
     /// A width of the owner's own (the fields beside the ring), instead of `width(for:)`.
     private let ownWidth: CGFloat?
@@ -105,16 +116,20 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         from: 240, to: 272
     )
 
+    /// What of a pull-down's width is not its title's: of 240 pt a title has 199.5, and 178
+    /// behind a symbol.
+    private static let besidesTitle: CGFloat = 40.5
+    private static let besidesTitleAndSymbol: CGFloat = 62
+
     /// The width that shows every one of `titles` whole, and every one of `actions`, which
     /// have a symbol before them, between two bounds. An action too long for the wider bound
     /// does not count: its title is cut anyway ("Screenshot and Recording Options" in English).
     static func width(forTitles titles: [String], actions: [String] = [], from narrowest: CGFloat, to widest: CGFloat) -> CGFloat {
         let font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
-        // (Of 240 pt a title has 199.5, and 178 behind a symbol.)
         func needed(_ title: String, besides: CGFloat) -> CGFloat {
             return ceil(NSAttributedString(string: title, attributes: [.font: font]).size().width + besides)
         }
-        let all = titles.map { needed($0, besides: 40.5) } + actions.map { needed($0, besides: 62) }.filter { $0 <= widest }
+        let all = titles.map { needed($0, besides: besidesTitle) } + actions.map { needed($0, besides: besidesTitleAndSymbol) }.filter { $0 <= widest }
         return min(widest, max(narrowest, all.max() ?? 0))
     }
 
@@ -328,7 +343,6 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         translatesAutoresizingMaskIntoConstraints = false
         let width = widthAnchor.constraint(equalToConstant: ownWidth ?? Self.width(for: use))
         width.isActive = true
-        widthConstraint = width
         // The tick is the menu's own (`tickShownAction`), not the item AppKit last chose.
         (cell as? NSPopUpButtonCell)?.altersStateOfSelectedItem = false
         configure(with: binding)
@@ -596,16 +610,23 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         super.viewDidMoveToSuperview()
         editButton.removeFromSuperview()
         guard ownWidth == nil, let row = superview as? PreferencesGroupRow else { return }
-        editButton.bezelStyle = .push
+        editButton.isBordered = false
+        editButton.imagePosition = .imageOnly
+        editButton.contentTintColor = .secondaryLabelColor
         editButton.target = self
         editButton.action = #selector(editPressed(_:))
         // (At the press: the popover that is open closes for the same click.)
         editButton.sendAction(on: .leftMouseDown)
         editButton.translatesAutoresizingMaskIntoConstraints = false
-        row.addSubview(editButton)
+        // (Before the pull-down for VoiceOver and Tab, as it stands.)
+        row.addSubview(editButton, positioned: .below, relativeTo: self)
+        let editEnd = editButton.trailingAnchor.constraint(equalTo: leadingAnchor, constant: -Self.editSpacing - signRoom)
+        self.editEnd = editEnd
         NSLayoutConstraint.activate([
-            editButton.trailingAnchor.constraint(equalTo: leadingAnchor, constant: -Self.editSpacing),
+            editEnd,
             editButton.centerYAnchor.constraint(equalTo: centerYAnchor),
+            editButton.widthAnchor.constraint(equalToConstant: Self.editSide),
+            editButton.heightAnchor.constraint(equalToConstant: Self.editSide),
         ])
         showEditButton()
     }
@@ -618,11 +639,12 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
     private func showEditButton() {
         guard let row = editButton.superview as? PreferencesGroupRow else { return }
         let shows = holdsRecordedKeys && face == nil
-        let room = shows ? ceil(editButton.intrinsicContentSize.width) + Self.editSpacing : 0
         editButton.isHidden = !shows
-        editButton.setAccessibilityLabel([editButton.title, row.title].joined(separator: ", "))
-        widthConstraint?.constant = Self.width(for: use) - room
-        row.controlReserve = room
+        let name = String(format: NSLocalizedString("buttons-edit-row", comment: ""), row.title)
+        editButton.toolTip = name
+        editButton.setAccessibilityLabel(name)
+        // (The title gives the room, the pull-down keeps its width: the name and the keys.)
+        row.controlReserve = shows ? Self.editSide + Self.editSpacing : 0
     }
 
     @objc private func editPressed(_ sender: NSButton) {
@@ -662,7 +684,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         // What "Default" does, in a sentence, where that is certain: the line under the row
         // said it before.
         let defaultSentence = showsDefault ? defaultEffect.map { NSLocalizedString($0.defaultExplanationKey, comment: "") } : nil
-        toolTip = defaultSentence ?? note
+        toolTip = defaultSentence ?? note ?? wholeTitleIfCut(titleItem)
         applyNoteAsHelp()
         if let image = presentation.image {
             let sized = image.copy() as? NSImage ?? image
@@ -674,6 +696,14 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
             titleItem.image = presentation.symbolName.flatMap { NSImage(systemSymbolName: $0, accessibilityDescription: nil) }
         }
         synchronizeTitleAndSelectedItem()
+    }
+
+    /// The whole title, where the pull-down has no room for it; nil where it has.
+    private func wholeTitleIfCut(_ item: NSMenuItem) -> String? {
+        let font = self.font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let title = item.attributedTitle ?? NSAttributedString(string: item.title, attributes: [.font: font])
+        let room = (ownWidth ?? Self.width(for: use)) - (item.image == nil ? Self.besidesTitle : Self.besidesTitleAndSymbol)
+        return title.size().width > room ? item.title : nil
     }
 
     /// VoiceOver's help is the note while there is one. Set at every refresh: the row the
@@ -1059,7 +1089,7 @@ extension ButtonActionPullDown: KeyRecorderDelegate {
             }
             return
         }
-        caughtAction = Self.bindingName(forRecorded: event)
+        caughtAction = Self.bindingName(forRecorded: event, keepsKeys: binding.label?.name != nil)
         isShortcutCaught = true
         DispatchQueue.main.asyncAfter(deadline: .now() + KeyRecorder.recordingFeedbackDelay(isDuplicate: false)) { [weak self] in
             self?.storeCaughtShortcut()
@@ -1124,9 +1154,12 @@ extension ButtonActionPullDown: KeyRecorderDelegate {
             != (trigger.standardMouseAliasTriggerIfAvailable() ?? trigger)
     }
 
-    /// The stored name of a recorded shortcut: a listed action when it is one.
-    static func bindingName(forRecorded event: InputEvent) -> String {
+    /// The stored name of a recorded shortcut: a listed action when it is one. `keepsKeys`: the
+    /// shortcut has a name of the user's own, which a listed action could not have; other keys
+    /// for it stay keys, and the name and the icon stay with them.
+    static func bindingName(forRecorded event: InputEvent, keepsKeys: Bool = false) -> String {
         let customName = ButtonBinding.normalizedCustomBindingName(from: event)
+        if keepsKeys, ShortcutLabel.takes(action: customName) { return customName }
         if let shortcut = SystemShortcut.displayShortcut(matchingBindingName: customName) {
             return shortcut.identifier
         }

@@ -104,6 +104,38 @@ enum CellActionState: Equatable {
     }
 }
 
+/// "(unavailable)" behind the name of an app or a file that is gone.
+enum OpenTargetMark {
+
+    static var text: String {
+        return NSLocalizedString("open-target-placeholder-stale", comment: "")
+    }
+
+    /// A shown name and the mark behind it, with the space before it; "" for one that is there.
+    static func parts(of name: String) -> (name: String, mark: String) {
+        let mark = " " + text
+        guard name.hasSuffix(mark), name.count > mark.count else { return (name, "") }
+        return (String(name.dropLast(mark.count)), mark)
+    }
+
+    /// `name`, or as much of it as `fits` with "…" and the whole mark behind it. A name without
+    /// the mark is left alone (whoever shows it cuts its end).
+    static func cut(_ name: String, fits: (String) -> Bool) -> String {
+        let parts = parts(of: name)
+        guard !parts.mark.isEmpty, !fits(name) else { return name }
+        var least = 0, most = parts.name.count - 1
+        while least < most {
+            let middle = (least + most + 1) / 2
+            if fits(cut(parts, to: middle)) { least = middle } else { most = middle - 1 }
+        }
+        return cut(parts, to: least)
+    }
+
+    private static func cut(_ parts: (name: String, mark: String), to length: Int) -> String {
+        return parts.name.prefix(length).trimmingCharacters(in: .whitespaces) + "…" + parts.mark
+    }
+}
+
 struct ActionDisplayResolver {
 
     func resolve(state: CellActionState) -> ActionPresentation {
@@ -173,7 +205,7 @@ struct ActionDisplayResolver {
         guard let url = resolvedURL else {
             // Gone: the file's name and a marker.
             let basename = (payload.path as NSString).lastPathComponent
-            let staleTag = NSLocalizedString("open-target-placeholder-stale", comment: "")
+            let staleTag = OpenTargetMark.text
             let title = basename.isEmpty ? staleTag : "\(basename) \(staleTag)"
             return ActionPresentation(kind: .openTarget, title: title, symbolName: "exclamationmark.triangle")
         }

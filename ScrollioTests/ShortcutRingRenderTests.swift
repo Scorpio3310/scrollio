@@ -632,7 +632,10 @@ final class ShortcutRingRenderTests: XCTestCase {
                 case .glass:
                     context.setShadow(offset: CGSize(width: 0, height: -2), blur: 8, color: NSColor(white: 0, alpha: 0.18).cgColor)
                     let clear = dark ? NSColor(white: 0.32, alpha: 0.55) : NSColor(white: 1, alpha: 0.50)
-                    ShortcutRingArtwork.blend(clear, ShortcutRingArtwork.litFill.withAlphaComponent(0.88), drop.lit).setFill()
+                    clear.setFill()
+                    NSBezierPath(ovalIn: circle).fill()
+                    let veil = ShortcutRingArtwork.litVeil(dark: dark)
+                    veil.withAlphaComponent(veil.alphaComponent * drop.lit).setFill()
                     NSBezierPath(ovalIn: circle).fill()
                     context.setShadow(offset: .zero, blur: 0, color: nil)
                     let edge = NSBezierPath(ovalIn: circle.insetBy(dx: 0.5, dy: 0.5))

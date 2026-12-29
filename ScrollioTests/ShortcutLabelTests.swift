@@ -956,12 +956,12 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         let chooser = editor.iconChooser
         XCTAssertEqual(chooser.choices.first, .noIcon)
         chooser.search("reload")
-        chooser.chooseSelected()
+        chooser.chooseMarked()
         XCTAssertEqual(popover.editedLabel, label(nil, symbol: "arrow.clockwise"))
         chooser.search("🔄x")
         XCTAssertNil(chooser.choices.indexPath(of: .character("🔄")), "two characters are a search, not an icon")
         chooser.search("🔄")
-        chooser.chooseSelected()
+        chooser.chooseMarked()
         XCTAssertEqual(popover.editedLabel, label(nil, character: "🔄"))
         chooser.search("")
         chooser.choose(at: IndexPath(item: 0, section: 0))
@@ -982,9 +982,27 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         box.layoutSubtreeIfNeeded()
         let edit = pullDown.editButton.frame
         XCTAssertFalse(pullDown.editButton.isHidden)
-        XCTAssertGreaterThan(row.controlReserve, edit.width)
+        XCTAssertEqual(row.controlReserve, 22, "no more from the title")
+        XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width, "and nothing from the pull-down")
+        XCTAssertLessThanOrEqual(edit.maxX, pullDown.frame.minX)
         XCTAssertLessThanOrEqual(row.titleLabel.frame.maxX, edit.minX)
-        XCTAssertLessThanOrEqual(row.infoButton.frame.maxX, edit.minX)
+        // The sign of a problem keeps its place at the pull-down; the pencil goes before it.
+        let place = row.infoButton.frame
+        pullDown.signRoom = place.width + 6
+        box.layoutSubtreeIfNeeded()
+        XCTAssertEqual(row.infoButton.frame, place)
+        XCTAssertLessThanOrEqual(pullDown.editButton.frame.maxX, place.minX)
+        pullDown.signRoom = 0
+        box.layoutSubtreeIfNeeded()
+        // It comes before the pull-down for VoiceOver too, and is light on the selection.
+        XCTAssertLessThan(try XCTUnwrap(row.subviews.firstIndex(of: pullDown.editButton)), try XCTUnwrap(row.subviews.firstIndex(of: pullDown)))
+        XCTAssertEqual(pullDown.editButton.contentTintColor, .secondaryLabelColor)
+        row.setSelection(selected: true, emphasized: true)
+        XCTAssertEqual(pullDown.editButton.contentTintColor, .alternateSelectedControlTextColor)
+        XCTAssertEqual(pullDown.editButton.appearance?.name, pullDown.appearance?.name)
+        XCTAssertNotNil(pullDown.editButton.appearance)
+        row.setSelection(selected: false, emphasized: false)
+        XCTAssertNil(pullDown.editButton.appearance)
         // As in a row that got its keys later.
         let later = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
         quiet(later)
@@ -1000,8 +1018,57 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertEqual(edit, later.editButton.frame)
     }
 
-    /// "Edit" stands before the pull-down while the row holds recorded keys and opens the
-    /// same popover; the two take the pull-down's room, so the row's name keeps its own.
+    /// Other keys for a shortcut with a name of its own keep the name and the icon, also when
+    /// they are those of a listed action; without a name they become that action.
+    func testOtherKeysKeepTheNameAlsoWhenTheyAreAListedActions() throws {
+        let paste = try XCTUnwrap(SystemShortcut.paste.code)
+        let event = InputEvent(
+            type: .keyboard, code: paste, modifiers: CGEventFlags(rawValue: UInt64(SystemShortcut.paste.modifiers.rawValue)), phase: .down,
+            source: .hidPP, device: nil
+        )
+        for (name, stays) in [("Reload", true), (nil, false)] as [(String?, Bool)] {
+            stored = []
+            let label = ShortcutLabel(name: name, icon: .symbol("arrow.clockwise"))
+            let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: label))
+            pullDown.onEventRecorded(KeyRecorder(), didRecordEvent: event, isDuplicate: false)
+            pullDown.cancelShortcutRecording()
+            spin(KeyRecorder.recordingFeedbackDelay(isDuplicate: false) + 0.2)
+            let kept = try XCTUnwrap(stored.last)
+            XCTAssertEqual(kept.action, stays ? ButtonBinding.normalizedCustomBindingName(from: event) : SystemShortcut.paste.identifier)
+            XCTAssertEqual(kept.label, stays ? label : nil)
+            XCTAssertEqual(pullDown.holdsRecordedKeys, stays)
+        }
+    }
+
+    /// Esc over the icons closes the popover and keeps what was set, as from the name; the keys
+    /// field is one element for VoiceOver.
+    func testEscOverTheIconsClosesThePopover() throws {
+        let (popover, editor) = try details(label: reload)
+        var closed = 0
+        popover.onClose = { closed += 1 }
+        XCTAssertNotNil(editor.iconChooser.onCancel)
+        editor.iconChooser.grid.keyDown(with: try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
+            characters: "\u{1B}", charactersIgnoringModifiers: "\u{1B}", isARepeat: false, keyCode: 53
+        )))
+        XCTAssertEqual(closed, 1)
+        XCTAssertEqual(popover.editedLabel, reload)
+        XCTAssertEqual(editor.keysField.accessibilityChildren()?.count, 0)
+    }
+
+    /// A title that has no room in its pull-down is the tool tip, whole.
+    func testATitleThatIsCutIsTheToolTip() {
+        let long = ShortcutLabel(name: "WWWWWWWWWWWWWWWWWWWWWWWW", icon: .symbol("hammer"))
+        for (label, isCut) in [(long, true), (ShortcutLabel(name: "Go", icon: nil), false)] {
+            let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: label))
+            pullDown.refreshActionDisplay()
+            XCTAssertEqual(pullDown.toolTip, isCut ? pullDown.menu?.items.first?.title : nil)
+            XCTAssertEqual(pullDown.toolTip?.contains("⇧⌘R"), isCut ? true : nil, "with the keys")
+        }
+    }
+
+    /// The pencil stands before the pull-down while the row holds recorded keys and opens the
+    /// same popover; the pull-down keeps its width.
     func testEditStandsBesideRecordedKeysAndOpensThePopover() throws {
         let pullDown = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
         quiet(pullDown)
@@ -1009,17 +1076,17 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         let box = PreferencesGroupBox(width: 480, rows: [row])
         box.setFrameSize(box.fittingSize)
         box.layoutSubtreeIfNeeded()
-        let left = pullDown.frame.minX, height = row.frame.height
+        let frame = pullDown.frame, height = row.frame.height
         XCTAssertTrue(pullDown.editButton.isHidden)
         XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width)
 
         pullDown.configure(with: ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
         box.layoutSubtreeIfNeeded()
         XCTAssertFalse(pullDown.editButton.isHidden)
-        XCTAssertEqual(pullDown.editButton.title, "Edit")
-        XCTAssertEqual(pullDown.editButton.accessibilityLabel(), "Edit, Back button")
-        XCTAssertEqual(pullDown.editButton.frame.minX, left, accuracy: 1, "where the pull-down began")
-        XCTAssertLessThan(pullDown.editButton.frame.maxX, pullDown.frame.minX)
+        XCTAssertEqual(pullDown.editButton.toolTip, "Edit Back button")
+        XCTAssertEqual(pullDown.editButton.accessibilityLabel(), "Edit Back button")
+        XCTAssertEqual(pullDown.frame, frame, "where and as wide as it was")
+        XCTAssertEqual(pullDown.editButton.frame.minX, frame.minX - 22, accuracy: 0.5)
         XCTAssertEqual(row.frame.height, height)
         XCTAssertFalse(box.hasAmbiguousLayout)
         pullDown.editButton.sendAction(pullDown.editButton.action, to: pullDown.editButton.target)
@@ -1281,10 +1348,18 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertFalse(try json(pullDown.binding).contains("label"))
     }
 
-    /// What takes no name lets the recorder's popover close, and drops a name that was
-    /// there: a recorded combination that is a listed action, a mouse button.
+    /// What takes no name lets the recorder's popover close: a recorded combination that is a
+    /// listed action, for a shortcut without a name of its own (one with a name keeps it, and
+    /// the popover); a mouse button, which drops a name that was there.
     func testAListedShortcutAndAMouseButtonLetThePopoverClose() throws {
-        let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
+        let named = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
+        let details = QuietPopover(forShortcut: true)
+        details.show(at: named, waitingHint: "")
+        XCTAssertTrue(record(pressed(8, .maskCommand), into: named, popover: details), "Reload, now on ⌘C")
+        XCTAssertEqual(named.binding.label, reload)
+        XCTAssertTrue(details.isShowingDetails)
+
+        let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR))
         let popover = QuietPopover(forShortcut: true)
         popover.show(at: pullDown, waitingHint: "")
         XCTAssertFalse(record(pressed(8, .maskCommand), into: pullDown, popover: popover), "⌘C is Copy")
@@ -1339,7 +1414,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         type("Reload", into: editor.nameField, of: editor)
         XCTAssertNil(Options.shared.ring[7].label, "while it is typed nothing is stored")
         editor.iconChooser.search("reload")
-        editor.iconChooser.chooseSelected()
+        editor.iconChooser.chooseMarked()
         controller.close(animated: false)
         XCTAssertEqual(Options.shared.ring[7], ShortcutRingPlace(action: shiftCommandR, label: reload))
         XCTAssertEqual(controller.face.places[7].title, "Reload")
@@ -1376,7 +1451,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         type("Reload", into: editor.nameField, of: editor)
         let chooser = editor.iconChooser
         chooser.search("R")
-        chooser.chooseSelected()
+        chooser.chooseMarked()
         popover.closeAsTheUserDoes()
         let storedBinding = try XCTUnwrap(Options.shared.buttons.binding.first)
         XCTAssertEqual(storedBinding.id, back.id)

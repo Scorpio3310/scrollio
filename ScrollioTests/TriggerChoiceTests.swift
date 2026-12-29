@@ -28,6 +28,8 @@ final class TriggerChoiceTests: XCTestCase {
     private let gestures = SystemShortcut.mouseGestureNavigation.identifier
     /// The line under the pull-down while one button or key does it: what to do with it.
     private static let gesturesOne = "Hold it and move the mouse."
+    /// Both ways to use the ring, where two lines have room for them.
+    private static let ringBothWays = "Hold it, move towards a shortcut and let go. Or press and let go, then click one."
     private static let ringOneButton = "Hold it, move towards a shortcut and let go. A key combination works too."
     private static let ringOneKey = "Hold it, move towards a shortcut and let go."
     private let ring = SystemShortcut.shortcutRing.identifier
@@ -296,7 +298,7 @@ final class TriggerChoiceTests: XCTestCase {
             XCTAssertEqual(Options.shared.buttons.binding.map(\.id), [back.id], "the Back button's binding")
             XCTAssertEqual(Options.shared.buttons.binding.first?.systemShortcutName, rule.action.identifier)
             XCTAssertEqual(pullDown.shownTitle, "Back button")
-            XCTAssertEqual(explanation(), rule == .shortcutRing ? Self.ringOneButton : Self.gesturesOne, "what to do, not the name again")
+            XCTAssertEqual(explanation(), rule == .shortcutRing ? Self.ringBothWays : Self.gesturesOne, "what to do, not the name again")
             XCTAssertNotEqual(folded(), true, "the sections open")
             XCTAssertEqual(picture(), TriggerPictureSource(event: event(3)), "the picture lights it at once")
             XCTAssertEqual(pullDown.menu?.item(withIdentifierForTests: TriggerChooser.Identifier.item(.back))?.state, .on)
@@ -460,8 +462,8 @@ final class TriggerChoiceTests: XCTestCase {
         }
         let control = UInt(CGEventFlags.maskControl.rawValue)
         for (bindings, ringLine) in [
-            ([binding(3, gestures), binding(3, ring, modifiers: control)], Self.ringOneButton),
-            ([binding(3, gestures), binding(49, ring, modifiers: control, type: .keyboard)], Self.ringOneKey),
+            ([binding(3, gestures), binding(3, ring, modifiers: control)], Self.ringBothWays),
+            ([binding(3, gestures), binding(49, ring, modifiers: control, type: .keyboard)], Self.ringBothWays),
         ] {
             Options.shared.buttons.binding = bindings
             let gesturesController = gesturesPane(undo: undoManager())
@@ -504,13 +506,13 @@ final class TriggerChoiceTests: XCTestCase {
 
     /// A long name in "Button or key" (the MX Vertical's "Pointer speed button", a button
     /// told where it is, one with modifier keys) stays whole, and the line beside it keeps
-    /// to two lines: where the whole line has no room it says what to do and leaves out
-    /// that a key combination works too. The row is as tall as with a short name, so
+    /// to two lines: where both ways to use the ring have no room it says the first, and
+    /// leaves out that a key combination works too where that has none either. The row is as tall as with a short name, so
     /// nothing under it moves. Regression: three lines beside every pull-down wider than
     /// 160 pt, and the room the row keeps for two lines was measured at three there.
     func testALongNameInTheRingsPullDownKeepsItsLineToTwoLines() throws {
         let short = ringPane(naming: "Back button")
-        XCTAssertEqual(short.triggerRow.explanation, Self.ringOneButton, "beside a short name, all of it")
+        XCTAssertEqual(short.triggerRow.explanation, Self.ringBothWays, "beside a short name, all of it")
         XCTAssertEqual(explanationLines(of: short.triggerRow), 2)
         let height = short.triggerRow.frame.height
         XCTAssertGreaterThan(height, 0)
@@ -528,9 +530,10 @@ final class TriggerChoiceTests: XCTestCase {
             XCTAssertLessThan(pane.triggerButton.frame.width, TriggerChoicePullDown.maxWidth, name)
             let room = pane.triggerRow.explanationLabel.preferredMaxLayoutWidth
             XCTAssertGreaterThan(room, 150, name)
-            // The whole line where it has room for two lines, else what to do alone.
-            let whole = lines(Self.ringOneButton, room) <= 2
-            XCTAssertEqual(pane.triggerRow.explanation, whole ? Self.ringOneButton : Self.ringOneKey, "\(name), \(room) pt")
+            // Both ways where they have room in two lines, else what to do, with the word on
+            // keys where that has.
+            let line = [Self.ringBothWays, Self.ringOneButton].first { lines($0, room) <= 2 } ?? Self.ringOneKey
+            XCTAssertEqual(pane.triggerRow.explanation, line, "\(name), \(room) pt")
             XCTAssertLessThanOrEqual(explanationLines(of: pane.triggerRow), 2, name)
             XCTAssertEqual(pane.triggerRow.frame.height, height, accuracy: 0.5, "\(name): the row is as tall as ever")
         }
@@ -548,7 +551,7 @@ final class TriggerChoiceTests: XCTestCase {
         pane.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: ["Back button"]) }
         pane.reload()
         XCTAssertNil(pane.triggerButton.toolTip)
-        XCTAssertEqual(pane.triggerRow.explanation, Self.ringOneButton)
+        XCTAssertEqual(pane.triggerRow.explanation, Self.ringBothWays)
 
         // The Gestures pane's pull-down is the same one: its short line has room beside
         // the widest.
@@ -624,7 +627,7 @@ final class TriggerChoiceTests: XCTestCase {
         let stored = try XCTUnwrap(Options.shared.buttons.binding.first)
         XCTAssertEqual(stored.triggerEvent.type, .keyboard)
         XCTAssertEqual(stored.systemShortcutName, ring)
-        XCTAssertEqual(pane.triggerRow.explanation, Self.ringOneKey, "a key opens it: no word on keys")
+        XCTAssertEqual(pane.triggerRow.explanation, Self.ringBothWays, "a key opens it: no word on keys")
         undo.undo()
         XCTAssertEqual(Options.shared.buttons.binding, [])
     }

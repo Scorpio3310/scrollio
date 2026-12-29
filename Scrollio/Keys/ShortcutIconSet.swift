@@ -247,8 +247,33 @@ enum ShortcutIconSet {
         guard let url = Bundle.main.url(forResource: "SymbolNames", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
         let chosen = Set(all.map(\.name))
-        return text.split(separator: "\n").map(String.init).filter { !chosen.contains($0) }.map { Symbol(name: $0, words: "") }
+        return text.split(separator: "\n").map(String.init).filter { !chosen.contains($0) }.map { Symbol(name: $0, words: moreWords[$0] ?? "") }
     }()
+
+    /// Ordinary English words for some of them: what people call the thing, where Apple's name
+    /// has another word for it.
+    private static let moreWords: [String: String] = [
+        "plus.forwardslash.minus": "calculator calculate math", "sum": "calculator total math", "function": "calculator math",
+        "percent": "discount math", "cup.and.saucer": "coffee tea cafe break", "mug": "coffee tea drink",
+        "banknote": "money cash pay", "dollarsign": "money price cost", "creditcard": "money pay payment bank card",
+        "airplane.departure": "rocket launch takeoff travel", "airplane": "plane flight travel", "face.smiling": "smile emoji happy",
+        "house": "home", "house.lodge": "home cabin", "car": "auto drive vehicle", "bicycle": "bike", "fuelpump": "gas petrol",
+        "map": "location directions navigation", "mappin": "place location address", "cloud.sun": "weather forecast",
+        "cloud": "weather", "cloud.rain": "weather", "umbrella": "weather rain", "snowflake": "weather winter cold",
+        "flame": "fire hot", "gamecontroller": "game play joystick", "dice": "game random chance",
+        "puzzlepiece": "game plugin add-on", "puzzlepiece.extension": "plugin add-on", "book": "read reading library",
+        "newspaper": "news article read", "gift": "present", "cart": "shop shopping buy store", "bag": "shop shopping buy store",
+        "fork.knife": "food eat restaurant lunch dinner", "takeoutbag.and.cup.and.straw": "food burger lunch",
+        "wineglass": "drink bar", "birthday.cake": "party celebrate", "party.popper": "celebrate birthday",
+        "bed.double": "sleep hotel room", "sofa": "couch furniture", "tree": "nature forest park", "leaf": "nature plant eco",
+        "pawprint": "animal pet dog cat", "dumbbell": "fitness gym sport exercise", "figure.run": "sport fitness exercise",
+        "trophy": "win award prize", "medal": "win award prize", "crown": "king queen premium", "graduationcap": "school study learn",
+        "briefcase": "work job business", "building.2": "office city company", "building.columns": "bank museum university",
+        "stethoscope": "doctor health medical", "pills": "medicine health", "theatermasks": "theater drama play",
+        "alarm": "wake clock", "stopwatch": "time timer", "hourglass": "time wait", "wifi": "internet network wireless",
+        "battery.100percent": "power charge", "qrcode": "scan code", "barcode": "scan price", "tortoise": "slow turtle",
+        "hare": "fast rabbit quick", "tv": "television screen", "teddybear": "toy kids", "sunglasses": "cool summer vacation",
+    ]
 
     /// Reads the other symbols ahead of the first letter that is typed, away from the main
     /// thread: about 2,000 names, taken apart into words. A letter then only compares.

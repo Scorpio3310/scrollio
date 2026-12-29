@@ -65,7 +65,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
     private(set) var fields = Fields.empty
 
     var onDone: (() -> Void)?
-    /// An address to open was typed and confirmed (Return, or "Done").
+    /// An address to open was typed, and confirmed (Return, "Done") or whole when it was left.
     var onAddress: ((URL) -> Void)?
     /// A color, or none, was chosen for the place.
     var onColor: ((ShortcutRingColor?) -> Void)?
@@ -133,7 +133,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
 
     // MARK: The address
 
-    /// Something was typed that neither Return nor "Done" has stored yet.
+    /// Something was typed that is not stored yet.
     private(set) var hasTypedAddress = false
 
     /// The field shows `text`, unless something typed waits in it. `afresh`: whatever is typed
@@ -144,8 +144,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
         addressField.stringValue = text
     }
 
-    /// What is typed is not stored: the fields close in another way than with Return or
-    /// "Done", as a popover's Cancel.
+    /// What is typed is not stored (Esc; half an address when the fields close).
     func forgetAddress() {
         hasTypedAddress = false
         addressField.abortEditing()
@@ -159,9 +158,23 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
         sayAddress(nil)
     }
 
+    /// The field was left (a click elsewhere, Tab): a whole address goes to the place, as a
+    /// name does; half of one waits in the field, and what can be none is said.
     func controlTextDidEndEditing(_ notification: Notification) {
         guard notification.object as? NSTextField === addressField, hasTypedAddress else { return }
-        sayWhatIsWrong()
+        if !storeWholeAddress() { sayWhatIsWrong() }
+    }
+
+    /// What is typed goes to the place when it is a whole address (`OpenTargetPayload.complete`).
+    /// False: nothing was stored.
+    @discardableResult
+    func storeWholeAddress() -> Bool {
+        guard fields == .address, hasTypedAddress,
+              let url = OpenTargetPayload.complete(typedAddress: addressField.stringValue) else { return false }
+        hasTypedAddress = false
+        sayAddress(nil)
+        onAddress?(url)
+        return true
     }
 
     private var typedAddress: OpenTargetPayload.TypedAddress {
@@ -199,6 +212,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
             confirm()
             return true
         case #selector(NSResponder.cancelOperation(_:)):
+            forgetAddress()
             onDone?()
             return true
         default:
