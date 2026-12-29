@@ -639,55 +639,49 @@ final class ShortcutLabelRowsTests: XCTestCase {
 
     // MARK: Shortcut Ring
 
-    func testTheRowOfAPlaceShowsTheIconTheNameAndTheKeysInGrey() throws {
+    /// Beside the ring each part of a named combination has its field: the keys, the name, the
+    /// icon; the pull-down only says that it is a keyboard shortcut. The card names the place
+    /// by the name, else by the keys.
+    func testThePlaceShowsTheKeysTheNameAndTheIconInTheirFields() throws {
         var ring = ShortcutRingSettings.default
         ring[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload", symbol: "arrow.clockwise"))
-        ring[4] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload"))
         ring[6] = ShortcutRingPlace(action: shiftCommandR)
         Options.shared.ring = ring
         let controller = RingPreferencesViewController()
         controller.bindingSummary = { ShortcutRingBindingSummary(triggerTitles: []) }
         _ = controller.view
 
-        let both = try XCTUnwrap(controller.pullDown(ofPlace: 2).menu?.items.first)
-        XCTAssertEqual(both.title, "Reload  \(keys)")
-        XCTAssertEqual(both.attributedTitle?.string, "Reload  \(keys)")
-        XCTAssertEqual(try colour(of: keys, in: both.attributedTitle), .secondaryLabelColor)
-        XCTAssertNotNil(both.image)
-        XCTAssertEqual(controller.pullDown(ofPlace: 2).binding.label, ring[2].label, "the pull-down holds the place's label")
-
-        let named = try XCTUnwrap(controller.pullDown(ofPlace: 4).menu?.items.first)
-        XCTAssertEqual(named.title, "Reload  \(keys)")
-        XCTAssertNotNil(named.image, "the keyboard symbol stays")
-
-        let plain = try XCTUnwrap(controller.pullDown(ofPlace: 6).menu?.items.first)
-        XCTAssertEqual(plain.title, keys)
-        XCTAssertNil(plain.attributedTitle)
-
-        let listed = try XCTUnwrap(controller.pullDown(ofPlace: 0).menu?.items.first)
-        XCTAssertEqual(listed.title, SystemShortcut.missionControl.localizedName)
-        XCTAssertNil(listed.attributedTitle)
-
-        // The drawing above the rows shows the same place.
+        let pullDown = controller.pullDown(ofPlace: 2)
+        let title = try XCTUnwrap(pullDown.menu?.items.first)
+        let fields = controller.editor.labelEditor
+        XCTAssertEqual(title.title, "Keyboard Shortcut")
+        XCTAssertNil(title.attributedTitle)
+        XCTAssertEqual(pullDown.binding.label, ring[2].label, "the pull-down holds the place's label")
+        XCTAssertEqual(fields.keysField.content, .keys(keys))
+        XCTAssertEqual(fields.label, ring[2].label)
+        XCTAssertEqual(controller.cardView.content.names[2], "Reload")
+        XCTAssertEqual(controller.cardView.content.names[6], keys)
+        _ = controller.pullDown(ofPlace: 6)
+        XCTAssertEqual(fields.keysField.content, .keys(keys))
+        XCTAssertNil(fields.label, "nothing of the place before is left in the fields")
         XCTAssertEqual(controller.face.places[2].symbolName, "arrow.clockwise")
         XCTAssertEqual(controller.face.places[2].title, "Reload")
 
-        // A row that goes back to an action without a name loses the grey part.
+        _ = controller.pullDown(ofPlace: 2)
         controller.setPlace(ShortcutRingPlace(SystemShortcut.copy), at: 2)
-        XCTAssertEqual(both.title, SystemShortcut.copy.localizedName)
-        XCTAssertNil(both.attributedTitle)
+        XCTAssertEqual(title.title, SystemShortcut.copy.localizedName)
         XCTAssertNil(Options.shared.ring[2].label)
     }
 
-    /// An app's own ring: the same rows, with the app's own names.
-    func testTheRowOfAnAppsPlaceShowsItsOwnName() throws {
+    /// An app's own ring: the same, with the app's own names.
+    func testAnAppsPlaceShowsItsOwnName() throws {
         Options.shared.ring[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reload", symbol: "arrow.clockwise"))
         let mail = Application(path: "/System/Applications/Mail.app")
         mail.setUsesGeneralRing(false, general: Options.shared.ring)
         mail.ring?[2] = ShortcutRingPlace(action: shiftCommandR, label: label("Reply to All"))
         let controller = RingPreferencesViewController(application: mail)
         _ = controller.view
-        XCTAssertEqual(controller.pullDown(ofPlace: 2).menu?.items.first?.title, "Reply to All  \(keys)")
+        XCTAssertEqual(controller.cardView.content.names[2], "Reply to All")
         XCTAssertEqual(Options.shared.ring[2].label?.name, "Reload", "the general ring keeps its own")
     }
 

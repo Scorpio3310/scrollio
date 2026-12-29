@@ -120,7 +120,9 @@ struct ShortcutRingBindingSummary: Equatable {
         }
         if hasTrigger {
             let triggers = InterfaceList.joined(triggerTitles)
-            return String(format: NSLocalizedString(namesAKey ? "ring-trigger-named" : "ring-trigger-bound", comment: ""), triggers)
+            let named = String(format: NSLocalizedString("ring-trigger-named", comment: ""), triggers)
+            let withKeys = String(format: NSLocalizedString("ring-trigger-bound", comment: ""), triggers)
+            return namesAKey || !Self.fitsTwoLines(withKeys, width: width) ? named : withKeys
         }
         if let onlyInApps {
             // (Shorter after it: the apps and their buttons take room of their own.)

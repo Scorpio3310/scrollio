@@ -106,7 +106,7 @@ enum ShortcutIconSet {
             ("paintpalette", "colors palette art"), ("swatchpalette", "colors library styles"),
             ("pencil.and.outline", "draw sketch annotate"), ("scribble.variable", "draw freehand pen"),
             ("eraser", "rubber delete clean"), ("bandage", "heal patch retouch repair"),
-            ("wand.and.rays", "magic auto enhance select"), ("drop", "blur water ink saturation"),
+            ("circle.dashed", "ellipse marquee mask select"), ("drop", "blur water ink saturation"),
             ("circle.lefthalf.filled", "contrast invert appearance"), ("sun.max", "brightness light exposure day"),
             ("camera.filters", "effect look preset"), ("camera.aperture", "lens depth of field iris"),
             ("slider.vertical.3", "levels mixer equalizer adjust"), ("dial.low", "knob value hardness"),

@@ -575,11 +575,17 @@ enum ShortcutRingArtwork {
 
     /// One place by itself, its middle at `middle`, `lit` (0 … 1) of the way to its lit size:
     /// the drop, its shadow and what stands in it (the card in Settings, where each drop is
-    /// an element of its own). An empty place is its small faint drop.
-    static func drawPlace(_ place: ShortcutRingFace.Place, lit: CGFloat, middle: CGPoint, style: Style = Style()) {
+    /// an element of its own, and grows by `growth`: names stand beside it). An empty place
+    /// is its small faint drop.
+    static func drawPlace(
+        _ place: ShortcutRingFace.Place, lit: CGFloat, growth: CGFloat = ShortcutRingDrops.litScale, middle: CGPoint,
+        style: Style = Style()
+    ) {
         guard let context = NSGraphicsContext.current?.cgContext else { return }
+        let less = (1 + (growth - 1) * lit) / (1 + (ShortcutRingDrops.litScale - 1) * lit)
         let drop = ShortcutRingDrops.Drop(
-            offset: .zero, restDiameter: place.isEmpty ? ShortcutRingDrops.emptyDiameter : ShortcutRingGeometry.placeDiameter,
+            offset: .zero,
+            restDiameter: place.isEmpty ? ShortcutRingDrops.emptyDiameter : ShortcutRingGeometry.placeDiameter * less,
             grow: 1, lit: place.isEmpty ? 0 : lit, opacity: place.isEmpty ? ShortcutRingDrops.emptyOpacity : 1
         )
         let noHub = ShortcutRingDrops.Drop(offset: .zero, restDiameter: 0, grow: 0, lit: 0, opacity: 0)

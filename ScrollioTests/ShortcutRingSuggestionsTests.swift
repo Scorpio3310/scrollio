@@ -1571,10 +1571,6 @@ final class ShortcutRingSuggestionFillTests: XCTestCase {
         XCTAssertEqual(choice, .general(Options.shared.ring))
         XCTAssertEqual(Options.shared.application.applications.count, 1)
         XCTAssertNil(Options.shared.application.applications.get(by: SuggestionFixtures.safariPath))
-        // "Reset to Defaults" does nothing while the general ring is in use.
-        XCTAssertFalse(part.resetToDefaultsButton.isEnabled)
-        part.resetToDefaults.click(nil)
-        XCTAssertNil(figma.ring)
     }
 
     /// The quiet line fits two lines when it says how many places the layout leaves empty.

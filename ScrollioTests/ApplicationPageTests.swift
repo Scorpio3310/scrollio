@@ -278,7 +278,7 @@ final class ApplicationPageTests: XCTestCase {
         XCTAssertEqual(ring, page.view.fittingSize.height, accuracy: 0.5)
         page.generalRingSwitch.state = .off
         send(page.generalRingSwitch)
-        XCTAssertGreaterThan(pane.view.frame.height, ring + 200, "the app's own ring under the switch")
+        XCTAssertEqual(pane.view.frame.height, ring, accuracy: 0.5, "as high with the app's own ring")
         XCTAssertEqual(pane.view.frame.height, page.view.fittingSize.height, accuracy: 0.5)
 
         choose(0, on: page)

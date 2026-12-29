@@ -57,8 +57,10 @@ final class RingDropView: NSView {
     var isTabStop = false
 
     static let scale = RingEditorStageView.ringScale
+    /// A lit drop is this much larger: less than on the screen, where no names stand beside it.
+    static let growth: CGFloat = 1.2
     static let side = ceil(
-        (ShortcutRingGeometry.placeDiameter * ShortcutRingDrops.litScale + 2 * ShortcutRingDrops.litPush) * scale
+        (ShortcutRingGeometry.placeDiameter * growth + 2 * ShortcutRingDrops.litPush) * scale
     ) + 24
 
     init(place: Int) {
@@ -83,7 +85,7 @@ final class RingDropView: NSView {
     /// The drop as it is drawn now, in this view.
     var circle: NSRect {
         let ray = ShortcutRingGeometry.offset(ofPlace: place, radius: ShortcutRingDrops.litPush * lit * Self.scale)
-        let side = ShortcutRingGeometry.placeDiameter * Self.scale * (1 + (ShortcutRingDrops.litScale - 1) * lit)
+        let side = ShortcutRingGeometry.placeDiameter * Self.scale * (1 + (Self.growth - 1) * lit)
         return NSRect(x: bounds.midX + ray.x - side / 2, y: bounds.midY - ray.y - side / 2, width: side, height: side)
     }
 
@@ -106,7 +108,9 @@ final class RingDropView: NSView {
             style.backdrop = .drawn
             style.scale = Self.scale
             style.increasesContrast = PreferencesGroupedForm.isHighContrast(effectiveAppearance)
-            ShortcutRingArtwork.drawPlace(content, lit: lit, middle: CGPoint(x: circle.midX, y: circle.midY), style: style)
+            ShortcutRingArtwork.drawPlace(
+                content, lit: lit, growth: Self.growth, middle: CGPoint(x: circle.midX, y: circle.midY), style: style
+            )
         }
         if isDropTarget {
             let around = NSBezierPath(ovalIn: circle.insetBy(dx: -3.5, dy: -3.5))
@@ -652,7 +656,6 @@ final class ShortcutRingCardView: NSView {
             $0.isHidden = false
         }
         footer.frame = NSRect(x: 0, y: Self.height - Self.footerHeight, width: bounds.width, height: Self.footerHeight)
-        tipLabel.frame = NSRect(x: 16, y: Self.height - Self.footerHeight - 40, width: bounds.width - 32, height: 32)
         placeLabels()
     }
 
@@ -661,12 +664,12 @@ final class ShortcutRingCardView: NSView {
         layOut()
     }
 
-    /// The names beside the drops of the ring in the middle: above the top one, under the
+    /// The line under the ring, and the names beside the drops of the ring in the middle: above the top one, under the
     /// bottom one, right and left of the others, up to the card's edge.
     private func placeLabels() {
         let stage = Self.frames(isEditing: false, width: bounds.width).stage
         let radius = ShortcutRingGeometry.placeDiameter * RingEditorStageView.ringScale / 2
-        let edge: CGFloat = 12, gap: CGFloat = 9
+        let edge: CGFloat = 12, gap: CGFloat = 11
         for (place, label) in labels.enumerated() {
             let inStage = RingEditorStageView.middle(ofPlace: place)
             let middle = NSPoint(x: stage.minX + inStage.x, y: stage.minY + RingEditorStageView.side - inStage.y)
@@ -689,6 +692,11 @@ final class ShortcutRingCardView: NSView {
                 label.frame = NSRect(x: right - width, y: middle.y - height / 2, width: width, height: height)
             }
         }
+        // The line stands on the hairline of the colors, one line of it or two.
+        let room = bounds.width - 32
+        tipLabel.preferredMaxLayoutWidth = room
+        let tip = min(ceil(tipLabel.cell?.cellSize(forBounds: NSRect(x: 0, y: 0, width: room, height: 100)).height ?? 14), 30)
+        tipLabel.frame = NSRect(x: 16, y: Self.height - Self.footerHeight - 10 - tip, width: room, height: tip)
     }
 
     // MARK: Building

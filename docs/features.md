@@ -194,17 +194,27 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     among its own buttons is kept as stored as a whole, so none of its settings count
     until you come back; their Import… keeps the app and leaves those buttons out.)
 - A keyboard shortcut you record ("Keyboard Shortcut…" in a row's menu) can have a name
-  and an icon, since "⇧⌘R" does not say what it does. Once the keys are recorded, the
-  same popover shows a small square for the icon beside a field for the name. A click on
-  the square (or Space) opens the icons in a popover of their own: about 100 symbols in
-  six groups, the common ones first, with a search over their names. One character or
-  emoji typed into that search, or picked with "Emoji & Symbols…", is offered first.
-  "Remove Icon" there, or Delete on the square, takes the icon away; Esc closes only the
-  icons. Both are optional. "Done", Return or a click elsewhere closes the popover and
-  keeps what you set. On a row that already has recorded keys, "Keyboard
-  Shortcut…" opens the name and icon at once; "Record Again" there asks for other keys
-  and keeps the name and the icon. The row then shows the icon and the name, and the
-  keys after them in grey. A listed shortcut, an app to open and a mouse button have
+  and an icon, since "⇧⌘R" does not say what it does. One popover has the keys, the name
+  and the icons, and keeps its size: it asks for the keys first (what is under them is
+  dimmed meanwhile), and once they are there you can type a name and click an icon, both
+  if you like. A press on the keys ("Change") records others and keeps the name and the
+  icon; Esc then goes back to the keys that were there. "Done", Return or a click
+  elsewhere closes the popover and keeps what you set. On a row that already has recorded
+  keys, "Keyboard Shortcut…" opens it with them. The row then shows the icon and the name,
+  and the keys after them in grey. The icons:
+  - "No Icon" comes first, then about 200 symbols in seven groups, the common ones first,
+    then those for design, photo and video (lasso, crop, layers, align, eyedropper, text
+    size, keyframe …).
+  - The search finds them by their names, in your language too, and by what they are for;
+    under "More Icons" it also finds about 2,100 other symbols of macOS by the English
+    words of their names. One character or emoji typed into the search (⌃⌘Space opens the
+    emoji of macOS) is offered first.
+  - "Your Picture…" takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
+    icons. Scrollio keeps a small copy (at most 96 × 96 pixels), not the file: the icon
+    stays when the file is gone, and goes with a settings file you export. A picture in a
+    settings file is checked before it is opened, and left out if it is not a small PNG.
+
+  A listed shortcut, an app to open and a mouse button have
   their own names and take none. The name and icon belong to that one button (or that
   one place of a ring, or that one direction of a gesture), not to the keys: the same
   keys can be called something else elsewhere. A name is one line of at most 24
@@ -218,6 +228,11 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   1.0.5 save every setting first, so they drop all of it at once, from the file Export…
   writes too. Coming back to this version does not bring them back: export your settings
   in this version before you go back, and importing that file here later does.
+- Going back to version 1.3.2 or before: those know no pictures of your own and no colors
+  of the ring. They show the keys instead of the picture and the ring without colors, and
+  drop both the first time they save the ring, the buttons or the gestures (for an app's
+  own any change under Apps; or an import). They refuse a settings file larger than 2 MB,
+  which only many pictures make.
 - Going back to version 1.1.4 or before: those know no web address and no shortcut of
   the Shortcuts app. A button or key that opens one (in Buttons or an app's own) is kept
   as it is stored and does nothing there, and no row shows it; the others work as
@@ -358,7 +373,9 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   from Shortcut Ring") puts them in. Each can be clicked only while the app differs from
   where it leads; for a few seconds after a click it reads "Undo", and Edit › Undo
   ("Undo Copy from Gestures in Figma") brings everything back, also after the page
-  closed. The switches stay as they are.
+  closed. The switches stay as they are, but for "Use Suggested Shortcuts" while the app
+  uses the general ring: it turns "Use settings from Shortcut Ring" off, and Undo turns it
+  on again.
 
 ## Mouse gestures
 
@@ -617,6 +634,26 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   it was while you hold the button, as the same switch of Gestures does for a gesture:
   the direction of your hand chooses, and the pointer is where you left it when the
   shortcut runs. A ring that stays open always has a free pointer, for the click.
+- The ring's card in the Shortcut Ring pane is where the ring is edited: it shows the ring
+  as it opens, with the name of each shortcut beside its drop. Click a drop (or its name)
+  and the ring moves to the left; beside it are the fields of that place: Action, and then
+  what the action needs (the keys, their name and the icons of a key combination; the app
+  or file; the address; the shortcut), and Color. Another drop switches to that place;
+  "Done", Esc or the same drop closes. Every change is kept at once, and Edit › Undo takes
+  it back. The card has one size: nothing around it moves.
+  - Drag a drop onto another to swap the two. A secondary click on a drop (right button,
+    two fingers, Control-click) offers "Swap With", which exchanges the place with another,
+    with its name, icon and color, and "Clear". "Swap With" is also the last item of the
+    place's own menu. Edit › Undo takes a swap back ("Undo Swap").
+  - With the keyboard (System Settings › Keyboard › Keyboard navigation) Tab reaches the
+    ring, the arrows go round it, Return or Space opens a place. VoiceOver reads each drop
+    with its place and what it holds.
+- Colors: the ring has none until you give it some. "Color" under the ring paints all of
+  it: no color, one of eight, another for each place, or any color of macOS ("Other
+  Color…"); the same colors beside an open place paint that one alone. A place with a
+  color is filled with it, its symbol white or dark, whichever can be read. The color stays
+  with the place when you give it another action, and goes along in a swap. Painting the
+  whole ring over single colors can be undone ("Undo Change Color").
 - A place holds what a button can: one of the listed keyboard shortcuts (Mission Control
   and Spaces, apps and windows, Move & Resize, editing, Finder, system, media, display,
   screenshots, navigation), the Back or Forward click, a key combination you record
@@ -625,8 +662,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Shortcut"); or nothing. The Back or Forward click goes to what was under the pointer
   when you opened the ring, not where your hand ended up, and the pointer is there again
   afterwards. An address and a shortcut show their symbol in the ring, as a
-  row does. A change, in the
-  pane or an app's own ring, can be undone as a direction of Gestures can. An app shows its
+  row does. An app shows its
   icon in the ring, a key combination its keys, and the drop in the middle of the ring
   names what is lit. A key combination with a name and an icon (see
   [Buttons and keys](#buttons-and-keys)) shows the icon in its drop, and in the middle
@@ -644,15 +680,17 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Settings are in front, the general ring opens. The ring that opened stays until it
   closes, with its freeze switch. An app's own ring shows the app's icon, faint, in its
   middle drop while no place is lit, so you see whose ring it is (a lit place shows its
-  name there as usual); the general ring never does, nor an app that uses it. The
-  drawing in the app's Shortcut Ring part shows the icon too. What opens the ring is set in the Buttons pane, or for one app in its
+  name there as usual); the general ring never does, nor an app that uses it. The app's
+  Shortcut Ring part has the same card as the pane: while the switch is on it shows the
+  general ring, colors included, to look at, with "Show in Shortcut Ring"; while it is off,
+  the app's own ring with the app's icon, and you edit it there. The page is as high either
+  way. What opens the ring is set in the Buttons pane, or for one app in its
   Buttons part: a button or key can open the ring only in that app, or do something else
   there. The app's Shortcut Ring part begins with "Button or key", which says what opens
   the ring there ("Thumb panel, as in other apps", "Back button, only in Figma", "None in
   Figma"; a long app name is cut short so the line keeps to two lines) with "Show in
   Buttons", "Show in Figma › Buttons" or "Set Up…" beside it, as the Gestures part's "Button to
-  hold" (a key works here too); while nothing opens the ring with the
-  app in front, "Shortcuts" folds the app's ring away (a click on it opens it). "Copy from Shortcut
+  hold" (a key works here too). "Copy from Shortcut
   Ring" (or "Use Suggested Shortcuts") under the app's ring puts it back where it started (its suggested shortcuts, see
   below, which leave the app's freeze switch as it is; else a copy of the general ring as it is then, with the general ring's freeze
   switch as it is then); the switch stays off, and Edit › Undo takes it back. Turn the
@@ -663,13 +701,11 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   Safari, Word, Xcode, Discord, Zed, GitHub Desktop …: each app's most used ones, Undo
   and Redo on the left and right, zoom on top and bottom, Copy and Paste below). Nothing
   changes by itself: only when you turn "Use settings from Shortcut Ring" off for such an
-  app does its ring start with them instead of the copy (while such an app uses the general ring
-  and never had one of its own, its Shortcut Ring part says "Scrollio has suggested
-  shortcuts for Figma." with "Use Suggested Shortcuts", which does the same, and "+" in
-  Apps marks such running apps "Suggested ring" in grey), and while its own ring is in use,
-  "Use Suggested Shortcuts" under it puts them in all eight places again (Edit › Undo
-  takes that back); while your keyboard layout leaves places of them empty, a quiet line
-  under the switch says how many. They are ordinary
+  app, or press "Use Suggested Shortcuts" under the ring of its page, does its ring start
+  with them instead of the copy ("+" in Apps marks such running apps "Suggested ring" in
+  grey), and while its own ring is in use, "Use Suggested Shortcuts" puts them in all eight
+  places again, without colors (Edit › Undo takes that back); while your keyboard layout
+  leaves places of them empty, a quiet line under the ring says how many. They are ordinary
   places afterwards: change any of them. No suggested place deletes what cannot be
   brought back, pushes or sends anything, or turns your microphone or camera on (a git
   app fetches rather than pushes, a terminal splits its pane rather than clearing what
@@ -678,7 +714,7 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   server) and Save in Postman. A place whose key the app does not document stays empty. The keys are those of your keyboard
   layout (on a German or Slovenian keyboard ⌘Z is still Undo and zoom is the + and
   − keys), and they follow it: after a switch to another layout a suggested place sends
-  the same shortcut with that layout's keys, and the ring and its rows show those (a
+  the same shortcut with that layout's keys, and the ring and its card show those (a
   key combination you recorded yourself keeps its keys; a suggested place you only gave
   another name still follows). macOS moves the shortcuts of an app's menu to keys your
   layout has (Finder's Back is ⌘Ö on a German keyboard, zooming in ⇧⌘ and the key right of Ü
@@ -695,25 +731,15 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   zoom out, Outlook's place stays empty rather than Delete, and Excel gets its font
   size.
 - "Reset to Defaults" at the bottom of the Shortcut Ring pane puts that new ring back:
-  its eight places, and "Freeze pointer while the ring is held open" off. The button or key
+  its eight places, without colors, and "Freeze pointer while the ring is held open" off. The button or key
   that opens the ring stays as it is. The reset can be taken back: for a few seconds
   the button reads "Undo Reset" (Edit › Undo does the same).
-- While nothing opens the ring, the Shortcut Ring pane folds its shortcuts under their
-  title ("Shortcuts"): a click on it opens them, and everything can be set. Once a button
-  or key opens the ring, they show as usual.
-- The drawing of the ring in the pane is an editor too: a click on a drop opens that
-  place's menu right there (folded shortcuts stay folded), and what the menu opens, the
-  recorder, the name and icon, "Open App or File…", stands at the drop. A secondary click
-  on a drop (right button, two fingers, Control-click) offers "Swap With", which exchanges
-  the place with another, a named shortcut with its name and icon, and "Clear". "Swap
-  With" is also the last item of every place's own menu, for the keyboard and VoiceOver.
-  Edit › Undo takes a swap back ("Undo Swap"). The same in an app's own ring.
 - How it looks: nine round drops and nothing behind them, one for each place and one in
   the middle. When the ring opens, the places' drops leave the middle one after the
   other, clockwise from the top, and are in their places after a third of a second; you
   need not wait for them, the ring chooses from the first moment. The drop of the
-  shortcut you point at grows, moves a little outwards and takes the accent colour. The
-  ring goes away at once.
+  shortcut you point at grows and moves a little outwards; without a color it also turns a
+  light gray, and a place with a color keeps it. The ring goes away at once.
   - On macOS 26 and later the drops are Liquid Glass: they flow out of one drop as the
     ring opens.
   - On macOS 14 and 15 they are the blurred material the system uses for its own
@@ -742,9 +768,8 @@ name) shows that app's Buttons part. The pane also sets what the eight places ho
   ended up), the modifier keys, the scroll keys and Precise Pointer (they only mean
   something while held), Drag to Scroll and Auto Scroll, Gesture Navigation, the
   Logitech actions and the ring itself.
-- Not in this version: rings inside rings; pictures of your own as icons (a key
-  combination you record takes a listed symbol, a character or an emoji); more or fewer
-  than eight places; a step of the Welcome Guide.
+- Not in this version: rings inside rings; an icon of your own for anything but a key
+  combination you record; more or fewer than eight places; a step of the Welcome Guide.
 
 ## Thumb wheel
 

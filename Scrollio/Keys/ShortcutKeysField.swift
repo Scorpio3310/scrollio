@@ -105,9 +105,13 @@ final class ShortcutKeysField: NSView {
     }
 
     private func recorderShows(_ components: [String], _ status: KeyPreview.Status) {
-        let text = components.filter { $0 != KeyPreview.WAITING_WORDING }.joined()
+        // ("⇧ ⌘" is one piece of the key slot: written as in the menus, without the space. The
+        // name of a key keeps its own, "Page Down".)
+        let text = components.filter { $0 != KeyPreview.WAITING_WORDING }.map { piece in
+            piece.contains { "⇧⌃⌥⌘".contains($0) } ? piece.replacingOccurrences(of: " ", with: "") : piece
+        }.joined()
         switch status {
-        case .recording: content = .recording(held: text.replacingOccurrences(of: " ", with: ""))
+        case .recording: content = .recording(held: text)
         case .recorded: content = .caught(text, isRefused: false)
         case .duplicate: content = .caught(text, isRefused: true)
         case .normal: content = .keys(text)

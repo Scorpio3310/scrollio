@@ -215,8 +215,8 @@ final class PreferencesRingTests: XCTestCase {
         XCTAssertFalse(face.title.isEmpty)
         XCTAssertFalse(face.title.contains("/"), "its name, not its path")
         XCTAssertNotNil(face.image, "the app's icon")
-        XCTAssertEqual(popUp.menu?.items.first?.title, face.title, "the pull-down and the ring name it alike")
-        XCTAssertNotNil(popUp.menu?.items.first?.image)
+        XCTAssertEqual(popUp.menu?.items.first?.title, "Open App or File")
+        XCTAssertEqual(controller.editor.opensField.content, .keys(face.title), "the field and the ring name it alike")
         // The pane hands the face on to the ring on screen: no look on disk at a press.
         XCTAssertTrue(ShortcutRingController.preparedFace?.ring == Options.shared.ring)
         XCTAssertNotNil(ShortcutRingController.preparedFace?.face.places[4].image)

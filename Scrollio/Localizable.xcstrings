@@ -120369,98 +120369,98 @@
         }
       }
     },
-    "key-recorder-icon-name-wand.and.rays": {
-      "comment": "The icon chooser: what VoiceOver and the tool tip call the SF Symbol \"wand.and.rays\"",
+    "key-recorder-icon-name-circle.dashed": {
+      "comment": "The icon chooser: what VoiceOver and the tool tip call the SF Symbol \"circle.dashed\"",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zauberstab"
+            "value": "Runde Auswahl"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Magic wand"
+            "value": "Round selection"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Varita mágica"
+            "value": "Selección redonda"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Baguette magique"
+            "value": "Sélection ronde"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bacchetta magica"
+            "value": "Selezione rotonda"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "魔法の杖"
+            "value": "円形の選択範囲"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "마술봉"
+            "value": "원형 선택 영역"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toverstaf"
+            "value": "Ronde selectie"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Magiczna różdżka"
+            "value": "Okrągłe zaznaczenie"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Varinha mágica"
+            "value": "Seleção redonda"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Волшебная палочка"
+            "value": "Круглое выделение"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Čarobna palica"
+            "value": "Okrogel izbor"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Sihirli değnek"
+            "value": "Yuvarlak seçim"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "魔棒"
+            "value": "圆形选区"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "魔術棒"
+            "value": "圓形選取範圍"
           }
         }
       }
@@ -121828,7 +121828,7 @@
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Cuadrícula"
+            "value": "Líneas de cuadrícula"
           }
         },
         "fr": {
@@ -122422,7 +122422,7 @@
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "クリップ"
+            "value": "ビデオクリップ"
           }
         },
         "ko": {

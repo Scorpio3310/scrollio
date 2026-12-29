@@ -425,7 +425,6 @@ car.side.rear.and.collision.and.car.side.front.slash
 car.side.rear.and.exclamationmark.and.car.side.front
 car.side.rear.and.wave.3.and.car.side.front
 car.side.rear.open
-car.top.door.front.left.and.front.right.and.rear.left.and.rear.right.open
 car.top.door.front.left.and.front.right.and.rear.left.open
 car.top.door.front.left.and.front.right.and.rear.right.open
 car.top.door.front.left.and.front.right.open
@@ -931,9 +930,7 @@ figure.seated.side.air.distribution.middle
 figure.seated.side.air.distribution.middle.and.lower
 figure.seated.side.air.distribution.middle.and.lower.angled
 figure.seated.side.air.distribution.upper
-figure.seated.side.air.distribution.upper.angled.and.lower.angled
 figure.seated.side.air.distribution.upper.angled.and.middle
-figure.seated.side.air.distribution.upper.angled.and.middle.and.lower.angled
 figure.seated.side.air.lower
 figure.seated.side.air.upper
 figure.seated.side.air.upper.and.lower
@@ -944,13 +941,6 @@ figure.seated.side.airbag.on
 figure.seated.side.airbag.on.2
 figure.seated.side.automatic
 figure.seated.side.windshield.front.and.heat.waves
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.lower
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.middle
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.middle.and.lower
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.upper
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.upper.and.lower
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.upper.and.middle
-figure.seated.side.windshield.front.and.heat.waves.air.distribution.upper.and.middle.and.lower
 figure.skating
 figure.skiing.crosscountry
 figure.skiing.downhill
@@ -1046,7 +1036,6 @@ gauge.medium.badge.minus
 gauge.medium.badge.plus
 gauge.open.with.lines.needle.33percent
 gauge.open.with.lines.needle.33percent.and.arrowtriangle
-gauge.open.with.lines.needle.33percent.and.arrowtriangle.from.0percent.to.50percent
 gauge.open.with.lines.needle.67percent.and.arrowtriangle
 gauge.open.with.lines.needle.67percent.and.arrowtriangle.and.car
 gauge.open.with.lines.needle.84percent.exclamation
