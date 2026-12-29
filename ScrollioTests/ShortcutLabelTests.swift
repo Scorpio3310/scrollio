@@ -983,6 +983,20 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         let edit = pullDown.editButton.frame
         XCTAssertFalse(pullDown.editButton.isHidden)
         XCTAssertEqual(row.controlReserve, 22, "no more from the title")
+        // The line under the title keeps its width: a row is as tall as without the pencil.
+        let copies = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        quiet(copies)
+        let plain = PreferencesGroupRow(title: "Button 5", explanation: "An extra button on your mouse.", accessory: copies)
+        let plainBox = PreferencesGroupBox(width: 480, rows: [plain])
+        plainBox.setFrameSize(plainBox.fittingSize)
+        plainBox.layoutSubtreeIfNeeded()
+        let height = plain.frame.height
+        copies.configure(with: keys)
+        plainBox.setFrameSize(plainBox.fittingSize)
+        plainBox.layoutSubtreeIfNeeded()
+        XCTAssertFalse(copies.editButton.isHidden)
+        XCTAssertEqual(plain.frame.height, height, accuracy: 0.5)
+        XCTAssertFalse(plain.explanationLabel.frame.intersects(copies.editButton.frame.insetBy(dx: 2, dy: 2)))
         XCTAssertEqual(pullDown.frame.width, ButtonActionPullDown.width, "and nothing from the pull-down")
         XCTAssertLessThanOrEqual(edit.maxX, pullDown.frame.minX)
         XCTAssertLessThanOrEqual(row.titleLabel.frame.maxX, edit.minX)

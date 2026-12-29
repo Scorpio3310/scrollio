@@ -932,11 +932,12 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// when they run, bring the app's page forward on this part (`place`; as an Undo of a
     /// place does) and show the change on the part `showing` gives for it. (A ring kept
     /// for later takes them too. Nothing comes forward then, unless the step turns the
-    /// switch.) Undo gives the ring back what it knew of a suggestion before.
+    /// switch.) Undo gives the ring back what it knew of a suggestion before. `showsNow`: the
+    /// part shows the change now (not for the switch, which does it itself, once).
     private static func fillRing(
         of application: Application, with step: RingStep, actionName: String,
         undoManager undo: UndoManager?, showing: @escaping (Application) -> ApplicationRingPartViewController?,
-        place: PreferencesUndoPlace
+        place: PreferencesUndoPlace, showsNow: Bool = true
     ) {
         let before = application.ring
         if step.removesRing {
@@ -950,7 +951,7 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             application.ring = ring
         }
         guard application.ring != before || application.ring?.startedFromSuggestion != before?.startedFromSuggestion else { return }
-        showing(application)?.syncViewWithOptions()
+        if showsNow { showing(application)?.syncViewWithOptions() }
         guard let undo else { return }
         var back = RingStep(removesRing: before == nil)
         if let before {
@@ -1066,7 +1067,7 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             actionName: String(format: NSLocalizedString("apps-undo-ring-switch", comment: ""), application.getName()),
             // (A manager that groups only by hand, as a test's, takes a step only inside a group.)
             undoManager: undoTarget.flatMap { $0.groupsByEvent || $0.groupingLevel > 0 ? $0 : nil },
-            showing: partShowingNow, place: PreferencesUndoPlace(of: self)
+            showing: partShowingNow, place: PreferencesUndoPlace(of: self), showsNow: false
         )
         resetToDefaults.endUndoOffer()
         sync()

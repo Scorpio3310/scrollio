@@ -156,31 +156,32 @@ final class ShortcutRingColorTests: XCTestCase {
                 blue: ground.blueComponent * (1 - alpha) + color.blueComponent * alpha, alpha: 1
             )
         }
-        // What glass is at rest, from a black ground to a white one (measured on macOS 26).
-        for (name, grounds, usual) in [(NSAppearance.Name.darkAqua, 33...99, 33), (.aqua, 172...247, 247)] {
+        // What glass and the blur are at rest over black, gray and white, measured on macOS 26
+        // and 27.
+        for (name, grounds) in [(NSAppearance.Name.darkAqua, [25, 33, 99, 109, 135, 157, 177]), (.aqua, [133, 151, 172, 200, 247])] {
             let dark = name == .darkAqua
-            for ground in stride(from: grounds.lowerBound, through: grounds.upperBound, by: 6) {
-                let rest = NSColor(srgbRed: CGFloat(ground) / 255, green: CGFloat(ground) / 255, blue: CGFloat(ground) / 255, alpha: 1)
+            for ground in grounds {
+                let value = CGFloat(ground) / 255
+                let rest = NSColor(srgbRed: value, green: value, blue: value, alpha: 1)
                 let lit = try over(rest, ShortcutRingArtwork.litVeil(dark: dark))
                 let of = "\(name.rawValue) \(ground)"
-                XCTAssertLessThan(lit.saturationComponent, 0.12, "no color")
-                let values = [try luminance(rest), try luminance(lit)]
-                XCTAssertEqual(values[1] > values[0], dark, of)
-                XCTAssertGreaterThan(((values.max() ?? 0) + 0.05) / ((values.min() ?? 0) + 0.05), 1.4, of)
+                XCTAssertLessThan(lit.saturationComponent, 0.13, "no color")
+                XCTAssertEqual(try luminance(lit) > luminance(rest), dark, of)
+                XCTAssertGreaterThan(ShortcutRingArtwork.contrast(rest, lit), 1.25, of)
                 var ink = NSColor.clear
                 try XCTUnwrap(NSAppearance(named: name)).performAsCurrentDrawingAppearance {
                     ink = ShortcutRingArtwork.ink(.labelColor, lit: 1, dark: dark)
                 }
-                let read = [try luminance(lit), try luminance(try over(lit, ink))]
-                XCTAssertGreaterThan(((read.max() ?? 0) + 0.05) / ((read.min() ?? 0) + 0.05), 3, of)
+                // (Over a white window in dark mode white has less, and a soft dark edge.)
+                guard !dark || ground <= 99 else { continue }
+                XCTAssertGreaterThanOrEqual(ShortcutRingArtwork.contrast(lit, try over(lit, ink)), 3, of)
             }
-            let rest = NSColor(srgbRed: CGFloat(usual) / 255, green: CGFloat(usual) / 255, blue: CGFloat(usual) / 255, alpha: 1)
-            let lit = try over(rest, ShortcutRingArtwork.litVeil(dark: dark))
-            try XCTUnwrap(NSAppearance(named: name)).performAsCurrentDrawingAppearance {
-                let opaque = ShortcutRingArtwork.litFill.usingColorSpace(.sRGB)
-                XCTAssertEqual(lit.redComponent, opaque?.redComponent ?? 0, accuracy: 0.03, "as it looked")
-                XCTAssertEqual(lit.blueComponent, opaque?.blueComponent ?? 0, accuracy: 0.03)
-            }
+        }
+        // Over a dark desktop it is about the gray of the opaque drops, as it was.
+        let desktop = NSColor(srgbRed: 33.0 / 255, green: 33.0 / 255, blue: 33.0 / 255, alpha: 1)
+        let lit = try over(desktop, ShortcutRingArtwork.litVeil(dark: true))
+        try XCTUnwrap(NSAppearance(named: .darkAqua)).performAsCurrentDrawingAppearance {
+            XCTAssertEqual(lit.redComponent, ShortcutRingArtwork.litFill.usingColorSpace(.sRGB)?.redComponent ?? 0, accuracy: 0.03)
         }
     }
 

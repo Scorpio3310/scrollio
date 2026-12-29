@@ -20,6 +20,20 @@
 
 import Cocoa
 
+/// Tells the rest of a double-click from a click. AppKit hands it to the view that got the
+/// first click, wherever that has moved. (A first click that only brought the window to the
+/// front was not the view's: then the second one counts.)
+struct RingClicks {
+    private var last: TimeInterval?
+
+    /// Whether `event`, a mouse-down, only goes on with the click before.
+    mutating func goesOn(_ event: NSEvent) -> Bool {
+        defer { last = event.timestamp }
+        guard event.clickCount > 1, let last else { return false }
+        return event.timestamp - last < NSEvent.doubleClickInterval + 0.2
+    }
+}
+
 /// One place of the ring, drawn and to be pressed. The view is larger than its drop: room
 /// for it to grow and for its shadow. Clicks are the ring's (`RingEditorStageView`).
 final class RingDropView: NSView {
@@ -249,6 +263,7 @@ final class RingEditorStageView: NSView {
     }
 
     private var pressed: (place: Int, at: NSPoint)?
+    private var clicks = RingClicks()
 
     init() {
         super.init(frame: NSRect(x: 0, y: 0, width: Self.side, height: Self.side))
@@ -398,6 +413,8 @@ final class RingEditorStageView: NSView {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { return false }
 
     override func mouseDown(with event: NSEvent) {
+        // (The ring moved with the first click: another drop may lie under the pointer now.)
+        guard !clicks.goesOn(event) else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard isEditable, let place = place(at: point) else { return super.mouseDown(with: event) }
         // A Control-click that arrives as a click is the secondary click all the same.
@@ -498,6 +515,7 @@ final class RingDropLabel: NSTextField {
     var onPress: (() -> Void)?
     /// Off while a place is open: the name fades, and the ring lies under it then.
     var takesClicks = true
+    private var clicks = RingClicks()
     /// The whole name; what is shown of it is cut to its room (`fit`).
     var text = ""
 
@@ -523,7 +541,8 @@ final class RingDropLabel: NSTextField {
 
     override func mouseDown(with event: NSEvent) {
         guard let onPress else { return super.mouseDown(with: event) }
-        onPress()
+        // (The rest of a double-click would close the place again.)
+        if !clicks.goesOn(event) { onPress() }
     }
 }
 
@@ -589,7 +608,8 @@ final class ShortcutRingCardView: NSView {
     var currentEvent: () -> NSEvent? = { NSApp.currentEvent }
     /// A place opened, closed or changed, and since then no click began: the rest of a
     /// double-click goes nowhere. The ring moves, and another drop, a name or a field would
-    /// lie under the pointer by then.
+    /// lie under the pointer by then. (Mostly AppKit gives it to the view of the first click,
+    /// which leaves it alone; it asks anew when that view is hidden or gone.)
     private var holdsBackContinuedClicks = false
     /// Reduce Motion in System Settings › Accessibility. Tests replace it.
     var prefersReducedMotion: () -> Bool = { NSWorkspace.shared.accessibilityDisplayShouldReduceMotion } {

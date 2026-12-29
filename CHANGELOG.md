@@ -33,7 +33,8 @@ pictures, and bring your rings over from Logi Options+.
 
   ![Welcome Guide, "Coming from Logi Options+?", with three rings it found](assets/releases/1.4.0/logi-options.png)
 
-- **Keys, name and icon in one window** in Buttons and Gestures. Click the pencil to change them.
+- **Keys, name and icon in one window** in Buttons and Gestures: a small pencil beside a recorded
+  shortcut opens it.
 - **An app that uses the settings from Shortcut Ring** shows that ring on its page too.
 - **A settings file** can be up to 16 MB, with room for pictures. Older versions take up to 2 MB.
 

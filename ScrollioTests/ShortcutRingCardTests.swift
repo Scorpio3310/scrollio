@@ -763,6 +763,26 @@ final class ShortcutRingCardTests: XCTestCase {
                 eventNumber: 0, clickCount: count, pressure: 1
             ))
         }
+        // As AppKit does it: the second click goes to the view that got the first.
+        func click(_ count: Int, on view: NSView, at point: NSPoint) throws {
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                let event = try XCTUnwrap(NSEvent.mouseEvent(
+                    with: type, location: view.convert(point, to: nil), modifierFlags: [], timestamp: 0, windowNumber: 0,
+                    context: nil, eventNumber: 0, clickCount: count, pressure: 1
+                ))
+                if type == .leftMouseDown { view.mouseDown(with: event) } else { view.mouseUp(with: event) }
+            }
+        }
+        try click(1, on: card.stage, at: middle(6))
+        XCTAssertEqual(pane.editedPlace, 6)
+        try click(2, on: card.stage, at: middle(1))
+        XCTAssertEqual(pane.editedPlace, 6, "another drop under the pointer")
+        pane.close(animated: false)
+        try click(1, on: card.labels[1], at: NSPoint(x: 2, y: 2))
+        try click(2, on: card.labels[1], at: NSPoint(x: 2, y: 2))
+        XCTAssertEqual(pane.editedPlace, 1, "opened, and not closed again")
+        pane.close(animated: false)
+
         let spot = card.convert(NSPoint(x: card.stage.frame.midX, y: card.stage.frame.midY), to: card.superview)
         func hit(_ count: Int) throws -> NSView? {
             let event = try click(count)

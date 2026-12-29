@@ -489,17 +489,16 @@ enum ShortcutRingArtwork {
     }
 
     /// What lies over the lit place without a color of its own on glass or the blurred
-    /// material. Glass is as light as what is behind it: measured on macOS 26, a drop at rest
-    /// is 33 over black and 99 over white in dark mode, 172 and 247 in light mode (of 255).
-    /// A fixed gray was gone over one of them. The veil moves the drop by the same way
-    /// wherever it lies: to 105 and 144 in dark mode, where white still has 3:1 on it (149 is
-    /// the limit), and to 139 and 199 in light mode. Over the usual dark desktop and white
-    /// page that is what the opaque gray is. (With "Increase contrast" and "Reduce
-    /// transparency" the drops are opaque.)
+    /// material. Both are as light as what is behind them. Measured at rest over black and
+    /// over white (of 255): in dark mode 33 and 99 on macOS 26, 25 and 157 on macOS 27, the
+    /// blur 27 and 177; in light mode 172 and 247, 151 and 243, 133 and 238. A fixed gray was
+    /// gone over one ground or another. The veil moves the drop the same way wherever it lies:
+    /// lighter in dark mode (over black about to the gray of the opaque drops), darker in light
+    /// mode. (With "Increase contrast" and "Reduce transparency" the drops are opaque.)
     static func litVeil(dark: Bool) -> NSColor {
         return dark
-            ? NSColor(srgbRed: 0.82, green: 0.82, blue: 0.89, alpha: 0.41)
-            : NSColor(srgbRed: 0.06, green: 0.11, blue: 0.24, alpha: 0.21)
+            ? NSColor(srgbRed: 0.95, green: 0.95, blue: 0.99, alpha: 0.34)
+            : NSColor(srgbRed: 0.06, green: 0.11, blue: 0.24, alpha: 0.24)
     }
 
     /// What stands in a place without a color, `lit` (0 … 1) of the way to its lit size: `ink`
@@ -748,8 +747,21 @@ enum ShortcutRingArtwork {
 
     /// A place's icon, keys or symbol with its middle at `middle`, `scale` times as large
     /// as on screen at rest. Nothing for an empty place.
-    static func drawContent(of place: ShortcutRingFace.Place, at middle: CGPoint, scale: CGFloat, colour: NSColor) {
+    /// `shade` (0 … 1): a soft dark edge around a white symbol, for the lit place in dark mode:
+    /// over a white window its glass is so light that white alone would be lost on it.
+    static func drawContent(
+        of place: ShortcutRingFace.Place, at middle: CGPoint, scale: CGFloat, colour: NSColor, shade: CGFloat = 0
+    ) {
         guard !place.isEmpty, scale > 0 else { return }
+        if shade > 0, place.image?.isTemplate ?? true, let context = NSGraphicsContext.current?.cgContext {
+            context.saveGState()
+            context.setShadow(offset: .zero, blur: 5, color: NSColor(white: 0, alpha: 0.6 * shade).cgColor)
+            context.beginTransparencyLayer(auxiliaryInfo: nil)
+            drawContent(of: place, at: middle, scale: scale, colour: colour)
+            context.endTransparencyLayer()
+            context.restoreGState()
+            return
+        }
         if let image = place.image, place.isPicture {
             let side = pictureSide * scale
             ShortcutPictureMaker.draw(

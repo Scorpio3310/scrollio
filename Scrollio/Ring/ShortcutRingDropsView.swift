@@ -131,6 +131,8 @@ final class ShortcutRingDropContentView: NSView {
     }
     /// Inside glass: the system's label colour, which follows what the glass does.
     var usesLabelColour = false
+    /// On glass or the blurred material, whose lightness is not the app's to choose.
+    var standsOnMaterial = false
     /// "Increase contrast": the keys under a name in the hub have the name's whole ink.
     var increasesContrast = false {
         didSet {
@@ -213,7 +215,9 @@ final class ShortcutRingDropContentView: NSView {
                 of: place, at: middle,
                 scale: 1 + (ShortcutRingDrops.litContentScale - 1) * lit,
                 colour: place.color.map { ShortcutRingArtwork.litInk(on: $0) }
-                    ?? ShortcutRingArtwork.ink(ink, lit: lit, dark: dark)
+                    ?? ShortcutRingArtwork.ink(ink, lit: lit, dark: dark),
+                // (Drawn drops have a ground of their own.)
+                shade: dark && place.color == nil && standsOnMaterial ? lit : 0
             )
         case .name(let title, let keys):
             ShortcutRingArtwork.drawTitle(
@@ -456,6 +460,7 @@ final class ShortcutRingDropsView: NSView {
                 addSubview(glass.container)
                 for (content, holder) in zip(contents, glass.holders) {
                     content.usesLabelColour = true
+                    content.standsOnMaterial = true
                     holder.addSubview(content)
                 }
                 glassBodies = glass
@@ -476,6 +481,7 @@ final class ShortcutRingDropsView: NSView {
         case .drawn:
             addDrawnBodies(.drawn, frame: frame)
         }
+        contents.forEach { $0.standsOnMaterial = material != .drawn }
         // The hub's name (the last) lies under what stands in the places' drops.
         (contents.suffix(1) + contents.dropLast()).forEach { addSubview($0) }
     }

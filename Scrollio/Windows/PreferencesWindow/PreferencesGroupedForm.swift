@@ -471,7 +471,8 @@ class PreferencesGroupRow: NSView {
     }
 
     /// Room right before the control for a small one that belongs to it ("Edit" of recorded
-    /// keys, `ButtonActionPullDown`): the title and the explanation end before it.
+    /// keys, `ButtonActionPullDown`): the title ends before it. The explanation, a line lower,
+    /// runs on under it.
     var controlReserve: CGFloat = 0 {
         didSet {
             guard controlReserve != oldValue else { return }
@@ -574,7 +575,7 @@ class PreferencesGroupRow: NSView {
                         lessThanOrEqualTo: accessory.leadingAnchor, constant: -PreferencesGroupedForm.controlSpacing
                     )
                     : explanationLabel.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -trailingInset)
-                textEndConstraints = placement == .trailing ? [titleEnd, explanationEnd] : [titleEnd]
+                textEndConstraints = [titleEnd]
                 // (The control may have asked for the room as soon as it was put in the row.)
                 applyControlReserve()
                 constraints += [
@@ -642,7 +643,7 @@ class PreferencesGroupRow: NSView {
 
     /// The width the explanation wraps in: the title column, or the whole row.
     private var explanationColumnWidth: CGFloat {
-        return placement == .trailing ? titleColumnWidth : max(0, contentWidth - leadingInset - trailingInset)
+        return placement == .trailing ? titleColumnWidth + controlReserve : max(0, contentWidth - leadingInset - trailingInset)
     }
 
     /// What a push button beside the title reaches further down than the title.
