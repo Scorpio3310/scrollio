@@ -439,7 +439,6 @@ final class PreferencesLocalizationTests: XCTestCase {
         "ring-trigger", "ring-trigger-none", "ring-trigger-none-short", "ring-trigger-bound", "ring-trigger-choice-record", "ring-undo-choose-trigger", "ring-trigger-apps",
         "ring-trigger-set-up", "ring-freeze-pointer", "ring-freeze-pointer-hint",
         "ring-trigger-one", "ring-trigger-one-key", "ring-trigger-named",
-       
         "ring-place-top", "ring-place-top-right", "ring-place-right", "ring-place-bottom-right",
         "ring-place-bottom", "ring-place-bottom-left", "ring-place-left", "ring-place-top-left",
         "ring-action-none", "ring-preview-description", "buttons-note-shortcut-ring",
