@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.4.0
 
 **The Shortcut Ring, made your own:** edit it right on the ring, give it colors and your own
 pictures, and bring your rings over from Logi Options+.
@@ -40,7 +40,7 @@ pictures, and bring your rings over from Logi Options+.
 
 ### Fixed
 
-- **The shortcut you point at** grows and turns light gray, as it did on macOS 26 before 1.3.0,
+- **The shortcut you point at** grows and turns gray, as it did on macOS 26 before 1.3.0,
   instead of taking the accent color. For a colored ring, choose a color.
 
 ## 1.3.2
