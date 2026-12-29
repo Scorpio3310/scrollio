@@ -11,11 +11,11 @@
 //  in it is an SF Symbol that macOS 14 has (a test asks the Mac it runs on for each; that
 //  Mac runs a newer macOS, so 14 itself is not asked).
 //  The search also finds the other SF Symbols by the words of their names
-//  (`more(matching:)`): `SymbolNames.txt` is a plain list of names, about 2,300, one to a
+//  (`more(matching:)`): `SymbolNames.txt` is a plain list of names, about 2,200, one to a
 //  line. macOS draws them; nothing of Apple's is in the app. The list holds what macOS 14.0
 //  has and leaves out every symbol Apple restricts to its own products and features
 //  (`ShortcutIconChooserTests` asks this Mac's own list of them), the filled and enclosed
-//  variants, other scripts, and signs that only name a letter, a number or a key of a game
+//  variants, older names of a symbol that has a newer one, other scripts, and signs that only name a letter, a number or a key of a game
 //  controller.
 //  Anything else is the one character the user types instead, or a picture of the user's
 //  own. A stored symbol does not have to be in the set: a file may name another, and it is

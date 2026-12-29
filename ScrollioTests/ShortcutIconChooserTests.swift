@@ -263,6 +263,10 @@ final class ShortcutIconChooserTests: XCTestCase {
             throw XCTSkip("This Mac has no list of restricted symbols where it is expected")
         }
         XCTAssertGreaterThan(restricted.count, 100)
+        // One drawing under one name: an older name of a symbol that is in the list.
+        let aliases = NSDictionary(contentsOf: resources.appendingPathComponent("name_aliases.strings")) as? [String: String] ?? [:]
+        XCTAssertFalse(aliases.isEmpty)
+        XCTAssertEqual(more.filter { aliases[$0].map(Set(all).contains) == true }, [], "the same drawing twice")
         // (The two were among the chosen ones before there was a list.)
         XCTAssertEqual(
             Set(all.filter { restricted[$0] != nil }).subtracting(["video", "video.slash"]), [],

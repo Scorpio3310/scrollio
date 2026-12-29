@@ -120,6 +120,8 @@ final class ShortcutRingCardTests: XCTestCase {
         XCTAssertEqual(drops[0].accessibilityValue() as? String, "Mission Control")
         XCTAssertEqual(drops[3].accessibilityValue() as? String, "No Action")
         XCTAssertEqual(pane.cardView.labels[3].stringValue, "Add…")
+        XCTAssertFalse(pane.cardView.labels[0].cell?.isAccessibilityElement() ?? true, "the drop says it already")
+        XCTAssertEqual(drops[0].accessibilityFrame().width, drops[0].circle.width, accuracy: 0.5)
         XCTAssertTrue(drops[4].accessibilityPerformPress())
         XCTAssertEqual(pane.editedPlace, 4)
         pane.close(animated: false)

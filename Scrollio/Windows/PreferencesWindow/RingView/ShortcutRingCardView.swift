@@ -165,6 +165,12 @@ final class RingDropView: NSView {
         return onMenu?()
     }
 
+    /// The drop itself, not the room around it.
+    override func accessibilityFrame() -> NSRect {
+        guard let window else { return super.accessibilityFrame() }
+        return window.convertToScreen(convert(circle, to: nil))
+    }
+
     override func accessibilityPerformPress() -> Bool {
         guard isEditable, let onPress else { return false }
         onPress()
@@ -481,9 +487,6 @@ final class RingDropLabel: NSTextField {
         guard let onPress else { return super.mouseDown(with: event) }
         onPress()
     }
-
-    // (The drop itself says its place and what it holds.)
-    override func isAccessibilityElement() -> Bool { return false }
 }
 
 /// A hairline of the card.
@@ -707,6 +710,9 @@ final class ShortcutRingCardView: NSView {
         for label in labels {
             label.font = PreferencesGroupedForm.explanationFont.withSize(12)
             label.lineBreakMode = .byTruncatingTail
+            // (The drop itself says its place and what it holds.)
+            label.setAccessibilityElement(false)
+            label.cell?.setAccessibilityElement(false)
             addSubview(label)
         }
         tipLabel.font = PreferencesGroupedForm.explanationFont

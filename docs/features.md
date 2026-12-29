@@ -206,7 +206,7 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
     then those for design, photo and video (lasso, crop, layers, align, eyedropper, text
     size, keyframe …).
   - The search finds them by their names, in your language too, and by what they are for;
-    under "More Icons" it also finds about 2,100 other symbols of macOS by the English
+    under "More Icons" it also finds about 2,000 other symbols of macOS by the English
     words of their names. One character or emoji typed into the search (⌃⌘Space opens the
     emoji of macOS) is offered first.
   - "Your Picture…" takes a PNG, JPEG, HEIC, SVG or PDF; you can also drop the file on the
