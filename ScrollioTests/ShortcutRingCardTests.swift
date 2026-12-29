@@ -272,6 +272,42 @@ final class ShortcutRingCardTests: XCTestCase {
         XCTAssertEqual(ended, 1, "nothing listens any more")
     }
 
+    /// What fades while a place is open takes no click: the row that paints the whole ring
+    /// lies under the fields. And whatever ends in the fields, Esc still closes the place: the
+    /// keyboard is never left with the window alone.
+    func testNothingUnderTheFieldsTakesAClickAndEscAlwaysCloses() throws {
+        let (pane, _, window) = makePane()
+        let card = try XCTUnwrap(pane.cardView)
+        func hit(_ view: NSView) -> NSView? {
+            let middle = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: card.superview)
+            return card.hitTest(middle)
+        }
+        XCTAssertTrue(hit(card.colorRow.dots[2]) === card.colorRow.dots[2])
+        for reducesMotion in [true, false] {
+            card.prefersReducedMotion = { reducesMotion }
+            pane.open(3)
+            for dot in card.colorRow.dots {
+                XCTAssertFalse(hit(dot) is ShortcutRingColorDot, "\(dot.kind), motion \(!reducesMotion)")
+            }
+            // (The slide ends: 0.3 s.)
+            RunLoop.main.run(until: Date().addingTimeInterval(reducesMotion ? 0 : 0.6))
+            for dot in card.colorRow.dots {
+                XCTAssertFalse(hit(dot) is ShortcutRingColorDot, "\(dot.kind), after the slide")
+            }
+            pane.close()
+            RunLoop.main.run(until: Date().addingTimeInterval(reducesMotion ? 0 : 0.6))
+            XCTAssertTrue(hit(card.colorRow.dots[2]) === card.colorRow.dots[2], "motion \(!reducesMotion)")
+        }
+
+        card.prefersReducedMotion = { true }
+        pane.open(3)
+        let inline = try XCTUnwrap(pane.editor.pullDown.inlineKeys)
+        inline.announce = { _ in }
+        inline.show(at: pane.editor.pullDown, waitingHint: "")
+        inline.hide()
+        XCTAssertTrue(window.firstResponder === card.stage.drops[3], "not the window")
+    }
+
     // MARK: Colors
 
     /// The row under the ring paints every place in one step, and Undo brings back each

@@ -484,10 +484,26 @@ final class RingEditorStageView: NSView {
 /// The name beside a drop; a click on it is one on the drop.
 final class RingDropLabel: NSTextField {
     var onPress: (() -> Void)?
+    /// Off while a place is open: the name fades, and the ring lies under it then.
+    var takesClicks = true
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        return takesClicks ? super.hitTest(point) : nil
+    }
 
     override func mouseDown(with event: NSEvent) {
         guard let onPress else { return super.mouseDown(with: event) }
         onPress()
+    }
+}
+
+/// What stands under the ring's hairline. It takes no click while it fades and once it is
+/// gone: the fields of the open place lie over it.
+private final class RingFooterView: NSView {
+    var takesClicks = true
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        return takesClicks ? super.hitTest(point) : nil
     }
 }
 
@@ -531,7 +547,7 @@ final class ShortcutRingCardView: NSView {
     let sharedButton: NSButton
     let editor: RingPlaceEditorView
     /// The hairline and what stands under it.
-    private let footer = NSView()
+    private let footer = RingFooterView()
     private let editorHolder = NSView()
 
     private(set) var content = Content()
@@ -602,6 +618,9 @@ final class ShortcutRingCardView: NSView {
         let wasOpen = editedPlace != nil
         editedPlace = place
         stage.select(place)
+        // (From the first moment, not once they are gone.)
+        footer.takesClicks = place == nil
+        labels.forEach { $0.takesClicks = place == nil }
         guard wasOpen != (place != nil) else { return }
         let animates = animated && window != nil && !prefersReducedMotion()
         let opens = place != nil
@@ -612,6 +631,10 @@ final class ShortcutRingCardView: NSView {
         }
         // The fields come from a little to the right, over the names as they go.
         let end = Self.frames(isEditing: opens, width: bounds.width)
+        for view in namesAndFooter where view.isHidden {
+            view.alphaValue = 0
+            view.isHidden = false
+        }
         if opens {
             editorHolder.alphaValue = 0
             editorHolder.setFrameOrigin(NSPoint(x: end.editor.minX + 18, y: 0))
@@ -657,8 +680,8 @@ final class ShortcutRingCardView: NSView {
         editorHolder.isHidden = !isEditing
         editorHolder.alphaValue = 1
         namesAndFooter.forEach {
-            $0.alphaValue = isEditing ? 0 : 1
-            $0.isHidden = false
+            $0.alphaValue = 1
+            $0.isHidden = isEditing
         }
         footer.frame = NSRect(x: 0, y: Self.height - Self.footerHeight, width: bounds.width, height: Self.footerHeight)
         placeLabels()

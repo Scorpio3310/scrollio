@@ -1061,10 +1061,14 @@ final class RingPreferencesViewController: NSViewController {
         recording.onRecordingChange = { [weak self] isRecording in
             guard let self else { return }
             self.showFields()
-            // The keys are there: what they do comes next.
-            if !isRecording, self.view.window != nil, fields.keysField.content != .keys(""), fields.nameField.stringValue.isEmpty,
-               self.cardView.editor.fields == .keys {
+            guard !isRecording, let window = self.view.window else { return }
+            if self.cardView.editor.fields == .keys, fields.nameField.stringValue.isEmpty {
+                // The keys are there: what they do comes next.
                 fields.focusName()
+            } else if window.firstResponder === window, let place = self.editedPlace {
+                // (The recording took the keyboard from the fields: Esc and the arrows go to
+                // the drop again.)
+                self.cardView.stage.focus(place, showsFocus: false)
             }
         }
         self.recording = recording
