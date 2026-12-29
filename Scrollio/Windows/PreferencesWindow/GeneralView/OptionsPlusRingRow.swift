@@ -18,11 +18,11 @@ final class OptionsPlusRingPicture: NSView {
     /// Made when the ring is first drawn, so a long list looks up only the icons that are in
     /// sight. An app's or a file's icon is looked up on disk only where macOS asks nobody.
     private lazy var face = ShortcutRingFace(places: offer.places.map { place in
-        ShortcutRingFace.place(place, looksOnDisk: place.openTarget.map { ApplicationIdentity.mayRead($0.path) } ?? true)
+        ShortcutRingFace.place(place, looksOnDisk: place.openTarget.map { OptionsPlusApplicationFinder.mayLook(at: $0.path) } ?? true)
     })
     /// An app's own ring has the app's icon in its middle.
     private lazy var appIcon = offer.application.flatMap {
-        ApplicationIdentity.mayRead($0.path) ? ShortcutRingAppMark.make(forPath: $0.path).icon : nil
+        OptionsPlusApplicationFinder.mayLook(at: $0.path) ? ShortcutRingAppMark.make(forPath: $0.path).icon : nil
     }
 
     init(_ offer: OptionsPlusRingOffer, scale: CGFloat) {

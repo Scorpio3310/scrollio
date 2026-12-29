@@ -2504,6 +2504,18 @@ final class OptionsPlusApplicationFinderTests: XCTestCase {
         XCTAssertNil(find(entry("x", process: "../Notes")) { $0.installed = installed })
     }
 
+    /// macOS names Safari by its place on the system's own volume, not by the link in the
+    /// Applications folder, and its icon and identifier may be looked at there.
+    func testSafariIsFoundWhereMacOSHasIt() {
+        let safari = "/System/Volumes/Preboot/Cryptexes/App/System/Applications/Safari.app"
+        XCTAssertEqual(find(entry("com.apple.Safari")) { $0.copies = { _ in ["/Users/someone/old/Safari 2.app", safari] } }?.path, safari)
+        XCTAssertTrue(OptionsPlusApplicationFinder.mayLook(at: safari))
+        for path in ["/System/Volumes/Data/Users/someone/Documents/a.app", "/Users/someone/Documents/a.app",
+                     "/System/Volumes/Preboot/Cryptexes/App/System/Applications/../../../../Data/a.app"] {
+            XCTAssertFalse(OptionsPlusApplicationFinder.mayLook(at: path), path)
+        }
+    }
+
     func testNothingIsLookedUpUnderXCTest() {
         XCTAssertTrue(OptionsPlusApplicationFinder().installed().isEmpty)
         XCTAssertTrue(OptionsPlusApplicationFinder().copies("com.apple.Safari").isEmpty)

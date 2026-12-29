@@ -28,7 +28,7 @@ struct OptionsPlusApplicationFinder {
         FileManager.default.fileExists(atPath: application + "/Contents/MacOS/" + name)
     }
     var identifier: (String) -> String? = { path in
-        ApplicationIdentity.mayRead(path) ? ApplicationIdentity.identifierOnDisk(path) : nil
+        mayLook(at: path) ? ApplicationIdentity.identifierOnDisk(path) : nil
     }
     var homeDirectory = NSHomeDirectory()
 
@@ -72,10 +72,23 @@ struct OptionsPlusApplicationFinder {
     /// The one app all of them are: copies with one file name, in the Applications folders if
     /// any is there.
     private func onlyOne(of paths: [String]) -> String? {
-        let inFolders = paths.filter { ScrollUtils.mayLookIntoBundle(atPath: $0, homeDirectory: homeDirectory) }
+        let inFolders = paths.filter { ScrollUtils.mayLookIntoBundle(atPath: $0, homeDirectory: homeDirectory) || Self.isOfTheSystem($0) }
         let candidates = inFolders.isEmpty ? paths : inFolders
         guard Set(candidates.map { ($0 as NSString).lastPathComponent }).count == 1 else { return nil }
         return candidates.first
+    }
+
+    /// Safari's place, as macOS names it for the running app and for its identifier: the link in
+    /// the Applications folder leads there. (The rest of /System/Volumes holds the user's own
+    /// folders too.)
+    private static func isOfTheSystem(_ path: String) -> Bool {
+        return path.hasPrefix("/System/Volumes/Preboot/Cryptexes/App/System/Applications/") && !path.contains("/../")
+    }
+
+    /// Whether the app or file at `path` may be looked at unasked, for its icon and identifier:
+    /// macOS asks nobody for it.
+    static func mayLook(at path: String) -> Bool {
+        return ApplicationIdentity.mayRead(path) || isOfTheSystem(path)
     }
 
     /// "com.apple.Safari": letters, digits, "-" and "_" between at least one ".".
