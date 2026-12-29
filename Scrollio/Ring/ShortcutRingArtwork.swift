@@ -71,6 +71,15 @@ struct ShortcutRingFace {
         return places.map { $0.isEmpty ? nil : $0.color }
     }
 
+    /// The same face in the colors of `ring`, whose places hold the same.
+    func colored(as ring: [ShortcutRingPlace]) -> ShortcutRingFace {
+        var face = self
+        for (index, place) in ring.enumerated() where face.places.indices.contains(index) {
+            face.places[index].color = place.color?.nsColor
+        }
+        return face
+    }
+
     init(places: [Place]) {
         var places = Array(places.prefix(ShortcutRingSettings.placeCount))
         while places.count < ShortcutRingSettings.placeCount {

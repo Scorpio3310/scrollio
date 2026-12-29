@@ -968,6 +968,38 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertNil(popover.editedLabel, "No Icon")
     }
 
+    /// A row that holds recorded keys from the start (every one after the pane was opened
+    /// again) has the room for "Edit": neither its name nor the sign of a problem lies under it.
+    func testEditHasItsRoomInARowThatIsMadeWithKeys() throws {
+        let keys = ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload)
+        let pullDown = ButtonActionPullDown(binding: keys)
+        quiet(pullDown)
+        let row = ButtonBindingRow(
+            binding: keys, title: String(repeating: "A long name ", count: 8), note: nil, mouse: .generic, pullDown: pullDown
+        )
+        let box = PreferencesGroupBox(width: 480, rows: [row])
+        box.setFrameSize(box.fittingSize)
+        box.layoutSubtreeIfNeeded()
+        let edit = pullDown.editButton.frame
+        XCTAssertFalse(pullDown.editButton.isHidden)
+        XCTAssertGreaterThan(row.controlReserve, edit.width)
+        XCTAssertLessThanOrEqual(row.titleLabel.frame.maxX, edit.minX)
+        XCTAssertLessThanOrEqual(row.infoButton.frame.maxX, edit.minX)
+        // As in a row that got its keys later.
+        let later = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        quiet(later)
+        let other = ButtonBindingRow(
+            binding: later.binding, title: row.title, note: nil, mouse: .generic, pullDown: later
+        )
+        let otherBox = PreferencesGroupBox(width: 480, rows: [other])
+        later.configure(with: keys)
+        otherBox.setFrameSize(otherBox.fittingSize)
+        otherBox.layoutSubtreeIfNeeded()
+        XCTAssertEqual(row.titleLabel.frame, other.titleLabel.frame)
+        XCTAssertEqual(row.infoButton.frame, other.infoButton.frame)
+        XCTAssertEqual(edit, later.editButton.frame)
+    }
+
     /// "Edit" stands before the pull-down while the row holds recorded keys and opens the
     /// same popover; the two take the pull-down's room, so the row's name keeps its own.
     func testEditStandsBesideRecordedKeysAndOpensThePopover() throws {
@@ -1185,7 +1217,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
     }
 
     /// "Keyboard Shortcut…" on a row that holds recorded keys opens their name and icon
-    /// and records nothing; "Record Again" records, and the other keys keep the name and
+    /// and records nothing; a press on the keys records, and the other keys keep the name and
     /// the icon.
     func testRecordingOtherKeysKeepsTheNameAndTheIcon() throws {
         let pullDown = makePullDown(ButtonBinding(triggerEvent: trigger, systemShortcutName: shiftCommandR, label: reload))
@@ -1476,7 +1508,7 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         XCTAssertTrue(popover.isOpen, "not closed")
         XCTAssertTrue(popover.isShowingDetails)
 
-        // "Record Again", right away: the same popover asks for keys again.
+        // A press on the keys, right away: the same popover asks for keys again.
         recorder.startRecording(from: anchor, mode: .adaptive, in: popover)
         XCTAssertEqual(delegate.log.last, "started")
         XCTAssertTrue(popover.isOpen)
@@ -1486,6 +1518,70 @@ final class ShortcutLabelPopoverTests: XCTestCase {
         NotificationCenter.default.post(name: KeyRecorder.CANCEL_NOTI_NAME, object: nil)
         XCTAssertEqual(delegate.log.last, "stopped false")
         XCTAssertFalse(popover.isOpen)
+    }
+
+    /// A popover that closes keeps the next recording off for a moment, and whoever asked
+    /// hears that nothing is recorded. Fields in the window close nothing: the next one starts
+    /// at once.
+    func testTheNextRecordingStartsAtOnceInTheFieldsOfTheWindow() {
+        let delegate = Delegate()
+        let (recorder, _, popover, anchor) = startRecorder(delegate)
+        XCTAssertTrue(recorder.startRecording(from: anchor, mode: .adaptive), "one runs already")
+        recorder.stopRecording()
+        XCTAssertFalse(popover.isOpen)
+        XCTAssertFalse(recorder.startRecording(from: anchor, mode: .adaptive), "the popover is still closing")
+        spin(KeyRecorder.restartDelay + 0.1)
+
+        let fields = InlineKeyPopover(editor: ShortcutLabelEditorView())
+        fields.announce = { _ in }
+        XCTAssertTrue(recorder.startRecording(from: anchor, mode: .adaptive, in: fields))
+        XCTAssertTrue(fields.isRecording)
+        // A press on the red field ends it, and the next press starts one.
+        XCTAssertTrue(fields.editor.keysField.accessibilityPerformPress())
+        XCTAssertFalse(fields.isRecording)
+        XCTAssertEqual(delegate.log.last, "stopped false")
+        XCTAssertTrue(recorder.startRecording(from: anchor, mode: .adaptive, in: fields))
+        XCTAssertTrue(fields.isRecording)
+        recorder.stopRecording()
+    }
+
+    /// The click that ends a recording (the recorder's tap sees it first) reaches the field
+    /// too, a moment later: it does not start the next one. The next click does.
+    func testTheClickThatEndsARecordingDoesNotStartTheNext() throws {
+        let field = ShortcutKeysField()
+        var presses = 0, ends = 0
+        field.onPress = { presses += 1 }
+        field.onEndRecording = { ends += 1 }
+        func click(at time: TimeInterval) throws {
+            field.mouseDown(with: try XCTUnwrap(NSEvent.mouseEvent(
+                with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: time, windowNumber: 0, context: nil,
+                eventNumber: 0, clickCount: 1, pressure: 1
+            )))
+        }
+        field.content = .recording(held: "")
+        let clicked = ProcessInfo.processInfo.systemUptime
+        field.content = .keys("⇧⌘R")
+        try click(at: clicked)
+        XCTAssertEqual([presses, ends], [0, 0], "the click that ended it")
+        try click(at: ProcessInfo.processInfo.systemUptime + 0.01)
+        XCTAssertEqual([presses, ends], [1, 0])
+        field.content = .recording(held: "⇧")
+        try click(at: ProcessInfo.processInfo.systemUptime + 0.01)
+        XCTAssertEqual([presses, ends], [1, 1], "it came here first")
+        field.content = .caught("⇧⌘R", isRefused: false)
+        try click(at: ProcessInfo.processInfo.systemUptime + 0.01)
+        XCTAssertEqual([presses, ends], [1, 1])
+    }
+
+    /// A recording that cannot start leaves no prompt behind: the row shows its action again.
+    func testARecordingThatDoesNotStartLeavesNoPrompt() {
+        let pullDown = ButtonActionPullDown(binding: ButtonBinding(triggerEvent: trigger, systemShortcutName: "copy"))
+        pullDown.startShortcutRecorder = { _ in XCTFail("in no window") }
+        let title = pullDown.menu?.items.first?.title
+        pullDown.beginCustomShortcutSelection()
+        XCTAssertNotEqual(pullDown.menu?.items.first?.title, title, "the prompt")
+        spin(0.4)
+        XCTAssertEqual(pullDown.menu?.items.first?.title, title)
     }
 
     /// A delegate that does not take it (every other use of the recorder), and a press

@@ -335,7 +335,7 @@ def place_pattern(name):
 
 # English texts that use a place's word for something else (a kind of action, macOS's Apps),
 # and texts that name a place in another way than the pattern finds.
-NOT_A_PLACE = {               "categoryMouseScroll", "appExposeApps", "apps-list-header", "general-options-plus-mouse", "mouse-header-any-mouse"}
+NOT_A_PLACE = {"categoryMouseScroll", "appExposeApps", "apps-list-header", "general-options-plus-mouse", "mouse-header-any-mouse"}
 ALSO_NAMES = {
     "general-input-monitoring-off-line": ["general-tab-title"],
     "intro-options-plus-picture": ["gestures-tab-title", "mouse-tab-title"],

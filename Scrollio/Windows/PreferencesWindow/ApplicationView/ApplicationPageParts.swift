@@ -649,7 +649,8 @@ final class ApplicationScrollingPartViewController: NSViewController, Applicatio
 /// suggestion, else "Copy from Shortcut Ring". It puts the ring back to where it started
 /// (the suggestion, the freeze switch left as it is; else a copy of the general ring as it
 /// is now, with its freeze switch), greyed while it is there. With the general ring in use
-/// "Use Suggested Shortcuts" also turns the switch off; "Copy from Shortcut Ring" has nothing
+/// "Use Suggested Shortcuts" also turns the switch off, for an app that keeps no ring of its
+/// own for later (that one comes back with the switch); "Copy from Shortcut Ring" has nothing
 /// to do then. The window's Undo takes it back, the switch included where the button turned
 /// it, also after the page closed. How many places of the suggestion the keyboard layout
 /// leaves empty, while it leaves some, stands under the ring.
@@ -741,7 +742,7 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
             reset: { [weak self] undo in self?.resetRing(undoManager: undo) }
         )
         // What is being edited (a name) goes first.
-        reset.willReset = { [weak self] in self?.ringController.endEditing() }
+        reset.willReset = { [weak self] in self?.ringController.endEditing(isPartOfAChange: true) }
         reset.button.identifier = Identifier.reset
         resetToDefaults = reset
         resetFooter = PreferencesGroupFooter(trailing: [reset.button])
@@ -876,10 +877,11 @@ final class ApplicationRingPartViewController: NSViewController, ApplicationPage
     /// with suggested shortcuts ("Use Suggested Shortcuts") its places from them, and the
     /// freeze switch does not count (the button puts shortcuts in, and a switch flipped by
     /// hand is not its business); else ("Copy from Shortcut Ring") its places or its freeze
-    /// switch from the general ring's as it is now. While the app uses the general ring only
-    /// suggested shortcuts are something else.
+    /// switch from the general ring's as it is now. While the app uses the general ring, the
+    /// suggested shortcuts can go into a ring the app does not have yet; never into one it
+    /// keeps for later, which nothing here shows.
     var hasSettingsToReset: Bool {
-        guard let own = application.ownRingPlaces else { return suggestion != nil }
+        guard let own = application.ownRingPlaces else { return suggestion != nil && application.ring == nil }
         if own != startPlaces() { return true }
         guard suggestion == nil else { return false }
         let general = Options.shared.ring

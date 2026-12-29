@@ -243,13 +243,41 @@ final class ShortcutRingColorPanel: NSObject, NSWindowDelegate {
     }
 
     private(set) var onColor: ((ShortcutRingColor) -> Void)?
+    private var onPass: ((ShortcutRingColor) -> Void)?
     /// Whose steps Edit › Undo takes back while the panel has the keyboard.
     var undoManager: () -> UndoManager? = { nil }
 
-    /// Every color chosen in the panel goes to `onColor` until `end` or the next `begin`.
-    func begin(at color: ShortcutRingColor?, onColor: @escaping (ShortcutRingColor) -> Void) {
+    /// How long after a color was handed to `onColor` the next one is: a drag brings one at
+    /// every step of the pointer.
+    static let storeInterval: TimeInterval = 0.25
+    /// Runs a block later, also while the pointer is dragged. Tests replace it.
+    var after: (TimeInterval, @escaping () -> Void) -> Void = { delay, block in
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: block)
+    }
+    /// The last color of the panel, while it waits for its turn.
+    private var waiting: ShortcutRingColor?
+    /// A color was handed on less than `storeInterval` ago.
+    private var isResting = false
+    /// Counts `begin` and `end`: a turn of one before does nothing.
+    private var use = 0
+
+    /// The colors chosen in the panel go to `onColor` until `end` or the next `begin`: the
+    /// first at once, then the newest every `storeInterval`, and always the last. Those in
+    /// between only go to `onPass`, at once.
+    func begin(
+        at color: ShortcutRingColor?, onColor: @escaping (ShortcutRingColor) -> Void,
+        onPass: @escaping (ShortcutRingColor) -> Void = { _ in }
+    ) {
+        startAnew()
         self.onColor = onColor
+        self.onPass = onPass
         open(color?.nsColor, self)
+    }
+
+    private func startAnew() {
+        use += 1
+        isResting = false
+        waiting = nil
     }
 
     @objc func panelChanged(_ sender: NSColorPanel) {
@@ -257,8 +285,41 @@ final class ShortcutRingColorPanel: NSObject, NSWindowDelegate {
     }
 
     func take(_ color: NSColor) {
-        guard let color = ShortcutRingColor(color) else { return }
+        guard let onColor, let color = ShortcutRingColor(color) else { return }
+        guard !isResting else {
+            waiting = color
+            onPass?(color)
+            return
+        }
+        rest()
+        onColor(color)
+    }
+
+    private func rest() {
+        isResting = true
+        let use = self.use
+        after(Self.storeInterval) { [weak self] in
+            guard let self, self.use == use else { return }
+            self.isResting = false
+            guard let color = self.waiting else { return }
+            self.waiting = nil
+            self.rest()
+            self.onColor?(color)
+        }
+    }
+
+    /// The color that waits is handed on now.
+    func flush() {
+        guard let color = waiting else { return }
+        waiting = nil
         onColor?(color)
+    }
+
+    /// The color that waits is not handed on any more. True: there was one.
+    @discardableResult
+    func dropWaiting() -> Bool {
+        defer { waiting = nil }
+        return waiting != nil
     }
 
     /// ⌘Z after a click in the panel takes the color back, as in the window it paints: the
@@ -267,10 +328,14 @@ final class ShortcutRingColorPanel: NSObject, NSWindowDelegate {
         return undoManager()
     }
 
-    /// What it was opened for is gone: the panel closes and changes nothing more.
+    /// What it was opened for ends: the last color is handed on, the panel closes and changes
+    /// nothing more.
     func end() {
         guard onColor != nil else { return }
+        flush()
+        startAnew()
         onColor = nil
+        onPass = nil
         guard !AppRuntime.isRunningXCTest else { return }
         NSColorPanel.shared.setTarget(nil)
         NSColorPanel.shared.setAction(nil)

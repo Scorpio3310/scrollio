@@ -34,34 +34,43 @@ enum ShortcutIconSet {
         /// More words the search finds it by, beside the words of its name.
         let words: String
 
-        /// The symbol's name in words: "arrow clockwise".
-        var spokenName: String {
-            return name.replacingOccurrences(of: ".", with: " ")
-        }
-
         /// What VoiceOver reads and the tool tip shows: "Reload arrow"
         /// (`ShortcutIconSet.readableName(ofSymbol:)`).
         var readableName: String {
             return ShortcutIconSet.readableName(ofSymbol: name)
         }
 
-        /// Whether every word of `query` begins a word of the symbol's name, of its readable
-        /// name, of its extra words or of the listed actions that show it. An empty query matches everything. Accents do not
-        /// count ("fleche" finds "Flèche"), and a word in Japanese or Chinese, which has no
-        /// spaces, is found inside another ("矢印" in "右矢印").
+        /// What the search looks at, made once with the symbol: the words of its name, of its
+        /// readable name, of its extra words and of the listed actions that show it, without
+        /// capitals and accents.
+        private let searched: [String]
+
+        init(name: String, words: String) {
+            self.name = name
+            self.words = words
+            searched = Self.words(of: [
+                name, ShortcutIconSet.readableName(ofSymbol: name), words, ShortcutIconSet.actionNames[name] ?? "",
+            ].joined(separator: " "))
+        }
+
+        /// Whether every word of `query` begins a word of what is searched. An empty query
+        /// matches everything. Accents do not count ("fleche" finds "Flèche"), and a word in
+        /// Japanese or Chinese, which has no spaces, is found inside another ("矢印" in
+        /// "右矢印").
         func matches(_ query: String) -> Bool {
-            let wanted = Self.words(of: query)
-            guard !wanted.isEmpty else { return true }
-            let own = Self.words(of: [spokenName, readableName, words, ShortcutIconSet.actionNames[name] ?? ""].joined(separator: " "))
+            return matches(words: Self.words(of: query))
+        }
+
+        func matches(words wanted: [String]) -> Bool {
             return wanted.allSatisfy { word in
                 let isInside = word.unicodeScalars.contains(where: \.isIdeographOrKana)
-                return own.contains { isInside ? $0.contains(word) : $0.hasPrefix(word) }
+                return searched.contains { isInside ? $0.contains(word) : $0.hasPrefix(word) }
             }
         }
 
-        private static func words(of text: String) -> [Substring] {
+        static func words(of text: String) -> [String] {
             return text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
-                .split(whereSeparator: { !$0.isLetter && !$0.isNumber })
+                .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
         }
     }
 
@@ -223,15 +232,17 @@ enum ShortcutIconSet {
 
     /// The groups with only the symbols `query` finds; groups without any are left out.
     static func groups(matching query: String) -> [Group] {
+        let words = Symbol.words(of: query)
         return groups.compactMap { group in
-            let found = group.symbols.filter { $0.matches(query) }
+            let found = group.symbols.filter { $0.matches(words: words) }
             return found.isEmpty ? nil : Group(titleKey: group.titleKey, symbols: found)
         }
     }
 
     // MARK: The other symbols
 
-    /// The names of `SymbolNames.txt` that are not in the set. Read at the first search.
+    /// The names of `SymbolNames.txt` that are not in the set. Read once, with the words the
+    /// search looks at (`prepareSearch`).
     static let more: [Symbol] = {
         guard let url = Bundle.main.url(forResource: "SymbolNames", withExtension: "txt"),
               let text = try? String(contentsOf: url, encoding: .utf8) else { return [] }
@@ -239,11 +250,22 @@ enum ShortcutIconSet {
         return text.split(separator: "\n").map(String.init).filter { !chosen.contains($0) }.map { Symbol(name: $0, words: "") }
     }()
 
+    /// Reads the other symbols ahead of the first letter that is typed, away from the main
+    /// thread: about 2,000 names, taken apart into words. A letter then only compares.
+    static func prepareSearch() {
+        guard !isSearchPrepared else { return }
+        isSearchPrepared = true
+        DispatchQueue.global(qos: .userInitiated).async { _ = more }
+    }
+    /// (Main thread.)
+    private static var isSearchPrepared = false
+
     /// Those of them that `query` finds by the words of their names, the shortest name
     /// first (the plain symbol before what is made of it); none for an empty query.
     static func more(matching query: String) -> [Symbol] {
         guard query.contains(where: { $0.isLetter || $0.isNumber }) else { return [] }
-        return more.enumerated().filter { $0.element.matches(query) }
+        let words = Symbol.words(of: query)
+        return more.enumerated().filter { $0.element.matches(words: words) }
             .sorted { ($0.element.name.count, $0.offset) < ($1.element.name.count, $1.offset) }
             .map(\.element)
     }

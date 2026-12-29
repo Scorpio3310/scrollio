@@ -87,8 +87,10 @@ final class ShortcutRingController {
     /// general one, an app's page the app's own), at launch and after a change of the
     /// settings for the rings that can open and open something, and after a ring closed
     /// that had to be shown without it. Only rings that open something keep one (`prepare`).
-    /// The newest first, one per ring: a face belongs to the eight places it was made for
-    /// and is never shown for others, so the ring of one app never shows another's. It
+    /// The newest first, one per ring: a face belongs to what the eight places it was made
+    /// for hold and is never shown for others, so the ring of one app never shows another's.
+    /// Rings that differ only in their colors share one, painted when it is asked for: the
+    /// colors a ring goes through under the pointer push out no other ring's face. It
     /// also belongs to the keyboard layout it was made on (the keys it names, and what a
     /// suggested shortcut is there): the faces of another layout are dropped
     /// (`dropFacesOfAnotherLayout`).
@@ -120,7 +122,11 @@ final class ShortcutRingController {
     /// face shows the places and nothing else: the freeze switch plays no part.)
     static func preparedFace(for ring: ShortcutRingSettings) -> ShortcutRingFace? {
         dropFacesOfAnotherLayout()
-        return preparedFaces.first { $0.ring.places == ring.places }?.face
+        return preparedFaces.first { holdTheSame($0.ring, ring) }?.face.colored(as: ring.places)
+    }
+
+    private static func holdTheSame(_ one: ShortcutRingSettings, _ other: ShortcutRingSettings) -> Bool {
+        return zip(one.places, other.places).allSatisfy { $0.holdsTheSame(as: $1) }
     }
 
     /// Keeps `face` for the next ring that is `ring`. A ring that opens nothing needs no
@@ -129,7 +135,7 @@ final class ShortcutRingController {
     static func prepare(_ face: ShortcutRingFace, for ring: ShortcutRingSettings) {
         guard ring.opensSomething else { return }
         dropFacesOfAnotherLayout()
-        preparedFaces.removeAll { $0.ring.places == ring.places }
+        preparedFaces.removeAll { holdTheSame($0.ring, ring) }
         preparedFaces.insert((ring, face), at: 0)
         if preparedFaces.count > preparedFaceLimit {
             preparedFaces.removeLast(preparedFaces.count - preparedFaceLimit)
@@ -149,7 +155,7 @@ final class ShortcutRingController {
         let canOpen = ringsThatCanOpen(options: options)
         var distinct: [ShortcutRingSettings] = []
         for ring in (canOpen.general ? [options.ring] : []) + canOpen.own.map(\.ring)
-        where ring.opensSomething && !distinct.contains(where: { $0.places == ring.places }) {
+        where ring.opensSomething && !distinct.contains(where: { holdTheSame($0, ring) }) {
             distinct.append(ring)
         }
         return Array(distinct.prefix(preparedFaceLimit))

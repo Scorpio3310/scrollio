@@ -6,9 +6,9 @@
 //  beside a place of the Shortcut Ring in Settings, and in the popover of a button's or a
 //  gesture's shortcut. A search field on top with "Your Picture…" beside it, and under them
 //  a grid that scrolls: "No Icon" first, then the icon of the moment while it is none of the
-//  chosen symbols (the user's own picture, one of the other symbols), then these in their
-//  groups (`ShortcutIconSet`), always in full rows. The search also finds the other SF
-//  Symbols by the words of their names, in a last group. When it holds one
+//  chosen symbols (the user's own picture or character, one of the other symbols), then
+//  these in their groups (`ShortcutIconSet`), always in full rows. The search also finds the
+//  other SF Symbols by the words of their names, in a last group. When it holds one
 //  character that can be seen (typed, pasted, or put there by the system's Emoji & Symbols
 //  viewer), that character is offered first: "Use “🔄”".
 //
@@ -50,6 +50,8 @@ struct ShortcutIconChoices: Equatable {
         case noIcon
         /// The user's own picture, while it is the icon.
         case picture(ShortcutPicture)
+        /// The character the user typed, while it is the icon.
+        case ownCharacter(String)
         /// "Use “🔄”": the one character of the search.
         case character(String)
         case symbol(ShortcutIconSet.Symbol)
@@ -60,7 +62,7 @@ struct ShortcutIconChoices: Equatable {
                 return nil
             case .picture(let picture):
                 return .picture(picture)
-            case .character(let text):
+            case .character(let text), .ownCharacter(let text):
                 return .character(text)
             case .symbol(let symbol):
                 return .symbol(symbol.name)
@@ -100,8 +102,8 @@ struct ShortcutIconChoices: Equatable {
         return nil
     }
 
-    /// What `query` finds. Empty: "No Icon", `icon` itself while it is a picture or a symbol
-    /// that stands in no group, and every group; the first group ends on a full row (while
+    /// What `query` finds. Empty: "No Icon", `icon` itself while it is a picture, a character
+    /// or a symbol that stands in no group, and every group; the first group ends on a full row (while
     /// `icon` stands before it, its last symbol makes room and is found by the search only).
     /// One character that can be seen: that character first. A query with no letter or digit
     /// in it (an emoji, a sign) finds no symbol: the search matches words.
@@ -130,7 +132,9 @@ struct ShortcutIconChoices: Equatable {
                 leading.append(.picture(picture))
             case .symbol(let name)? where !ShortcutIconSet.all.contains { $0.name == name } && ShortcutRingFace.hasSymbol(named: name):
                 leading.append(.symbol(ShortcutIconSet.Symbol(name: name, words: "")))
-            case .symbol?, .character?, nil:
+            case .character(let text)?:
+                leading.append(.ownCharacter(text))
+            case .symbol?, nil:
                 break
             }
             let entries = leading + first.entries
@@ -168,8 +172,8 @@ final class ShortcutIconChooserHeader: NSView, NSCollectionViewElement {
     }
 }
 
-/// One entry: a symbol, the user's picture or "No Icon" in a square cell, or the typed
-/// character as a wide row ("🔄  Use “🔄”"). The chosen (selected) one is a solid accent rounded square with the
+/// One entry: a symbol, the user's picture or character or "No Icon" in a square cell, or the
+/// typed character as a wide row ("🔄  Use “🔄”"). The chosen (selected) one is a solid accent rounded square with the
 /// symbol, or the typed character, in white (near black on a light accent such as Yellow,
 /// as the ring's lit places).
 final class ShortcutIconChooserCell: NSView {
@@ -235,6 +239,9 @@ final class ShortcutIconChooserCell: NSView {
                 entry?.icon.flatMap { ShortcutIconSet.image(of: $0, side: 19) },
                 name: NSLocalizedString("key-recorder-icon-name-your-picture", comment: "")
             )
+        case .ownCharacter(let text)?:
+            // (Drawn in the ink: `colour`.)
+            fillSquare(nil, name: text)
         case .symbol(let symbol)?:
             fillSquare(Self.symbol(symbol.name), name: symbol.readableName)
         case .character(let text)?:
@@ -276,8 +283,13 @@ final class ShortcutIconChooserCell: NSView {
         imageView.contentTintColor = ink
         title.textColor = ink
         // A typed character is drawn, not tinted: it is drawn again in the ink.
-        if case .character(let text)? = entry {
+        switch entry {
+        case .character(let text)?:
             imageView.image = ShortcutIconSet.image(of: .character(text), side: 20, ink: ink)
+        case .ownCharacter(let text)?:
+            imageView.image = ShortcutIconSet.image(of: .character(text), side: 19, ink: ink)
+        default:
+            break
         }
     }
 
@@ -425,6 +437,7 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
         translatesAutoresizingMaskIntoConstraints = false
         build()
         show(icon)
+        ShortcutIconSet.prepareSearch()
     }
 
     required init?(coder: NSCoder) {
@@ -481,9 +494,8 @@ final class ShortcutIconChooserView: NSView, NSCollectionViewDataSource, NSColle
     }
 
     /// The selected entry is chosen; with none, the first one that was found (Return in
-    /// the search field). With nothing typed and nothing selected (the icon is a typed
-    /// character, or a symbol that is not among these) nothing was chosen, and the icon
-    /// stays.
+    /// the search field). With nothing typed and nothing selected (the icon is a symbol this
+    /// Mac does not have) nothing was chosen, and the icon stays.
     func chooseSelected() {
         if let indexPath = grid.selectionIndexPaths.first {
             choose(at: indexPath)

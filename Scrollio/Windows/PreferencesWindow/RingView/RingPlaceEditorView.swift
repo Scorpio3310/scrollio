@@ -65,7 +65,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
     private(set) var fields = Fields.empty
 
     var onDone: (() -> Void)?
-    /// An address to open was typed and the field left, or Return pressed.
+    /// An address to open was typed and confirmed (Return, or "Done").
     var onAddress: ((URL) -> Void)?
     /// A color, or none, was chosen for the place.
     var onColor: ((ShortcutRingColor?) -> Void)?
@@ -113,7 +113,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
         opensRow.isHidden = fields != .file
         runsRow.isHidden = fields != .shortcut
         addressRow.isHidden = fields != .address
-        if fields != .address { sayAddress(nil) }
+        if fields != .address { forgetAddress() }
         colorRow.isHidden = fields == .empty
         emptyNote.isHidden = fields != .empty
     }
@@ -133,42 +133,70 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
 
     // MARK: The address
 
-    /// What is typed, as the address it opens; nil while it is none.
-    private var typedAddress: URL? {
-        guard case .address(let url) = OpenTargetPayload.reading(typedAddress: addressField.stringValue) else { return nil }
-        return url
+    /// Something was typed that neither Return nor "Done" has stored yet.
+    private(set) var hasTypedAddress = false
+
+    /// The field shows `text`, unless something typed waits in it. `afresh`: whatever is typed
+    /// goes (another place was opened, or an address is asked for anew).
+    func showAddress(_ text: String, afresh: Bool) {
+        if afresh { forgetAddress() }
+        guard !hasTypedAddress, addressField.stringValue != text else { return }
+        addressField.stringValue = text
+    }
+
+    /// What is typed is not stored: the fields close in another way than with Return or
+    /// "Done", as a popover's Cancel.
+    func forgetAddress() {
+        hasTypedAddress = false
+        addressField.abortEditing()
+        sayAddress(nil)
     }
 
     func controlTextDidChange(_ notification: Notification) {
         guard notification.object as? NSTextField === addressField else { return }
+        hasTypedAddress = true
         // (Said once the field is left: a half typed address is none yet.)
         sayAddress(nil)
     }
 
     func controlTextDidEndEditing(_ notification: Notification) {
-        guard notification.object as? NSTextField === addressField else { return }
-        endAddress()
+        guard notification.object as? NSTextField === addressField, hasTypedAddress else { return }
+        sayWhatIsWrong()
     }
 
-    /// The address typed goes to the place; what is none stays in the field and is said.
-    func endAddress() {
-        guard fields == .address else { return }
-        if let url = typedAddress {
-            sayAddress(nil)
-            onAddress?(url)
-        } else if !addressField.stringValue.isEmpty {
-            let line = WebAddressPopover.line(for: OpenTargetPayload.reading(typedAddress: addressField.stringValue))
-            sayAddress(line.isProblem ? line.text : nil)
+    private var typedAddress: OpenTargetPayload.TypedAddress {
+        return OpenTargetPayload.reading(typedAddress: addressField.stringValue)
+    }
+
+    private func sayWhatIsWrong() {
+        let line = WebAddressPopover.line(for: typedAddress)
+        sayAddress(line.isProblem ? line.text : nil)
+    }
+
+    /// Return in the address field, or "Done": a typed address goes to the place and the
+    /// fields close. What is none stays in its field and is said; an empty field changes
+    /// nothing.
+    func confirm() {
+        if fields == .address, hasTypedAddress {
+            switch typedAddress {
+            case .address(let url):
+                hasTypedAddress = false
+                sayAddress(nil)
+                onAddress?(url)
+            case .empty:
+                break
+            case .file, .invalid:
+                return sayWhatIsWrong()
+            }
         }
+        onDone?()
     }
 
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
         guard control === addressField else { return false }
         switch commandSelector {
         case #selector(NSResponder.insertNewline(_:)):
-            // An address closes the fields as "Done" does; anything else is said.
-            endAddress()
-            if typedAddress != nil { onDone?() }
+            confirm()
             return true
         case #selector(NSResponder.cancelOperation(_:)):
             onDone?()
@@ -181,7 +209,7 @@ final class RingPlaceEditorView: NSView, NSTextFieldDelegate {
     // MARK: Building
 
     @objc private func donePressed(_ sender: Any?) {
-        onDone?()
+        confirm()
     }
 
     private func build(text: (String) -> String, titleWidth: CGFloat) {

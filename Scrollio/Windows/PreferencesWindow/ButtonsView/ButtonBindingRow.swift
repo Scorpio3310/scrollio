@@ -385,7 +385,8 @@ final class ButtonBindingRow: PreferencesListRow {
         )
         addSubview(info)
         let spacing = Self.infoSpacing
-        let infoEnd = info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing)
+        // ("Edit" of keys the row has from the start has its room already.)
+        let infoEnd = info.trailingAnchor.constraint(equalTo: pullDown.leadingAnchor, constant: -spacing - controlReserve)
         self.infoEnd = infoEnd
         NSLayoutConstraint.activate([
             infoEnd,
