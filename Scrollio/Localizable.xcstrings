@@ -93799,91 +93799,91 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Übernimm Tasten, Gesten, Daumenrad, Apps, Zeigertempo und SmartShift."
+            "value": "Übernimm Tasten, Gesten, Ringe, Daumenrad, Apps, Zeigertempo und SmartShift."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bring over your buttons, gestures, thumb wheel, apps, pointer speed and SmartShift."
+            "value": "Bring over your buttons, gestures, rings, thumb wheel, apps, pointer speed and SmartShift."
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trae tus botones, gestos, rueda del pulgar, apps, velocidad del puntero y SmartShift."
+            "value": "Trae tus botones, gestos, anillos, rueda del pulgar, apps, velocidad del puntero y SmartShift."
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Récupérez vos boutons, vos gestes, la molette latérale, vos apps, la vitesse du pointeur et SmartShift."
+            "value": "Récupérez vos boutons, vos gestes, vos anneaux, la molette latérale, vos apps, la vitesse du pointeur et SmartShift."
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Trasferisci pulsanti, gesti, rotellina laterale, app, sensibilità del mouse e SmartShift."
+            "value": "Trasferisci pulsanti, gesti, anelli, rotellina laterale, app, sensibilità del mouse e SmartShift."
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "ボタン、ジェスチャ、サムホイール、アプリ、ポインタの速さ、SmartShiftの設定を引き継ぎます。"
+            "value": "ボタン、ジェスチャ、リング、サムホイール、アプリ、ポインタの速さ、SmartShiftの設定を引き継ぎます。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "버튼, 제스처, 엄지 휠, 앱, 포인터 속도 및 SmartShift 설정을 가져옵니다."
+            "value": "버튼, 제스처, 링, 엄지 휠, 앱, 포인터 속도 및 SmartShift 설정을 가져옵니다."
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Neem je knoppen, gebaren, duimwiel, apps, aanwijzersnelheid en SmartShift over."
+            "value": "Neem je knoppen, gebaren, ringen, duimwiel, apps, aanwijzersnelheid en SmartShift over."
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Przenieś przyciski, gesty, kółko kciuka, aplikacje, szybkość wskaźnika i SmartShift."
+            "value": "Przenieś przyciski, gesty, pierścienie, kółko kciuka, aplikacje, szybkość wskaźnika i SmartShift."
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "Traga seus botões, gestos, roda do polegar, apps, velocidade do cursor e SmartShift."
+            "value": "Traga seus botões, gestos, anéis, roda do polegar, apps, velocidade do cursor e SmartShift."
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Перенесите настройки кнопок, жестов, бокового колесика, приложений, скорости указателя и SmartShift."
+            "value": "Перенесите настройки кнопок, жестов, колец, бокового колесика, приложений, скорости указателя и SmartShift."
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Prenesite gumbe, kretnje, kolesce za palec, aplikacije, hitrost kazalnika in SmartShift."
+            "value": "Prenesite gumbe, kretnje, obroče, kolesce za palec, aplikacije, hitrost kazalnika in SmartShift."
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Düğmeleri, hareketleri, başparmak tekerleğini, uygulamaları, imleç hızını ve SmartShift’i aktarın."
+            "value": "Düğmeleri, hareketleri, halkaları, başparmak tekerleğini, uygulamaları, imleç hızını ve SmartShift’i aktarın."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "导入你的按钮、手势、拇指滚轮、App、指针速度和SmartShift设置。"
+            "value": "导入你的按钮、手势、圆环、拇指滚轮、App、指针速度和SmartShift设置。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "移轉你的按鈕、手勢、拇指滾輪、App、指標速度和SmartShift設定。"
+            "value": "移轉你的按鈕、手勢、圓環、拇指滾輪、App、指標速度和SmartShift設定。"
           }
         }
       }
@@ -95521,97 +95521,97 @@
       }
     },
     "general-options-plus-left-out-ring": {
-      "comment": "Import sheet for Logi Options+, \"Not brought over\": the Actions Ring is Logitech's name for its ring; Shortcut Ring is the place in Scrollio's sidebar",
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\": a button opens its Actions Ring, and what the ring holds is nowhere on this Mac",
       "extractionState": "manual",
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inhalt des Actions Ring: unter „Kurzbefehlring“ einrichten"
+            "value": "Inhalt des Actions Ring: Scrollio hat ihn auf diesem Mac nicht gefunden"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "The contents of the Actions Ring: set them up under Shortcut Ring"
+            "value": "The contents of the Actions Ring: Scrollio did not find them on this Mac"
           }
         },
         "es": {
           "stringUnit": {
             "state": "translated",
-            "value": "El contenido del Actions Ring: configúralo en Anillo de atajos"
+            "value": "El contenido del Actions Ring: Scrollio no lo ha encontrado en este Mac"
           }
         },
         "fr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Le contenu de l’Actions Ring : à configurer dans Anneau de raccourcis"
+            "value": "Le contenu de l’Actions Ring : Scrollio ne l’a pas trouvé sur ce Mac"
           }
         },
         "it": {
           "stringUnit": {
             "state": "translated",
-            "value": "Il contenuto di Actions Ring: configuralo in “Anello scorciatoie”"
+            "value": "Il contenuto di Actions Ring: Scrollio non l’ha trovato su questo Mac"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ringの内容: “ショートカットリング”で設定してください"
+            "value": "Actions Ringの内容: このMacで見つかりませんでした"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring의 내용: ‘단축키 링’에서 설정 가능"
+            "value": "Actions Ring의 내용: 이 Mac에서 찾을 수 없음"
           }
         },
         "nl": {
           "stringUnit": {
             "state": "translated",
-            "value": "De inhoud van de Actions Ring: stel die in bij ‘Snelring’"
+            "value": "De inhoud van de Actions Ring: Scrollio heeft die niet op deze Mac gevonden"
           }
         },
         "pl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Zawartość Actions Ring: skonfiguruj ją w sekcji Pierścień skrótów"
+            "value": "Zawartość Actions Ring: Scrollio nie znalazło jej na tym Macu"
           }
         },
         "pt-BR": {
           "stringUnit": {
             "state": "translated",
-            "value": "O conteúdo do Actions Ring: configure-o em Anel de Atalhos"
+            "value": "O conteúdo do Actions Ring: o Scrollio não o encontrou neste Mac"
           }
         },
         "ru": {
           "stringUnit": {
             "state": "translated",
-            "value": "Содержимое Actions Ring: настройте его в разделе «Кольцо команд»"
+            "value": "Содержимое Actions Ring: не найдено на этом Mac"
           }
         },
         "sl": {
           "stringUnit": {
             "state": "translated",
-            "value": "Vsebina obroča Actions Ring: nastavite jo v razdelku Obroč bližnjic"
+            "value": "Vsebina obroča Actions Ring: Scrollio je v tem Macu ni našel"
           }
         },
         "tr": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring içeriği: Kestirme Halkası bölümünde ayarlayın"
+            "value": "Actions Ring içeriği: Scrollio bunu bu Mac’te bulamadı"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring的内容：在“快捷圆环”中设置"
+            "value": "Actions Ring的内容：未在此Mac上找到"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Actions Ring的內容：請在「快速鍵圓環」中設定"
+            "value": "Actions Ring的內容：在此Mac上找不到"
           }
         }
       }
@@ -96188,6 +96188,1374 @@
           "stringUnit": {
             "state": "translated",
             "value": "Logi Options+在此Mac上沒有你自訂的滑鼠設定。"
+          }
+        }
+      }
+    },
+    "general-options-plus-note-rings": {
+      "comment": "Sheet before an import from Logi Options+, under the boxes, when rings can come over too: what the import replaces",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tasten, Gesten, Werte und die ausgewählten Ringe aus Logi Options+ ersetzen die hier festgelegten. Alles andere bleibt, wie es ist. Deine aktuellen Einstellungen werden vorher gesichert, damit du zu ihnen zurückkehren kannst."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Buttons, gestures, values and the rings you select replace the ones here. Everything else stays as it is. Your current settings are saved first, so you can go back."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Los botones, los gestos, los valores y los anillos que selecciones sustituyen a los de aquí. Todo lo demás se queda como está. Tus ajustes actuales se guardan antes, así que puedes volver a ellos."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les boutons, les gestes, les valeurs et les anneaux sélectionnés remplacent ceux de Scrollio. Tout le reste est conservé. Vos réglages actuels sont d’abord enregistrés, pour que vous puissiez y revenir."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I pulsanti, i gesti, i valori e gli anelli selezionati sostituiscono quelli di Scrollio. Tutto il resto rimane com’è. Le impostazioni attuali vengono salvate prima dell’importazione, così potrai tornare indietro."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollioのボタン、ジェスチャ、設定値と、選択したリングが、Logi Options+で設定した内容に置き換えられます。それ以外は変わりません。現在の設定は先に保存されるので、あとで元に戻せます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio의 버튼, 제스처, 설정값 및 선택한 링이 Logi Options+에서 설정한 내용으로 대치됩니다. 그 밖의 설정은 그대로 유지됩니다. 현재 설정이 먼저 저장되므로 나중에 되돌릴 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Knoppen, gebaren, waarden en de ringen die je selecteert, vervangen die hier. Al het andere blijft zoals het is. Je huidige instellingen worden eerst bewaard, zodat je terug kunt."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przyciski, gesty, wartości i wybrane pierścienie z Logi Options+ zastąpią te w Scrollio. Reszta pozostanie bez zmian. Obecne ustawienia zostaną najpierw zachowane, więc możesz do nich wrócić."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Os botões, gestos, valores e os anéis que você selecionar substituem os daqui. Todo o resto fica como está. Os seus ajustes atuais são salvos antes, para que você possa voltar a eles."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кнопки, жесты, параметры и выбранные кольца из Logi Options+ заменят настройки в Scrollio. Все остальное не изменится. Текущие настройки будут сначала сохранены, чтобы Вы могли к ним вернуться."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gumbi, kretnje, vrednosti in obroči, ki jih izberete, nadomestijo tukajšnje. Vse drugo ostane, kot je. Vaše trenutne nastavitve se najprej shranijo, zato jih lahko obnovite."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Düğmeler, hareketler, değerler ve seçtiğiniz halkalar buradakilerin yerini alır. Diğer her şey olduğu gibi kalır. Geri dönebilmeniz için önce şu anki ayarlarınız kaydedilir."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按钮、手势、数值和所选的圆环将替换此处的设置，其他设置保持不变。当前的设置会先备份，你可以随时恢复。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "按鈕、手勢、數值和所選的圓環會取代這裡的設定，其他設定維持不變。目前的設定會先儲存，之後仍可回復。"
+          }
+        }
+      }
+    },
+    "general-options-plus-source-rings": {
+      "comment": "Sheet before an import from Logi Options+, under the title, when there are only rings and no settings of a mouse",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Logi Options+ wird nichts geändert."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing in Logi Options+ is changed."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "En Logi Options+ no se cambia nada."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rien n’est modifié dans Logi Options+."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Logi Options+ non cambia nulla."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+の設定は何も変わりません。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+의 설정은 변경되지 않습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Logi Options+ zelf verandert er niets."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "W Logi Options+ nic się nie zmieni."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nada é alterado no Logi Options+."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "В Logi Options+ ничего не меняется."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "V aplikaciji Logi Options+ se nič ne spremeni."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+ içinde hiçbir şey değişmez."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+中的设置不会改变。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "不會更改Logi Options+中的任何設定。"
+          }
+        }
+      }
+    },
+    "general-options-plus-rings": {
+      "comment": "Sheet before an import from Logi Options+: title of the box with the rings that can come over, for every app and for single apps",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringe"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rings"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anillos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anneaux"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anelli"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "リング"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "링"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ringen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierścienie"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anéis"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кольца"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obroči"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Halkalar"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圆环"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "圓環"
+          }
+        }
+      }
+    },
+    "general-options-plus-ring-count": {
+      "comment": "Sheet before an import from Logi Options+, under a ring's name: how many of its places come over with something in them (1 to 8)",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Kurzbefehl"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d Kurzbefehle"
+                }
+              }
+            }
+          }
+        },
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d shortcut"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d shortcuts"
+                }
+              }
+            }
+          }
+        },
+        "es": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atajo"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atajos"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atajos"
+                }
+              }
+            }
+          }
+        },
+        "fr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d raccourci"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d raccourcis"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d raccourcis"
+                }
+              }
+            }
+          }
+        },
+        "it": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d scorciatoia"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d scorciatoie"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d scorciatoie"
+                }
+              }
+            }
+          }
+        },
+        "ja": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個のショートカット"
+                }
+              }
+            }
+          }
+        },
+        "ko": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "단축키 %d개"
+                }
+              }
+            }
+          }
+        },
+        "nl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d actie"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d acties"
+                }
+              }
+            }
+          }
+        },
+        "pl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d skrót"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d skróty"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d skrótów"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d skrótu"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atalho"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atalhos"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d atalhos"
+                }
+              }
+            }
+          }
+        },
+        "ru": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d команда"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d команды"
+                }
+              },
+              "many": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d команд"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d команды"
+                }
+              }
+            }
+          }
+        },
+        "sl": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d bližnjica"
+                }
+              },
+              "two": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d bližnjici"
+                }
+              },
+              "few": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d bližnjice"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d bližnjic"
+                }
+              }
+            }
+          }
+        },
+        "tr": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d kestirme"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d kestirme"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d个快捷操作"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hant": {
+          "variations": {
+            "plural": {
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%d個快速鍵"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "general-options-plus-ring-default": {
+      "comment": "Sheet before an import from Logi Options+, after \"7 shortcuts.\" of the ring for every app, while Scrollio still has the ring it starts with",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ersetzt den Ring, mit dem Scrollio beginnt."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Replaces the ring Scrollio starts with."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sustituye al anillo con el que empieza Scrollio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remplace l’anneau de départ de Scrollio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sostituisce l’anello iniziale di Scrollio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollioの最初のリングを置き換えます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio의 기본 링을 대치합니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vervangt de ring waarmee Scrollio begint."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zastąpi początkowy pierścień Scrollio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Substitui o anel inicial do Scrollio."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Заменит исходное кольцо Scrollio."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nadomesti začetni obroč aplikacije Scrollio."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio’nun başlangıçtaki halkasının yerini alır."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "将替换Scrollio的初始圆环。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "會取代Scrollio的初始圓環。"
+          }
+        }
+      }
+    },
+    "general-options-plus-ring-same": {
+      "comment": "Sheet before an import from Logi Options+, after \"7 shortcuts.\": the ring in Scrollio holds the same already",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dieser Ring ist schon in Scrollio."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This ring is in Scrollio already."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este anillo ya está en Scrollio."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cet anneau est déjà dans Scrollio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Questo anello è già in Scrollio."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このリングはすでにScrollioにあります。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 링은 이미 Scrollio에 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deze ring staat al in Scrollio."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten pierścień jest już w Scrollio."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Este anel já está no Scrollio."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Это кольцо уже есть в Scrollio."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta obroč je že v aplikaciji Scrollio."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu halka zaten Scrollio’da var."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此圆环已在Scrollio中。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "此圓環已在Scrollio中。"
+          }
+        }
+      }
+    },
+    "general-options-plus-ring-another": {
+      "comment": "Sheet before an import from Logi Options+, after \"7 shortcuts.\": the user set up this ring in Scrollio; its check box starts off",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast diesen Ring in Scrollio eingerichtet: Wähle ihn aus, um deinen zu ersetzen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You set up this ring in Scrollio: select it to replace yours."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Has configurado este anillo en Scrollio: selecciónalo para sustituir el tuyo."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vous avez configuré cet anneau dans Scrollio : sélectionnez-le pour remplacer le vôtre."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hai configurato questo anello in Scrollio: selezionalo per sostituire il tuo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このリングはScrollioで設定済みです。置き換えるには選択してください。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "이 링은 Scrollio에서 이미 설정했습니다. 대치하려면 선택하십시오."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je hebt deze ring in Scrollio ingesteld: selecteer hem om die van jou te vervangen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ten pierścień masz już skonfigurowany w Scrollio: zaznacz go, aby zastąpić swój."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Você configurou este anel no Scrollio: selecione-o para substituir o seu."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Вы настроили это кольцо в Scrollio: выберите его, чтобы заменить свое."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ta obroč ste nastavili v aplikaciji Scrollio: izberite ga, če želite zamenjati svojega."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bu halkayı Scrollio’da ayarladınız: sizinkinin yerini alması için seçin."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已在Scrollio中设置此圆环：选择后将替换你的圆环。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "你已在Scrollio中設定此圓環：選取後會取代你的圓環。"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-folder": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\", after \"Shortcut Ring, Right: \": a place that opens a folder with more actions, by its name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "der Ordner „%@“"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "the folder “%@”"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la carpeta “%@”"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "le dossier « %@ »"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "la cartella “%@”"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フォルダ“%@”"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’ 폴더"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "de map ‘%@’"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "folder „%@”"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "a pasta “%@”"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "папка «%@»"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mapa »%@«"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” klasörü"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文件夹“%@”"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "檔案夾「%@」"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-steps": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\", after \"Shortcut Ring, Right: \": an action that does several things one after the other, by its name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ mit mehreren Schritten"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, which has several steps"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, que tiene varios pasos"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ », qui comporte plusieurs étapes"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, che ha più passaggi"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（複数のステップ）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’(여러 단계)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’, met meerdere stappen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@” z kilkoma krokami"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, que tem várias etapas"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» (несколько шагов)"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "»%@«, ki ima več korakov"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” (birden fazla adım)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（包含多个步骤）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」（包含多個步驟）"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-plugin": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\", after \"Shortcut Ring, Right: \": an action of a plugin for Logi Options+, by its name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“, eine Aktion eines Logitech-Plug-ins"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, an action of a Logitech plugin"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, una acción de un módulo de Logitech"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "« %@ », une action d’un module Logitech"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, un’azione di un plugin Logitech"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（Logitechプラグインのアクション）"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’(Logitech 플러그인의 동작)"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "‘%@’, een actie van een Logitech-plug-in"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@”, czynność wtyczki Logitech"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”, uma ação de um plug-in da Logitech"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "«%@» (действие плагина Logitech)"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "»%@«, dejanje vtičnika Logitech"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@” (bir Logitech eklentisinin eylemi)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”（Logitech插件的操作）"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」（Logitech外掛模組的動作）"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-ring-app": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\": the ring of an app that is not on this Mac or that cannot be told for sure; the app's name",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Ring von %@: keine passende App auf diesem Mac gefunden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The ring of %@: no matching app found on this Mac"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "El anillo de %@: no se ha encontrado la app correspondiente en este Mac"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’anneau de %@ : aucune app correspondante trouvée sur ce Mac"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "L’anello di %@: nessuna app corrispondente trovata su questo Mac"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@のリング: 該当するアプリがこのMacで見つかりません"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@의 링: 이 Mac에서 해당 앱을 찾을 수 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "De ring van %@: geen bijbehorende app gevonden op deze Mac"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pierścień aplikacji %@: na tym Macu nie znaleziono pasującej aplikacji"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O anel de %@: nenhum app correspondente encontrado neste Mac"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Кольцо приложения «%@»: подходящее приложение не найдено на этом Mac"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Obroč aplikacije %@: v tem Macu ni ustrezne aplikacije"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ halkası: bu Mac’te eşleşen uygulama bulunamadı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”的圆环：未在此Mac上找到对应的App"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」的圓環：在此Mac上找不到對應的App"
+          }
+        }
+      }
+    },
+    "general-options-plus-left-out-ring-unreadable": {
+      "comment": "Sheet before an import from Logi Options+, \"Not brought over\": a ring whose file could not be read; \"Shortcut Ring\" or \"Photoshop › Shortcut Ring\"",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: konnte nicht gelesen werden"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: could not be read"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: no se ha podido leer"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ : lecture impossible"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: impossibile leggerlo"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: 読み込めませんでした"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: 읽을 수 없음"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: kan niet worden gelezen"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: nie udało się odczytać"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: não foi possível ler"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: не удалось прочитать"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: ni bilo mogoče prebrati"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: okunamadı"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：无法读取"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@：無法讀取"
           }
         }
       }
@@ -103196,6 +104564,294 @@
           "stringUnit": {
             "state": "translated",
             "value": "你的滑鼠插圖，其設定會移轉到「按鈕」、「手勢」和「滑鼠」。"
+          }
+        }
+      }
+    },
+    "intro-options-plus-text-rings": {
+      "comment": "Welcome Guide, step \"Coming from Logi Options+?\": the text when rings can come over too; the picture shows them",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio hat die Einstellungen von Logi Options+ auf deinem Mac gefunden, auch deine Ringe, und zeigt dir, was übernommen wird, bevor sich etwas ändert. Das geht auch später unter „Allgemein“."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio found the settings of Logi Options+ on this Mac, your rings too, and shows you what comes over before anything changes. You can also do this later, in General."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio ha encontrado los ajustes de Logi Options+ en este Mac, también tus anillos, y te muestra qué se va a traer antes de cambiar nada. También puedes hacerlo más tarde, en General."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio a trouvé les réglages de Logi Options+ sur ce Mac, y compris vos anneaux, et vous montre ce qui sera récupéré avant de modifier quoi que ce soit. Vous pouvez aussi le faire plus tard, dans Général."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio ha trovato le impostazioni di Logi Options+ su questo Mac, anche i tuoi anelli, e ti mostra cosa verrà trasferito prima di modificare qualcosa. Puoi farlo anche più tardi, in Generali."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "このMacでLogi Options+の設定とリングが見つかりました。Scrollioは、何かを変更する前に、引き継ぐ内容を表示します。あとから“一般”で引き継ぐこともできます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio가 이 Mac에서 Logi Options+의 설정과 링을 찾았습니다. 변경하기 전에 가져올 내용을 먼저 표시합니다. 나중에 ‘일반’에서 가져올 수도 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio heeft de instellingen van Logi Options+ op deze Mac gevonden, ook je ringen. Je ziet eerst wat er wordt overgenomen, voordat er iets verandert. Dit kan ook later, bij ‘Algemeen’."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio znalazło na tym Macu ustawienia Logi Options+, także Twoje pierścienie. Zanim cokolwiek się zmieni, zobaczysz, co zostanie przeniesione. Możesz to też zrobić później w sekcji Ogólne."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O Scrollio encontrou os ajustes do Logi Options+ neste Mac, inclusive seus anéis, e mostra o que será trazido antes de alterar qualquer coisa. Você também pode fazer isso depois, em Geral."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "На этом Mac найдены настройки Logi Options+ и Ваши кольца. Сначала Scrollio покажет, что будет перенесено, и только потом что-то изменит. Это можно сделать и позже в разделе «Основные»."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio je v tem Macu našel nastavitve aplikacije Logi Options+, tudi vaše obroče. Preden se kar koli spremeni, vam pokaže, kaj se prenese. To lahko naredite tudi pozneje v razdelku Splošno."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio bu Mac’te Logi Options+ ayarlarını ve halkalarınızı buldu. Bir şey değişmeden önce nelerin aktarılacağını görürsünüz. Bunu daha sonra Genel bölümünde de yapabilirsiniz."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio在此Mac上找到了Logi Options+的设置和你的圆环。更改任何内容之前，会先显示将要导入的设置。你也可以稍后在“通用”中导入。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scrollio在此Mac上找到Logi Options+的設定和你的圓環，並會在更改任何內容前先顯示要移轉的項目。你也可以稍後在「一般」中進行。"
+          }
+        }
+      }
+    },
+    "intro-options-plus-text-done-rings": {
+      "comment": "Welcome Guide, step \"Coming from Logi Options+?\": the text once the settings were imported and rings with them",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was übernommen wurde, ist jetzt in Scrollio, auch deine Ringe. Du kannst es jederzeit in den Einstellungen ändern."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What came over is in Scrollio now, your rings too. You can change it any time in Settings."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lo que has traído ya está en Scrollio, también tus anillos. Puedes cambiarlo cuando quieras en Ajustes."
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Les réglages récupérés sont maintenant dans Scrollio, vos anneaux aussi. Vous pouvez les modifier à tout moment dans Réglages."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ora quello che hai trasferito è in Scrollio, anche i tuoi anelli. Puoi modificarlo quando vuoi in Impostazioni."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "引き継いだ内容は、リングも含めてScrollioに反映されています。設定でいつでも変更できます。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "가져온 설정과 링이 Scrollio에 적용되었습니다. 언제든지 설정에서 변경할 수 있습니다."
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wat is overgenomen, staat nu in Scrollio, ook je ringen. Je kunt het altijd wijzigen in de instellingen."
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Przeniesione ustawienia są już w Scrollio, także Twoje pierścienie. W każdej chwili możesz je zmienić w Ustawieniach."
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O que foi trazido já está no Scrollio, inclusive seus anéis. Você pode alterar tudo quando quiser nos Ajustes."
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Все перенесенное, включая Ваши кольца, теперь есть в Scrollio. Изменить это можно в любое время в настройках."
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kar se je preneslo, je zdaj v aplikaciji Scrollio, tudi vaši obroči. V nastavitvah lahko to kadar koli spremenite."
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aktarılanlar, halkalarınız da dahil, artık Scrollio’da. Bunları istediğiniz zaman Ayarlar’da değiştirebilirsiniz."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置和你的圆环已导入Scrollio。以后可以随时在设置中更改。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "設定和你的圓環已移轉到Scrollio。你可以隨時在「設定」中更改。"
+          }
+        }
+      }
+    },
+    "intro-options-plus-picture-rings": {
+      "comment": "Welcome Guide, step \"Coming from Logi Options+?\": what VoiceOver says of the picture with up to three rings; their names (\"Shortcut Ring, Photoshop and Figma\")",
+      "extractionState": "manual",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Ringe aus Logi Options+: %@"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your rings from Logi Options+: %@"
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tus anillos de Logi Options+: %@"
+          }
+        },
+        "fr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vos anneaux de Logi Options+ : %@"
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I tuoi anelli di Logi Options+: %@"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+のリング: %@"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+의 링: %@"
+          }
+        },
+        "nl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Je ringen uit Logi Options+: %@"
+          }
+        },
+        "pl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Twoje pierścienie z Logi Options+: %@"
+          }
+        },
+        "pt-BR": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Seus anéis do Logi Options+: %@"
+          }
+        },
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ваши кольца из Logi Options+: %@"
+          }
+        },
+        "sl": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vaši obroči iz aplikacije Logi Options+: %@"
+          }
+        },
+        "tr": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Logi Options+ halkalarınız: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "来自Logi Options+的圆环：%@"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "來自Logi Options+的圓環：%@"
           }
         }
       }

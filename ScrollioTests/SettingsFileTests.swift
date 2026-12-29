@@ -1851,6 +1851,7 @@ final class SettingsFileFormatTests: XCTestCase {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         for file in ["Scrollio/Options/SettingsFile.swift", "Scrollio/Options/SettingsFileCenter.swift",
                      "Scrollio/Options/OptionsPlusDocument.swift", "Scrollio/Options/OptionsPlusImport.swift",
+                     "Scrollio/Options/OptionsPlusRings.swift", "Scrollio/Options/OptionsPlusApplicationFinder.swift",
                      "Scrollio/Windows/PreferencesWindow/GeneralView/OptionsPlusChanges.swift",
                      "Scrollio/Windows/PreferencesWindow/GeneralView/SettingsImportFlow.swift"] {
             let code = try String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)

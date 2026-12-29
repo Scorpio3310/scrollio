@@ -348,6 +348,10 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-options-plus-left-out-app", "general-options-plus-left-out-gesture", "general-options-plus-left-out-missing-app",
         "general-options-plus-left-out-unknown-app", "general-options-plus-left-out-ring",
         "general-options-plus-left-out-pointer-speed", "general-options-plus-left-out-smart-action",
+        "general-options-plus-note-rings", "general-options-plus-source-rings", "general-options-plus-rings", "general-options-plus-ring-count",
+        "general-options-plus-ring-default", "general-options-plus-ring-same", "general-options-plus-ring-another",
+        "general-options-plus-left-out-folder", "general-options-plus-left-out-steps", "general-options-plus-left-out-plugin",
+        "general-options-plus-left-out-ring-app", "general-options-plus-left-out-ring-unreadable",
         "general-options-plus-problem-title", "general-options-plus-problem-read", "general-options-plus-problem-format",
         "general-options-plus-problem-nothing",
     ]
@@ -426,6 +430,7 @@ final class PreferencesLocalizationTests: XCTestCase {
         "intro-access-cannot-listen-title", "intro-access-cannot-listen", "intro-open-input-monitoring",
         "intro-options-plus-title", "intro-options-plus-text", "intro-options-plus-text-done", "intro-options-plus-done",
         "intro-options-plus-done-detail", "intro-options-plus-picture",
+        "intro-options-plus-text-rings", "intro-options-plus-text-done-rings", "intro-options-plus-picture-rings",
         "intro-finish-title", "intro-finish-text", "intro-finish-picture", "intro-finish-picture-hidden-icon",
         "intro-finish-hidden-icon-paused", "intro-finish-title-hidden-icon-paused",
         "intro-done-button",
@@ -603,6 +608,9 @@ final class PreferencesLocalizationTests: XCTestCase {
         "general-options-plus-left-out-gesture": "@@",
         "general-options-plus-left-out-missing-app": "@",
         "general-options-plus-left-out-unknown-app": "@",
+        "general-options-plus-ring-count": "d", "general-options-plus-left-out-folder": "@", "general-options-plus-left-out-steps": "@",
+        "general-options-plus-left-out-plugin": "@", "general-options-plus-left-out-ring-app": "@",
+        "general-options-plus-left-out-ring-unreadable": "@", "intro-options-plus-picture-rings": "@",
         // An app's page
         "apps-buttons-note": "@",
         "apps-buttons-note-empty": "@",

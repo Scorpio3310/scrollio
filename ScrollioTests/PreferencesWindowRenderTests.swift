@@ -912,7 +912,7 @@ final class PreferencesWindowRenderTests: XCTestCase {
                     + #"{"path":"/System/Applications/Music.app","buttons":{"binding":["# + binding(6, button(1006), "mediaPreviousTrack") + "]}}]"
             )).get()
             let lines = [
-                "The contents of the Actions Ring: set them up under Shortcut Ring", "WezTerm: not on this Mac", "Mode shift button: Smart Action",
+                "The contents of the Actions Ring: Scrollio did not find them on this Mac", "WezTerm: not on this Mac", "Mode shift button: Smart Action",
                 "Gesture Click: Eject", "Gesture with Middle button, Up: Sleep", "Forward button in Final Cut Pro: Do Nothing",
                 "Thumb wheel in Final Cut Pro: Brightness", "VLC: not on this Mac", "Back button in Music: Sleep",
             ]
@@ -940,6 +940,11 @@ final class PreferencesWindowRenderTests: XCTestCase {
             }),
             ("options-plus", nil, { .optionsPlus(try optionsPlus(mice: 1, leftOut: 2)) }),
             ("options-plus-two-mice", Sheet.defaultMaximumHeight(screenHeight: 705), { .optionsPlus(try optionsPlus(mice: 2, leftOut: 9)) }),
+            ("options-plus-rings", nil, {
+                var preview = try optionsPlus(mice: 1, leftOut: 2)
+                preview.rings = OptionsPlusSample.offersForAPicture()
+                return .optionsPlus(preview)
+            }),
             ("problem", nil, {
                 .problem(
                     title: NSLocalizedString("general-settings-problem-import-title", comment: ""),

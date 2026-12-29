@@ -192,7 +192,11 @@ report is read, answered, and credited if you wish. Fixes go into the newest rel
   makes a settings file of what it knows in it: that goes through the checks above, and the
   same sheet shows it, with every path and address and with every action it replaces, before
   anything changes. It can bring no script: a file is opened with its app, as Logi Options+
-  opens it.
+  opens it. What its Actions Ring holds is in other files
+  (`~/Library/Application Support/Logi/LogiPluginService/Applications/Loupedeck72`), which
+  go the same way: only regular files, no link is followed, with a limit for each, for all
+  together and for the levels in one another; an AppleScript in a ring never comes over, and
+  the sheet lists what the places of every ring would open, chosen or not.
 - The settings from before an import are files in
   `~/Library/Application Support/com.nikklemenc.Scrollio/Settings Backups`. Like the
   preferences file, any program that runs as you can change them; a backup chosen with
