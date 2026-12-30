@@ -8,6 +8,17 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## 1.4.3
+
+**Your shortcuts keep your names:** keys you record are no longer turned into an action of Finder.
+
+### Fixed
+
+- **Recorded shortcuts stay what you press.** ⇧⌘G for Ungroup in Figma became "Go to Folder", and
+  ⌥⌘H "Hide Others", without room for a name or an icon. Now they stay your keys, in the Shortcut
+  Ring, Buttons and Gestures, and you can name them. Shortcuts that are the same in every app,
+  such as ⌘C, still show as Copy. If one of yours was changed before, record it again.
+
 ## 1.4.2
 
 **Finder listens to your mouse:** the thumb wheel scrolls its columns, and Back and Forward work.
