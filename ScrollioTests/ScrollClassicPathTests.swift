@@ -524,6 +524,29 @@ final class ScrollClassicPathTests: XCTestCase {
         XCTAssertEqual(rig.phases.phase, .Idle, "the phase machine still runs and ends idle")
     }
 
+    /// Every frame moves the page, the first one above all: Finder's columns scrolled sideways
+    /// for no frame of a scroll whose first one had no distance (issue 25). Up and down and
+    /// sideways, with "Trackpad-style scrolling" on too (a sideways scroll carries no phases
+    /// then either): one click, a burst, a click after the wheel rested, one while the page
+    /// still glides, and a turn back.
+    func testWithoutPhases_everyFrameHasADistance() throws {
+        for (y, x) in [(1.0, 0.0), (0.0, 1.0)] {
+            for rate in [60.0, 120.0] {
+                let rig = ScrollClassicRig(rate: rate)
+                for (time, sign) in [(0.0, 1.0), (0.02, 1.0), (0.05, 1.0), (0.45, 1.0), (3.0, 1.0), (3.3, -1.0), (6.0, -1.0)] {
+                    let pixels = rig.notch * sign
+                    rig.input(ScrollPosterInput(y: y * pixels, x: x * pixels, notch: rig.notch, duration: rig.transition), at: time)
+                }
+                rig.run(until: 10)
+                let what = x == 0 ? "up and down at \(rate) Hz" : "sideways at \(rate) Hz"
+                let first = try XCTUnwrap(rig.recorded.first, what).frame
+                XCTAssertTrue(y == 0 ? first.x > 0 && first.y == 0 : first.y > 0 && first.x == 0, "\(what): the first frame says which way")
+                XCTAssertEqual(rig.moving.count, rig.recorded.count, "\(what): no frame without a distance")
+                XCTAssertEqual(rig.stops.count, 3, "\(what): each scroll ends as before")
+            }
+        }
+    }
+
     /// A Step that is no sane number (a hand-edited preference: 1e25 is finite, so the event
     /// is taken) can give frames no `Int64` holds. The line delta is then the largest number
     /// there is, and nothing traps: converting it trapped, with the switch on.

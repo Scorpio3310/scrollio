@@ -1561,13 +1561,16 @@ private extension ScrollPoster {
         }
     }
 
-    /// Moves the phase machine on and sends a frame without distance and without phase fields.
+    /// Moves the phase machine on, as if a frame had gone out. None does: a frame of this path
+    /// carries no phases, so one without distance would say nothing to an app, and as the
+    /// first of a scroll it does harm. Where one scroll view lies in another (Finder's
+    /// columns: each goes up and down in a view that goes sideways), macOS chooses the view
+    /// that scrolls by the first event, and one that names no direction left the sideways
+    /// scroll with a view that cannot do it (issue 25, seen on macOS 27.3). A mouse sends no
+    /// such event either.
     func emitPhase(_ item: (Phase, Phase?)) {
         phases.apply(phase: item.0, autoAdvance: item.1)
-        // 无可用事件时不发送, 状态机照常推进
-        if !post((y: 0.0, x: 0.0)) {
-            phases.didDeliverFrame()
-        }
+        phases.didDeliverFrame()
     }
 
     // 处理滚动事件 (CVDisplayLink 线程)
