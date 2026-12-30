@@ -8,7 +8,7 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
-## Unreleased
+## 1.4.2
 
 **Finder listens to your mouse:** the thumb wheel scrolls its columns, and Back and Forward work.
 
