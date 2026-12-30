@@ -509,6 +509,61 @@ final class KeyboardLayoutKeysTests: XCTestCase {
         return SystemShortcut.displayShortcut(matchingBindingName: recorded(code, flags))?.identifier
     }
 
+    /// Keys recorded for one app are not an action of another: ⇧⌘G, Ungroup in Figma, was
+    /// stored as Finder's "Go to Folder" and ⌥⌘H as "Hide Others", and as listed actions they
+    /// could have no name and no icon of their own. They stay keys, are shown as keys and are
+    /// sent as pressed. What is the same in every app still becomes the listed action.
+    func testRecordedKeysBecomeAListedActionOnlyWhereTheyAreThatInEveryApp() {
+        let shift = CGEventFlags.maskShift, command = CGEventFlags.maskCommand, option = CGEventFlags.maskAlternate, control = CGEventFlags.maskControl
+        func stored(_ code: UInt16, _ flags: CGEventFlags) -> String {
+            return ButtonActionPullDown.bindingName(forRecorded: InputEvent(
+                type: .keyboard, code: code, modifiers: flags, phase: .down, source: .hidPP, device: nil
+            ))
+        }
+        func shown(_ name: String, _ label: ShortcutLabel? = nil) -> ActionPresentation {
+            return ActionDisplayResolver().resolve(state: .customBinding(name: name, label: label))
+        }
+        let ofOneApp: [(String, UInt16, CGEventFlags)] = [
+            ("goToFolder", 5, [command, shift]), ("hideOthers", 4, [command, option]), ("newFolder", 45, [command, shift]),
+            ("newFinderWindow", 45, command), ("duplicateFile", 2, command), ("moveToTrash", 51, command),
+            ("closeWindow", 13, command), ("minimizeWindow", 46, command), ("navigateBack", 123, command), ("nextTab", 48, control),
+        ]
+        for (listed, code, flags) in ofOneApp {
+            let keys = recorded(code, flags)
+            XCTAssertEqual(SystemShortcut.displayShortcut(matchingBindingName: keys)?.identifier, listed, "the case is one")
+            XCTAssertEqual(stored(code, flags), keys, "\(listed): stored as the keys")
+            XCTAssertTrue(ShortcutLabel.takes(action: keys), "\(listed): can have a name and an icon")
+            let plain = shown(keys)
+            XCTAssertNotEqual(plain.title, SystemShortcut.getShortcut(named: listed)?.localizedName, listed)
+            XCTAssertNotEqual(plain.kind, .unbound, listed)
+            XCTAssertEqual(shown(listed).title, SystemShortcut.getShortcut(named: listed)?.localizedName, "chosen from the menu it is itself")
+        }
+        let everywhere: [(String, UInt16, CGEventFlags)] = [
+            ("copy", 8, command), ("paste", 9, command), ("undo", 6, command), ("redo", 6, [command, shift]), ("selectAll", 0, command),
+            ("find", 3, command), ("lockScreen", 12, [command, control]), ("forceQuit", 53, [command, option]), ("escapeKey", 53, []),
+        ]
+        for (listed, code, flags) in everywhere {
+            XCTAssertEqual(stored(code, flags), listed)
+            XCTAssertEqual(shown(recorded(code, flags)).title, SystemShortcut.getShortcut(named: listed)?.localizedName, listed)
+        }
+
+        // The keys go out as they were pressed, from a place of the ring too.
+        let executor = ShortcutExecutor()
+        var posted: [CGEvent] = []
+        executor.post = { posted.append($0) }
+        executor.frontAppIdentifier = { "com.figma.Desktop" }
+        let ungroup = ShortcutRingPlace(action: recorded(5, [command, shift]), label: ShortcutLabel(name: "Ungroup", icon: nil))
+        XCTAssertEqual(ungroup.label?.name, "Ungroup")
+        var binding = ButtonBinding(
+            triggerEvent: RecordedEvent(type: .mouse, code: 3, modifiers: 0, deviceFilter: nil), systemShortcutName: ungroup.action
+        )
+        binding.prepareCustomCache()
+        executor.execute(named: ungroup.action, binding: binding)
+        let down = posted.first { $0.type == .keyDown }
+        XCTAssertEqual(down?.getIntegerValueField(.keyboardEventKeycode), 5)
+        XCTAssertTrue(down.map { $0.flags.contains([.maskCommand, .maskShift]) } ?? false)
+    }
+
     func testARecordedShortcutIsComparedWithTheLayoutsKey() {
         // US (no layout): as before.
         XCTAssertEqual(listedAction(for: 0), "selectAll")

@@ -814,6 +814,50 @@ struct SystemShortcut {
 
         return matchingShortcuts.first
     }
+
+    // MARK: Recorded keys and what they are called
+
+    /// The listed actions whose keys do the same in every app, so that keys without a name can
+    /// be called by them. Not ⌘N ("New Finder Window"), ⌘D or ⌘U, which are other things in
+    /// other apps, and not ⌘W, ⌘M or ⌘H, which some apps use for something else.
+    private static let everywhere: Set<String> = Set([
+        copy, paste, cut, undo, redo, selectAll, find, switchApp, switchAppReverse, quitApp, escapeKey,
+        characterViewer, forceQuit, lockScreen, logout, notificationCenter, controlCenter,
+    ].map(\.identifier))
+
+    /// Those of macOS that somebody can switch off in System Settings, to have another app take
+    /// the keys (a launcher ⌘Space, a screenshot app ⇧⌘4): only while macOS says they are on.
+    private static let whileSwitchedOn: Set<String> = Set([
+        spotlight, screenshot, screenshotSelection, screenshotAndRecording, nextWindow, windowFill, windowCenter, windowPreviousSize,
+    ].map(\.identifier))
+
+    /// The keys of macOS that no app sees: the function keys of an Apple keyboard, and the
+    /// desktops'. As actions they do more than their keys (`DesktopSwitcher`, the Dock).
+    private static let ofMacOS: Set<String> = Set([
+        missionControl, appExpose, spotlightSys, dictation, doNotDisturb, showDesktop, moveSpaceLeft, moveSpaceRight,
+    ].map(\.identifier))
+
+    static func meansTheSameEverywhere(_ shortcut: Shortcut) -> Bool {
+        return everywhere.contains(shortcut.identifier)
+            || (whileSwitchedOn.contains(shortcut.identifier) && resolveSystemShortcut(shortcut.identifier) != nil)
+    }
+
+    /// The listed action that a binding's name is shown as, and stored as when it was just
+    /// recorded: its own (an identifier, a mouse button, a modifier key), or the one its
+    /// recorded keys are, but only where they are that in every app. Recorded for Figma, ⇧⌘G
+    /// is Ungroup, not "Go to Folder": it was stored and shown as Finder's action, and as a
+    /// listed one it could have no name and no icon of its own. Such keys stay keys.
+    static func action(shownForBindingName name: String) -> Shortcut? {
+        guard let listed = displayShortcut(matchingBindingName: name) else { return nil }
+        let isItself = getShortcut(named: name) != nil || predefinedMouseButtonShortcut(matchingCustomBinding: name) != nil
+            || predefinedModifierShortcut(matchingCustomBinding: name) != nil
+        let id = listed.identifier
+        // (Not `meansTheSameEverywhere` for those of macOS: it asks for an entry in System
+        // Settings, which a Mac has only once a shortcut was looked at or changed there. Here
+        // ⇧⌘4 is a screenshot unless it was switched off.)
+        let isSame = everywhere.contains(id) || ofMacOS.contains(id) || (whileSwitchedOn.contains(id) && !isSwitchedOffInSystemSettings(id))
+        return isItself || isSame ? listed : nil
+    }
 }
 
 // MARK: - System Configuration Resolver

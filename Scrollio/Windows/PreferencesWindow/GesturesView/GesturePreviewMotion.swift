@@ -85,7 +85,7 @@ enum GesturePreviewEffect: Equatable {
         case .picture(let picture)?:
             self = .pulsePicture(picture)
         case .symbol?, nil:
-            if action.label == nil, let listed = SystemShortcut.displayShortcut(matchingBindingName: action.action) {
+            if action.label == nil, let listed = SystemShortcut.action(shownForBindingName: action.action) {
                 self = .pulse(symbolName: listed.symbolName)
             } else {
                 self = .pulseText(ButtonTriggerNaming.shortcutText(type: .keyboard, code: keys.code, modifiers: keys.modifiers))

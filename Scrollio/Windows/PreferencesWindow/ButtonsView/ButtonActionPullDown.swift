@@ -974,7 +974,7 @@ class ButtonActionPullDown: NSPopUpButton, NSMenuDelegate {
         case .namedShortcut(let shortcut):
             return Self.item(of: shortcut.identifier, in: menu)
         case .customBinding(let name, let label):
-            if label == nil, let shortcut = SystemShortcut.displayShortcut(matchingBindingName: name),
+            if label == nil, let shortcut = SystemShortcut.action(shownForBindingName: name),
                let listed = Self.item(of: shortcut.identifier, in: menu) {
                 return listed
             }
@@ -1154,13 +1154,14 @@ extension ButtonActionPullDown: KeyRecorderDelegate {
             != (trigger.standardMouseAliasTriggerIfAvailable() ?? trigger)
     }
 
-    /// The stored name of a recorded shortcut: a listed action when it is one. `keepsKeys`: the
+    /// The stored name of a recorded shortcut: a listed action when it is one in every app
+    /// (`SystemShortcut.action(shownForBindingName:)`), else the keys. `keepsKeys`: the
     /// shortcut has a name of the user's own, which a listed action could not have; other keys
     /// for it stay keys, and the name and the icon stay with them.
     static func bindingName(forRecorded event: InputEvent, keepsKeys: Bool = false) -> String {
         let customName = ButtonBinding.normalizedCustomBindingName(from: event)
         if keepsKeys, ShortcutLabel.takes(action: customName) { return customName }
-        if let shortcut = SystemShortcut.displayShortcut(matchingBindingName: customName) {
+        if let shortcut = SystemShortcut.action(shownForBindingName: customName) {
             return shortcut.identifier
         }
         return customName

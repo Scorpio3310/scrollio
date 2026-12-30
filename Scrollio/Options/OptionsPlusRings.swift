@@ -582,7 +582,7 @@ extension OptionsPlusRings {
         let name = ownName(of: keys)
         if let listed = world.listed(action), ShortcutRingPlace.shortcut(named: listed.identifier) != nil,
            name.map({ name in [listed.localizedName, listed.englishName].contains { $0.compare(name, options: .caseInsensitive) == .orderedSame } })
-               ?? meansTheSameEverywhere(listed) {
+               ?? SystemShortcut.meansTheSameEverywhere(listed) {
             return ShortcutRingPlace(listed)
         }
         return ShortcutRingPlace(action: action, label: ShortcutLabel(name: name, icon: nil))
@@ -595,28 +595,6 @@ extension OptionsPlusRings {
         guard let listed = SystemShortcut.displayShortcut(matchingBindingName: action), let sent = keysSent(by: listed),
               ButtonBinding.normalizedCustomBindingName(code: sent.code, modifiers: sent.modifiers) == action else { return nil }
         return listed
-    }
-
-    /// The listed actions whose keys do the same in every app, so that keys without a name can
-    /// be called by them. Not ⌘N ("New Finder Window"), ⌘D or ⌘U, which are other things in
-    /// other apps, and not ⌘W, ⌘M or ⌘H, which some apps use for something else.
-    private static let everywhere: Set<String> = Set([
-        SystemShortcut.copy, SystemShortcut.paste, SystemShortcut.cut, SystemShortcut.undo, SystemShortcut.redo, SystemShortcut.selectAll,
-        SystemShortcut.find, SystemShortcut.switchApp, SystemShortcut.switchAppReverse, SystemShortcut.quitApp, SystemShortcut.escapeKey,
-        SystemShortcut.characterViewer, SystemShortcut.forceQuit, SystemShortcut.lockScreen, SystemShortcut.logout,
-        SystemShortcut.notificationCenter, SystemShortcut.controlCenter,
-    ].map(\.identifier))
-
-    /// Those of macOS that somebody can switch off in System Settings, to have another app take
-    /// the keys (a launcher ⌘Space, a screenshot app ⇧⌘4): only while macOS says they are on.
-    private static let whileSwitchedOn: Set<String> = Set([
-        SystemShortcut.spotlight, SystemShortcut.screenshot, SystemShortcut.screenshotSelection, SystemShortcut.screenshotAndRecording,
-        SystemShortcut.nextWindow, SystemShortcut.windowFill, SystemShortcut.windowCenter, SystemShortcut.windowPreviousSize,
-    ].map(\.identifier))
-
-    static func meansTheSameEverywhere(_ shortcut: SystemShortcut.Shortcut) -> Bool {
-        return everywhere.contains(shortcut.identifier)
-            || (whileSwitchedOn.contains(shortcut.identifier) && SystemShortcut.resolveSystemShortcut(shortcut.identifier) != nil)
     }
 
     /// The keys `ShortcutExecutor` presses for a listed action. Nil for one that is done

@@ -199,7 +199,10 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   dimmed meanwhile), and once they are there you can type a name and click an icon, both
   if you like. A press on the keys ("Change") records others and keeps the name and the
   icon; Esc then goes back to the keys that were there. "Done", Return or a click
-  elsewhere closes the popover and keeps what you set. On a row that already has recorded
+  elsewhere closes the popover and keeps what you set. Keys that do the same in every app
+  become the listed action (⌘C is Copy, ⌘Space Spotlight while macOS has it on). All others stay the
+  keys you pressed, also when an app has a listed action on them: ⇧⌘G is "Go to Folder" in
+  Finder and Ungroup in Figma, so its name is yours to give. On a row that already has recorded
   keys, the pencil beside them (or "Keyboard Shortcut…" in the menu) opens it with them. The row then shows the icon and the name,
   and the keys after them in grey. The icons:
   - "No Icon" comes first, then about 200 symbols in seven groups, the common ones first,

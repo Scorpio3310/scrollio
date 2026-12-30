@@ -149,9 +149,9 @@ struct ActionDisplayResolver {
         case .openTarget(let payload):
             return openTargetPresentation(for: payload)
         case .customBinding(let name, let label):
-            // A recorded shortcut that equals a named action shows as that action, unless
-            // the user called it something of their own.
-            if label == nil, let shortcut = SystemShortcut.displayShortcut(matchingBindingName: name) {
+            // A recorded shortcut that is a named action in every app shows as that action,
+            // unless the user called it something of their own.
+            if label == nil, let shortcut = SystemShortcut.action(shownForBindingName: name) {
                 return namedActionPresentation(for: shortcut)
             }
             if let custom = customBindingPresentation(for: name, label: label) {
