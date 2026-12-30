@@ -2590,7 +2590,8 @@ final class PreferencesWindowRenderTests: XCTestCase {
     /// an MX Master 4, a few buttons and keys set up, the thumb panel free and the gesture
     /// button's row selected; Gestures with an MX Master 4; the Mouse pane of an MX Master 4
     /// that Scrollio manages; Shortcut Ring with an MX Master 4 whose thumb panel opens the
-    /// default ring (`readme-ring`); Safari's own Shortcut Ring on its page, its suggested
+    /// default ring (`readme-ring`), and with a ring in colors and one place open
+    /// (`readme-ring-edit`); Safari's own Shortcut Ring on its page, its suggested
     /// shortcuts round its icon (`readme-app`). Each is the whole window with its shadow,
     /// shown for a moment (`RenderShots.photograph`).
     /// Numbers follow the region of the test run: for "6.3×" rather than "6,3×", give the
@@ -2685,6 +2686,31 @@ final class PreferencesWindowRenderTests: XCTestCase {
             Self.stillTriggerCard(of: ring, mouse: .mxMaster4)
             ring.reload()
         })
+
+        // The same ring in colors, one of its places open: a recorded shortcut with a name and
+        // an icon of its own.
+        var colorful = ShortcutRingSettings.default
+        for (index, place) in ShortcutRingPaint.each.painted((0..<ShortcutRingSettings.placeCount).map { colorful[$0] }).enumerated() {
+            colorful[index] = place
+        }
+        let shiftCommand = UInt64(CGEventFlags.maskCommand.rawValue | CGEventFlags.maskShift.rawValue)
+        colorful[1] = ShortcutRingPlace(action: "custom::37:\(shiftCommand)", label: ShortcutLabel(name: "Lasso", icon: .symbol("lasso")))
+            .colored(colorful[1].color)
+        Options.shared.ring = colorful
+        ShortcutRingController.forgetPreparedFaces()
+        try renderPane(RingPreferencesViewController.tabIdentifier, name: "readme-ring-edit", wholeWindow: true, replacement: {
+            let ring = RingPreferencesViewController()
+            ring.bindingSummary = { ShortcutRingBindingSummary(bindings: opensRing) }
+            return ring
+        }, afterLoad: { controller in
+            guard let ring = controller as? RingPreferencesViewController else { return }
+            ring.triggerChooser?.deviceSource = mxMaster4
+            Self.stillTriggerCard(of: ring, mouse: .mxMaster4)
+            ring.reload()
+            ring.open(1, animated: false)
+        })
+        Options.shared.ring = .default
+        ShortcutRingController.forgetPreparedFaces()
 
         // Safari's page, right after "Use settings from Shortcut Ring" was turned off: its own
         // ring holds Safari's suggested shortcuts (on the US layout) round its icon. Safari

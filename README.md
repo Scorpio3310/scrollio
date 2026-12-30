@@ -41,8 +41,8 @@ A mouse wheel moves a page in steps. Scrollio makes it glide, and puts your shor
 <tr>
 <td valign="top" width="50%"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-ring-dark.png">
-  <img src="assets/readme/tile-ring-light.png" alt="The Shortcut Ring: eight shortcuts in a circle, opened with the thumb panel of an MX Master 4" width="400">
-</picture><br><b>Shortcut Ring</b><br>Eight shortcuts around the pointer. Hold and move towards one, or press and click.</td>
+  <img src="assets/readme/tile-ring-light.png" alt="The Shortcut Ring in Settings: eight shortcuts in a circle, each with its icon and its name" width="400">
+</picture><br><b>Shortcut Ring</b><br>Eight shortcuts around the pointer, with your own icons and colors. Hold and move towards one, or press and click.</td>
 <td valign="top" width="50%"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/readme/tile-app-dark.png">
   <img src="assets/readme/tile-app-light.png" alt="Safari's page in Apps, with its own Scrolling, Buttons, Gestures and Shortcut Ring" width="400">
@@ -145,7 +145,12 @@ Give a mouse button, or a key with modifiers, a shortcut, a system action, an ap
 
 ### Gestures and the Shortcut Ring
 
-[A gesture](docs/features.md#mouse-gestures) is a button you hold while you move the mouse: each direction has an action, and the desktops can follow your hand or switch faster than macOS does it. [The ring](docs/features.md#shortcut-ring) opens around the pointer with a button or a key, and you choose its eight shortcuts.
+[A gesture](docs/features.md#mouse-gestures) is a button you hold while you move the mouse: each direction has an action, and the desktops can follow your hand or switch faster than macOS does it. [The ring](docs/features.md#shortcut-ring) opens around the pointer with a button or a key, and you choose its eight shortcuts. Change them right on the ring, give it colors, pick from about 200 icons or use pictures of your own. If you come from Logi Options+, your Actions Rings come along.
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/readme/ring-edit-dark.png">
+  <img src="assets/readme/ring-edit-light.png" alt="Shortcut Ring with one shortcut open beside the ring: its keys, its name, its color and a choice of icons. Each of the eight shortcuts has a color of its own" width="840">
+</picture></p>
 
 ### Settings for each app
 

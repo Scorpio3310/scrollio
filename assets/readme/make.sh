@@ -22,14 +22,14 @@ swiftc -O tile.swift -o "$TOOLS/tile"
 appearance() {
     local mode="$1"; shift
     local pane
-    for pane in scrolling buttons app mouse; do
+    for pane in scrolling buttons ring-edit app mouse; do
         "$TOOLS/frame" "$SHOTS/readme-$pane-$mode.png" "$pane-$mode.png" "$@"
     done
     "$TOOLS/frame" "$SHOTS/readme-welcome-guide-$mode.png" "welcome-guide-$mode.png" --size 2000x1560 "$@"
     tile() { "$TOOLS/tile" "$SHOTS/readme-$1-$mode.png" "$2" "tile-$1-$mode.png" "${@:3}"; }
     tile buttons 400,446,1040,650 "$@"
     tile gestures 400,118,1040,650 "$@"
-    tile ring 400,68,1040,650 "$@"
+    tile ring 400,264,1040,650 "$@"
     tile app 404,0,1000,625 "$@"
     tile thumb-wheel 424,1089,992,620 "$@"
     tile mouse 420,8,1000,625 "$@"
