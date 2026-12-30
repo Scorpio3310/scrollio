@@ -302,7 +302,11 @@ Trackpad-style scrolling (Beta), is in [scrolling.md](scrolling.md).
   is certain, the effect stands in parentheses, in the row and in its menu: "Default
   (Back)", "Default (Forward)", "Default (Middle Click)", "Default (Switch Wheel Mode)"
   for the mode shift button, and "Default (Scroll Sideways)" for the thumb wheel; the
-  row's tooltip says it in a sentence. Where a press does not reach the app, the row reads
+  row's tooltip says it in a sentence. Finder ignores the click of the Back and Forward
+  buttons, so there Scrollio presses the keys of its Go menu for them, as the actions Back
+  and Forward do. Only while Finder is in front and under the pointer, without a modifier
+  key, and not for a row of Finder's own that reads "Default" (Apps), a button that is a
+  key of "While you hold a key", or a mouse left to macOS. Where a press does not reach the app, the row reads
   "No Action" and says why: "A press runs Mission Control." (another row's button with
   fewer modifier keys runs) or "Scrollio keeps it for another row, so a press does
   nothing." (Scrollio catches that control for another row or a hold key). A key without

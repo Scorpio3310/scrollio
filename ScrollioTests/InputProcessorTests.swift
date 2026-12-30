@@ -2386,6 +2386,65 @@ final class InputProcessorTests: XCTestCase {
         XCTAssertEqual(InputProcessor.shared.process(nativeButton3(.otherMouseUp)), .passthrough)
     }
 
+    /// Finder ignores the click of the Back and Forward buttons, so without an action they did
+    /// nothing there (issues 16 and 26): in Finder they press the keys of its Go menu, and
+    /// everywhere else the click goes on.
+    func testBackAndForwardWithoutAnActionWorkInFinder() {
+        let executor = ShortcutExecutor.shared
+        let front = executor.frontAppIdentifier, keys = executor.backForwardKeys
+        defer {
+            executor.frontAppIdentifier = front
+            executor.backForwardKeys = keys
+        }
+        var layers = KeyboardLayoutLayers.us
+        layers.menu["["] = MenuKey(code: 33)
+        layers.menu["]"] = MenuKey(code: 30)
+        let us = BackForwardKeys(layers: { layers })
+        executor.backForwardKeys = us
+        executor.frontAppIdentifier = { "com.apple.finder" }
+        let executed = recordKeyboardShortcuts()
+        func press(_ button: Int64, _ flags: CGEventFlags = []) -> [InputResult] {
+            return [CGEventType.otherMouseDown, .otherMouseUp].map { type in
+                let event = makeOtherMouseEvent(type, buttonNumber: button)
+                event.flags = flags
+                return InputProcessor.shared.process(InputEvent(fromCGEvent: event))
+            }
+        }
+
+        XCTAssertEqual(press(3), [.consumed, .consumed], "Back, and its release goes nowhere either")
+        XCTAssertEqual(press(4), [.consumed, .consumed], "Forward")
+        XCTAssertEqual(executed().map(\.0), [33, 30], "the keys of the Go menu, once each")
+        XCTAssertTrue(executed().allSatisfy { CGEventFlags(rawValue: $0.1).contains(.maskCommand) })
+
+        let through: [InputResult] = [.passthrough, .passthrough]
+        XCTAssertEqual(press(2), through, "the middle button")
+        XCTAssertEqual(press(5), through, "another button")
+        XCTAssertEqual(press(3, .maskCommand), through, "with a modifier key")
+        executor.backForwardKeys = BackForwardKeys(layers: { nil })
+        XCTAssertEqual(press(3), through, "where the key is not known: ⌘← would only choose another item")
+        executor.backForwardKeys = us
+        for app in ["com.apple.Safari", "com.apple.Preview", nil] {
+            executor.frontAppIdentifier = { app }
+            XCTAssertEqual(press(3), through, app ?? "no app")
+        }
+        executor.frontAppIdentifier = { "com.apple.finder" }
+        let savedDash = Options.shared.scroll.dash
+        Options.shared.scroll.dash = ScrollHotkey(type: .mouse, code: 3)
+        XCTAssertEqual(press(3), through, "a button that is a scroll key")
+        Options.shared.scroll.dash = savedDash
+        XCTAssertEqual(executed().count, 2, "none of these pressed a key")
+
+        // The press of an app that is under the pointer is that app's.
+        let elsewhere = makeOtherMouseEvent(.otherMouseDown)
+        elsewhere.setIntegerValueField(.eventTargetUnixProcessID, value: Int64(ProcessInfo.processInfo.processIdentifier))
+        XCTAssertEqual(InputProcessor.shared.process(InputEvent(fromCGEvent: elsewhere)), .passthrough)
+        // An action of its own runs as it did.
+        bindNativeButton3(to: SystemShortcut.missionControl.identifier)
+        XCTAssertEqual(press(3), [.consumed, .consumed])
+        XCTAssertEqual(executed().count, 3)
+        XCTAssertNotEqual(executed().last?.0, 33)
+    }
+
     private func configureGestureBinding(type: EventType = .mouse, code: UInt16 = 3) {
         let trigger = RecordedEvent(
             type: type,

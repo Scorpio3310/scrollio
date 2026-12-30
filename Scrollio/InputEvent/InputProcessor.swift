@@ -718,10 +718,21 @@ class InputProcessor: ModifierFlagsProviding {
         return false
     }
 
-    /// A press no binding takes. A Logitech button Scrollio keeps for another binding: the
-    /// press goes on as the button it is.
+    /// A press no binding takes. Back or Forward in Finder goes back or forward. A Logitech
+    /// button Scrollio keeps for another binding: the press goes on as the button it is.
     private func pressWithoutBinding(_ event: InputEvent, key: TriggerKey) -> InputResult {
-        guard let action = Self.standardButton(forCaughtPressWithoutBinding: event) else {
+        let standard = Self.standardButton(forCaughtPressWithoutBinding: event)
+        if let action = Self.backOrForwardInFinder(for: event, standard: standard) {
+            if let ring = ShortcutRingController.existing, ring.isOpen {
+                ring.cancel()
+            }
+            ShortcutExecutor.shared.execute(action: action, phase: .down, inputModifiers: event.modifiers, origin: event.origin)
+            if case .cgEvent = event.source {
+                swallowedTriggerPresses.insert(key)
+            }
+            return .consumed
+        }
+        guard let action = standard else {
             return .passthrough
         }
         if let ring = ShortcutRingController.existing, ring.isOpen {
@@ -915,6 +926,40 @@ class InputProcessor: ModifierFlagsProviding {
             return nil
         }
         return .mouseButton(kind: kind)
+    }
+
+    /// The Back or Forward button without an action, pressed in Finder: Finder ignores the
+    /// button's click (seen on macOS 27.3), so "Default (Back)" did nothing there (issues 16
+    /// and 26). It gets what the action Back gives it, the key of its Go menu
+    /// (`BackForwardKeys`). nil, and the click goes on as in every other app: while Finder is
+    /// not in front or the pointer is over another app (the click is that app's), with a
+    /// modifier key, for a button that is a scroll key, and where macOS does not say which key
+    /// Finder has. An app's own row that reads "Default" is a binding and never comes here.
+    /// `standard`: what a Logitech button that Scrollio keeps goes on as.
+    static func backOrForwardInFinder(for event: InputEvent, standard: ResolvedAction?) -> ResolvedAction? {
+        guard event.type == .mouse,
+              event.modifiers.isDisjoint(with: [.maskCommand, .maskShift, .maskControl, .maskAlternate]) else { return nil }
+        let button: MouseButtonActionKind
+        if case .cgEvent = event.source {
+            guard let kind = MouseButtonActionKind(buttonNumber: event.code) else { return nil }
+            button = kind
+        } else if case .mouseButton(let kind)? = standard {
+            button = kind
+        } else {
+            return nil
+        }
+        guard button == .back || button == .forward else { return nil }
+        let executor = ShortcutExecutor.shared
+        let finder = SurroundingsChange.finderBundleIdentifier
+        guard executor.frontAppIdentifier() == finder else { return nil }
+        if case .cgEvent(let press) = event.source {
+            let under = pid_t(truncatingIfNeeded: press.getIntegerValueField(.eventTargetUnixProcessID))
+            if under > 0, NSRunningApplication(processIdentifier: under)?.bundleIdentifier != finder { return nil }
+        }
+        let name = (button == .back ? SystemShortcut.navigateBack : SystemShortcut.navigateForward).identifier
+        guard !ScrollCore.isHoldKeyOfASetting(ScrollHotkey(type: .mouse, code: event.code)),
+              executor.backForwardKeys.key(for: name, inApp: finder) != nil else { return nil }
+        return executor.resolveAction(named: name)
     }
 
     // MARK: - Click, Double Click and Hold

@@ -8,6 +8,17 @@ it for the people who use the app, and give the version its part before you tag 
 `## Unreleased` collects what the next version brings; it becomes that version's part
 (the heading gets the version) before the tag.
 
+## Unreleased
+
+**Finder listens to your mouse:** the thumb wheel scrolls its columns, and Back and Forward work.
+
+### Fixed
+
+- **Sideways in Finder's columns:** the thumb wheel, or the wheel with Scroll sideways, did
+  nothing in Finder while its window showed columns.
+- **Back and Forward in Finder:** the two mouse buttons go back and forward there too while they
+  are on "Default". Before, each needed an action first.
+
 ## 1.4.1
 
 **The Shortcut Ring, made your own:** edit it right on the ring, give it colors and your own

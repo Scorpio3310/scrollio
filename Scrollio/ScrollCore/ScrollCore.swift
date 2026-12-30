@@ -729,7 +729,7 @@ class ScrollCore: ScrollActionPort {
     }
 
     /// Whether the Scrolling pane or an app with its own settings has this hold key.
-    private static func isHoldKeyOfASetting(_ key: ScrollHotkey) -> Bool {
+    static func isHoldKeyOfASetting(_ key: ScrollHotkey) -> Bool {
         if Options.shared.scroll.hasHoldKey(key) { return true }
         let applications = Options.shared.application.applications
         for index in 0..<applications.count {
